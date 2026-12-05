@@ -1,0 +1,198 @@
+# 09 — Phased Implementation Roadmap
+
+**Status legend:**
+- **Planned:** designed, not built.
+- **Implemented:** code merged.
+- **Verified:** acceptance criteria demonstrated with linked evidence.
+- **Limitation:** a known gap, documented.
+
+Every milestone ships its own instrumentation (events), automated tests and an evidence note (`docs/evidence/Mn.md`) linking test runs, screenshots and fixtures. A milestone is **Verified** only when its evidence note exists and CI is green.
+
+| Milestone | Status |
+|---|---|
+| M0 Planning package | **Implemented** (this document set); awaiting review |
+| M1–M9 | Planned |
+
+---
+
+## M1 — Foundation and design system
+
+**Scope:**
+- Repository layout, Docker Compose (api, worker, postgres), CI (lint, type check, tests).
+- FastAPI skeleton, SQLAlchemy and Alembic, the job queue.
+- Authentication: local accounts, sessions, CSRF. The authorization policy framework.
+- The event writer with idempotency.
+- First-run setup wizard. The environment flag with production/demo cross-checks.
+- Frontend shell: tokens, light and dark themes, sidebar, top bar, command palette, base and domain components, DataTable, empty, error and loading states.
+- Settings: users and people, scopes.
+
+**Acceptance criteria:**
+- A fresh `docker compose up` gives an empty workspace. The setup wizard collects only the workspace name and the administrator. The database contains no content rows.
+- The authorization matrix test covers every endpoint (deny by default).
+- Writing the same event twice with the same idempotency key stores one row.
+- Both themes pass axe-core and the contrast checks. The component gallery page covers every state.
+- The demo/production guard tests pass (INV-11).
+
+**Events introduced:** workspace, person, role, settings, auth.
+
+## M2 — Manual questionnaire operations
+
+**Scope:**
+- **CSV format subsystem** (11): the `FormatAdapter` protocol, dialect detection, the span-preserving tokenizer, record classification, template detection, versioned mappings with fingerprint reuse and revalidation, response constraints from the template or configuration only. Shared with M3.
+- Live CSV import and the Confirm-structure editor.
+- Manual questionnaire creation.
+- The questionnaire workspace (three panes, keyboard map).
+- Answer versions, approvals (single and bulk), reopen, N/A and restricted.
+- Optimistic concurrency.
+- Export into the original template by byte splicing; completed and partial exports; validation V1–V12; formula-like value resolution; optional reimport outcome. Copy answer.
+- Questionnaire completion, persistence decision control.
+
+**Acceptance criteria:**
+- End to end, with no AI or Slack configured: import each fictional CSV template, answer every question manually, approve, export. Only write-authorized fields change (golden diffs).
+- INV-14: zero-write exports are byte-identical across the fixture corpus (property test plus fixtures).
+- Duplicate question IDs and duplicate wording map to the correct records.
+- A second import of a recognized template needs no confirmation. A header change forces revalidation.
+- INV-13 and INV-15 pass. Export validation blocks drafts, out-of-set choices, unrepresentable characters and unresolved formula-like values.
+- `FakePortalAdapter` end-to-end test and `import-linter` boundary contracts pass.
+- Format metrics fixtures (F1–F9) produce expected values once M7 lands; the events are emitted from M2.
+- Every workspace action is reachable from the keyboard (Playwright keyboard-only test).
+- A concurrent edit conflict returns 409 and shows the merge view.
+- Approving a manual answer with the default persistence decision creates **zero** knowledge items (asserted).
+- INV-9 passes.
+
+**Events introduced:** questionnaire, question, answer, formats (detection, template, mapping, export).
+
+## M3 — Historical ingestion and corpus normalization
+
+**Scope:**
+- Bulk upload of CSV and ZIP (of CSV), ZIP expansion with safety limits, hashing and duplicate detection. Other formats are stored and reported as `unsupported_format`.
+- Template families confirmed once per batch (fingerprint reuse).
+- Extraction records with reconciliation.
+- Mapping templates by header fingerprint.
+- Metadata extraction with provenance.
+- Historical answers (HIST-n), search over history.
+- The normalization engine in deterministic mode (canonicalize, deduplicate, extract features, cluster under constraints, detect conflicts, flag, propose).
+- The review queue for proposals.
+
+**Acceptance criteria:**
+- Importing the SynthCo historical set (60 CSV files across template families, ZIPs, plus unsupported and hostile files): every record is accounted for by kind and status, and every file as parsed, duplicate, failed or `unsupported_format`. The malformed, unsupported and duplicate files are each surfaced with a reason. Each template family needs one confirmation.
+- INV-8 (the hostile-file corpus) passes.
+- The normalization regression ladders pass: MFA, CI and negation pairs never merge across features.
+- Every proposal links to all of its source HIST records. Singletons produce no proposals (default threshold).
+- Import of 100 files completes in under 10 minutes on the reference host without AI.
+- INV-5 passes.
+
+**Events introduced:** import, document, mapping, normalization, proposal.
+
+## M4 — Governed knowledge management
+
+**Scope:**
+- Knowledge items and revisions, the two approval kinds and the approval policy.
+- Disclosure, applicability and scope. The eligibility function.
+- Derived freshness, reverification flags and triggers (review expiry, conflict, owner correction and change, scope change, renewed demand).
+- Ownership assignment.
+- The Corpus screen with revision diffs, sources and usage.
+- Manual composition ("Insert" into answers) with citations.
+- Persistence decisions creating drafts.
+- YAML export.
+
+**Acceptance criteria:**
+- The eligibility truth-table test is exhaustive over the status × approvals × disclosure × NDA × applicability × scope × flags × staleness space.
+- INV-2 (property-based), INV-4 and INV-10 pass.
+- Editing an approved item keeps the old revision in force until the new one is approved.
+- `knowledge.used` is emitted only on approval of a citing live answer.
+- A manual workflow cites knowledge and the disposition is derived correctly.
+
+**Events introduced:** knowledge.*, reverification.*, knowledge.used, knowledge.verified.
+
+## M5 — AI-assisted questionnaire resolution
+
+**Scope:**
+- The AI adapter (FakeProvider, first hosted provider), data-destination configuration and purpose policy.
+- The response pipeline (interpret, retrieve, sufficiency, compose, validate, route).
+- The budget controller, bypass, batch generation in the background.
+- The evaluation response cache.
+- Optional AI-assisted normalization consolidation.
+- Optional embeddings, behind a flag.
+
+**Acceptance criteria:**
+- With the FakeProvider scripted to produce overstated, uncited or ineligible-citing drafts, the validators flag or discard every one (unit and integration tests).
+- INV-3 and INV-12 pass.
+- Budget exhaustion and refusal stop reasons route to manual handling with the right reason codes.
+- Bypass cancels pending generation and records `generation.bypassed`.
+- The app is unchanged when the provider is disabled (the M2 end-to-end suite reruns green).
+- First evaluation run: B2, B3 and B4 on the development split, report committed.
+
+**Events introduced:** generation.*, retrieval.performed, ai.call.completed.
+
+## M6 — SME collaboration and Slack
+
+**Scope:**
+- Native SME requests (grouping, owner selection and rerouting).
+- The SME inbox for the SME role.
+- Verbatim messages.
+- Interpretations with the compliance-review-first state machine, change classification, and separate technical and disclosure approvals.
+- The Slack adapter: Socket Mode (HTTP optional), request messages with interactive buttons, threaded replies, user mapping, sender validation, deduplication.
+
+**Acceptance criteria:**
+- The full native loop works with Slack disabled.
+- An AI interpretation cannot reach an SME before compliance approval (state-machine tests). A corrected interpretation cannot be re-sent without a compliance edit or approval.
+- INV-6 and INV-7 pass using recorded Slack payload fixtures.
+- No Slack history API scopes are requested. The manifest is reviewed in the evidence note.
+
+**Events introduced:** sme_request.*, sme_message.received, interpretation.*, slack.action_rejected.
+
+## M7 — Corpus health and operational analytics
+
+**Scope:**
+- The metric engine (07), snapshots, drill-down.
+- Insights: Health and Analytics tabs.
+- The Overview dashboard with live data.
+- Post-questionnaire analysis.
+
+**Acceptance criteria:**
+- Every fixture in 07 §7 produces its expected values.
+- Recomputing at the same version and watermark gives identical snapshots.
+- Every displayed number drills down to records whose count equals it (Playwright reconciliation test on demo data).
+- Unavailable metrics render "—" with a reason. No 0 is substituted.
+- Every completed questionnaire in the evaluation round has an analysis. At least one fixture produces "no changes recommended".
+
+**Events introduced:** analysis.generated.
+
+## M8 — Optimization recommendations
+
+**Scope:** the rule catalog (07 §6), the recommendations backlog, accept and dismiss, and links into review and reverification workflows.
+
+**Acceptance criteria:**
+- Every rule has positive and negative fixtures.
+- Re-running rules creates no duplicates (fingerprint).
+- Accepting a recommendation never modifies approved knowledge directly; it opens a draft, task or flag (asserted).
+- Every recommendation shows evidence that resolves to existing records.
+
+**Events introduced:** recommendation.*.
+
+## M9 — Independent evaluation and security hardening
+
+**Scope:**
+- The full evaluation ladder B1–B5 on held-out sets, with variance and judge calibration.
+- The adversarial suite.
+- The security review against 05.
+- Dependency audit, CSP and header review, retention and deletion jobs.
+- OIDC SSO (if decision D3 = yes).
+- Documentation for deployment and operations.
+
+**Acceptance criteria:**
+- Every INV-n passes in CI.
+- The evaluation report is committed with decision-rule outcomes. Any layer that failed its rule is disabled by default or simplified, and the change is recorded.
+- Retention deletion removes content and leaves tombstones and events.
+- A fresh deployment checklist completed on a clean host.
+- The MVP criteria (spec §22) are mapped one by one to evidence.
+
+---
+
+## Dependency notes
+
+- The CSV format subsystem is in M2 (it is the critical path for live work). M3 adds bulk import, ZIP, history and normalization over the same adapter.
+- XLSX, DOCX and PDF adapters and the browser-extension adapter are **not scheduled**. They enter the roadmap when metric F9 shows demand (00 S15, 11 §8).
+- Evaluation fixtures (the SynthCo generator) start in M3, because they are needed as import test data. The full evaluation is M9, with an interim run in M5.
+- M6 and M7 can proceed in parallel after M5. M7 only needs events from M2 to M5 to exist.

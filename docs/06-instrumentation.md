@@ -1,0 +1,103 @@
+# 06 — Instrumentation Strategy
+
+Status: **Planning**. Instrumentation ships *with* each workflow (see roadmap). It is never a retrofit.
+
+## 1. Principles
+
+1. **Events are side effects of normal work.** Users never classify, time or report anything.
+2. **Same transaction.** A state change and its event commit together or not at all.
+3. **IDs, not content.** Payloads reference records by ID and carry computed values, not customer text. This keeps events safe to retain after content is deleted (T14).
+4. **Origin is always explicit:** `live`, `historical_import` or `system`. Synthetic data lives in a different deployment, so it never appears here (00 S3).
+5. **Unknown is a valid value.** When a reason can't be derived it is recorded as `unknown`, never guessed.
+6. **Versioned schemas.** Each event type has a `schema_version`. Consumers handle every version they know about, so old events remain interpretable.
+
+## 2. Envelope
+
+```
+events
+  id               uuid v7 (time-ordered)
+  type             text      e.g. "answer.approved"
+  schema_version   int
+  occurred_at      timestamptz   (when it happened; for imports, source date if known else null in payload)
+  recorded_at      timestamptz   (server clock at commit)
+  origin           enum(live, historical_import, system)
+  actor_type       enum(user, sme, system, ai, slack)
+  actor_id         uuid null
+  subject_type     text      e.g. "question"
+  subject_id       uuid
+  correlation_id   uuid null  (questionnaire_id, sme_request_id, import_batch_id or normalization_run_id)
+  causation_id     uuid null  (event that caused this one, e.g. a job completion caused by a request)
+  idempotency_key  text unique
+  payload          jsonb
+```
+
+**Idempotency keys** are derived deterministically, for example `answer.approved:{answer_version_id}:{approval_id}` or `slack.action:{action_ts}:{user}`. Replays fail the unique constraint and are dropped silently. INV-7 tests this.
+
+## 3. Event catalog (initial)
+
+Payload fields are abbreviated.
+
+| Workflow | Events |
+|---|---|
+| Workspace and users | `workspace.created`, `person.created`, `role.granted`, `integration.enabled` (kind, purposes, destination), `integration.disabled`, `settings.changed` (keys) |
+| Formats | `format.detected` (adapter, profile, confidence), `document.unsupported_format` (detected type, origin), `template.recognized` (template_id, mapping_version) or `template.unrecognized`, `template.revalidation_required` (header diff summary), `mapping.confirmed` (version, roles auto-accepted vs corrected), `export.validated` (kind, checks run, failures by check id), `export.generated` (kind, writes, structural extensions, byte_identical, duration_ms), `export.reimport_outcome_recorded` (outcome; optional) |
+| Ingestion | `import.batch_created`, `document.uploaded` (sha256, size, duplicate_of?), `document.parsed` (adapter, records by status), `document.failed` (reason_code), `mapping.applied` (template_id, reused), `import.batch_completed` (reconciled counts) |
+| Questionnaire | `questionnaire.created` (origin, source), `question.added` (is_follow_up), `question.assigned`, `questionnaire.completed`, `questionnaire.reopened`, `questionnaire.exported` (format) |
+| Answering | `answer.version_created` (origin, parent, citation_ids, edit_distance_from_parent, from_ai_draft_version?), `answer.approved` (bulk, first_pass: bool), `answer.rejected` (reason_code?), `answer.reopened`, `question.marked_na`, `question.marked_restricted`, `answer.persistence_decided` (decision) |
+| Generation | `generation.requested` (scope: question or batch), `generation.stage_completed` (stage, latency_ms, model_calls), `retrieval.performed` (candidate ids+scores, eligible ids, ineligible ids+reasons, reformulated: bool), `generation.completed` (sufficiency, validator_flags, disposition_suggested, reason_codes), `generation.discarded` (hard_failure codes), `generation.bypassed`, `generation.budget_exhausted` |
+| AI calls | `ai.call.completed` (purpose, provider, model, prompt_version, latency_ms, tokens_in/out, record_ids, outcome: ok, refusal, max_tokens or error) |
+| Knowledge | `knowledge.item_created` (from: proposal, answer or manual), `knowledge.revision_created`, `knowledge.approval_recorded` (kind, decision), `knowledge.status_changed`, `knowledge.maintenance_changed`, `knowledge.owner_changed`, `knowledge.used` (answer_version_id, question_id: emitted when a live answer citing it is **approved**, not on retrieval) |
+| Freshness | `reverification.opened` (trigger), `reverification.resolved` (resolution), `knowledge.verified` (basis: approval, SME confirmation or flag resolution) |
+| Normalization | `normalization.run_completed` (mode, counts), `proposal.decided` (decision, edited: bool) |
+| SME | `sme_request.created` (question_ids, channel), `sme_request.sent`, `sme_message.received` (channel), `sme_request.rerouted` (from, to), `interpretation.created` (origin), `interpretation.compliance_reviewed` (decision), `interpretation.sent`, `interpretation.sme_responded` (status), `interpretation.change_classified` (class, by: auto or user), `sme_request.closed` |
+| Insights | `analysis.generated` (questionnaire_id), `recommendation.created` (rule_id, version, fingerprint), `recommendation.decided` (decision) |
+| Security | `auth.login_succeeded` and `auth.login_failed` (no password data), `authz.denied`, `slack.action_rejected` (reason), `retention.run_completed` (counts) |
+
+## 4. Automatically derived classifications
+
+| Classification | Derivation | When it can't be derived |
+|---|---|---|
+| Disposition | From citations, choice and SME links (PRD §5) | `unresolved` until approval |
+| First-pass acceptance | The approved version is the first AI draft version, unedited (normalized text equality) | — |
+| Edit magnitude | Normalized token-level edit distance between the AI draft and the approved text, bucketed: none, minor (<10%), moderate, replaced (>60%) | — |
+| Retrieval miss | The approved answer cites a revision that was eligible at generation time but absent from `retrieval.performed` candidates | No generation ran → not applicable |
+| Interpretation change class | `stylistic` if the token edit distance is below the threshold and the extracted assertion features (modality, quantifier, commitment, numbers) are unchanged; otherwise `substantive`. The user can override with one click | Ambiguous → `unknown` (no prompt to the user) |
+| Owner routing error | Request rerouted, or the SME responded `wrong_owner` | — |
+| Failure type in analysis | See `07-metric-definitions.md` §5 | `unknown` |
+
+## 5. Time measurements (elapsed only)
+
+Every duration is computed from event timestamps and **labeled as elapsed time**. None represents labor.
+
+| Measurement | Start event | End event |
+|---|---|---|
+| Questionnaire turnaround | `questionnaire.created`, or `received_at` if provided (labeled) | `questionnaire.completed` (the first one; reopen and complete again reported separately) |
+| AI execution time | `generation.requested` | `generation.completed` or `generation.discarded` |
+| Queue duration | Job enqueue | Job start (from the job table) |
+| SME initial response latency | `sme_request.sent` | First `sme_message.received` from the addressee |
+| Interpretation approval latency | `interpretation.sent` | `interpretation.sme_responded` |
+| Consultation turnaround | `sme_request.created` | `sme_request.closed` |
+| Knowledge review latency | `knowledge.revision_created` (or `proposal` creation) | Final approval or decision |
+| Import processing duration (system) | `document.uploaded` | `document.parsed` or `document.failed` (excludes time waiting for mapping confirmation, reported separately) |
+| Export processing duration (system) | Export requested | `export.generated` |
+
+Medians and p90 are reported, not means. Calendar time is not adjusted for business hours, and the UI says so.
+
+## 6. Active-time measurement: excluded from the MVP
+
+Decision 00 S6: **not built and not reported.** If it is reconsidered later, the following protocol must pass before any figure is shown.
+
+- **Signals** (bounded): page visibility, window focus, idle state (no input events for 60 s; only the *presence* of input is recorded, never its content), current workflow context (route and entity ID), and a heartbeat every 30 s.
+- **Never captured:** keystrokes, text, clipboard, screenshots, other applications or tabs outside the app.
+- **Cross-tab deduplication:** one attribution lease per user, held by the focused tab through a BroadcastChannel, and verified server-side by a lease with a monotonic sequence.
+- **Crashes and disconnects:** credit at most one heartbeat interval after the last heartbeat. No back-filling.
+- **Validation:** 20 or more controlled sessions with a scripted mix of activities and an independent observer's timing.
+  - Acceptance: median absolute error ≤10% per session and ≤15% at p90, with no systematic bias above 5%.
+  - If it fails, the metric stays omitted.
+- **Display:** always labeled "approximate active time in this application". It never feeds time-saved calculations.
+
+## 7. Aggregation and reproducibility
+
+- Metrics are **pure functions over event sequences**, plus a snapshot of state where needed (07 §1).
+- Each snapshot stores `metric_version` and `input_watermark` (the highest event ID included). Recomputing with the same version and watermark must give the same result; CI tests this.
+- Drill-down returns the exact event and record IDs behind each numerator and denominator, so totals reconcile by construction.

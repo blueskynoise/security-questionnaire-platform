@@ -1,0 +1,207 @@
+# 03 — Initial Data Model
+
+Status: **Planning**. PostgreSQL is the canonical store.
+
+Conventions used throughout:
+- Primary keys are UUIDv7 (`id`).
+- Human-readable display IDs come from per-type sequences: `KN-0001`, `HIST-0001`, `Q-0001`, `QN-0001`, `SR-0001`.
+- `metadata JSONB` holds optional, extensible attributes.
+- Every table has `created_at`.
+- Mutable tables have `updated_at`. Optimistic concurrency uses version rows, not in-place updates.
+
+## 1. Entity overview
+
+```
+workspace (singleton)
+people ──< role grants
+scope_entities (product | team | business_unit | service | other)  — progressive taxonomy
+
+import_batches ──< documents ──< source_records          format_templates ──< template_mappings (versioned)
+                       └── format_profile               exports ──< reimport_outcomes (optional)
+                                      │
+questionnaires (origin: live|historical) ──< questions ──< answer_versions ──< answer_approvals
+                                                 │               │
+                                                 │               └──< answer_citations >── knowledge_revisions
+                                                 └──< sme_request_questions >── sme_requests ──< sme_messages
+                                                                                     └──< interpretations
+knowledge_items ──< knowledge_revisions ──< knowledge_approvals
+       │                    └──< knowledge_sources (→ answer_versions | sme_messages | interpretations)
+       ├──< knowledge_scopes >── scope_entities
+       └──< reverification_flags
+
+normalization_runs ──< clusters ──< cluster_members (→ answer_versions where origin=historical)
+                          └──< proposals
+recommendations
+events                     (append-only)
+metric_snapshots
+integrations               (encrypted config)
+idempotency_keys, jobs     (infrastructure)
+```
+
+**Historical answers** are `answer_versions` on questionnaires with `origin = historical`. One representation serves both live and historical work, and the `origin` column keeps them distinct everywhere, including in events. A historical answer's display ID (`HIST-0042`) is assigned at import.
+
+## 2. Tables (key columns)
+
+### Workspace, people and scopes
+- `workspace`: `name`, `environment ∈ {production, demo}` (immutable), `settings JSONB` (freshness window, recurrence threshold, budgets, approval policy, retention).
+- `people`: `display_name`, `email?`, `slack_user_id?`, `login_enabled bool`, `password_hash?`, `roles text[]`, `restricted_access bool`, `status`. **SMEs don't need a login.**
+- `scope_entities`: `kind`, `name`, `parent_id?`, `status`, `metadata`. Created progressively, including inline from any screen.
+
+### Ingestion
+- `import_batches`: `kind ∈ {historical, live}`, `created_by`, `status`, `counts JSONB` (seen, extracted, skipped, failed, needs_mapping, duplicate_files).
+- `documents`: `sha256 UNIQUE`, `filename`, `media_type`, `size_bytes`, `blob_key`, `parent_document_id?` (ZIP entry), `batch_id`, `parse_status`, `parse_error?`, `detected_metadata JSONB` (each value has `{value, source}`).
+- `documents` also store `format_profile JSONB` (adapter, encoding, BOM, delimiter, quote character, per-record terminator summary, trailing newline) and `template_mapping_id?`. Unsupported files have `parse_status = unsupported_format` and keep their bytes and hash.
+- `source_records`: `document_id`, `ordinal`, `kind ∈ {preamble, header, question, section, blank, instruction, unknown}`, `status ∈ {extracted, failed, needs_mapping, n/a}`, `reason?`, `source_ref JSONB` (**opaque to the core**; CSV: record and field byte spans, quoted flags), `record_fingerprint`, `raw JSONB`, `question_id?`. Unique on `(document_id, ordinal)`. This is the stable mapping between questions and the original source (11 §3.4).
+- `format_templates`: `adapter`, `fingerprint UNIQUE`, `label`, `platform_label?`, `compatibility ∈ {structural, platform_verified}`, `verification_evidence JSONB?`.
+- `template_mappings`: `template_id`, `version`, `roles JSONB`, `write_authorized_fields`, `constraint_config JSONB`, `combine_rule?`, `neutralization?` (explicitly declared formula neutralization, if any), `status ∈ {draft, approved, superseded}`, `approved_by?`, `approved_at?`.
+- `exports`: `questionnaire_id`, `kind ∈ {completed, partial}`, `template_mapping_id`, `output_document_id`, `sha256`, `writes_count`, `byte_identical_to_original bool`, `validation_report JSONB` (internal only), `acknowledgments JSONB` (formula or override decisions with reasons), `created_by`.
+- `reimport_outcomes`: `export_id`, `outcome ∈ {accepted, rejected, partial}`, `note?`, `recorded_by`. Optional; never required.
+
+### Questionnaires
+- `questionnaires`:
+  - `origin ∈ {live, historical}`, `title`, `customer_name?`, `customer_ref?`
+  - `received_at?`, `due_at?`, `completed_at?`, `status ∈ {open, completed, archived}`
+  - `nda_in_place ∈ {yes, no, unknown}` (default `unknown`), `source_document_id?`, `scope_ids uuid[]`
+- `questions`:
+  - `questionnaire_id`, `ordinal`, `section?`, `text`, `source_record_id?`, `vendor_question_id?` (metadata, not assumed unique), `constraints JSONB?` (allowed values, required, max length — only from the template or explicit configuration)
+  - `assignee_id?`, `status ∈ {open, drafted, in_review, approved, not_applicable, restricted}`
+  - `disposition?` (derived; see PRD §5), `is_follow_up bool`, `current_answer_version_id?`
+- `answer_versions` (append-only):
+  - `question_id`, `version`, `parent_version_id?`, `choice?`, `text`
+  - `origin ∈ {historical, prefilled, manual, ai_draft, ai_draft_edited, knowledge_insert, sme_derived}` (`prefilled` = a response already present in a live template; never approved knowledge)
+  - `text` never contains citation markers; citations live in `answer_citations`
+  - `author_id?`, `generation_run_id?`, `validation JSONB?`
+  - `persistence_decision ∈ {archive_only, reuse_on_demand, promote, update_existing}?`
+  - `display_id?` (HIST-n for historical)
+- `answer_citations`: `answer_version_id`, `knowledge_revision_id | sme_message_id | interpretation_id`, `sentence_index?`.
+- `answer_approvals`: `answer_version_id`, `approver_id`, `decision ∈ {approved, rejected, reopened}`, `reason_code?` (optional), `comment?`, `bulk bool`.
+
+### Knowledge
+- `knowledge_items`:
+  - `display_id`, `status ∈ {draft, approved, suspended, archived, rejected}`
+  - `maintenance ∈ {on_demand, maintained}` (default `on_demand`)
+  - `latest_revision_id`, `approved_revision_id?`, `owner_id?`
+  - `last_verified_at?`, `review_interval_days?` (maintained items only), `metadata JSONB`
+- `knowledge_revisions` (append-only):
+  - `item_id`, `rev`, `statement`, `assertion_kind?`
+  - `applicability ∈ {general, scoped, unknown}` (default `unknown`)
+  - `disclosure ∈ {unknown, external, nda, internal, restricted}` (default `unknown`)
+  - `limitations?`, `metadata JSONB`, `change_reason?`, `author_id`, `parent_rev_id?`
+- `knowledge_scopes`: `revision_id`, `scope_entity_id`.
+- `knowledge_sources`: `revision_id`, `source_type ∈ {historical_answer, live_answer, sme_message, interpretation, note}`, `source_id?`, `note?`.
+- `knowledge_approvals`: `revision_id`, `kind ∈ {technical_accuracy, disclosure}`, `decision ∈ {approved, rejected}`, `approver_id`, `comment?`.
+- `reverification_flags`:
+  - `item_id`
+  - `trigger ∈ {review_expired, source_conflict, owner_correction, owner_changed, scope_changed, renewed_demand, manual}`
+  - `opened_at`, `resolved_at?`, `resolution ∈ {verified, revised, suspended, dismissed}?`, `evidence JSONB`
+
+### Normalization
+- `normalization_runs`: `config JSONB`, `mode ∈ {deterministic, ai_assisted}`, `input_count`, `started_at`, `finished_at`, `engine_version`.
+- `clusters`: `run_id`, `feature_vector JSONB`, `member_count`, `questionnaire_count`, `newest_source_date?`, `flags text[]`, `proposed bool`.
+- `cluster_members`: `cluster_id`, `answer_version_id`, `sentence_index`.
+- `proposals`:
+  - `run_id`, `cluster_id?`, `kind ∈ {new_item, merge_into, conflict, revise_item}`
+  - `proposed_statement`, `target_item_id?`, `status ∈ {open, accepted, edited_accepted, rejected, deferred}`
+  - `decided_by?`, `decided_at?`
+
+### SME collaboration
+- `sme_requests`:
+  - `display_id`, `owner_id?`, `status ∈ {draft, sent, answered, interpreting, awaiting_confirmation, closed, cancelled}`
+  - `channel ∈ {native, slack}`, `prompt_text`, `created_by`, `due_at?`
+  - `external_ref JSONB?` (Slack channel and thread ts), `correlation_token` (random, unique)
+  - `rerouted_from_id?`
+- `sme_request_questions`: `request_id`, `question_id` (many to many: one request can serve many questions, and one question can link to many requests).
+- `sme_messages` (append-only; **the original wording is stored verbatim**):
+  - `request_id`, `direction ∈ {to_sme, from_sme}`, `author_id?`, `body`
+  - `channel`, `external_event_id UNIQUE?`, `received_at`
+- `interpretations`:
+  - `request_id`, `version`, `text`, `origin ∈ {ai, human}`, `based_on_message_ids uuid[]`
+  - `compliance_status ∈ {pending, approved, rejected}`
+  - `sme_status ∈ {not_sent, pending, confirmed, correction_requested, uncertain, wrong_owner}`
+  - `sme_response_message_id?`, `change_class ∈ {substantive, stylistic, unknown}?`
+  - `technical_approval_at?`, `disclosure_approval_at?`
+
+### Insights and infrastructure
+- `recommendations`:
+  - `rule_id`, `rule_version`, `kind`, `subject_type`, `subject_id`, `evidence JSONB` (event and record IDs, computed values)
+  - `status ∈ {open, accepted, dismissed, done, superseded}`, `decided_by?`, `decision_note?`
+  - `fingerprint UNIQUE` (rule + subject + window, so a rule re-run cannot duplicate a recommendation)
+- `metric_snapshots`: `metric_id`, `metric_version`, `window`, `value?`, `numerator?`, `denominator?`, `unavailable_reason?`, `input_watermark` (latest event ID included), `computed_at`.
+- `events`: see `06-instrumentation.md` §2.
+- `integrations`: `kind ∈ {ai_provider, embedding_provider, slack}`, `config_encrypted bytea`, `public_config JSONB` (destination, region, retention terms, enabled purposes), `status`, `enabled_by`, `enabled_at`.
+
+## 3. Lifecycle state machines
+
+**Knowledge item.** Status transitions; maintenance and freshness are independent of these:
+
+```
+draft ──approve(both kinds per policy)──▶ approved ──suspend──▶ suspended ──reinstate(verify)──▶ approved
+  │                                         │  ▲                    │
+  └──reject──▶ rejected                     │  └──new revision approved (approved_revision_id moves)
+                                            └──archive──▶ archived (excluded from retrieval; history kept)
+```
+
+Editing an approved item creates a new *draft revision*. The previously approved revision stays in force for retrieval until the new one is approved, so editing never leaves a gap.
+
+**Interpretation** (compliance review before SME by default):
+
+```
+created(ai|human) ─▶ compliance pending ─approve─▶ sent to SME ─▶ confirmed ─────────▶ usable as source
+                          │                                  ├─▶ correction_requested ─▶ new version (human-edited) ─▶ compliance pending
+                          └─reject─▶ (edit) new version      ├─▶ uncertain ─▶ compliance decides (re-ask / escalate / close)
+                                                             └─▶ wrong_owner ─▶ request rerouted (new request, linked)
+```
+
+**Rule:** after an SME has requested a correction, a new version cannot be sent until a compliance user has edited or approved it. In particular, a fresh AI reinterpretation can't go straight back to the SME. The SME's verbatim correction is always shown next to the new version.
+
+## 4. Eligibility for external composition
+
+This is a pure function with a single implementation and an exhaustive truth-table test:
+
+```python
+def eligible_for_external(rev, item, questionnaire, now, settings) -> Eligibility:
+    if item.status != "approved" or item.approved_revision_id != rev.id: return No("not_approved")
+    if not has_approval(rev, "technical_accuracy"):                  return No("accuracy_unapproved")
+    if not has_approval(rev, "disclosure"):                          return No("disclosure_unapproved")
+    if rev.disclosure == "unknown":                                  return No("disclosure_unknown")
+    if rev.disclosure in ("internal", "restricted"):                 return No("not_external")
+    if rev.disclosure == "nda" and questionnaire.nda_in_place != "yes": return No("nda_required")
+    if rev.applicability == "unknown":                               return No("applicability_unknown")
+    if rev.applicability == "scoped":
+        if not questionnaire.scope_ids:                              return No("questionnaire_scope_unknown")
+        if not set(questionnaire.scope_ids) <= set(rev.scope_ids):   return No("scope_mismatch")
+    if open_reverification_flags(item):                              return No("needs_reverification")
+    if is_stale(item, now, settings):                                return No("stale")
+    return Yes()
+```
+
+The composer's context builder accepts only `EligibleStatement` values. That type can be constructed only by this module, so code that bypasses the check fails type checking and review, and it is caught by the invariant test INV-2 (see 05 §6).
+
+**Staleness (derived):**
+- `maintained` items are stale when `now > last_verified_at + review_interval_days`.
+- `on_demand` items are stale when `now > last_verified_at + settings.on_demand_freshness_days` (default 365).
+- An item with `last_verified_at IS NULL` is stale.
+- **Only** these events update `last_verified_at`: an approval of the technical-accuracy kind, an SME confirmation linked to the item, or an explicit "verified" resolution of a reverification flag. Retrieval and reuse never do.
+
+## 5. Missing vs negative
+
+- Optional facts use explicit `unknown` (for example `nda_in_place`, `disclosure`, `applicability`), so "not recorded" is distinguishable from "no".
+- A negative assertion is just a statement ("Customer data is not stored outside the EU") with `metadata.polarity = negative` set by the normalizer's lexicon. Absence of a statement is never treated as a negative.
+
+## 6. YAML export format
+
+```yaml
+id: KN-0001
+statement: >
+  Automated testing is incorporated into our software development workflows.
+status: approved
+maintenance: on_demand
+revision: 3
+disclosure: external
+applicability: general
+assertion_kind: practice
+owner: person:engineering-productivity   # display name or null
+last_verified_at: 2026-10-14
+sources: [HIST-0042, HIST-0081, SR-0007]
+metadata: {}
+```
