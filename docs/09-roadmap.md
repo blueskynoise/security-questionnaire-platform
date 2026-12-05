@@ -16,7 +16,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 | Milestone | Status |
 |---|---|
 | M0 Planning package | Implemented; decisions reconciled with the product owner (10 §3) |
-| M1 Foundation | In progress (see `docs/evidence/M1.md`) |
+| M1 Foundation | Tested, with known limitations (`docs/evidence/M1.md`). Not yet independently verified |
 | M2–M9 | Planned |
 | Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
 | Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |

@@ -1,0 +1,27 @@
+# One image for both the api and worker containers (02 §1: three containers, one codebase).
+
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npx vite build
+
+FROM python:3.12-slim-bookworm AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
+RUN groupadd --system sqp && useradd --system --gid sqp --home-dir /app --shell /usr/sbin/nologin sqp
+WORKDIR /app
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY backend/sqp ./sqp
+COPY backend/alembic.ini ./
+RUN uv sync --frozen --no-dev
+COPY --from=frontend /build/dist /app/frontend
+RUN mkdir -p /data/blobs && chown -R sqp:sqp /data
+ENV PATH="/app/.venv/bin:$PATH" SQP_FRONTEND_DIST=/app/frontend SQP_BLOB_PATH=/data/blobs
+USER sqp
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status==200 else 1)"
+CMD ["sh", "-c", "python -m sqp migrate && exec uvicorn --factory sqp.app:create_app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=${SQP_FORWARDED_ALLOW_IPS:-127.0.0.1}"]

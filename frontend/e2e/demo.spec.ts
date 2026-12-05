@@ -8,7 +8,7 @@ test.skip(process.env.SQP_E2E_ENVIRONMENT !== "demo", "requires a demo deploymen
 type AxePage = ConstructorParameters<typeof AxeBuilder>[0]["page"];
 
 test("demo deployment shows the synthetic-data banner everywhere and no production notice", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: process.env.SQP_SCREENSHOTS ? 2 : 1 });
   const page = await context.newPage();
   await page.goto("/");
   const banner = page.getByRole("note", { name: "Synthetic demonstration" });

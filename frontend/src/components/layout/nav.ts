@@ -8,6 +8,7 @@ import {
   MessagesSquare,
   Plug,
   Settings,
+  Upload,
   type LucideIcon,
 } from "lucide-react";
 import type { SessionInfo } from "../../lib/api";
@@ -45,7 +46,7 @@ export const NAV: NavGroup[] = [
     label: "Knowledge",
     items: [
       { label: "Corpus", to: "/corpus", icon: FileStack, plannedFor: "M4", visible: staff },
-      { label: "Imports", to: "/imports", icon: FileStack, plannedFor: "M3", visible: staff },
+      { label: "Imports", to: "/imports", icon: Upload, plannedFor: "M3", visible: staff },
     ],
   },
   {

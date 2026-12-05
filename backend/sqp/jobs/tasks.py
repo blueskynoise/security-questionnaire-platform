@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from sqp.core.maintenance import PRUNE_STATEMENTS
 from sqp.jobs.app import FINISHED_JOB_RETENTION_DAYS, STALLED_AFTER_SECONDS, app
 
 logger = logging.getLogger(__name__)
@@ -31,3 +32,10 @@ async def prune_finished_jobs(context, timestamp: int) -> None:  # type: ignore[
         include_cancelled=True,
         include_aborted=True,
     )
+
+
+@app.periodic(cron="23 * * * *", periodic_id="prune_auth_records")
+@app.task(queue="periodic", queueing_lock="prune_auth_records", pass_context=True)
+async def prune_auth_records(context, timestamp: int) -> None:  # type: ignore[no-untyped-def]
+    for sql in PRUNE_STATEMENTS.values():
+        await context.app.connector.execute_query_async(sql)

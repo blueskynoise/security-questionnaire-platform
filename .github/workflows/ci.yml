@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PGHOST: localhost
+  PGUSER: postgres
+  PGPASSWORD: postgres
+  SQP_TEST_ADMIN_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+  SPIKE_ADMIN_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+  SPIKE_DSN: postgresql://postgres:postgres@localhost:5432/sqp_spike
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check sqp tests && uv run ruff format --check sqp tests
+      - name: Type check
+        run: uv run mypy sqp
+      - name: Tests (authorization matrix, auth, events, environment guard, OIDC seam)
+        run: uv run pytest
+      - name: Job queue spike tests (ADR 0001)
+        run: uv run pytest spikes/job_queue
+      - name: Migrations match the models
+        run: |
+          psql -c "drop database if exists sqp_ci_check" -c "create database sqp_ci_check"
+          SQP_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/sqp_ci_check uv run alembic upgrade head
+          SQP_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/sqp_ci_check uv run alembic check
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Token contrast (both themes)
+        run: npm run contrast
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  e2e:
+    runs-on: ubuntu-24.04
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: npm ci && npx playwright install --with-deps chromium && npm run build
+        working-directory: frontend
+      - name: Production journey with axe (both themes)
+        working-directory: frontend
+        run: npx playwright test --trace off
+        env:
+          SQP_SCREENSHOTS: ${{ github.workspace }}/screenshots
+      - name: Demo deployment banner
+        working-directory: frontend
+        run: npx playwright test e2e/demo.spec.ts --trace off
+        env:
+          SQP_E2E_ENVIRONMENT: demo
+          SQP_SCREENSHOTS: ${{ github.workspace }}/screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m1-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the application image
+        run: docker build -t sqp:ci .
+      - name: Image starts and refuses to run without configuration
+        run: |
+          set +e
+          docker run --rm sqp:ci python -c "from sqp.config import get_settings; get_settings()"
+          test $? -ne 0

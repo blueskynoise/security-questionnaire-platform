@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Back up the database and the blob volume into one directory with a checksum manifest.
+# Usage: ops/backup.sh <output-dir>
+# Env:   PG_DSN (libpq URL, e.g. postgresql://user:pass@host:5432/sqp), SQP_BLOB_PATH (blob directory)
+set -euo pipefail
+OUT="${1:?usage: backup.sh <output-dir>}"
+: "${PG_DSN:?set PG_DSN}" "${SQP_BLOB_PATH:?set SQP_BLOB_PATH}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+DEST="$OUT/sqp-backup-$STAMP"
+mkdir -p "$DEST"
+umask 077
+
+# Custom-format dump: consistent snapshot, restorable with pg_restore, includes the job queue tables.
+pg_dump --format=custom --no-owner --no-privileges --file="$DEST/db.dump" "$PG_DSN"
+tar -C "$SQP_BLOB_PATH" -czf "$DEST/blobs.tar.gz" .
+
+REVISION="$(psql "$PG_DSN" -Atc 'select version_num from alembic_version' 2>/dev/null || echo unknown)"
+ENVIRONMENT="$(psql "$PG_DSN" -Atc 'select environment from workspace where id = 1' 2>/dev/null || true)"
+(
+  cd "$DEST"
+  sha256sum db.dump blobs.tar.gz > SHA256SUMS
+  cat > manifest.json <<JSON
+{"created_at": "$STAMP", "alembic_revision": "$REVISION", "workspace_environment": "${ENVIRONMENT:-none}",
+ "files": ["db.dump", "blobs.tar.gz"], "checksums": "SHA256SUMS"}
+JSON
+)
+echo "$DEST"

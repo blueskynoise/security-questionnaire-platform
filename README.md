@@ -6,7 +6,7 @@ A company-agnostic platform that helps a small compliance engineering team:
 - reduce interruptions to subject-matter experts, and
 - decide which knowledge deserves maintenance and where automation is actually worth it.
 
-**Current status:** M0 planning package complete and reconciled with the product owner's decisions. **M1 (foundation) in progress.** See [the roadmap](docs/09-roadmap.md).
+**Current status:** M0 planning complete. **M1 (foundation and design system) Tested**, with known limitations, and awaiting independent verification: see [the M1 evidence](docs/evidence/M1.md). M2–M9 are planned ([roadmap](docs/09-roadmap.md)).
 
 > **Not approved for real organizational data.** Local authentication is for development and synthetic evaluation only. Real questionnaire data must not be introduced until the [production-readiness gate](docs/10-scope-assumptions-decisions.md#5-production-readiness-gate) is met.
 
@@ -18,6 +18,60 @@ A company-agnostic platform that helps a small compliance engineering team:
 | Independently verified | Confirmed by someone other than the implementer, or by evaluation on held-out fixtures |
 | Deferred | Deliberately postponed, with a trigger for reconsidering it |
 | Known limitation | Documented gap |
+
+## Running it
+
+Synthetic evaluation and development only (see the notice above).
+
+**Docker Compose** (three containers: api, worker, postgres). Copy `.env.example` to `.env` and fill it in, then:
+
+```bash
+docker compose up --build
+```
+
+Open http://127.0.0.1:8000 and complete the setup wizard. The workspace starts empty. Set `SQP_COOKIE_SECURE=false` in `.env` for a plain-HTTP local trial.
+
+**Synthetic demonstration** (a separate deployment with its own database, D1):
+
+```bash
+docker compose -f compose.demo.yaml up --build
+```
+
+After setup, load the synthetic SynthCo scopes and people:
+
+```bash
+docker compose -f compose.demo.yaml exec api python -m sqp demo-seed
+```
+
+The seeding command refuses to run against a production workspace.
+
+**Without Docker**, for development: PostgreSQL 16, Python 3.12+ with `uv`, and Node 22. In `backend/`:
+
+```bash
+uv sync && uv run python -m sqp migrate && uv run uvicorn --factory sqp.app:create_app --reload
+```
+
+Set `SQP_ENVIRONMENT`, `SQP_DATABASE_URL`, `SQP_SECRET_KEY` and `SQP_ENCRYPTION_KEY` first. In `frontend/`:
+
+```bash
+npm ci && npm run dev
+```
+
+The dev server proxies `/api` to port 8000.
+
+**Backups:** [docs/operations/backup-restore.md](docs/operations/backup-restore.md).
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `backend/sqp/` | FastAPI app: `api/` (routes, dependencies), `auth/` (identity providers, sessions), `core/` (authorization policy, events, environment guard, settings), `models/`, `migrations/` (Alembic), `jobs/` (procrastinate worker), `cli.py` |
+| `backend/tests/` | Authorization matrix, auth, events, environment guard, OIDC seam, people and scopes, maintenance |
+| `backend/spikes/job_queue/` | Job queue spike (ADR 0001) |
+| `frontend/src/` | React SPA: `components/ui` (base), `components/domain`, `components/layout` (shell), `pages/` |
+| `frontend/e2e/` | Playwright journeys with axe |
+| `ops/` | Backup and restore scripts |
+| `docs/` | Planning package, ADRs, operations, evidence |
 
 ## Planning package
 

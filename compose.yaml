@@ -1,0 +1,55 @@
+# Production-shaped deployment: api, worker, postgres. Starts with an EMPTY workspace.
+# Required in .env (never committed): SQP_SECRET_KEY, SQP_ENCRYPTION_KEY, POSTGRES_PASSWORD.
+# Not approved for real organizational data until the production-readiness gate is met (docs/10 §5).
+name: sqp
+
+x-app: &app
+  build: .
+  image: sqp:local
+  restart: unless-stopped
+  environment:
+    SQP_ENVIRONMENT: production
+    SQP_DATABASE_URL: postgresql+psycopg://sqp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/sqp
+    SQP_SECRET_KEY: ${SQP_SECRET_KEY:?set SQP_SECRET_KEY (32+ chars)}
+    SQP_ENCRYPTION_KEY: ${SQP_ENCRYPTION_KEY:?set SQP_ENCRYPTION_KEY (32+ chars)}
+    # Set to false only for plain-HTTP local trials; production sits behind TLS.
+    SQP_COOKIE_SECURE: ${SQP_COOKIE_SECURE:-true}
+  volumes:
+    - blobs:/data/blobs
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *app
+    ports:
+      - "${SQP_BIND:-127.0.0.1}:${SQP_PORT:-8000}:8000"
+
+  worker:
+    <<: *app
+    command: ["sh", "-c", "python -m sqp check-env && exec python -m sqp worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sqp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: sqp
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sqp -d sqp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  blobs:

@@ -85,4 +85,8 @@ def test_periodic_maintenance_tasks_registered() -> None:
     from sqp.jobs.app import app
 
     names = {t.name for t in app.tasks.values()}
-    assert {"sqp.jobs.tasks.retry_stalled_jobs", "sqp.jobs.tasks.prune_finished_jobs"} <= names
+    assert {
+        "sqp.jobs.tasks.retry_stalled_jobs",
+        "sqp.jobs.tasks.prune_finished_jobs",
+        "sqp.jobs.tasks.prune_auth_records",
+    } <= names

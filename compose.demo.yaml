@@ -1,0 +1,53 @@
+# Synthetic demonstration: a SEPARATE deployment with its own project name, database and volumes (D1).
+# Usage: docker compose -f compose.demo.yaml up --build
+#        then complete setup in the browser and run:
+#        docker compose -f compose.demo.yaml exec api python -m sqp demo-seed
+name: sqp-demo
+
+x-app: &app
+  build: .
+  image: sqp:local
+  restart: unless-stopped
+  environment:
+    SQP_ENVIRONMENT: demo
+    SQP_DATABASE_URL: postgresql+psycopg://sqp:${DEMO_POSTGRES_PASSWORD:-demo-only-password}@postgres:5432/sqp_demo
+    SQP_SECRET_KEY: ${DEMO_SECRET_KEY:?set DEMO_SECRET_KEY (32+ chars)}
+    SQP_ENCRYPTION_KEY: ${DEMO_ENCRYPTION_KEY:?set DEMO_ENCRYPTION_KEY (32+ chars)}
+    SQP_COOKIE_SECURE: "false"
+  volumes:
+    - demo_blobs:/data/blobs
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8100}:8000"
+  worker:
+    <<: *app
+    command: ["sh", "-c", "python -m sqp check-env && exec python -m sqp worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+  postgres:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sqp
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:-demo-only-password}
+      POSTGRES_DB: sqp_demo
+    volumes:
+      - demo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sqp -d sqp_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  demo_pgdata:
+  demo_blobs:

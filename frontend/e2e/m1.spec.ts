@@ -36,7 +36,7 @@ async function bothThemes(p: Page, label: string) {
 }
 
 test.beforeAll(async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   page = await context.newPage();
 });
 test.afterAll(async () => {
