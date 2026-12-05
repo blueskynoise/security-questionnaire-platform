@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import logging
 
+from procrastinate.jobs import Status
+
 from sqp.core.maintenance import PRUNE_STATEMENTS
 from sqp.jobs.app import FINISHED_JOB_RETENTION_DAYS, STALLED_AFTER_SECONDS, app
 
 logger = logging.getLogger(__name__)
+MAX_STALLED_ATTEMPTS = 3
 
 
 @app.periodic(cron="* * * * *", periodic_id="retry_stalled_jobs")
@@ -17,6 +20,14 @@ async def retry_stalled_jobs(context, timestamp: int) -> int:  # type: ignore[no
     manager = context.app.job_manager
     stalled = await manager.get_stalled_jobs(seconds_since_heartbeat=STALLED_AFTER_SECONDS)
     for job in stalled:
+        if job.attempts >= MAX_STALLED_ATTEMPTS:
+            # A job that keeps killing its worker is failed, not retried forever (review F16).
+            await manager.finish_job(job, status=Status.FAILED, delete_job=False)
+            logger.error(
+                "stalled job failed after repeated attempts",
+                extra={"job_id": job.id, "task": job.task_name, "attempts": job.attempts},
+            )
+            continue
         await manager.retry_job(job)
         logger.warning("retried stalled job", extra={"job_id": job.id, "task": job.task_name})
     return len(stalled)

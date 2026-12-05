@@ -161,8 +161,10 @@ def _api_routes(routes: list[Any]) -> Iterator[APIRoute]:
                     "include_router(prefix=/dependencies=) is not supported; set them on the router"
                 )
             yield from _api_routes(route.original_router.routes)
-        elif hasattr(route, "routes") and getattr(route, "path", "").startswith("/api"):
-            raise RuntimeError(f"unsupported mounted route container at {route.path}")
+        elif getattr(route, "path", "").startswith("/api"):
+            # Plain Starlette routes, websocket routes and mounts carry no declared action and are not in
+            # the OpenAPI cross-check, so nothing but APIRoute may serve /api (review F10).
+            raise RuntimeError(f"unsupported route type {type(route).__name__} at {route.path}")
 
 
 def route_declarations(app: FastAPI) -> list[tuple[str, str, str | None, str | None]]:

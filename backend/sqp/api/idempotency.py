@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from collections.abc import Callable
 from typing import Any
@@ -34,7 +35,11 @@ def run_idempotent(
     if len(key) > 200:
         raise ApiError(400, "idempotency_key_invalid", "Idempotency-Key is too long.")
     scoped = f"{principal.person_id}:{request.method}:{request.url.path}:{key}"
-    fingerprint = hashlib.sha256(json.dumps(jsonable_encoder(body), sort_keys=True).encode()).hexdigest()
+    # Keyed, so request bodies that carry secrets (temporary passwords) cannot be brute-forced from a
+    # database dump (review F13).
+    secret = request.app.state.settings.secret_key.get_secret_value().encode()
+    canonical = json.dumps(jsonable_encoder(body), sort_keys=True).encode()
+    fingerprint = hmac.new(secret, b"idempotency:" + canonical, hashlib.sha256).hexdigest()
     existing = db.get(IdempotencyRecord, scoped)
     if existing is not None:
         if existing.request_fingerprint != fingerprint:

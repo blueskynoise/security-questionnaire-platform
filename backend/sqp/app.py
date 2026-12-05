@@ -26,11 +26,15 @@ CSP = (
 
 def create_app(settings: Settings | None = None, *, check_env: bool = True) -> FastAPI:
     settings = settings or get_settings()
+    if "*" in [p.strip() for p in settings.forwarded_allow_ips.split(",")]:
+        # Trusting X-Forwarded-For from anyone lets clients choose their source address and bypass the
+        # per-source login limit (review F4). Name the proxy instead.
+        raise RuntimeError("SQP_FORWARDED_ALLOW_IPS must not be '*'; set the reverse proxy's address")
     app = FastAPI(
         title="Security Questionnaire Operations Platform",
         docs_url=None,
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url=None,  # the schema is not served (review F10); app.openapi() still works internally
     )
     engine = make_engine(settings.database_url)
     app.state.settings = settings

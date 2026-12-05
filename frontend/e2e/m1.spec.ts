@@ -169,3 +169,18 @@ test("sign out, then viewer must replace temporary password and sees no admin ar
   await page.goto("/settings/audit");
   await expect(page.getByText("You don't have access")).toBeVisible();
 });
+
+test("a session that ends mid-use returns to sign-in on the next request (review F11)", async () => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  // Simulate expiry or revocation elsewhere: the server no longer recognises this browser's session.
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await page.context().addCookies(cookies.filter((c) => c.name !== "sqp_session"));
+  // Client-side navigation (no reload) to a page that fetches data.
+  await page.evaluate(() => {
+    history.pushState({}, "", "/settings/scopes");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});

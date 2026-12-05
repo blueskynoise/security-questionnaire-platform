@@ -16,7 +16,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 | Milestone | Status |
 |---|---|
 | M0 Planning package | Implemented; decisions reconciled with the product owner (10 §3) |
-| M1 Foundation | Tested, with known limitations (`docs/evidence/M1.md`). Not yet independently verified |
+| M1 Foundation | Tested, with known limitations (`docs/evidence/M1.md`). Reviewed in a separate agent context with no access to the implementation conversation (`docs/evidence/M1-review.md`); material findings fixed with regression tests. Not Independently verified in the D19 sense (that needs the product owner or another reviewer) |
 | M2–M9 | Planned |
 | Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
 | Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |
@@ -195,6 +195,8 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - The adversarial suite.
 - The security review against 05.
 - Dependency audit, CSP and header review, retention and deletion jobs.
+- **Restore and deletion reconciliation (D25):** `ops/restore.sh` replays `deletion_log` entries newer than the backup before reopening; until then a restore with a `deletion_log` present fails closed.
+- A separate database role for retention deletion, so the application role cannot DELETE or TRUNCATE events or disable their trigger (T13; M1 review F14).
 - OIDC SSO (if decision D3 = yes).
 - Documentation for deployment and operations.
 
@@ -202,6 +204,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - Every INV-n passes in CI.
 - The evaluation report is committed with decision-rule outcomes. Any layer that failed its rule is disabled by default or simplified, and the change is recorded.
 - Retention deletion removes content and leaves tombstones and events.
+- Restore test: delete content after a backup, restore, and assert the content stays deleted (D25).
 - A fresh deployment checklist completed on a clean host.
 - The MVP criteria (spec §22) are mapped one by one to evidence.
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from sqp.auth.identity import ExternalIdentity
@@ -56,9 +56,28 @@ class LocalPasswordProvider:
             or (per_account or 0) >= self.settings.login_max_failures_per_account
         )
 
+    def _serialize(self, session: Session, account_key: str, source_key: str) -> None:
+        """Serialize attempts per account and per source until the request's transaction ends, so the
+        count-then-record sequence cannot be raced by parallel requests. Always account first, then
+        source: a consistent order cannot deadlock."""
+        for key in (account_key, source_key):
+            session.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key})
+
+    def _account_failures(self, session: Session, account_key: str) -> int:
+        window_start = datetime.now(UTC) - timedelta(minutes=self.settings.login_failure_window_minutes)
+        return int(
+            session.scalar(
+                select(func.count())
+                .select_from(LoginAttempt)
+                .where(LoginAttempt.account_key == account_key, LoginAttempt.attempted_at >= window_start)
+            )
+            or 0
+        )
+
     def authenticate(self, session: Session, email: str, password: str, source: str) -> ExternalIdentity:
         email = normalize_email(email)
         account_key, source_key = self._keys(email, source)
+        self._serialize(session, account_key, source_key)
         if self._rate_limited(session, account_key, source_key):
             verify_password(DUMMY_HASH, password)  # keep timing uniform
             raise LoginRejected("rate_limited")
@@ -81,15 +100,14 @@ class LocalPasswordProvider:
             raise LoginRejected("locked", person.id)
         if not verify_password(cred.password_hash, password):
             self._fail(session, account_key, source_key)
-            cred.failed_attempts += 1
-            if cred.failed_attempts >= self.settings.login_max_failures_per_account:
+            session.flush()
+            # Lockout is derived from the windowed ledger only, so old failures decay (review F8).
+            if self._account_failures(session, account_key) >= self.settings.login_max_failures_per_account:
                 cred.locked_until = now + timedelta(minutes=self.settings.login_lockout_minutes)
-                cred.failed_attempts = 0
             raise LoginRejected("bad_password", person.id)
         if person.status != "active" or not person.login_enabled:
             raise LoginRejected("login_disabled", person.id)
 
-        cred.failed_attempts = 0
         cred.locked_until = None
         if needs_rehash(cred.password_hash):
             cred.password_hash = hash_password(password)
@@ -104,3 +122,9 @@ class LocalPasswordProvider:
 
     def _fail(self, session: Session, account_key: str, source_key: str) -> None:
         session.add(LoginAttempt(account_key=account_key, source_key=source_key))
+
+
+def clear_failures(session: Session, settings: Settings, email: str) -> None:
+    """Forget an account's failure ledger and lockout, e.g. after an administrator resets its password."""
+    account_key = keyed_hash(settings.secret_key.get_secret_value(), "acct:" + normalize_email(email))
+    session.execute(delete(LoginAttempt).where(LoginAttempt.account_key == account_key))

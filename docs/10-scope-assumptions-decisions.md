@@ -73,6 +73,11 @@ These are configurable product defaults, not established requirements of any par
 | D19 | **Status vocabulary:** Planned · Implemented · Tested · Independently verified · Deferred · Known limitation | README, 09 |
 | D20 | **Validator quality is evaluated per category** with explicit denominators (08 §6). Deterministic hard failures are separated from model-inferred advisory flags. Advisory flags never become mandatory review tasks. The earlier single "≤10% false flags" rule is withdrawn | 08 §6 |
 | D21 | Compliance review of AI-drafted SME interpretations is **on by default**. A setting exists (admin-only, audited) | 03 §3 |
+| D22 | **Email addresses get basic format validation only** (`local@domain.tld`, no deliverability checks). Approved after M1 | `api/schemas.py` |
+| D23 | **Account self-service is role-independent but strictly scoped:** reading one's own session, changing one's own password and signing out need no role. Nothing else does; a person without roles can do nothing else. Approved after M1 | `core/authz.py` `SELF_SERVICE` |
+| D24 | **Temporary authentication and idempotency records are pruned:** failed-login ledger rows after 1 day, revoked or expired sessions 30 days after they ended, idempotency records after 7 days. **Pruning never touches the events table**, so security audit history (`auth.*`, `authz.denied`, `person.*`, `role.*`, `settings.changed`) is kept under its own audit retention (§3.3). Test: `tests/test_maintenance.py`. Approved after M1 | `core/maintenance.py` |
+| D25 | **Restore fails closed until deletion reconciliation exists.** A restore into a database where `deletion_log` exists stops with exit code 3. Approved after M1. **M9 requirement:** before any retention or deletion job ships, `ops/restore.sh` must replay `deletion_log` entries newer than the backup (blobs, source records, historical answer text, search vectors, caches) in one transaction, verify that no tombstoned content remains, and only then reopen; covered by an automated test that deletes after a backup, restores, and asserts the content stays deleted | `ops/restore.sh`, 09 M9 |
+| D26 | **The append-only event store is compatible with authorized retention and deletion.** Events are protected against UPDATE only; row DELETE is allowed so a retention job can expire them (§3.3). Payloads carry IDs and computed values only (06 §7), and the events table has no foreign keys, so deleting content never requires rewriting events and deleting events never breaks other tables. Enforcing that *only* the retention job may delete (a separate database role, T13) is an M9 item, recorded as a known limitation | 06 §7, T13 |
 
 ### 3.2 Recommended defaults still awaiting a policy owner
 
@@ -82,6 +87,19 @@ These have working defaults so that development can proceed. They are flagged be
 |---|---|---|
 | R1 | Who may give an *authorized acknowledgment* for potentially executable export content | `approver` or `admin` role, with a recorded reason |
 | R2 | Commitment and sensitive-topic lexicons for risk flags | Generic linguistic markers only ("we will", "within N days", tool and version patterns). Organization-specific terms are added by the organization; this package invents none |
+
+### 3.2a Decisions made without explicit guidance during the M1 review fixes
+
+Reversible defaults chosen while fixing the independent review findings (docs/evidence/M1-review.md):
+
+| ID | Decision | Why |
+|---|---|---|
+| G1 | A restore **suspends sign-in for everyone** (recorded per person as `person.login_suspended_by_restore`) and revokes all sessions. `python -m sqp reset-admin --email <admin>` restores one administrator with a temporary password; that administrator re-enables people after review | The backup cannot know about deactivations or password changes made after it; failing closed is the only safe default (F3) |
+| G2 | `reset-admin` is an operator-only CLI. `--grant-admin` works only when no active administrator can sign in | Break-glass recovery without a standing backdoor (F9) |
+| G3 | Granting a person additional roles signs them out (new session required); changing one's own password replaces the current session too | T12 session rotation (F7) |
+| G4 | The OpenAPI schema is not served; only `APIRoute` may serve `/api` | Fail-closed authorization walk; no schema disclosure (F10) |
+| G5 | The app refuses to start with `SQP_FORWARDED_ALLOW_IPS='*'` | Trusting every forwarder lets clients pick their source address (F4) |
+| G6 | A job that stalls 3 times is marked failed instead of retried | Prevents endless retry of a job that kills its worker (F16) |
 
 ### 3.3 Retention defaults (D11)
 
@@ -148,6 +166,7 @@ Real organizational questionnaire data must not be introduced until **every** it
 | M1 backend foundation | Commit `6a9f577` |
 | M1 frontend shell and design system | Commit `92a15dc` |
 | M1 deployment, CI, backup/restore, evidence | Commit `f53cf47`, plus this record update. Every push is verified with `git ls-remote` |
+| M1 independent review and fixes | See docs/evidence/M1-review.md and the commit that adds it |
 
 ## 7. Open risks
 

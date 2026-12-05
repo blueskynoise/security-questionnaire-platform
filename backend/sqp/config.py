@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # Cookies are Secure unless explicitly disabled for plain-HTTP local development.
     cookie_secure: bool = True
     allowed_origins: list[str] = Field(default_factory=list)
+    # Mirrors uvicorn's --forwarded-allow-ips (set from the same variable) so the app can refuse "*".
+    forwarded_allow_ips: str = "127.0.0.1"
 
     session_idle_minutes: int = 12 * 60
     session_absolute_hours: int = 7 * 24

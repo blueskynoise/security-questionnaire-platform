@@ -14,6 +14,9 @@ x-app: &app
     SQP_ENCRYPTION_KEY: ${SQP_ENCRYPTION_KEY:?set SQP_ENCRYPTION_KEY (32+ chars)}
     # Set to false only for plain-HTTP local trials; production sits behind TLS.
     SQP_COOKIE_SECURE: ${SQP_COOKIE_SECURE:-true}
+    # Address(es) of the reverse proxy whose X-Forwarded-For is trusted. Behind a proxy this MUST name it,
+    # or every client shares one source address for login rate limiting (review F4). Never "*".
+    SQP_FORWARDED_ALLOW_IPS: ${SQP_FORWARDED_ALLOW_IPS:-127.0.0.1}
   volumes:
     - blobs:/data/blobs
   depends_on:

@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,7 @@ from sqp.api.deps import get_db, require
 from sqp.api.errors import ApiError, not_found
 from sqp.api.idempotency import run_idempotent
 from sqp.api.schemas import PersonCreateIn, PersonOut, PersonUpdateIn
-from sqp.auth.local import PROVIDER, normalize_email
+from sqp.auth.local import PROVIDER, clear_failures, normalize_email
 from sqp.auth.passwords import PasswordPolicyError, check_policy, hash_password
 from sqp.auth.sessions import SessionService
 from sqp.core.authz import Action, Principal, Role
@@ -147,6 +147,9 @@ def update_person(
     principal: Principal = require(Action.PEOPLE_MANAGE),
     db: Session = Depends(get_db),
 ) -> PersonOut:
+    # Serialize every person update so the last-admin check sees committed state (review F5): row locks
+    # on the target alone let two admins demote each other concurrently.
+    db.execute(text("select pg_advisory_xact_lock(hashtextextended('sqp:people-update', 0))"))
     person = db.get(Person, person_id, with_for_update=True)
     if person is None:
         raise not_found("Person")
@@ -209,8 +212,8 @@ def update_person(
             cred.password_hash = hash_password(body.reset_password)
             cred.password_changed_at = utcnow()
             cred.must_change = True
-            cred.failed_attempts = 0
             cred.locked_until = None
+        clear_failures(db, request.app.state.settings, person.email)
         revoke_sessions = True
         changed.append("password_reset")
 
@@ -221,6 +224,8 @@ def update_person(
         raise ApiError(409, "person_conflict", "Someone with that email or Slack ID already exists.") from exc
     if Role.ADMIN.value in before_roles and _active_admins(db) == 0:
         raise ApiError(409, "last_admin", "At least one active administrator who can sign in must remain.")
+    if set(person.roles) - before_roles:
+        revoke_sessions = True  # privilege increase: the person signs in again (T12 session rotation)
     if revoke_sessions:
         service: SessionService = request.app.state.session_service
         service.revoke_all_for(db, person.id)

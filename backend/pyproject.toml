@@ -45,8 +45,9 @@ ignore = ["S101"]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Body", "fastapi.Query", "sqp.api.deps.require", "sqp.api.deps.public"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106", "S107", "S108", "S608"]
+"tests/**" = ["S105", "S106", "S107", "S108", "S311", "S603", "S608"]
 "spikes/**" = ["S", "B"]
+"tests/fixtures/**" = ["E501"]  # literal fixture rows read better unwrapped
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

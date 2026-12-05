@@ -45,6 +45,8 @@ jobs:
         run: uv run mypy sqp
       - name: Tests (authorization matrix, auth, events, environment guard, OIDC seam)
         run: uv run pytest
+        env:
+          SQP_REQUIRE_OPS_TESTS: "1"
       - name: Job queue spike tests (ADR 0001)
         run: uv run pytest spikes/job_queue
       - name: Migrations match the models
@@ -129,3 +131,13 @@ jobs:
           set +e
           docker run --rm sqp:ci python -c "from sqp.config import get_settings; get_settings()"
           test $? -ne 0
+
+  compose:
+    # Full Compose smoke test on the runner's Docker daemon: production and demo deployments, isolation,
+    # backup and restore. The procedure is docs/operations/compose-smoke-test.md.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose smoke test
+        run: ops/compose-smoke.sh

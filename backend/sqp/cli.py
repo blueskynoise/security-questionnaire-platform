@@ -6,7 +6,7 @@ import argparse
 import asyncio
 import sys
 
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 
 from sqp.config import get_settings
 from sqp.core.environment import EnvironmentMismatchError, check_environment, require_demo
@@ -112,6 +112,85 @@ def check_env() -> int:
     return 0
 
 
+def reset_admin(email: str, grant_admin: bool) -> int:
+    """Break-glass recovery (review F9): give one administrator a temporary password and sign-in.
+
+    Operator-only: it needs shell access to the deployment. `--grant-admin` is allowed only when no
+    active administrator who can sign in exists (for example after a restore or a lockout of the last one).
+    """
+    from sqp.auth.local import PROVIDER, clear_failures, normalize_email
+    from sqp.auth.passwords import hash_password
+    from sqp.auth.sessions import SessionService
+    from sqp.auth.tokens import new_token
+    from sqp.ids import uuid7
+    from sqp.models import IdentityLink, LocalCredential
+    from sqp.models._types import utcnow
+
+    settings = get_settings()
+    factory = make_sessionmaker(make_engine(settings.database_url))
+    email = normalize_email(email)
+    with factory() as db:
+        if check_env() != 0:
+            return 2
+        person = db.scalar(select(Person).where(Person.email == email))
+        if person is None:
+            print("refused: no person with that email", file=sys.stderr)
+            return 2
+        active_admins = db.scalar(
+            select(func.count())
+            .select_from(Person)
+            .where(
+                Person.status == "active", Person.login_enabled.is_(True), Person.roles.contains(["admin"])
+            )
+        )
+        granted = False
+        if "admin" not in person.roles:
+            if not grant_admin or active_admins:
+                print(
+                    "refused: not an administrator (--grant-admin works only when no active administrator "
+                    "can sign in)",
+                    file=sys.stderr,
+                )
+                return 2
+            person.roles = sorted({*person.roles, "admin"})
+            granted = True
+        temporary = new_token()[:24]
+        cred = db.get(LocalCredential, person.id)
+        if cred is None:
+            db.add(IdentityLink(person_id=person.id, provider=PROVIDER, subject=email, email_at_link=email))
+            db.add(
+                LocalCredential(person_id=person.id, password_hash=hash_password(temporary), must_change=True)
+            )
+        else:
+            cred.password_hash = hash_password(temporary)
+            cred.password_changed_at = utcnow()
+            cred.must_change = True
+            cred.locked_until = None
+        clear_failures(db, settings, email)
+        person.status = "active"
+        person.login_enabled = True
+        person.updated_at = utcnow()
+        SessionService(settings).revoke_all_for(db, person.id)
+        record_event(
+            db,
+            type="person.updated",
+            origin="system",
+            category="audit",
+            subject_type="person",
+            subject_id=person.id,
+            idempotency_key=f"person.updated:{person.id}:{uuid7()}",
+            actor_type="system",
+            payload={
+                "fields": ["password_reset", "login_enabled", "status"],
+                "by": "reset-admin",
+                "granted_admin": granted,
+            },
+        )
+        db.commit()
+    print(f"temporary password (shown once; must be changed at first sign-in): {temporary}")
+    return 0
+
+
 def worker() -> int:
     from sqp.jobs.app import app
 
@@ -132,6 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check-env", help="verify the database belongs to the configured environment")
     sub.add_parser("demo-seed", help="load synthetic SynthCo scopes and people (demo deployments only)")
     sub.add_parser("worker", help="run the background job worker")
+    ra = sub.add_parser(
+        "reset-admin", help="break-glass: temporary password and sign-in for an administrator"
+    )
+    ra.add_argument("--email", required=True)
+    ra.add_argument("--grant-admin", action="store_true", help="only when no active administrator exists")
     args = parser.parse_args(argv)
     if args.command == "migrate":
         if check_env() != 0:
@@ -144,4 +228,6 @@ def main(argv: list[str] | None = None) -> int:
         return demo_seed()
     if args.command == "worker":
         return worker()
+    if args.command == "reset-admin":
+        return reset_admin(args.email, args.grant_admin)
     return 1

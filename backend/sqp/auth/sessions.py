@@ -39,12 +39,16 @@ class SessionService:
     def sign_in(self, db: Session, identity: ExternalIdentity) -> IssuedSession:
         """The single path from any identity provider to a session."""
         person = resolve_person(db, identity)
+        return self.sign_in_existing(db, person, identity.provider)
+
+    def sign_in_existing(self, db: Session, person: Person, provider: str) -> IssuedSession:
+        """Issue a fresh session for an already authenticated person (sign-in or rotation)."""
         token, csrf = new_token(), new_token()
         now = datetime.now(UTC)
         row = UserSession(
             token_hash=self._hash(token),
             person_id=person.id,
-            provider=identity.provider,
+            provider=provider,
             csrf_token=csrf,
             created_at=now,
             last_seen_at=now,
@@ -82,6 +86,14 @@ class SessionService:
             must_change_password=bool(cred and cred.must_change),
         )
         return principal, row
+
+    def revoke_token(self, db: Session, token: str | None) -> None:
+        if token:
+            db.execute(
+                update(UserSession)
+                .where(UserSession.token_hash == self._hash(token), UserSession.revoked_at.is_(None))
+                .values(revoked_at=datetime.now(UTC))
+            )
 
     def revoke(self, db: Session, session_id: uuid.UUID) -> None:
         db.execute(

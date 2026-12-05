@@ -11,7 +11,7 @@ from sqp.api.schemas import LoginIn, PasswordChangeIn, PersonOut, SessionOut
 from sqp.auth.linker import NoLinkedPerson
 from sqp.auth.local import LocalPasswordProvider, LoginRejected
 from sqp.auth.passwords import PasswordPolicyError, check_policy, hash_password, verify_password
-from sqp.auth.sessions import SessionService
+from sqp.auth.sessions import SESSION_COOKIE, SessionService
 from sqp.config import Environment, Settings
 from sqp.core.authz import Action, Principal, Role
 from sqp.core.events import record_event
@@ -77,6 +77,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     try:
         identity = provider.authenticate(db, body.email, body.password, source_of(request))
         issued = service.sign_in(db, identity)
+        service.revoke_token(db, request.cookies.get(SESSION_COOKIE))  # review F12: no lingering session
     except (LoginRejected, NoLinkedPerson) as exc:
         reason = exc.reason if isinstance(exc, LoginRejected) else "no_linked_person"
         person_id = exc.person_id if isinstance(exc, LoginRejected) else None
@@ -149,6 +150,9 @@ def change_password(
         raise ApiError(409, "no_local_password", "This account does not sign in with a local password.")
     if not verify_password(cred.password_hash, body.current_password):
         raise ApiError(403, "current_password_incorrect", "The current password is incorrect.")
+    if verify_password(cred.password_hash, body.new_password):
+        # A temporary password must actually be replaced (review F1).
+        raise ApiError(422, "password_reused", "Choose a password different from the current one.")
     try:
         check_policy(body.new_password, email=person.email)
     except PasswordPolicyError as exc:
@@ -157,7 +161,9 @@ def change_password(
     cred.password_changed_at = utcnow()
     cred.must_change = False
     service: SessionService = request.app.state.session_service
-    service.revoke_all_for(db, principal.person_id, except_session=principal.session_id)
+    # Rotate: every session, including this one, is replaced by a fresh one (T12, review F7).
+    service.revoke_all_for(db, principal.person_id)
+    issued = service.sign_in_existing(db, person, principal.provider)
     record_event(
         db,
         type="auth.password_changed",
@@ -170,4 +176,6 @@ def change_password(
         payload={"by": "self"},
     )
     db.commit()
-    return Response(status_code=204)
+    out = Response(status_code=204)
+    set_session_cookies(out, request.app.state.settings, issued)
+    return out
