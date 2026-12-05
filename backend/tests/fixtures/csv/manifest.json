@@ -1,0 +1,161 @@
+{
+  "corpus": {
+    "utf8.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "utf8-bom.csv": {
+      "encoding": "utf-8",
+      "delimiter": ",",
+      "bom": true
+    },
+    "utf16le-bom.csv": {
+      "encoding": "utf-16-le",
+      "delimiter": ","
+    },
+    "utf16be-bom.csv": {
+      "encoding": "utf-16-be",
+      "delimiter": ","
+    },
+    "cp1252.csv": {
+      "encoding": "cp1252",
+      "delimiter": ",",
+      "needs_confirmation": true
+    },
+    "semicolon.csv": {
+      "encoding": "utf-8",
+      "delimiter": ";"
+    },
+    "tab.csv": {
+      "encoding": "utf-8",
+      "delimiter": "\t"
+    },
+    "pipe.csv": {
+      "encoding": "utf-8",
+      "delimiter": "|"
+    },
+    "lf.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "cr.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "mixed-terminators.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "no-trailing-newline.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "multiline.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "quotes-delims.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "unicode.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "utf16-astral.csv": {
+      "encoding": "utf-16-le",
+      "delimiter": ","
+    },
+    "preamble.csv": {
+      "encoding": "utf-8",
+      "delimiter": ",",
+      "header_row": 3
+    },
+    "sections-blanks.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "ragged.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "duplicate-ids.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "duplicate-headers.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "trailing-empty.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "response-only.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "per-row-allowed.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "header-annotation.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "leading-zeros.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "formula-metadata.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "prefilled.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    "quoted-everything.csv": {
+      "encoding": "utf-8",
+      "delimiter": ","
+    }
+  },
+  "malformed": {
+    "unterminated-quote.csv": "unterminated_quote",
+    "nul-byte.csv": "nul_byte",
+    "backslash-escape.csv": "backslash_escape",
+    "invalid-utf8-and-cp1252.csv": "unsupported_encoding",
+    "bomless-utf16.csv": "bomless_utf16",
+    "text-after-quote.csv": "text_after_closing_quote",
+    "utf32.csv": "unsupported_encoding",
+    "empty.csv": "empty_file",
+    "invalid-utf16.csv": "invalid_encoding"
+  },
+  "templates": {
+    "kestrel-assurance.csv": {
+      "encoding": "utf-8",
+      "delimiter": ",",
+      "header_row": 3
+    },
+    "larkspur-tprm.csv": {
+      "encoding": "cp1252",
+      "delimiter": ";",
+      "header_row": 0
+    },
+    "meridian-vendor-review.csv": {
+      "encoding": "utf-16-le",
+      "delimiter": "\t",
+      "header_row": 0
+    },
+    "quillon-security-survey.csv": {
+      "encoding": "utf-8",
+      "delimiter": ",",
+      "header_row": 0
+    },
+    "tamarack-supplier-assessment.csv": {
+      "encoding": "utf-8",
+      "delimiter": "|",
+      "header_row": 0
+    }
+  }
+}

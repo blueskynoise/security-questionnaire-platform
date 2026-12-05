@@ -1,0 +1,151 @@
+Control ID;Control;Question;Answer;Justification;Mandatory
+LK.001;Access control;Do you have a documented policy covering multi-factor authentication?;;;Yes
+LK.002;Access control;Is single sign-on enforced for all production systems?;;;Yes
+LK.003;Access control;Describe your approach to service account management.;;;No
+LK.004;Access control;Please provide evidence of single sign-on.;;;Yes
+LK.005;Access control;"“How often is password policy reviewed, and by whom?”";;;Yes
+LK.006;Access control;Do you have a documented policy covering password policy?;;;No
+LK.007;Access control;Décrivez — describe your approach to role-based access.;;;Yes
+LK.008;Access control;Does service account management apply to third parties with access to customer data?;;;Yes
+LK.009;Access control;Are exceptions to password policy tracked and approved?;;;No
+LK.010;Access control;"“What tooling supports password policy?”";;;Yes
+LK.011;Access control;Please provide evidence of multi-factor authentication.;;;Yes
+LK.012;Access control;Do you have a documented policy covering single sign-on?;;;No
+LK.013;Access control;What tooling supports single sign-on?;;;Yes
+LK.014;Access control;Does role-based access apply to third parties with access to customer data?;;;Yes
+LK.015;Access control;"“Describe your approach to password policy.”";;;No
+LK.016;Access control;Describe your approach to privileged access reviews.;;;Yes
+LK.017;Access control;How often is multi-factor authentication reviewed, and by whom?;;;Yes
+LK.018;Access control;Describe your approach to single sign-on.;;;No
+LK.019;Access control;Describe your approach to privileged access reviews.;;;Yes
+LK.020;Data protection;"“Are exceptions to data classification tracked and approved?”";;;Yes
+LK.021;Data protection;Décrivez — describe your approach to data retention.;;;No
+LK.022;Data protection;Does secure deletion apply to third parties with access to customer data?;;;Yes
+LK.023;Data protection;Are exceptions to data classification tracked and approved?;;;Yes
+LK.024;Data protection;Are exceptions to key management tracked and approved?;;;No
+LK.025;Data protection;"“What tooling supports encryption in transit?”";;;Yes
+LK.026;Data protection;Does secure deletion apply to third parties with access to customer data?;;;Yes
+LK.027;Data protection;What tooling supports secure deletion?;;;No
+LK.028;Data protection;How often is data retention reviewed, and by whom?;;;Yes
+LK.029;Data protection;Please provide evidence of data retention.;;;Yes
+LK.030;Data protection;"“Are exceptions to secure deletion tracked and approved?”";;;No
+LK.031;Data protection;What tooling supports data retention?;;;Yes
+LK.032;Data protection;Are exceptions to data classification tracked and approved?;;;Yes
+LK.033;Data protection;What tooling supports data retention?;;;No
+LK.034;Data protection;How often is key management reviewed, and by whom?;;;Yes
+LK.035;Data protection;"“Décrivez — describe your approach to data classification.”";;;Yes
+LK.036;Data protection;Please provide evidence of data retention.;;;No
+LK.037;Data protection;Please provide evidence of key management.;;;Yes
+LK.038;Data protection;Does key management apply to third parties with access to customer data?;;;Yes
+LK.039;Infrastructure;How often is endpoint protection reviewed, and by whom?;;;No
+LK.040;Infrastructure;"“Are exceptions to container security tracked and approved?”";;;Yes
+LK.041;Infrastructure;Is patch management enforced for all production systems?;;;Yes
+LK.042;Infrastructure;Do you have a documented policy covering vulnerability scanning?;;;No
+LK.043;Infrastructure;Is network segmentation enforced for all production systems?;;;Yes
+LK.044;Infrastructure;Do you have a documented policy covering patch management?;;;Yes
+LK.045;Infrastructure;"“How often is container security reviewed, and by whom?”";;;No
+LK.046;Infrastructure;Is hardening baselines enforced for all production systems?;;;Yes
+LK.047;Infrastructure;Describe your approach to patch management.;;;Yes
+LK.048;Infrastructure;How often is vulnerability scanning reviewed, and by whom?;;;No
+LK.049;Infrastructure;Do you have a documented policy covering endpoint protection?;;;Yes
+LK.050;Infrastructure;"“Do you have a documented policy covering network segmentation?”";;;Yes
+LK.051;Infrastructure;Are exceptions to patch management tracked and approved?;;;No
+LK.052;Infrastructure;Describe your approach to vulnerability scanning.;;;Yes
+LK.053;Infrastructure;Do you have a documented policy covering network segmentation?;;;Yes
+LK.054;Infrastructure;Is network segmentation enforced for all production systems?;;;No
+LK.055;Infrastructure;"“Do you have a documented policy covering network segmentation?”";;;Yes
+LK.056;Infrastructure;Do you have a documented policy covering patch management?;;;Yes
+LK.057;Infrastructure;Please provide evidence of vulnerability scanning.;;;No
+LK.058;Application security;Describe your approach to threat modeling.;;;Yes
+LK.059;Application security;Describe your approach to secrets management.;;;Yes
+LK.060;Application security;"“Do you have a documented policy covering penetration testing?”";;;No
+LK.061;Application security;Do you have a documented policy covering code review?;;;Yes
+LK.062;Application security;Describe your approach to secure SDLC.;;;Yes
+LK.063;Application security;Do you have a documented policy covering dependency scanning?;;;No
+LK.064;Application security;Is dependency scanning enforced for all production systems?;;;Yes
+LK.065;Application security;"“Are exceptions to penetration testing tracked and approved?”";;;Yes
+LK.066;Application security;Do you have a documented policy covering dependency scanning?;;;No
+LK.067;Application security;What tooling supports secrets management?;;;Yes
+LK.068;Application security;Do you have a documented policy covering dependency scanning?;;;Yes
+LK.069;Application security;Does secrets management apply to third parties with access to customer data?;;;No
+LK.070;Application security;"“Décrivez — describe your approach to penetration testing.”";;;Yes
+LK.071;Application security;How often is secure SDLC reviewed, and by whom?;;;Yes
+LK.072;Application security;Are exceptions to secure SDLC tracked and approved?;;;No
+LK.073;Application security;Do you have a documented policy covering penetration testing?;;;Yes
+LK.074;Application security;Describe your approach to secrets management.;;;Yes
+LK.075;Application security;"“Does penetration testing apply to third parties with access to customer data?”";;;No
+LK.076;Incident response;Are exceptions to breach notification tracked and approved?;;;Yes
+LK.077;Incident response;Are exceptions to forensic readiness tracked and approved?;;;Yes
+LK.078;Incident response;Please provide evidence of post-incident review.;;;No
+LK.079;Incident response;Does tabletop exercises apply to third parties with access to customer data?;;;Yes
+LK.080;Incident response;"“Do you have a documented policy covering tabletop exercises?”";;;Yes
+LK.081;Incident response;Describe your approach to tabletop exercises.;;;No
+LK.082;Incident response;Do you have a documented policy covering forensic readiness?;;;Yes
+LK.083;Incident response;Do you have a documented policy covering breach notification?;;;Yes
+LK.084;Incident response;Décrivez — describe your approach to breach notification.;;;No
+LK.085;Incident response;"“Is on-call escalation enforced for all production systems?”";;;Yes
+LK.086;Incident response;How often is post-incident review reviewed, and by whom?;;;Yes
+LK.087;Incident response;Do you have a documented policy covering breach notification?;;;No
+LK.088;Incident response;How often is tabletop exercises reviewed, and by whom?;;;Yes
+LK.089;Incident response;What tooling supports incident response plan?;;;Yes
+LK.090;Incident response;"“Please provide evidence of incident response plan.”";;;No
+LK.091;Incident response;How often is post-incident review reviewed, and by whom?;;;Yes
+LK.092;Incident response;Are exceptions to forensic readiness tracked and approved?;;;Yes
+LK.093;Incident response;Does forensic readiness apply to third parties with access to customer data?;;;No
+LK.094;Incident response;Do you have a documented policy covering breach notification?;;;Yes
+LK.095;Business continuity;"“Do you have a documented policy covering geographic redundancy?”";;;Yes
+LK.096;Business continuity;Does disaster recovery apply to third parties with access to customer data?;;;No
+LK.097;Business continuity;Is continuity planning enforced for all production systems?;;;Yes
+LK.098;Business continuity;Is disaster recovery enforced for all production systems?;;;Yes
+LK.099;Business continuity;Is backup testing enforced for all production systems?;;;No
+LK.100;Business continuity;"“Do you have a documented policy covering disaster recovery?”";;;Yes
+LK.101;Business continuity;How often is backup testing reviewed, and by whom?;;;Yes
+LK.102;Business continuity;How often is backup testing reviewed, and by whom?;;;No
+LK.103;Business continuity;What tooling supports geographic redundancy?;;;Yes
+LK.104;Business continuity;Please provide evidence of continuity planning.;;;Yes
+LK.105;Business continuity;"“Does disaster recovery apply to third parties with access to customer data?”";;;No
+LK.106;Business continuity;How often is capacity management reviewed, and by whom?;;;Yes
+LK.107;Business continuity;Does geographic redundancy apply to third parties with access to customer data?;;;Yes
+LK.108;Business continuity;Do you have a documented policy covering continuity planning?;;;No
+LK.109;Business continuity;Do you have a documented policy covering geographic redundancy?;;;Yes
+LK.110;Business continuity;"“Describe your approach to backup testing.”";;;Yes
+LK.111;Business continuity;What tooling supports RTO and RPO targets?;;;No
+LK.112;Business continuity;Do you have a documented policy covering continuity planning?;;;Yes
+LK.113;Business continuity;Is continuity planning enforced for all production systems?;;;Yes
+LK.114;Compliance;Are exceptions to GDPR processing records tracked and approved?;;;No
+LK.115;Compliance;"“Are exceptions to GDPR processing records tracked and approved?”";;;Yes
+LK.116;Compliance;Do you have a documented policy covering policy review cadence?;;;Yes
+LK.117;Compliance;Does SOC 2 Type II apply to third parties with access to customer data?;;;No
+LK.118;Compliance;Is GDPR processing records enforced for all production systems?;;;Yes
+LK.119;Compliance;How often is policy review cadence reviewed, and by whom?;;;Yes
+LK.120;Compliance;"“Do you have a documented policy covering subprocessor management?”";;;No
+LK.121;Compliance;Do you have a documented policy covering subprocessor management?;;;Yes
+LK.122;Compliance;What tooling supports subprocessor management?;;;Yes
+LK.123;Compliance;How often is internal audit reviewed, and by whom?;;;No
+LK.124;Compliance;Is SOC 2 Type II enforced for all production systems?;;;Yes
+LK.125;Compliance;"“Please provide evidence of SOC 2 Type II.”";;;Yes
+LK.126;Compliance;Are exceptions to GDPR processing records tracked and approved?;;;No
+LK.127;Compliance;Is ISO 27001 certification enforced for all production systems?;;;Yes
+LK.128;Compliance;What tooling supports ISO 27001 certification?;;;Yes
+LK.129;Compliance;Is internal audit enforced for all production systems?;;;No
+LK.130;Compliance;"“Are exceptions to subprocessor management tracked and approved?”";;;Yes
+LK.131;Compliance;What tooling supports ISO 27001 certification?;;;Yes
+LK.132;Compliance;Are exceptions to subprocessor management tracked and approved?;;;No
+LK.133;Personnel security;Is acceptable use policy enforced for all production systems?;;;Yes
+LK.134;Personnel security;Is background checks enforced for all production systems?;;;Yes
+LK.135;Personnel security;"“Is confidentiality agreements enforced for all production systems?”";;;No
+LK.136;Personnel security;Are exceptions to phishing simulations tracked and approved?;;;Yes
+LK.137;Personnel security;Does security awareness training apply to third parties with access to customer data?;;;Yes
+LK.138;Personnel security;Is background checks enforced for all production systems?;;;No
+LK.139;Personnel security;What tooling supports background checks?;;;Yes
+LK.140;Personnel security;"“What tooling supports acceptable use policy?”";;;Yes
+LK.141;Personnel security;Are exceptions to offboarding tracked and approved?;;;No
+LK.142;Personnel security;Describe your approach to acceptable use policy.;;;Yes
+LK.143;Personnel security;Please provide evidence of offboarding.;;;Yes
+LK.144;Personnel security;What tooling supports phishing simulations?;;;No
+LK.145;Personnel security;"“Does offboarding apply to third parties with access to customer data?”";;;Yes
+LK.146;Personnel security;Please provide evidence of offboarding.;;;Yes
+LK.147;Personnel security;How often is security awareness training reviewed, and by whom?;;;No
+LK.148;Personnel security;What tooling supports confidentiality agreements?;;;Yes
+LK.149;Personnel security;Please provide evidence of confidentiality agreements.;;;Yes
+LK.150;Personnel security;"“Does phishing simulations apply to third parties with access to customer data?”";;;No
