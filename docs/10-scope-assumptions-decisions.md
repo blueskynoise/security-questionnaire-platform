@@ -143,7 +143,11 @@ Real organizational questionnaire data must not be introduced until **every** it
 | Item | Value |
 |---|---|
 | M0 planning package | Commit `68dbcfa`, branch `claude/amazing-davinci-7j8tr9`, pushed to `github.com/blueskynoise/security-questionnaire-platform` and verified with `git ls-remote` |
-| Decision reconciliation and M1 | Later commits on the same branch; each push is verified with `git ls-remote` |
+| Decision reconciliation | Commit `eaaa23c` |
+| M1 job queue spike and ADR 0001 | Commit `3af4985` |
+| M1 backend foundation | Commit `6a9f577` |
+| M1 frontend shell and design system | Commit `92a15dc` |
+| M1 deployment, CI, backup/restore, evidence | Commit `f53cf47`, plus this record update. Every push is verified with `git ls-remote` |
 
 ## 7. Open risks
 
