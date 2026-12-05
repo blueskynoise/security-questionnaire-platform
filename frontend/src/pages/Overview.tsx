@@ -7,7 +7,7 @@ import { can } from "../lib/session";
 export function OverviewPage({ session }: { session: SessionInfo }) {
   const paths = [
     { icon: FileStack, title: "Import historical questionnaires", text: "Bring in past CSV questionnaires to find recurring answers. Available in M3.", to: "/imports" },
-    { icon: ClipboardList, title: "Start a questionnaire", text: "Upload a customer's CSV template and work through it. Available in M2.", to: "/questionnaires" },
+    { icon: ClipboardList, title: "Start a questionnaire", text: "Upload a customer's CSV template, answer and approve, and export it back in the same layout.", to: "/questionnaires" },
     ...(can.managePeople(session)
       ? [{ icon: Users, title: "Invite your team", text: "Add the people who answer, approve and advise.", to: "/settings/people" }]
       : []),

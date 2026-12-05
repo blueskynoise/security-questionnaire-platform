@@ -8,6 +8,9 @@ import { ChangePasswordPage } from "./pages/ChangePassword";
 import { LoginPage } from "./pages/Login";
 import { OverviewPage } from "./pages/Overview";
 import { NotFoundPage, PlannedPage } from "./pages/Planned";
+import { ImportPage } from "./pages/questionnaires/Import";
+import { QuestionnairesPage } from "./pages/questionnaires/List";
+import { WorkspacePage } from "./pages/questionnaires/Workspace";
 import { SetupPage } from "./pages/Setup";
 import { AccountPage } from "./pages/settings/Account";
 import { AuditPage } from "./pages/settings/Audit";
@@ -60,6 +63,9 @@ export function App() {
       <Route path="/login" element={<Navigate to="/" replace />} />
       <Route element={<AppShell session={session} />}>
         <Route index element={staff ? <OverviewPage session={session} /> : <Navigate to="/my-requests" replace />} />
+        <Route path="/questionnaires" element={<QuestionnairesPage session={session} />} />
+        <Route path="/questionnaires/import/:documentId" element={<ImportPage session={session} />} />
+        <Route path="/questionnaires/:questionnaireId" element={<WorkspacePage session={session} />} />
         {planned.map((i) => (
           <Route key={i.to} path={i.to} element={<PlannedPage title={i.label} milestone={i.plannedFor!} />} />
         ))}

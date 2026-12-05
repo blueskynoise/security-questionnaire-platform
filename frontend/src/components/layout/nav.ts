@@ -36,7 +36,7 @@ export const NAV: NavGroup[] = [
     label: "Work",
     items: [
       { label: "Overview", to: "/", icon: LayoutDashboard, visible: staff },
-      { label: "Questionnaires", to: "/questionnaires", icon: ClipboardList, plannedFor: "M2", visible: staff },
+      { label: "Questionnaires", to: "/questionnaires", icon: ClipboardList, visible: staff },
       { label: "Review queue", to: "/review", icon: ListChecks, plannedFor: "M4", visible: staff },
       { label: "SME requests", to: "/sme-requests", icon: MessagesSquare, plannedFor: "M6", visible: staff },
       { label: "My requests", to: "/my-requests", icon: Inbox, plannedFor: "M6", visible: (s) => hasRole(s, "sme") && !staff(s) },

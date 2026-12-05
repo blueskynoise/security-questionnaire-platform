@@ -15,6 +15,7 @@ export const ANSWER_STATUS: Record<string, Status> = {
   needs_sme: { label: "Needs SME", tone: "warning" },
   approved: { label: "Approved", tone: "success" },
   not_applicable: { label: "Not applicable", tone: "neutral" },
+  restricted: { label: "Restricted", tone: "warning" },
 };
 export const REQUEST_STATUS: Record<string, Status> = {
   open: { label: "Open", tone: "warning" },

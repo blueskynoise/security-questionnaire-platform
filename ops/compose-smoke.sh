@@ -6,7 +6,7 @@
 # Covers: invalid-configuration refusals; production start-up; migrations at head; api and worker health;
 # setup and authentication; persistence across restarts; synthetic (demo) start-up; environment isolation;
 # backup and restore with the real ops scripts; restored sessions invalidated and sign-in suspended;
-# break-glass recovery.
+# break-glass recovery; questionnaire import/approve/export and blob restore (original and exports).
 set -euo pipefail
 trap 'printf "   FAIL: unexpected error at line %s (exit %s)\n" "$LINENO" "$?" >&2' ERR
 cd "$(dirname "$0")/.."
@@ -58,6 +58,16 @@ call() {  # call <jar> <method> <url> [json]
   curl -sS -o "$WORK/body" -w '%{http_code}' -b "$jar" -c "$jar" -X "$method" "$url" \
     -H 'content-type: application/json' -H 'x-sqp-client: web' ${csrf:+-H "x-csrf-token: $csrf"} \
     ${body:+--data "$body"}
+}
+upload() {  # upload <jar> <url> <file>: the raw file is the request body
+  local jar=$1 url=$2 file=$3 csrf
+  csrf="$(awk '$6=="sqp_csrf"{print $7}' "$jar" | tail -1)"
+  curl -sS -o "$WORK/body" -w '%{http_code}' -b "$jar" -c "$jar" -X POST "$url" \
+    -H 'content-type: application/octet-stream' -H 'x-sqp-client: web' ${csrf:+-H "x-csrf-token: $csrf"} \
+    --data-binary "@$file"
+}
+fetch() {  # fetch <jar> <url> <out>: download, print the status
+  curl -sS -o "$3" -w '%{http_code}' -b "$1" "$2"
 }
 json() { python3 -c "import json,sys; d=json.load(open('$WORK/body')); print($1)"; }
 wait_http() {  # wait_http <url> <seconds>
@@ -124,8 +134,31 @@ ok "setup refused once done"
 ok "session required; wrong password refused"
 CODE="$(call "$JAR" POST "http://127.0.0.1:$PORT/api/people" '{"display_name":"Viewer","email":"viewer@example.test","roles":["viewer"],"login_enabled":true,"initial_password":"temporary smoke words 1"}')"
 [ "$CODE" = 201 ] || fail "create viewer returned $CODE"
-cp "$JAR" "$WORK/admin-before-backup.jar"
 ok "viewer created"
+
+step "Questionnaire: import, answer, approve, export (M2)"
+CSV=backend/tests/fixtures/csv/templates/quillon-security-survey.csv
+CODE="$(upload "$JAR" "http://127.0.0.1:$PORT/api/imports?filename=quillon-security-survey.csv" "$CSV")"
+[ "$CODE" = 201 ] || fail "upload returned $CODE: $(cat "$WORK/body")"
+DOC_ID="$(json "d['document']['id']")"
+MAPPING="$(json "json.dumps(d['proposal']['mapping'])")"
+CODE="$(call "$JAR" POST "http://127.0.0.1:$PORT/api/imports/$DOC_ID/confirm" "{\"mapping\":$MAPPING}")"
+[ "$CODE" = 201 ] || fail "confirm returned $CODE: $(cat "$WORK/body")"
+QN_ID="$(json "d['questionnaire_id']")"
+call "$JAR" GET "http://127.0.0.1:$PORT/api/questionnaires/$QN_ID/questions" >/dev/null
+Q_ID="$(json "d[0]['id']")"
+CODE="$(call "$JAR" PUT "http://127.0.0.1:$PORT/api/questions/$Q_ID/answer" '{"base_version_id":null,"choice":null,"text":"Smoke-test answer, approved."}')"
+[ "$CODE" = 200 ] || fail "save answer returned $CODE"
+V_ID="$(json "d['question']['current']['id']")"
+[ "$(call "$JAR" POST "http://127.0.0.1:$PORT/api/questions/$Q_ID/approve" "{\"version_id\":\"$V_ID\"}")" = 200 ] || fail "approve"
+CODE="$(call "$JAR" POST "http://127.0.0.1:$PORT/api/questionnaires/$QN_ID/exports" '{"kind":"working"}')"
+[ "$CODE" = 201 ] || fail "export returned $CODE: $(cat "$WORK/body")"
+EXPORT_ID="$(json "d['export']['id']")"
+EXPORT_SHA="$(json "d['export']['sha256']")"
+[ "$(fetch "$JAR" "http://127.0.0.1:$PORT/api/exports/$EXPORT_ID/download" "$WORK/export.csv")" = 200 ] || fail "download export"
+grep -q "Smoke-test answer, approved." "$WORK/export.csv" || fail "approved answer missing from the export"
+ok "import, approve and export work in the deployed image (export sha256 ${EXPORT_SHA:0:12}…)"
+cp "$JAR" "$WORK/admin-before-backup.jar"
 
 step "Persistence across restarts"
 prod restart api worker >/dev/null
@@ -198,6 +231,15 @@ TEMP="$(rest exec -T api python -m sqp reset-admin --email "$ADMIN_EMAIL" | awk 
 [ "$(call "$WORK/r2.jar" GET "http://127.0.0.1:$RESTORE_PORT/api/people")" = 200 ] || fail "people after recovery"
 [ "$(json 'len(d)')" = 2 ] || fail "restored people count"
 ok "break-glass recovery works; restored data intact (2 people)"
+[ "$(fetch "$WORK/r2.jar" "http://127.0.0.1:$RESTORE_PORT/api/questionnaires/$QN_ID/original" "$WORK/original.csv")" = 200 ] \
+  || fail "original upload missing after restore"
+cmp -s "$WORK/original.csv" "$CSV" || fail "restored original differs from the uploaded file"
+[ "$(fetch "$WORK/r2.jar" "http://127.0.0.1:$RESTORE_PORT/api/exports/$EXPORT_ID/download" "$WORK/export-restored.csv")" = 200 ] \
+  || fail "export missing after restore"
+cmp -s "$WORK/export-restored.csv" "$WORK/export.csv" || fail "restored export differs"
+CODE="$(call "$WORK/r2.jar" POST "http://127.0.0.1:$RESTORE_PORT/api/questionnaires/$QN_ID/export-plan" '{"kind":"working"}')"
+[ "$CODE" = 200 ] && [ "$(json "d['can_export']")" = True ] || fail "export plan after restore returned $CODE: $(cat "$WORK/body")"
+ok "blobs restored: original byte-identical, earlier export intact, new export passes the hash check (V4)"
 [ "$(psql_in "$R" "select count(*) from events where type = 'person.login_suspended_by_restore'")" = 2 ] || fail "suspension events"
 ok "suspension recorded as audit events"
 

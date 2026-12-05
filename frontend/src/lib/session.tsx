@@ -25,4 +25,10 @@ export const can = {
   readSettings: (s?: SessionInfo) => hasRole(s, "admin", "compliance"),
   manageSettings: (s?: SessionInfo) => hasRole(s, "admin"),
   readAudit: (s?: SessionInfo) => hasRole(s, "admin"),
+  readQuestionnaires: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer"),
+  manageQuestionnaires: (s?: SessionInfo) => hasRole(s, "admin", "compliance"),
+  editAnswers: (s?: SessionInfo) => hasRole(s, "admin", "compliance"),
+  approveAnswers: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver"),
+  acknowledgeValues: (s?: SessionInfo) => hasRole(s, "admin", "approver"),
+  exportQuestionnaires: (s?: SessionInfo) => hasRole(s, "admin", "compliance"),
 };

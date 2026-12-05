@@ -1,0 +1,943 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  Copy,
+  Download,
+  FileOutput,
+  History,
+  Keyboard,
+  Lock,
+  MinusCircle,
+  Plus,
+  RotateCcw,
+  Search,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as RKE } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Badge, type Tone } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Alert, EmptyState, ErrorState, KeyboardHint, LoadingBlock, PermissionDenied, Spinner } from "../../components/ui/Feedback";
+import { Checkbox, Field, Input, Textarea } from "../../components/ui/Form";
+import { Dialog } from "../../components/ui/Overlay";
+import { useToast } from "../../components/ui/Toast";
+import { api, ApiError, newIdempotencyKey, type SessionInfo } from "../../lib/api";
+import { cn } from "../../lib/cn";
+import { formatDateTime } from "../../lib/format";
+import type { AnswerVersion, Question, QuestionStatus, Questionnaire } from "../../lib/questionnaires";
+import { can } from "../../lib/session";
+import { ExportDialog } from "./ExportDialog";
+import { QUESTIONNAIRES_KEY } from "./List";
+import { useDrafts, validate, type Draft } from "./useDrafts";
+
+const STATUS: Record<QuestionStatus, { label: string; tone: Tone }> = {
+  open: { label: "Open", tone: "neutral" },
+  drafted: { label: "Drafted", tone: "info" },
+  approved: { label: "Approved", tone: "success" },
+  not_applicable: { label: "Not applicable", tone: "neutral" },
+  restricted: { label: "Restricted", tone: "warning" },
+};
+const RESOLVED: QuestionStatus[] = ["approved", "not_applicable", "restricted"];
+
+type Filter = "all" | "unresolved" | "open" | "prefilled" | "drafted" | "approved" | "closed";
+const FILTERS: { id: Filter; label: string; test: (q: Question) => boolean }[] = [
+  { id: "all", label: "All", test: () => true },
+  { id: "unresolved", label: "Unresolved", test: (q) => !RESOLVED.includes(q.status) },
+  { id: "open", label: "Unanswered", test: (q) => q.status === "open" && !q.current },
+  { id: "prefilled", label: "From file", test: (q) => q.status === "open" && q.current?.origin === "prefilled" },
+  { id: "drafted", label: "Drafted", test: (q) => q.status === "drafted" },
+  { id: "approved", label: "Approved", test: (q) => q.status === "approved" },
+  { id: "closed", label: "N/A or restricted", test: (q) => q.status === "not_applicable" || q.status === "restricted" },
+];
+
+const ROW_H = 68;
+
+function isTyping(el: EventTarget | null): boolean {
+  const t = el as HTMLElement | null;
+  if (!t) return false;
+  return t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
+}
+
+/** Approvable: has an answer and is waiting for approval (a drafted answer, or a value from the customer's file). */
+function approvable(q: Question): boolean {
+  return !!q.current && (q.status === "drafted" || (q.status === "open" && q.current.origin === "prefilled"));
+}
+
+/** Fills the viewport below the element; measured when it attaches (it isn't there while loading). */
+function useFillHeight() {
+  const el = useRef<HTMLDivElement | null>(null);
+  const [h, setH] = useState<number>();
+  const measure = useCallback(() => {
+    if (el.current) setH(Math.max(420, window.innerHeight - el.current.getBoundingClientRect().top - 24));
+  }, []);
+  const ref = useCallback(
+    (node: HTMLDivElement | null) => {
+      el.current = node;
+      measure();
+    },
+    [measure],
+  );
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
+  return { ref, h };
+}
+
+function SaveStatus({ draft }: { draft?: Draft }) {
+  if (!draft) return <span className="inline-flex items-center gap-1 text-xs text-fg-muted"><Check size={12} aria-hidden="true" /> All changes saved</span>;
+  if (draft.state === "saving") return <span className="inline-flex items-center gap-1 text-xs text-fg-muted"><Spinner size={12} label="" /> Saving…</span>;
+  if (draft.state === "dirty") return <span className="text-xs text-fg-muted">Unsaved changes</span>;
+  if (draft.state === "conflict") return <span className="text-xs font-medium text-warning">Changed by someone else</span>;
+  return <span className="text-xs font-medium text-danger">Not saved</span>;
+}
+
+const HELP: [string[], string][] = [
+  [["j"], "Next question"],
+  [["k"], "Previous question"],
+  [["Enter"], "Edit the answer"],
+  [["Esc"], "Back to the list"],
+  [["1–9"], "Pick an allowed value"],
+  [["Ctrl", "Enter"], "Approve"],
+  [["x"], "Select for bulk approval"],
+  [["Shift", "A"], "Approve selected"],
+  [["n"], "Mark not applicable"],
+  [["t"], "Mark restricted"],
+  [["r"], "Reopen"],
+  [["v"], "Version history"],
+  [["c"], "Copy the answer"],
+  [["/"], "Search"],
+  [["?"], "This help"],
+];
+
+function VersionsPanel({ question, onRestore, canRestore }: { question: Question; onRestore: (v: AnswerVersion) => void; canRestore: boolean }) {
+  const versions = useQuery({
+    queryKey: ["versions", question.id, question.revision],
+    queryFn: () => api<AnswerVersion[]>(`/api/questions/${question.id}/versions`),
+  });
+  if (versions.isLoading) return <LoadingBlock label="Loading versions" rows={2} />;
+  if (versions.error) return <ErrorState title="Couldn't load versions" error={versions.error} onRetry={() => versions.refetch()} />;
+  if (!versions.data?.length) return <p className="text-sm text-fg-muted">No answer yet.</p>;
+  return (
+    <ol className="flex flex-col gap-3">
+      {versions.data.map((v) => (
+        <li key={v.id} className="rounded-md border border-border p-2 text-sm">
+          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+            <span className="font-medium text-fg">v{v.version}</span>
+            {v.origin === "prefilled" ? <Badge tone="neutral">From the file</Badge> : <Badge tone="neutral">Manual</Badge>}
+            {v.id === question.approved_version_id && <Badge tone="success">Approved</Badge>}
+            {v.id === question.current?.id && <Badge tone="info">Current</Badge>}
+          </div>
+          {v.choice && <p className="font-medium text-fg">{v.choice}</p>}
+          <p className="line-clamp-4 whitespace-pre-wrap text-fg">{v.text || <span className="text-fg-muted">(no text)</span>}</p>
+          <p className="mt-1 text-xs text-fg-muted">
+            {v.created_at && formatDateTime(v.created_at)}
+            {(v.approvals ?? []).map((a, i) => (
+              <span key={i}> · approved{a.bulk ? " in bulk" : ""} {formatDateTime(a.at)}</span>
+            ))}
+          </p>
+          {canRestore && v.id !== question.current?.id && (
+            <Button size="sm" variant="ghost" className="mt-1" icon={<RotateCcw size={12} aria-hidden="true" />} onClick={() => onRestore(v)}>
+              Use this text
+            </Button>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function AddQuestionDialog({ questionnaireId, open, onOpenChange, onAdded }: { questionnaireId: string; open: boolean; onOpenChange: (o: boolean) => void; onAdded: (q: Question) => void }) {
+  const [text, setText] = useState("");
+  const [section, setSection] = useState("");
+  const [followUp, setFollowUp] = useState(true);
+  const [key, setKey] = useState(newIdempotencyKey);
+  const add = useMutation({
+    mutationFn: () =>
+      api<Question>(`/api/questionnaires/${questionnaireId}/questions`, {
+        method: "POST",
+        body: { text: text.trim(), section: section.trim() || null, is_follow_up: followUp },
+        idempotencyKey: key,
+      }),
+    onSuccess: (q) => {
+      setText("");
+      setSection("");
+      setKey(newIdempotencyKey());
+      onAdded(q);
+      onOpenChange(false);
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim()) add.mutate();
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Add a question" description="For follow-ups the customer sent separately. Added questions are not written into the customer's file.">
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <Field label="Question" error={add.error instanceof ApiError ? add.error.message : null}>
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} required autoFocus />
+        </Field>
+        <Field label="Section" hint="Optional.">
+          <Input value={section} onChange={(e) => setSection(e.target.value)} />
+        </Field>
+        <Checkbox label="This is a follow-up" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
+        <div className="mt-2 flex justify-end gap-2">
+          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button type="submit" variant="primary" loading={add.isPending} disabled={!text.trim()}>
+            Add
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function AnswerEditor({
+  q,
+  draft,
+  editable,
+  locked,
+  onEdit,
+  onRetry,
+  onDiscard,
+  onKeepMine,
+  textRef,
+  choiceRef,
+}: {
+  q: Question;
+  draft?: Draft;
+  editable: boolean;
+  locked: string | null;
+  onEdit: (v: { choice?: string | null; text?: string }) => void;
+  onRetry: () => void;
+  onDiscard: () => void;
+  onKeepMine: () => void;
+  textRef: React.RefObject<HTMLTextAreaElement | null>;
+  choiceRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const choice = draft ? draft.choice : (q.current?.choice ?? null);
+  const text = draft ? draft.text : (q.current?.text ?? "");
+  const issues = validate(q, choice, text);
+  const allowed = q.constraints.choice?.allowed_values ?? null;
+  const tmax = q.constraints.text?.max_length;
+  const disabled = !editable || !!locked;
+  const choiceIssue = issues.find((i) => i.slot === "choice");
+  const textIssue = issues.find((i) => i.slot === "text");
+  return (
+    <div className="flex flex-col gap-4">
+      {draft?.state === "conflict" && (
+        <div role="alert" className="rounded-md border border-warning bg-warning-bg p-3 text-sm">
+          <p className="font-semibold text-fg">Someone else saved a different answer while you were editing.</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="text-xs font-medium text-fg-muted">Their version</p>
+              {draft.theirs?.current?.choice && <p className="font-medium">{draft.theirs.current.choice}</p>}
+              <p className="whitespace-pre-wrap">{draft.theirs?.current?.text || <span className="text-fg-muted">(empty)</span>}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-fg-muted">Your version (not saved)</p>
+              {draft.choice && <p className="font-medium">{draft.choice}</p>}
+              <p className="whitespace-pre-wrap">{draft.text || <span className="text-fg-muted">(empty)</span>}</p>
+            </div>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" variant="primary" onClick={onKeepMine}>
+              Save mine on top of theirs
+            </Button>
+            <Button size="sm" onClick={onDiscard}>
+              Use theirs
+            </Button>
+          </div>
+        </div>
+      )}
+      {draft?.state === "error" && (
+        <div role="alert" className="flex items-start justify-between gap-3 rounded-md border border-danger bg-danger-bg p-3 text-sm">
+          <p>
+            <span className="font-semibold">Not saved.</span> {draft.error} Your text is kept here.
+          </p>
+          <Button size="sm" onClick={onRetry} icon={<RotateCcw size={12} aria-hidden="true" />}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {q.current?.origin === "prefilled" && q.status === "open" && !draft && (
+        <Alert tone="info">This value was already in the customer's file. It isn't approved: approve it as it is, or edit it.</Alert>
+      )}
+      {locked && <p className="flex items-center gap-1.5 text-sm text-fg-muted"><Lock size={14} aria-hidden="true" /> {locked}</p>}
+
+      {q.slots.includes("choice") && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1 text-sm font-medium text-fg">Response</legend>
+          {allowed?.length ? (
+            <div ref={choiceRef} role="radiogroup" aria-label="Response" aria-invalid={!!choiceIssue || undefined} className="flex flex-wrap gap-1.5">
+              {allowed.map((a, i) => {
+                const on = choice === a;
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={disabled}
+                    tabIndex={on || (!choice && i === 0) ? 0 : -1}
+                    onClick={() => onEdit({ choice: on ? null : a })}
+                    onKeyDown={(e) => {
+                      const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                      if (!d) return;
+                      e.preventDefault();
+                      const next = allowed[(i + d + allowed.length) % allowed.length]!;
+                      onEdit({ choice: next });
+                      (e.currentTarget.parentElement?.children[(i + d + allowed.length) % allowed.length] as HTMLElement | undefined)?.focus();
+                    }}
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60",
+                      on ? "border-accent bg-accent-subtle font-medium text-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-sunken",
+                    )}
+                  >
+                    {i < 9 && <kbd className="font-mono text-xs text-fg-muted">{i + 1}</kbd>}
+                    {a}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <Input aria-label="Response" value={choice ?? ""} disabled={disabled} onChange={(e) => onEdit({ choice: e.target.value || null })} className="max-w-sm" />
+          )}
+          {choice && allowed?.length && !allowed.includes(choice) && !choiceIssue && (
+            <p className="text-xs text-fg-muted">Stored as “{choice}”.</p>
+          )}
+          {choiceIssue && <p className="text-xs text-danger" role="alert">{choiceIssue.message}</p>}
+        </fieldset>
+      )}
+      {q.slots.includes("text") && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`answer-${q.id}`} className="text-sm font-medium text-fg">
+            {q.slots.includes("choice") ? "Explanation" : "Answer"}
+          </label>
+          <Textarea
+            id={`answer-${q.id}`}
+            ref={textRef}
+            value={text}
+            disabled={disabled}
+            onChange={(e) => onEdit({ text: e.target.value })}
+            aria-invalid={!!textIssue || undefined}
+            className="min-h-40 font-[inherit] leading-relaxed"
+          />
+          <div className="flex justify-between text-xs text-fg-muted">
+            {textIssue ? <span className="text-danger" role="alert">{textIssue.message}</span> : <span />}
+            <span className="tabular-nums">
+              {text.length}
+              {tmax ? ` / ${tmax}` : ""} characters
+            </span>
+          </div>
+        </div>
+      )}
+      {q.slots.length === 0 && (
+        <p className="text-sm text-fg-muted">
+          No answer column is authorized for this question, so nothing is written into the file. You can still record and approve an answer here.
+        </p>
+      )}
+      {q.slots.length === 0 && (
+        <Textarea aria-label="Answer" value={text} disabled={disabled} onChange={(e) => onEdit({ text: e.target.value })} className="min-h-32" />
+      )}
+    </div>
+  );
+}
+
+export function WorkspacePage({ session }: { session: SessionInfo }) {
+  const { questionnaireId = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { ref: fillRef, h } = useFillHeight();
+  const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const choiceRef = useRef<HTMLDivElement>(null);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [panel, setPanel] = useState<"details" | "versions">("details");
+  const [help, setHelp] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const filter = (params.get("filter") as Filter) || "all";
+  // Selection lives in state (updated synchronously) and is mirrored to the URL for reloads and links.
+  // Router updates run as transitions, so reading it back from the URL lags behind fast keys.
+  const [currentId, setCurrentId] = useState<string | null>(() => params.get("q"));
+
+  const qn = useQuery({ queryKey: ["questionnaire", questionnaireId], queryFn: () => api<Questionnaire>(`/api/questionnaires/${questionnaireId}`) });
+  const questions = useQuery({ queryKey: ["questions", questionnaireId], queryFn: () => api<Question[]>(`/api/questionnaires/${questionnaireId}/questions`) });
+  const { drafts, edit, flush, discard, keepMine, unsaved, putQuestion } = useDrafts(questionnaireId);
+
+  const editAllowed = can.editAnswers(session);
+  const approveAllowed = can.approveAnswers(session);
+  const open = qn.data?.status === "open";
+
+  const all = questions.data ?? [];
+  const visible = useMemo(() => {
+    const f = FILTERS.find((x) => x.id === filter) ?? FILTERS[0]!;
+    const s = search.trim().toLowerCase();
+    return all.filter(
+      (q) =>
+        f.test(q) &&
+        (!s ||
+          q.text.toLowerCase().includes(s) ||
+          q.display_id.toLowerCase().includes(s) ||
+          (q.vendor_question_id ?? "").toLowerCase().includes(s) ||
+          (q.section ?? "").toLowerCase().includes(s) ||
+          (q.current?.text ?? "").toLowerCase().includes(s)),
+    );
+  }, [all, filter, search]);
+  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, all.filter(f.test).length])), [all]);
+  const index = Math.max(0, visible.findIndex((q) => q.id === currentId));
+  const current = visible[index] ?? null;
+  // Key repeats must move from where the last key left off, even before React re-renders.
+  const posRef = useRef<string | null>(currentId);
+
+  const select = useCallback(
+    (id: string | undefined) => {
+      if (!id) return;
+      const prev = posRef.current;
+      posRef.current = id;
+      setCurrentId(id);
+      if (prev && prev !== id) void flush(prev).catch(() => null);
+      setParams(
+        (p) => {
+          const n = new URLSearchParams(p);
+          n.set("q", id);
+          return n;
+        },
+        { replace: true },
+      );
+    },
+    [flush, setParams],
+  );
+  const setFilter = (f: Filter) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.set("filter", f);
+        return n;
+      },
+      { replace: true },
+    );
+
+  const virt = useVirtualizer({ count: visible.length, getScrollElement: () => listRef.current, estimateSize: () => ROW_H, overscan: 12 });
+  useEffect(() => {
+    if (visible.length) virt.scrollToIndex(index, { align: "auto" });
+  }, [index, visible.length]);
+  useEffect(() => {
+    if (!currentId && visible[0]) select(visible[0].id);
+  }, [currentId, visible, select]);
+
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ["questionnaire", questionnaireId] });
+    void qc.invalidateQueries({ queryKey: QUESTIONNAIRES_KEY });
+  };
+
+  const onFailure = (e: unknown, what: string) => {
+    if (e instanceof ApiError && e.status === 409 && e.code === "stale") {
+      const theirs = (e.details as { question?: Question } | undefined)?.question;
+      if (theirs) putQuestion(theirs);
+      toast(`${what}: the question changed meanwhile. Check the current answer and try again.`, "danger");
+    } else toast(`${what}: ${e instanceof Error ? e.message : String(e)}`, "danger");
+  };
+
+  const approve = useMutation({
+    mutationFn: async (q: Question) => {
+      const saved = drafts[q.id] ? await flush(q.id) : null;
+      const fresh = saved ?? qc.getQueryData<Question[]>(["questions", questionnaireId])?.find((x) => x.id === q.id) ?? q;
+      if (!fresh.current) throw new ApiError(422, "no_answer", "There's no answer to approve yet.");
+      return api<{ question: Question }>(`/api/questions/${q.id}/approve`, { method: "POST", body: { version_id: fresh.current.id } });
+    },
+    onSuccess: (r) => {
+      putQuestion(r.question);
+      invalidate();
+      const next = visible.slice(index + 1).find((x) => !RESOLVED.includes(x.status));
+      if (next) select(next.id);
+    },
+    onError: (e) => onFailure(e, "Not approved"),
+  });
+  const statusAction = useMutation({
+    mutationFn: ({ q, action }: { q: Question; action: "not_applicable" | "restricted" | "reopen" }) =>
+      action === "reopen"
+        ? api<{ question: Question }>(`/api/questions/${q.id}/reopen`, { method: "POST", body: { revision: q.revision } })
+        : api<{ question: Question }>(`/api/questions/${q.id}/status`, { method: "POST", body: { status: action, revision: q.revision } }),
+    onSuccess: (r) => {
+      putQuestion(r.question);
+      invalidate();
+    },
+    onError: (e) => onFailure(e, "Not changed"),
+  });
+  const bulk = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.allSettled(ids.filter((id) => drafts[id]).map((id) => flush(id)));
+      const byId = new Map((qc.getQueryData<Question[]>(["questions", questionnaireId]) ?? []).map((q) => [q.id, q]));
+      const items = ids.map((id) => byId.get(id)).filter((q): q is Question => !!q && approvable(q)).map((q) => ({ question_id: q.id, version_id: q.current!.id }));
+      if (!items.length) throw new ApiError(422, "nothing", "None of the selected questions has an answer waiting for approval.");
+      return api<{ approved: Question[]; skipped: { display_id?: string; message?: string; code: string }[] }>(`/api/questionnaires/${questionnaireId}/approvals`, {
+        method: "POST",
+        body: { items },
+      });
+    },
+    onSuccess: (r) => {
+      r.approved.forEach(putQuestion);
+      setSelected(new Set());
+      invalidate();
+      toast(
+        `${r.approved.length} approved.` + (r.skipped.length ? ` ${r.skipped.length} skipped: ${r.skipped.slice(0, 3).map((s) => `${s.display_id ?? ""} ${s.message ?? s.code}`).join("; ")}` : ""),
+        r.skipped.length ? "info" : "success",
+      );
+      if (r.skipped.length) void qc.invalidateQueries({ queryKey: ["questions", questionnaireId] });
+    },
+    onError: (e) => onFailure(e, "Bulk approval failed"),
+  });
+  const qnAction = useMutation({
+    mutationFn: (action: "complete" | "reopen") => api(`/api/questionnaires/${questionnaireId}/${action}`, { method: "POST" }),
+    onSuccess: (_r, action) => {
+      invalidate();
+      toast(action === "complete" ? "Questionnaire marked complete." : "Questionnaire reopened.");
+    },
+    onError: (e) => {
+      const d = e instanceof ApiError ? (e.details as { count?: number } | undefined) : undefined;
+      toast(d?.count ? `${d.count} questions are still unresolved. Resolve them first.` : e.message, "danger");
+    },
+  });
+
+  const copy = (q: Question) => {
+    const d = drafts[q.id];
+    const value = [d ? d.choice : q.current?.choice, d ? d.text : q.current?.text].filter(Boolean).join("\n\n");
+    if (!value) return toast("Nothing to copy yet.", "info");
+    void navigator.clipboard?.writeText(value).then(
+      () => toast("Answer copied."),
+      () => toast("Couldn't reach the clipboard.", "danger"),
+    );
+  };
+
+  const lockReason = (q: Question): string | null => {
+    if (!open) return "This questionnaire is completed. Reopen it to make changes.";
+    if (q.status === "approved") return "Approved. Reopen it to edit; the approval then no longer applies.";
+    if (q.status === "not_applicable") return "Marked not applicable. Reopen it to answer.";
+    if (q.status === "restricted") return "Marked restricted. Reopen it to answer.";
+    return null;
+  };
+
+  const focusEditor = () => {
+    if (textRef.current && !textRef.current.disabled) textRef.current.focus();
+    else (choiceRef.current?.querySelector('[tabindex="0"]') as HTMLElement | null)?.focus();
+  };
+
+  // Keyboard map. Single keys act only when not typing; Ctrl/⌘+Enter and Esc work everywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
+      const typing = isTyping(e.target);
+      const q = current;
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        if (q && approveAllowed && open && (approvable(q) || drafts[q.id])) {
+          e.preventDefault();
+          approve.mutate(q);
+        }
+        return;
+      }
+      if (e.key === "Escape" && typing) {
+        (e.target as HTMLElement).blur();
+        listRef.current?.focus();
+        return;
+      }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      const go = (d: number) => {
+        const at = Math.max(0, visible.findIndex((x) => x.id === posRef.current));
+        const next = visible[Math.min(visible.length - 1, Math.max(0, at + d))];
+        if (next) select(next.id);
+      };
+      const k = e.key;
+      if (k === "j" || (k === "ArrowDown" && e.target === listRef.current)) {
+        e.preventDefault();
+        go(1);
+      } else if (k === "k" || (k === "ArrowUp" && e.target === listRef.current)) {
+        e.preventDefault();
+        go(-1);
+      } else if (k === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (k === "?") {
+        e.preventDefault();
+        setHelp(true);
+      } else if (!q) {
+        return;
+      } else if (k === "Enter" && (e.target === listRef.current || e.target === document.body)) {
+        e.preventDefault();
+        focusEditor();
+      } else if (k === "v") {
+        setPanel((p) => (p === "versions" ? "details" : "versions"));
+      } else if (k === "c") {
+        copy(q);
+      } else if (k === "x" && approveAllowed) {
+        setSelected((s) => {
+          const n = new Set(s);
+          if (n.has(q.id)) n.delete(q.id);
+          else n.add(q.id);
+          return n;
+        });
+      } else if (k === "A" && e.shiftKey && approveAllowed && selected.size && open) {
+        bulk.mutate([...selected]);
+      } else if (k === "n" && editAllowed && open && !RESOLVED.includes(q.status)) {
+        statusAction.mutate({ q, action: "not_applicable" });
+      } else if (k === "t" && editAllowed && open && !RESOLVED.includes(q.status)) {
+        statusAction.mutate({ q, action: "restricted" });
+      } else if (k === "r" && approveAllowed && open && RESOLVED.includes(q.status)) {
+        statusAction.mutate({ q, action: "reopen" });
+      } else if (/^[1-9]$/.test(k) && editAllowed && open && !RESOLVED.includes(q.status)) {
+        const a = q.constraints.choice?.allowed_values?.[Number(k) - 1];
+        if (a && q.slots.includes("choice")) edit(q, { choice: a });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!can.readQuestionnaires(session)) return <PermissionDenied what="questionnaires" />;
+  if (qn.error || questions.error)
+    return <ErrorState title="Couldn't load this questionnaire" error={qn.error ?? questions.error} onRetry={() => (qn.refetch(), questions.refetch())} />;
+  if (!qn.data || !questions.data) return <LoadingBlock label="Loading questionnaire" rows={6} />;
+
+  const q = current;
+  const draft = q ? drafts[q.id] : undefined;
+  const p = qn.data.progress;
+  const selectableVisible = visible.filter(approvable);
+  const unresolvedCount = all.filter((x) => !RESOLVED.includes(x.status)).length;
+
+  const listKey = (e: RKE) => {
+    if (e.key === " " && current && approveAllowed) {
+      e.preventDefault();
+      setSelected((s) => {
+        const n = new Set(s);
+        if (n.has(current.id)) n.delete(current.id);
+        else n.add(current.id);
+        return n;
+      });
+    }
+  };
+
+  return (
+    <div className="-mx-2 flex flex-col gap-3">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link to="/questionnaires" className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
+          <ArrowLeft size={14} aria-hidden="true" /> Questionnaires
+        </Link>
+        <h1 className="min-w-0 truncate text-lg font-semibold text-fg">{qn.data.title}</h1>
+        <span className="text-sm text-fg-muted">{qn.data.display_id}</span>
+        {qn.data.customer_name && <span className="text-sm text-fg-muted">· {qn.data.customer_name}</span>}
+        {open ? <Badge tone="info">Open</Badge> : <Badge tone="success">Completed</Badge>}
+        <span className="text-sm text-fg-muted tabular-nums" aria-live="polite">
+          {p.resolved} of {p.total} resolved
+        </span>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {unsaved && <span className="text-xs text-fg-muted" role="status">Unsaved changes…</span>}
+          <Button size="sm" variant="ghost" icon={<Keyboard size={14} aria-hidden="true" />} onClick={() => setHelp(true)}>
+            Shortcuts
+          </Button>
+          {editAllowed && open && (
+            <Button size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setAdding(true)}>
+              Add question
+            </Button>
+          )}
+          {can.exportQuestionnaires(session) && qn.data.has_template && (
+            <a href={`/api/questionnaires/${questionnaireId}/original`} className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 text-xs font-medium text-fg hover:bg-surface-sunken">
+              <Download size={14} aria-hidden="true" /> Original
+            </a>
+          )}
+          {can.exportQuestionnaires(session) && qn.data.has_template && (
+            <Button size="sm" variant="primary" icon={<FileOutput size={14} aria-hidden="true" />} onClick={() => setExporting(true)}>
+              Export
+            </Button>
+          )}
+          {can.manageQuestionnaires(session) &&
+            (open ? (
+              <Button size="sm" onClick={() => qnAction.mutate("complete")} loading={qnAction.isPending} title={unresolvedCount ? `${unresolvedCount} unresolved` : undefined}>
+                Mark complete
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => qnAction.mutate("reopen")} loading={qnAction.isPending}>
+                Reopen
+              </Button>
+            ))}
+        </div>
+      </header>
+      {qn.data.source && (
+        <p className="-mt-2 text-xs text-fg-muted">
+          {qn.data.source.filename} · {qn.data.source.template_label} (structure v{qn.data.source.mapping_version}) · {qn.data.source.encoding_label}
+        </p>
+      )}
+
+      <div ref={fillRef} style={{ height: h }} className="grid min-h-0 grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden rounded-lg border border-border bg-surface xl:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)_18rem]">
+        {/* List */}
+        <section aria-label="Question list" className="flex min-h-0 flex-col border-r border-border">
+          <div className="flex flex-col gap-2 border-b border-border p-2">
+            <div className="relative">
+              <Search size={14} aria-hidden="true" className="absolute top-1/2 left-2 -translate-y-1/2 text-fg-muted" />
+              <Input ref={searchRef} type="search" aria-label="Search questions" placeholder="Search  /" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-7" />
+            </div>
+            <div role="group" aria-label="Filter" className="flex flex-wrap gap-1">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                  className={cn(
+                    "rounded-sm border px-1.5 py-0.5 text-xs",
+                    filter === f.id ? "border-accent bg-accent-subtle font-medium text-fg" : "border-border text-fg-muted hover:text-fg",
+                  )}
+                >
+                  {f.label} <span className="tabular-nums">{counts[f.id]}</span>
+                </button>
+              ))}
+            </div>
+            {approveAllowed && open && (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <button
+                  type="button"
+                  className="text-fg-muted underline hover:text-fg disabled:no-underline disabled:opacity-60"
+                  disabled={!selectableVisible.length}
+                  onClick={() => setSelected(selected.size ? new Set() : new Set(selectableVisible.map((x) => x.id)))}
+                >
+                  {selected.size ? "Clear selection" : `Select ${selectableVisible.length} awaiting approval`}
+                </button>
+                {selected.size > 0 && (
+                  <Button size="sm" variant="primary" icon={<CheckCheck size={12} aria-hidden="true" />} loading={bulk.isPending} onClick={() => bulk.mutate([...selected])}>
+                    Approve {selected.size}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          {visible.length === 0 ? (
+            <div className="p-3">
+              <EmptyState title={all.length ? "No questions match" : "No questions yet"} description={all.length ? "Change the filter or search." : editAllowed ? "Add a question to start." : undefined} />
+            </div>
+          ) : (
+            <div
+              ref={listRef}
+              tabIndex={0}
+              role="listbox"
+              aria-label="Questions"
+              aria-activedescendant={current ? `qrow-${current.id}` : undefined}
+              onKeyDown={listKey}
+              className="min-h-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            >
+              <div style={{ height: virt.getTotalSize(), position: "relative" }}>
+                {virt.getVirtualItems().map((vi) => {
+                  const item = visible[vi.index]!;
+                  const isCur = item.id === current?.id;
+                  const d = drafts[item.id];
+                  const st = STATUS[item.status];
+                  return (
+                    <div
+                      key={item.id}
+                      id={`qrow-${item.id}`}
+                      role="option"
+                      aria-selected={isCur}
+                      aria-checked={approveAllowed ? selected.has(item.id) : undefined}
+                      onClick={() => select(item.id)}
+                      style={{ position: "absolute", top: 0, left: 0, right: 0, height: ROW_H, transform: `translateY(${vi.start}px)` }}
+                      className={cn(
+                        "flex cursor-pointer gap-2 border-b border-border px-2 py-1.5",
+                        isCur ? "bg-accent-subtle" : "hover:bg-surface-sunken",
+                      )}
+                    >
+                      {approveAllowed && (
+                        // A visual tick only: selection is exposed as aria-checked on the option, toggled with x or Space.
+                        <span
+                          aria-hidden="true"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!approvable(item) || !open) return;
+                            setSelected((s) => {
+                              const n = new Set(s);
+                              if (n.has(item.id)) n.delete(item.id);
+                              else n.add(item.id);
+                              return n;
+                            });
+                          }}
+                          className={cn(
+                            "mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
+                            selected.has(item.id) ? "border-accent bg-accent text-accent-fg" : "border-border-strong",
+                            (!approvable(item) || !open) && "opacity-40",
+                          )}
+                        >
+                          {selected.has(item.id) && <Check size={10} />}
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <span className="font-medium text-fg-muted tabular-nums">{item.vendor_question_id || item.display_id}</span>
+                          <Badge tone={st.tone}>{st.label}</Badge>
+                          {item.status === "open" && item.current?.origin === "prefilled" && <Badge tone="neutral">From file</Badge>}
+                          {d && <span className={cn("ml-auto", d.state === "error" || d.state === "conflict" ? "font-medium text-danger" : "text-fg-muted")}>{d.state === "saving" ? "Saving" : d.state === "dirty" ? "Edited" : "Not saved"}</span>}
+                        </div>
+                        <p className="line-clamp-2 text-sm text-fg">{item.text}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Editor */}
+        <section aria-label="Answer" className="min-h-0 overflow-auto p-4">
+          {!q ? (
+            <EmptyState title="Select a question" />
+          ) : (
+            <div className="mx-auto flex max-w-3xl flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+                <span className="font-medium">{q.display_id}</span>
+                {q.vendor_question_id && <span>· Customer ID {q.vendor_question_id}</span>}
+                {q.section && <span>· {q.section}</span>}
+                {q.constraints.required && <Badge tone="warning">Required by the template</Badge>}
+                <Badge tone={STATUS[q.status].tone}>{STATUS[q.status].label}</Badge>
+                <span className="ml-auto" aria-live="polite">
+                  <SaveStatus draft={draft} />
+                </span>
+              </div>
+              <h2 className="text-base leading-relaxed font-medium whitespace-pre-wrap text-fg">{q.text}</h2>
+              {q.guidance && <p className="rounded-md bg-surface-sunken p-2 text-sm whitespace-pre-wrap text-fg-muted">{q.guidance}</p>}
+              <AnswerEditor
+                q={q}
+                draft={draft}
+                editable={editAllowed}
+                locked={lockReason(q)}
+                onEdit={(v) => edit(q, v)}
+                onRetry={() => void flush(q.id).catch(() => null)}
+                onDiscard={() => discard(q.id)}
+                onKeepMine={() => void keepMine(q.id).catch(() => null)}
+                textRef={textRef}
+                choiceRef={choiceRef}
+              />
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                {approveAllowed && open && !RESOLVED.includes(q.status) && (
+                  <Button
+                    variant="primary"
+                    icon={<Check size={14} aria-hidden="true" />}
+                    onClick={() => approve.mutate(q)}
+                    loading={approve.isPending}
+                    disabled={!(approvable(q) || draft) || draft?.state === "conflict" || validate(q, draft ? draft.choice : (q.current?.choice ?? null), draft ? draft.text : (q.current?.text ?? "")).length > 0}
+                  >
+                    {q.current?.origin === "prefilled" && !draft ? "Approve value from file" : "Approve"} <KeyboardHint keys={["Ctrl", "Enter"]} />
+                  </Button>
+                )}
+                {editAllowed && open && !RESOLVED.includes(q.status) && (
+                  <>
+                    <Button size="sm" icon={<MinusCircle size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "not_applicable" })}>
+                      Not applicable
+                    </Button>
+                    <Button size="sm" icon={<Lock size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "restricted" })}>
+                      Restricted
+                    </Button>
+                  </>
+                )}
+                {approveAllowed && open && RESOLVED.includes(q.status) && (
+                  <Button size="sm" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "reopen" })} loading={statusAction.isPending}>
+                    Reopen
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" icon={<Copy size={14} aria-hidden="true" />} onClick={() => copy(q)}>
+                  Copy
+                </Button>
+                <Button size="sm" variant="ghost" icon={<History size={14} aria-hidden="true" />} onClick={() => setPanel((x) => (x === "versions" ? "details" : "versions"))} aria-pressed={panel === "versions"}>
+                  Versions
+                </Button>
+              </div>
+              {/* On narrow screens the side panel content sits below the editor. */}
+              <div className="xl:hidden">{panel === "versions" && <VersionsPanel question={q} canRestore={editAllowed && open && !RESOLVED.includes(q.status)} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />}</div>
+            </div>
+          )}
+        </section>
+
+        {/* Details */}
+        <aside aria-label="Question details" className="hidden min-h-0 overflow-auto border-l border-border p-3 xl:block">
+          {q && (
+            <div className="flex flex-col gap-3">
+              <div role="group" aria-label="Panel" className="flex gap-1">
+                {(["details", "versions"] as const).map((x) => (
+                  <button
+                    key={x}
+                    type="button"
+                    aria-pressed={panel === x}
+                    onClick={() => setPanel(x)}
+                    className={cn("rounded-sm px-2 py-0.5 text-xs", panel === x ? "bg-accent-subtle font-medium text-fg" : "text-fg-muted hover:text-fg")}
+                  >
+                    {x === "details" ? "Details" : "Versions"}
+                  </button>
+                ))}
+              </div>
+              {panel === "versions" ? (
+                <VersionsPanel question={q} canRestore={editAllowed && open && !RESOLVED.includes(q.status)} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />
+              ) : (
+                <dl className="flex flex-col gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-fg-muted">Written into the file</dt>
+                    <dd className="text-fg">{q.slots.length ? q.slots.map((s) => (s === "choice" ? "Response" : "Explanation")).join(" and ") : "Nothing (no authorized column)"}</dd>
+                  </div>
+                  {q.constraints.choice?.allowed_values && (
+                    <div>
+                      <dt className="text-xs text-fg-muted">Allowed values ({q.constraints.choice.source === "row" ? "from this row" : "from the template"})</dt>
+                      <dd className="text-fg">{q.constraints.choice.allowed_values.join(", ")}</dd>
+                    </div>
+                  )}
+                  {q.constraints.text?.max_length && (
+                    <div>
+                      <dt className="text-xs text-fg-muted">Maximum length</dt>
+                      <dd className="text-fg">{q.constraints.text.max_length} characters</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-xs text-fg-muted">Current answer</dt>
+                    <dd className="text-fg">
+                      {q.current ? `v${q.current.version} · ${q.current.origin === "prefilled" ? "from the file" : "manual"}` : "None"}
+                      {q.current?.created_at && <span className="block text-xs text-fg-muted">{formatDateTime(q.current.created_at)}</span>}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-fg-muted">Row in the file</dt>
+                    <dd className="text-fg">{q.ordinal >= 1_000_000 ? "Added in the app" : q.ordinal + 1}</dd>
+                  </div>
+                </dl>
+              )}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <Dialog open={help} onOpenChange={setHelp} title="Keyboard shortcuts">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          {HELP.map(([keys, label]) => (
+            <div key={label} className="contents">
+              <dt>
+                <KeyboardHint keys={keys} />
+              </dt>
+              <dd className="text-fg">{label}</dd>
+            </div>
+          ))}
+        </dl>
+      </Dialog>
+      {exporting && <ExportDialog questionnaire={qn.data} session={session} open={exporting} onOpenChange={setExporting} onGoTo={(id) => { setExporting(false); setFilter("all"); select(id); }} />}
+      <AddQuestionDialog
+        questionnaireId={questionnaireId}
+        open={adding}
+        onOpenChange={setAdding}
+        onAdded={(nq) => {
+          qc.setQueryData<Question[]>(["questions", questionnaireId], (xs) => [...(xs ?? []), nq]);
+          invalidate();
+          setFilter("all");
+          select(nq.id);
+        }}
+      />
+    </div>
+  );
+}

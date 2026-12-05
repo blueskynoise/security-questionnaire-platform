@@ -25,15 +25,17 @@ projects.
 | 3 | Migrations | The database's Alembic revision equals the image's head revision; the workspace table is empty (production starts empty) |
 | 4 | Worker health | A periodic job (`retry_stalled_jobs`) completes, which proves the worker is connected and processing |
 | 5 | Setup and authentication | Setup creates the workspace once and refuses a second time; authenticated requests succeed; anonymous requests get 401; a wrong password gets 401; a viewer can be created |
+| 5a | Questionnaire workflow (M2) | A fictional CSV is uploaded, its proposed structure confirmed, one answer saved and approved, and a working export generated and downloaded from the deployed image; the approved text is in the file |
 | 6 | Persistence | After `restart` and after `down`/`up` (named volumes kept), the session and the data are still there |
 | 7 | Synthetic start-up | The demo deployment starts, reports `environment: demo`, accepts setup and runs `demo-seed` |
 | 8 | Environment isolation | `demo-seed` is refused in production (INV-11); production has no synthetic scopes; a demo-configured process refuses the production database; separate projects and volumes |
 | 9 | Backup | `ops/backup.sh` runs in a throwaway PostgreSQL client container on the deployment network, covering the database and the blob volume |
-| 10 | Restore | After the backup the viewer is deactivated. `ops/restore.sh` restores into a fresh project: restored sessions are revoked, sign-in is suspended for everyone (review F3), a session cookie from before the backup is rejected, and `python -m sqp reset-admin` recovers the administrator, who must change the temporary password; restored data is intact and the suspensions are audit events |
+| 10 | Restore | After the backup the viewer is deactivated. `ops/restore.sh` restores into a fresh project: restored sessions are revoked, sign-in is suspended for everyone (review F3), a session cookie from before the backup is rejected, and `python -m sqp reset-admin` recovers the administrator, who must change the temporary password; restored data is intact and the suspensions are audit events. Blobs: the original upload downloads byte-identical to the fixture, the earlier export downloads byte-identical, and a new export plan passes the original's hash check (V4) |
 
 ## Verification record
 
 | Date | Where | Result |
 |---|---|---|
 | — | Local development container | **Not run: no Docker daemon is available in the development environment.** This is a verification limitation, not a pass |
-| See docs/evidence/M2.md | GitHub Actions, job `compose` | Recorded with the run link once it has passed. Compose deployment is described as verified only from that record |
+| 2026-12-05 | GitHub Actions, job `compose`, commit dfebd28 ([run 47561326010](https://github.com/blueskynoise/security-questionnaire-platform/actions/runs/47561326010/job/145803117925)) | **Passed**, checks 1–10. Earlier runs failed in the script itself (cookie jar created too late; demo password contained the e-mail's local part) and were fixed in c179457 and dfebd28 |
+| — | GitHub Actions, job `compose`, after check 5a and the blob restore checks were added | Recorded in docs/evidence/M2.md once that run has passed |
