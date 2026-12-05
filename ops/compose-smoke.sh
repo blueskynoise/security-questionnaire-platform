@@ -144,8 +144,8 @@ demo up -d --wait --wait-timeout 180
 wait_http "http://127.0.0.1:$DEMO_PORT/api/health" 60 || fail "demo api health"
 call "$WORK/demo.jar" GET "http://127.0.0.1:$DEMO_PORT/api/auth/session" >/dev/null
 [ "$(json "d['environment']")" = demo ] || fail "demo reports another environment"
-CODE="$(call "$WORK/demo.jar" POST "http://127.0.0.1:$DEMO_PORT/api/setup" '{"workspace_name":"Demo","admin_display_name":"Demo Admin","admin_email":"demo@example.test","admin_password":"demo owner passphrase 1"}')"
-[ "$CODE" = 201 ] || fail "demo setup returned $CODE"
+CODE="$(call "$WORK/demo.jar" POST "http://127.0.0.1:$DEMO_PORT/api/setup" '{"workspace_name":"Demo","admin_display_name":"Demo Admin","admin_email":"demo@example.test","admin_password":"synthetic workspace key 7"}')"
+[ "$CODE" = 201 ] || fail "demo setup returned $CODE: $(cat "$WORK/body")"
 demo exec -T api python -m sqp demo-seed >/dev/null || fail "demo-seed failed in the demo deployment"
 ok "demo deployment starts, reports demo, seeds synthetic data"
 
