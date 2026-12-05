@@ -52,7 +52,7 @@ Priority: **P0** is required for the MVP. **P1** is in the MVP if it fits the mi
 | Q6 | See previously communicated historical answers, clearly labeled as unverified | P0 |
 | Q7 | Approve answers individually or in bulk. Reopen with history preserved | P0 |
 | Q8 | Mark questions not applicable (with an optional reason) or restricted | P0 |
-| Q9 | Export the completed questionnaire **in the original template**: byte-identical when unchanged; only write-authorized response and explanation fields modified; validated before export (11 §5). Completed and partial (approved-only) exports | P0 |
+| Q9 | Export the completed questionnaire **in the original template**: byte-identical when unchanged; only write-authorized response and explanation fields modified; validated before export (11 §5). Three download kinds: original template, working export (approved answers only, marked incomplete) and completed export (D13) | P0 |
 | Q10 | Copy an answer to the clipboard, for portal-based questionnaires | P0 |
 | Q11 | Persistence decision on novel manual answers: archive only (default), reuse on demand, promote, or update existing | P0 |
 | Q12 | Mark a questionnaire complete, which triggers the post-questionnaire analysis | P0 |
@@ -80,9 +80,9 @@ Priority: **P0** is required for the MVP. **P1** is in the MVP if it fits the mi
 | N1 | Normalization engine runs over historical answers and produces proposals: new item, merge, conflict, and flags (universal claim, commitment, possibly outdated, sensitive, customer-specific) | P0 |
 | N2 | Never merge statements whose assertion strength, quantifier or scope differs | P0 |
 | N3 | Every proposal keeps links to all of its source historical answers | P0 |
-| N4 | Proposals are created only for recurring clusters, with a configurable threshold. Singletons stay as history | P0 |
+| N4 | Automatic promotion recommendations for recurring clusters (default ≥3 occurrences across ≥2 distinct questionnaire families; configurable). **Recurrence is not an eligibility requirement:** explicit promotion of any statement, live-demand promotion, and an Attention list for rare risk-flagged statements. Other singletons stay as searchable history with no maintenance obligation (D6) | P0 |
 | N5 | Knowledge items: statement, status, maintenance, optional metadata, revisions, sources, approvals | P0 |
-| N6 | Two approval kinds: technical accuracy and disclosure. Unknown disclosure or applicability blocks external use | P0 |
+| N6 | Two approval kinds recorded separately: technical accuracy and disclosure. The same authorized person may grant both, with separation configurable. Material edits invalidate approvals. Unknown disclosure, NDA authorization or applicability blocks external use (D7, D8) | P0 |
 | N7 | Search and filtering over knowledge and history (full-text plus metadata) | P0 |
 | N8 | Freshness: derived staleness, reverification flags and triggers. Retrieval never resets freshness | P0 |
 | N9 | Progressive ownership: assign or correct owners. Unassigned is allowed | P0 |
@@ -104,8 +104,8 @@ Priority: **P0** is required for the MVP. **P1** is in the MVP if it fits the mi
 
 | ID | Requirement | P |
 |---|---|---|
-| S1 | Create a request linked to one or more questions. Group related questions | P0 |
-| S2 | Select or correct the owner. "Wrong owner" is a first-class response | P0 |
+| S1 | Create a request linked to one or more questions. Group related questions. Add questions to an open request, or merge requests, when they turn out to be related | P0 |
+| S2 | Select or correct the owner. When ownership is unknown, the request goes to an "Unassigned" queue, and routing is a person picker with inline creation. "Wrong owner" is a first-class response. SMEs are never asked to classify anything | P0 |
 | S3 | Store the SME's original wording verbatim | P0 |
 | S4 | Interpretation: drafted by AI or by a human. Compliance review is required before an AI-drafted interpretation is sent back (on by default) | P0 |
 | S5 | The SME can confirm, request a correction, say they are uncertain, or say "not me — ask X" | P0 |

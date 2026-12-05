@@ -237,12 +237,14 @@ The CSV-first, fidelity-first direction is consistent with the restraint princip
 | F5 | Material template changes vs reuse: a "compatible change" heuristic is risky | *Any* header difference requires revalidation with a prefilled mapping (one confirmation). Strict on purpose (11 §4.3) |
 | F6 | Templates with only one response field, but answers with a choice and text | Explicit, previewed combine rule per mapping, or text not exported with a warning. No implicit merging (11 §4.5) |
 | F7 | Ragged rows: writing to a missing field changes structure | A structural extension needs explicit per-export confirmation (11 §5.2) |
-| F8 | Exporting before every answer is approved is operationally necessary, for example to send progress | A **partial export** writes only approved answers and leaves everything else untouched. It is labeled. Draft content is never exported (11 §5.1) |
+| F8 | Exporting before every answer is approved is operationally necessary, for example to send progress | A **working export** writes only approved answers and leaves everything else untouched. It is marked incomplete in the app and in the filename. Unapproved content is never exported (11 §5.1, D13) |
 | F9 | "Vendor reimport outcomes where observable" is only observable if the operator says so | An optional one-click outcome on the export record (metric F8, optional signal). Vendor compatibility is claimed only with fixtures and authorized reimport tests (11 §6) |
 | F10 | Format metrics that include historical imports could conflict with "historical imports must not inflate live metrics" | Format metrics are reported **split by origin**. They are never included in questionnaire-operations metrics (07 §2, Formats) |
 | F11 | Python's `csv` module gives no byte offsets | A small purpose-built tokenizer, justified by the fidelity requirement and verified differentially against `csv.reader` and by property tests |
 
-## 9. Decisions needing confirmation before M1
+## 9. Decisions
+
+**Resolved.** The product owner approved the decisions on 2026-12-05. The authoritative register is `10-scope-assumptions-decisions.md` §3. The list below is kept as the historical record of what was asked.
 
 The decisions themselves are listed in `10-scope-assumptions-decisions.md` §3. The most consequential are:
 

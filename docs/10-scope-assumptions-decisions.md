@@ -1,6 +1,6 @@
-# 10 — Exclusions, Assumptions and Unresolved Decisions
+# 10 — Exclusions, Assumptions and Decision Register
 
-Status: **Planning**.
+Status: **Planning — decisions reconciled 2026-12-05**.
 
 ## 1. Explicit exclusions and non-goals
 
@@ -25,47 +25,132 @@ From specification §23, plus the deferrals in this review:
 - Generating replacement questionnaire formats when the original template can be preserved.
 - Exporting internal annotations (citations, reasoning, SME text) inside customer-facing files.
 
-## 2. Assumptions
+## 2. Assumptions (approved as refined, 2026-12-05)
 
-| # | Assumption | If wrong |
+| # | Assumption | Treatment |
 |---|---|---|
-| A1 | One organization per deployment; 2–6 operators; up to about 50 SMEs | Revisit S3 and the role model |
-| A2 | Historical volume is at most 100 files and at most 50,000 answers at onboarding; live volume is a few questionnaires per week | Revisit search infrastructure (the trigger is in 02 §3) |
-| A3 | CSV templates (often exported from assessment platforms) cover the primary workflow; portals are handled by copy and paste in the MVP | F9 shows demand → add XLSX, DOCX or PDF adapters, or the browser-extension adapter |
-| A4 | Single-host Docker deployment is acceptable for the MVP | Add the S3 blob store and stateless API replicas |
-| A5 | The deploying organization will approve at most one hosted AI provider, or none | The adapter design already supports several |
-| A6 | Compliance engineers may hold both approval kinds by default (C7) | Set the policy to require distinct approvers |
-| A7 | Slack is the only chat tool needing an adapter | Add another channel implementation; the SME core is channel-agnostic |
-| A8 | English-language questionnaires | The normalization lexicons are language-specific; add locales |
-| A9 | A 365-day default freshness window for on-demand knowledge is reasonable | It is configurable per workspace |
-| A10 | Customer names in historical files are acceptable to store, subject to the configured retention | Add redaction at import |
+| A1/A2 | Initial envelope: 2–6 operators, about 50 SMEs, at most 100 historical files and 50,000 answers at onboarding, a few live questionnaires per week | **Planning and performance-test assumptions, not product limits.** No caps on users, files or answers. Use background processing, pagination, bounded memory (streamed parsing) and resumable imports. Test the envelope and stress-test beyond it (at least 5× the answer volume). Record observed performance and real limits in the evidence notes. File-size and ZIP limits are configurable **safety** limits (05 T5), not workload caps |
+| A3 | CSV-first | Perfect CSV import, mapping, editing, validation and original-template export before adding formats. Other formats and the browser extension are demand-driven (F9). No vendor compatibility claims without fixtures and authorized reimport testing |
+| A4 | Single-host Docker deployment | No object storage service, orchestrator or horizontal scaling without demonstrated need. A documented and tested **backup and restore procedure** covering database records and original uploaded files is required (09 M1, M9) |
+| A5 | An organization may authorize one hosted provider, or none | Authorization is **per destination and per purpose**: authorizing an answer-generation provider does not authorize an embedding provider or any other purpose (02 §7) |
+| A6 | Approvals | As refined in D7 |
+| A7 | Slack is the only external collaboration adapter | The SME workflow is channel-independent |
+| A8 | English-language processing | Questions or answers detected as non-English are marked `language_unsupported` and never reported as successfully normalized. They remain searchable as history |
+| A9 | Freshness | 365 days is a configurable **workspace fallback**, not a universal requirement. Optional per-record override (`review_interval_days`). Expired on-demand knowledge is reconfirmed when needed, with no recurring tasks. Retrieval and reuse never reset freshness. Missing `last_verified_at` means stale, never current |
+| A10 | Customer information | Customer names and context are retained where authorized, because they matter for scope, historical commitments and disclosure. Exposure is minimized: replaced with placeholders in model prompts and excluded from embeddings, Slack messages and event payloads (IDs only). No manual redaction is required before onboarding |
 
-## 3. Unresolved decisions (need the product owner's input)
+## 3. Decision register
 
-| ID | Decision | Options | Recommendation |
-|---|---|---|---|
-| D1 | Workspace isolation model | (a) one workspace per deployment; (b) multi-tenant rows | **(a)** |
-| D2 | Active-time measurement | (a) excluded from the MVP; (b) build plus validation in M7 | **(a)** |
-| D3 | Authentication for the MVP | (a) local accounts, OIDC in M9; (b) OIDC from M1; (c) local plus TOTP | **(a)**, with OIDC required before production use |
-| D4 | First hosted AI provider adapter | Organization's choice | Anthropic Messages API as the first adapter (structured outputs, explicit refusal handling); others through the same interface |
-| D5 | Embedding source (only if evaluation justifies semantic retrieval) | (a) local ONNX model (data stays in the deployment, larger image); (b) hosted embedding API (another data destination) | **(a)** if retained, decided after the M5 evaluation |
-| D6 | Recurrence threshold for proposals | ≥2, ≥3 or ≥4 occurrences across ≥2 questionnaires | **≥3 / ≥2**, tuned on SynthCo during M3 |
-| D7 | Default approval policy | Same person may grant both approval kinds, or distinct approvers | Same person allowed; both recorded |
-| D8 | NDA disclosure tier | Keep `nda` as a distinct class, or fold it into `internal` | Keep it; pen test and audit report summaries commonly need it |
-| D9 | Job queue library | `procrastinate` or an in-house `SKIP LOCKED` queue | Spike in M1; pick the smaller dependency surface that supports retries and periodic jobs |
-| D10 | Insights area structure | One area with tabs, or three top-level areas | Tabs first (00 S13) |
-| D12 | Formula-like values in app-written export fields | (a) block until edited or acknowledged, with mapping-declared neutralization optional; (b) always neutralize | **(a)** (11 §5.5) |
-| D13 | Allow partial (approved-only) exports | Yes or no | **Yes**, clearly labeled |
-| D14 | Template material-change rule | (a) any header difference → revalidate; (b) heuristic compatible changes | **(a)** |
-| D15 | Supported CSV encodings | UTF-8 (± BOM), UTF-16 with BOM, Windows-1252, others | These three; others surfaced as unsupported |
-| D11 | Retention defaults | Per class | Original documents 24 months; SME messages 24 months; debug AI logs 7 days (off by default); events indefinite (they carry no content) |
+Decision states:
+- **Approved:** confirmed by the product owner (2026-12-05).
+- **Open:** needs organizational input before the dependent milestone.
 
-## 4. Open risks
+These are configurable product defaults, not established requirements of any particular organization.
+
+### 3.1 Approved
+
+| ID | Decision | Design consequence |
+|---|---|---|
+| D1 | One workspace per deployment; synthetic and production deployments entirely separate; **no multi-tenancy** | 00 S3, INV-11 |
+| D2 | **No active-time measurement in the MVP.** No browser activity instrumentation, manual time entry, timers or estimated labor reporting | 06 §6 kept as a *deferred consideration* with no implementation effort allocated. Analytics and recommendations are designed to need no labor time |
+| D3 | **Local authentication for development and synthetic evaluation; OIDC required before production use involving real organizational information.** M1 establishes authentication and authorization boundaries that OIDC plugs into without restructuring. Local authentication still follows sound practice: Argon2id hashing, rate limiting, server-side revocable sessions, CSRF protection, no authorization bypasses or development backdoors | 02 §8; production-readiness gate §5 |
+| D4 | **Anthropic is the first real provider adapter**, behind a provider-independent interface, plus a deterministic mock provider for automated tests. Model assignments are configured **per workload** (normalization, embeddings, interpretation, generation, validation, SME translation) without needing several real providers. No real organizational data goes to an external provider without explicit organizational authorization. Manual workflows need no provider | 02 §7 |
+| D5 | **Embeddings are not assumed necessary.** Lexical hybrid retrieval is the baseline. A **local ONNX** embedding model is adopted only if evaluation shows a meaningful gain, weighed against false matches, resource requirements and operational complexity. No hosted embeddings by default | 08 §5–6 |
+| D6 | **3 occurrences across ≥2 distinct questionnaires** is the initial configurable threshold for *automatic promotion recommendations*. Recurrence is counted after **deduplicating repeated imports and copies of the same questionnaire**. The threshold is **not an eligibility requirement**: foundational, commercially important, contractually significant or high-risk knowledge can be promoted explicitly at any time. Contradiction detection covers **all** historical records. One-off answers stay searchable history without maintenance obligations | 02 §5 |
+| D6c | Historical answers stay unverified until approved through the knowledge workflow. Historical retrieval is never a fallback for customer-facing claims | T3, INV-16 |
+| D7 | The **same authorized person may grant both** the technical-accuracy and the disclosure approval, recorded as **separate decisions**. Separation of approvers is configurable (workspace-wide, or required for specific disclosure classes) but not required by default. **Material edits invalidate affected approvals** | 03 §3–4 |
+| D8 | **`nda` stays a distinct disclosure class**, but an NDA **does not automatically authorize** every NDA-classified record. Eligibility also requires an NDA authorization rule on the record that covers this customer, scope and any restrictions. **Unknown authorization defaults to restricted use.** Historical disclosure to one customer never establishes authorization for another | 03 §4 |
+| D9 | Job queue: M1 spike. **Prefer a maintained, appropriately scoped PostgreSQL-backed library** if it meets the requirements. Don't build custom queue infrastructure just to cut dependency count. Evaluated on durable execution, retries and backoff, idempotency, recovery after worker interruption, cancellation, concurrent claiming, periodic jobs, status and failure visibility, and dependency maintenance and security | Recorded in `docs/adr/0001-job-queue.md` |
+| D10 | One consolidated **Insights** area with tabs (Analytics, Health, Recommendations), with drill-downs | Revisit only if usage data supports it |
+| D11 | **Configurable retention by data class** (§3.3). Detailed operational events are **not** kept indefinitely: they may contain sensitive metadata even without questionnaire content. Deletion is defined across every derived store, and provenance survives deletion as tombstones | 05 T14, 03 §7 |
+| D12 | **Formula-like values:** option A. Contextual detection separates potentially executable content from legitimate text (such as hyphenated bullet lists). Unsafe app-written content needs resolution or authorized acknowledgment, and completed exports are blocked while it is unresolved. Customer-provided fields are never modified, but relevant concerns are surfaced. Acknowledgments and any authorized neutralization are recorded | 11 §5.5 |
+| D13 | **Three download kinds:** (1) original template, (2) working export, (3) completed export. A working export may leave questions unresolved but **never inserts unapproved responses**. It is marked incomplete in the application and in the download filename, without changing the template structure. Answers present in an imported template **never count as approved** through our workflow | 11 §5.1 |
+| D14 | **Strict header matching.** Any header change requires mapping revalidation, with previously approved mappings offered as suggestions. An incompatible mapping is never applied silently. Recognition, reuse and failures are measured automatically (F2–F4) | 11 §4.3 |
+| D15 | **Encodings:** UTF-8 (with or without BOM), **UTF-16 with BOM** (LE and BE), Windows-1252. Unsupported or ambiguous encodings, including BOM-less UTF-16, are surfaced. No lossy conversion. An approved answer that can't be represented in the original encoding is surfaced, never substituted, and the template encoding never changes | 11 §3.1, §5.3 |
+| D16 | The original upload is **immutable**. Every export is computed from the original plus the current approved answers, never from a previous export | 11 §5.2 |
+| D17 | No vendor-specific compatibility claims (OneTrust or any other platform) until verified with representative templates and authorized reimport testing | 11 §6 |
+| D18 | **Evidence levels:** observed facts, inferred insights and validated findings are kept distinct everywhere. Optional AI-assisted friction classification is labeled *inferred (AI)*, is never presented as deterministic telemetry, and never adds mandatory work. Unknown is an acceptable result | 06 §4, 07 §1 |
+| D19 | **Status vocabulary:** Planned · Implemented · Tested · Independently verified · Deferred · Known limitation | README, 09 |
+| D20 | **Validator quality is evaluated per category** with explicit denominators (08 §6). Deterministic hard failures are separated from model-inferred advisory flags. Advisory flags never become mandatory review tasks. The earlier single "≤10% false flags" rule is withdrawn | 08 §6 |
+| D21 | Compliance review of AI-drafted SME interpretations is **on by default**. A setting exists (admin-only, audited) | 03 §3 |
+
+### 3.2 Recommended defaults still awaiting a policy owner
+
+These have working defaults so that development can proceed. They are flagged because they are organizational policy, not product design.
+
+| ID | Question | Working default |
+|---|---|---|
+| R1 | Who may give an *authorized acknowledgment* for potentially executable export content | `approver` or `admin` role, with a recorded reason |
+| R2 | Commitment and sensitive-topic lexicons for risk flags | Generic linguistic markers only ("we will", "within N days", tool and version patterns). Organization-specific terms are added by the organization; this package invents none |
+
+### 3.3 Retention defaults (D11)
+
+| Data class | Default | Deletion behavior |
+|---|---|---|
+| Original historical questionnaire files | 24 months | Blob deleted. The `documents` row becomes a tombstone (display ID, SHA-256, size, deletion time and reason). The filename is cleared, because filenames often contain customer names |
+| Extracted content of those files (source records, historical answer text, search vectors, embeddings) | Follows its source document | Deleted with the document, in the same job. Historical answers become tombstones (`HIST-n`, record hash, "source deleted") |
+| Live questionnaire records (submitted questionnaires, approved answers, exports) | **Separately configurable**, with no default deletion | Contractual, legal and organizational requirements apply. An export blob follows its questionnaire |
+| Approved knowledge and its revision history | **Separately configurable**, with no default deletion | Knowledge statements are independent content. When a source is deleted, provenance keeps the source's display ID, hash and deletion status; the deleted text is never copied into knowledge |
+| SME communications (messages, interpretations) | 24 months | Message bodies deleted; tombstones keep IDs, timestamps and status, so SME latency and iteration metrics stay countable until event retention ends |
+| Detailed operational events | 24 months | Deleted after the window. Metric snapshots computed earlier are kept as **aggregates without identifying payloads**, and are marked "underlying events expired" so drill-down states that the detail is gone |
+| Security audit records (auth, authz denials, approvals, retention runs, integration changes) | **Separately configurable** (no default; organization decides) | Stored as events of an audit category with their own retention setting |
+| Debug AI logs (prompt and completion text) | Disabled; 7 days when explicitly enabled | Purged by the retention job |
+| Caches (evaluation response cache, demo only; computed search columns) | Follow their source | Deleted with the source row; the evaluation cache never exists in production |
+| Backups | Rotation window documented in the backup procedure | Deleted content survives in backups until rotation. **Restoring a backup must re-apply the deletion log** (tombstones newer than the backup) before the system is reopened. The restore procedure covers this |
+
+## 4. Remaining material inconsistencies
+
+None of these needed organizational requirements to be invented.
+
+| Topic | Tension | Resolution |
+|---|---|---|
+| Recurrence vs low-frequency, high-risk information | The threshold could hide rare but important statements | Recurrence only drives automatic recommendations. Other routes: explicit promotion (operator-selected; foundational, commercial, contractual, high-risk), live demand, and a bounded, filterable **Attention** lane for rare risk-flagged statements (commitments, conflicts with approved knowledge). The Attention lane is a list, not a task queue (02 §5 step 7) |
+| Contradictions across all records vs reviewer load | Detecting conflicts among singletons could flood the review queue | Detection runs over everything. Only conflicts touching approved knowledge, an open proposal, a commitment flag or live demand enter the queue. The others appear as badges on history search results and in Health metric H4b |
+| "Accept the existing response" vs "imported answers are not approved" | Operators need a fast way to keep a correct prefilled answer | Keeping it is an explicit approval in our workflow, creating an approved version with identical text. A value equal to the original is not rewritten, so its bytes stay identical (11 §4.6, §5.2) |
+| Working exports vs safety | Working exports may reach customers | They follow the same safety, internal-metadata and approval checks as completed exports; only completeness is relaxed |
+| Material edits vs low approval friction (D7) | Re-approval after every edit is friction | Only *material* changes invalidate approvals: statement text, assertion kind, scope, applicability, disclosure class, NDA authorization or limitations. Owner, maintenance, tags and review interval do not. For answers, any text or choice change creates a new version that needs approval, because answers are customer-facing text |
+| Event retention (24 months) vs reproducible metrics | Recomputation needs the events | Snapshots store the computed numerator, denominator and watermark. After events expire, the snapshot stays valid but is marked non-recomputable and non-drillable |
+| Retention defaults vs approval history | Approval records are audit evidence | Approval records are part of knowledge and questionnaire history, which have separately configurable retention (no default deletion) |
+
+## 5. Production-readiness gate
+
+Real organizational questionnaire data must not be introduced until **every** item below is Independently verified. Until then, a production-mode deployment using local authentication shows an admin-visible notice: "Local authentication — not approved for real organizational data".
+
+| # | Requirement | Depends on |
+|---|---|---|
+| P1 | OIDC with organizational MFA; local password login disabled or limited to break-glass accounts | O1 |
+| P2 | The authorization matrix and every security invariant (05 §6) passing; independent review of authorization | M9 |
+| P3 | TLS everywhere; secure cookie settings verified behind the production proxy | O2 |
+| P4 | Secrets management for `SECRET_KEY` and `ENCRYPTION_KEY`, with rotation | O2 |
+| P5 | Tested backup and restore (including the deletion-log replay) and configured retention | O2 |
+| P6 | Authorized AI destinations recorded per purpose, or AI disabled | O3 |
+| P7 | Dependency and container vulnerability scanning; patch process | M9 |
+| P8 | Audit-record retention set, and a review procedure | O6 |
+
+### 5.1 Open items needing organizational input
+
+| ID | Question | Needed by |
+|---|---|---|
+| O1 | Production identity provider and MFA approach | Gate P1 (not needed for synthetic development) |
+| O2 | Production hosting, TLS termination, backup storage and secrets management | Gate P3–P5 |
+| O3 | Which external AI destinations, if any, are authorized for production data, for which purposes, under which retention terms | Gate P6 |
+| O4 | Slack workspace, app ownership, installing admin | M6 live connection (the adapter is built and tested with recorded fixtures) |
+| O5 | An acceptable local embedding model (licence, image size), if semantic retrieval passes evaluation | After the M5 retrieval evaluation |
+| O6 | Retention for security audit records, live questionnaire records and knowledge history | Gate P8 |
+
+## 6. Preservation record
+
+| Item | Value |
+|---|---|
+| M0 planning package | Commit `68dbcfa`, branch `claude/amazing-davinci-7j8tr9`, pushed to `github.com/blueskynoise/security-questionnaire-platform` and verified with `git ls-remote` |
+| Decision reconciliation and M1 | Later commits on the same branch; each push is verified with `git ls-remote` |
+
+## 7. Open risks
 
 | Risk | Mitigation |
 |---|---|
-| Structure detection fails on unusual layouts, so mapping work is heavy | Mapping templates reused by fingerprint; mapping correction is fast and keyboard driven; measure `mapping.applied` reuse |
-| Lexical assertion features miss phrasings, causing false merges | Hard regression ladders; merges are proposals only, and reviewers see member variants |
-| Validators produce too many false flags, causing alert fatigue | Measure the false-flag rate in evaluation (decision rule ≤10%); flags are informative except the hard failures |
+| Structure detection fails on unusual layouts, so mapping work is heavy | Mapping templates reused by fingerprint; mapping correction is fast and keyboard driven; measure template reuse (F3) and manual mapping (F4) |
+| Normalization loses distinctions (scope, timing, coverage, enforcement, commitments) or fragments equivalent statements | Hard feature constraints; regression ladders; evaluation measures **both** false merges and unnecessary fragmentation (08 §4); merges are proposals only |
+| Validators miss important problems, or create alert fatigue | Per-category evaluation (D20, 08 §6): detection rate, precision, false-positive rate, severity of misses, review items created. Only deterministic hard failures block; advisory flags never create tasks |
 | SMEs ignore Slack requests | Native inbox; grouping reduces volume; S4 and S8 make friction visible |
 | Synthetic evaluation flatters the design because the generator and the system share assumptions | Generator distortions are written independently of the normalizer lexicons; labels are human-reviewed; limitations stated |

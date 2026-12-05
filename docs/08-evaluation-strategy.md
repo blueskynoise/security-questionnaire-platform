@@ -131,7 +131,9 @@ Variants to test the claims inside B4:
 - **Human-touch count:** questions that need human authorship or a substantive edit before they would be acceptable. This is a count, never converted to time.
 
 **Corpus-level:**
-- Normalization merge precision: no merges across feature vectors.
+- **False merges:** clusters that combine statements whose ground-truth facts differ in scope, timing, coverage, enforcement or commitment (target: 0 on the regression ladders; reported on the full set).
+- **Unnecessary fragmentation:** clusters that ground truth says express the same fact at the same strength and scope but were split. Reported as the ratio of clusters to distinct ground-truth statements.
+- Recurrence counting correctness with duplicated and re-imported questionnaires (copies must count once).
 - Conflict recall against the manifest.
 - Proposal volume vs the recurrence threshold.
 
@@ -160,8 +162,8 @@ Each layer must earn its place. Thresholds are agreed before running:
 |---|---|
 | Normalization (B3 vs B2) | Overstatement and stale-assertion rates fall by ≥30% relative, with no loss of fact coverage beyond 5 points |
 | Governance (B4 vs B3) | Excessive disclosure → 0 on the evaluation set, *and* unsupported assertions fall, *and* escalation recall ≥ 0.9 |
-| Validators | Ungrounded universal or commitment drafts reaching the "approve" state fall measurably, with a false-flag rate ≤10% |
-| Embeddings | Fact coverage or K1-equivalent improves by ≥5 points on paraphrased questions |
+| Validators | Evaluated **per category** (uncited sentence, ungrounded universal, ungrounded commitment, ungrounded entity or number, disclosure, connective). For each category: **detection rate** = labeled problems of that category flagged ÷ labeled problems of that category; **precision** = correct flags ÷ flags raised; **false-positive rate** = drafts flagged in that category with no labeled problem of that category ÷ drafts with no labeled problem of that category; **missed-issue severity** (label severity: high for disclosure, commitment and universal claims; medium otherwise); **review items created** per 100 questions. Hard-failure categories (uncited, ineligible citation, disclosure) need detection = 100% on the labeled set. Advisory categories have no fixed threshold until operating implications are reviewed with the product owner; a low false-positive rate alone never qualifies a validator (D20) |
+| Embeddings (local ONNX) | Fact coverage or K1-equivalent improves by ≥5 points on paraphrased questions **and** false matches (retrieved statements with wrong scope or strength) don't increase. Resource requirements (image size, memory, CPU time per 1,000 statements) and operational complexity are reported. Otherwise lexical retrieval stays the default (D5) |
 | SME + optimization (B5) | Round-2 duplicate SME requests and human-touch counts fall vs round 1 |
 
 If a layer fails its rule, the next action is to simplify or disable it, not to add more machinery.

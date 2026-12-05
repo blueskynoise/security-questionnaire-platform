@@ -12,7 +12,9 @@ Status: **Planning**. The analytics subsystem is pure Python over events and sta
   - Regenerated drafts don't create new questions.
 - **Reopened work:** a reopened question counts by its *final* approval within the window. Reopen counts are reported as their own metric.
 - **Missing data:** a metric with an empty denominator or an unavailable source is **null with `unavailable_reason`**, never 0. The UI shows "—" and the reason.
-- **Reliability label:** every metric is labeled `deterministic` (an exact count from events), `proxy` (a deterministic count standing in for an unobservable quantity) or `optional-signal` (depends on volunteered input; coverage shown).
+- **Evidence level** (06 §4): each metric is **observed** (exact counts and durations of recorded facts), **inferred** (a rule- or model-derived interpretation, including proxies for unobservable quantities) or **validated** (confirmed by a person or by evaluation ground truth). The labels used below map as follows: `deterministic` = observed; `proxy` = inferred; `optional-signal` = validated, but only for the subset where a person volunteered input, and always shown with coverage.
+- **No mandatory classification:** no metric requires anyone to classify, time or report anything. Unknown and unavailable are acceptable results, shown as "—" with a reason, never as 0.
+- **Expired detail:** after detailed-event retention (D11), stored snapshots remain but are marked non-recomputable and non-drillable.
 - **Display:** the value, *n* (denominator) and the window are always shown. Medians and p90 for durations. Drill-down lists the contributing records.
 - **Versioning:** a definition change bumps `metric_version`, and snapshots from different versions are not plotted on one line.
 
@@ -26,7 +28,7 @@ Template: **ID · Name** — Purpose | Calculation | Inclusion/exclusion | Relia
 
 **Q2 · AI draft coverage** — How often automation produced a usable draft. | Numerator: completed questions (Q1 set) that had at least one `generation.completed` without a hard failure. Denominator: the Q1 set *for which generation was requested*. A second figure, *generation request rate*, uses all of Q1 as the denominator. | Questions bypassed before generation count toward the request-rate denominator only. | deterministic | null when no AI provider was configured during the window (`ai_disabled`).
 
-**Q3 · First-pass unedited acceptance** — Draft quality as judged by the operator's action. | Numerator: Q1 questions whose approved version *is* the first AI draft version (normalized text equal, choice equal). Denominator: Q1 questions with at least one AI draft. Reported next to **Q3b, bulk-approved share** and **Q5, post-approval reopen rate**. | — | proxy | null if the denominator is 0.
+**Q3 · First-pass unedited acceptance** — How often the operator approved a draft unchanged (observed). This is not, by itself, a measure of draft correctness. | Numerator: Q1 questions whose approved version *is* the first AI draft version (normalized text equal, choice equal). Denominator: Q1 questions with at least one AI draft. Reported next to **Q3b, bulk-approved share** and **Q5, post-approval reopen rate**. | — | proxy | null if the denominator is 0.
 
 **Q4 · Resolution mix** — Where answers come from. | Distribution of final dispositions (PRD §5) across Q1. *Manual resolution rate* = `answered_manually / Q1`. | Manual resolution is **not** a failure metric and is shown without red/green coloring. | deterministic | —
 
@@ -58,7 +60,9 @@ Template: **ID · Name** — Purpose | Calculation | Inclusion/exclusion | Relia
 
 **H3 · Unassigned ownership among demanded items** — The share of approved items with uses ≥ 2 and `owner_id IS NULL`. Low-demand items without owners are **not** counted as a problem. | deterministic
 
-**H4 · Open contradictions** — Open conflict proposals plus open `source_conflict` reverification flags. | deterministic
+**H4 · Open contradictions (queued)** — Open conflict proposals plus open `source_conflict` reverification flags. | deterministic
+
+**H4b · Recorded historical contradictions (not queued)** — Conflicts detected among historical records that don't touch approved knowledge, an open proposal, a commitment flag or live demand (02 §5 step 5). Shown as context, not as a backlog. | inferred
 
 **H5 · Unused knowledge** — Approved items with 0 uses in 180 days, broken down by maintenance. *Maintained* unused items feed the archive or downgrade recommendation. | deterministic
 
@@ -94,11 +98,11 @@ Template: **ID · Name** — Purpose | Calculation | Inclusion/exclusion | Relia
 
 **F5 · Extraction failures and unsupported structures** — Records with `failed` status, plus documents failed, by reason code; `unknown` records per document. | deterministic
 
-**F6 · Export validation failures** — Export attempts with at least one blocking issue ÷ export attempts, and the distribution by check (V1–V12). V5 and V9–V11 failures should be 0; any non-zero value is treated as a defect. | deterministic
+**F6 · Export validation failures** — Working and completed export attempts with at least one blocking issue ÷ export attempts, by kind, and the distribution by check (V1–V12). V5 and V9–V11 failures should be 0; any non-zero value is treated as a defect. | deterministic
 
 **F7 · Import and export processing duration (system)** — Median and p90 of server processing time (06 §5). | deterministic (system time, not human time)
 
-**F8 · Vendor reimport outcomes** — Distribution of recorded outcomes per template or platform label. | optional-signal, with coverage (outcomes recorded ÷ completed exports). Never a claim of vendor compatibility by itself (11 §6).
+**F8 · Vendor reimport outcomes (validated, optional)** — Distribution of recorded outcomes per template or platform label. | optional-signal, with coverage (outcomes recorded ÷ completed exports). Never a claim of vendor compatibility by itself (11 §6).
 
 **F9 · Format demand** — Documents by detected format, including unsupported ones, by origin, over the window. This is the primary input for prioritizing the next adapter. | deterministic
 
@@ -138,7 +142,7 @@ They are **not** shown in production dashboards. The demo deployment shows them 
 This is a deterministic report built from the questionnaire's events. It is regenerated on reopen and complete (and versioned).
 
 1. **Resolution mix** (Q4) for this questionnaire.
-2. **Failure attribution** for every question that didn't take the knowledge or composition route. The first matching rule wins:
+2. **Failure attribution (inferred)** for every question that didn't take the knowledge or composition route. These are rule-based inferences, labeled as such, never presented as validated findings. Where a reviewer gave an optional reason, that question's attribution is shown as validated. The first matching rule wins:
    - `disclosure_restricted`: generation was routed `disclosure_blocked` or `restricted_topic`, or the question was marked restricted.
    - `not_applicable`: marked N/A.
    - `retrieval_failure`: K2 condition (an eligible item was cited but not retrieved).

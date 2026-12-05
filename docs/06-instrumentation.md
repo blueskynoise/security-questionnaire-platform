@@ -53,17 +53,29 @@ Payload fields are abbreviated.
 | Insights | `analysis.generated` (questionnaire_id), `recommendation.created` (rule_id, version, fingerprint), `recommendation.decided` (decision) |
 | Security | `auth.login_succeeded` and `auth.login_failed` (no password data), `authz.denied`, `slack.action_rejected` (reason), `retention.run_completed` (counts) |
 
-## 4. Automatically derived classifications
+## 4. Evidence levels and automatically derived classifications
 
-| Classification | Derivation | When it can't be derived |
+Every metric, analysis line and recommendation carries an **evidence level** (D18):
+
+| Level | Meaning | Examples |
 |---|---|---|
-| Disposition | From citations, choice and SME links (PRD §5) | `unresolved` until approval |
-| First-pass acceptance | The approved version is the first AI draft version, unedited (normalized text equality) | — |
-| Edit magnitude | Normalized token-level edit distance between the AI draft and the approved text, bucketed: none, minor (<10%), moderate, replaced (>60%) | — |
-| Retrieval miss | The approved answer cites a revision that was eligible at generation time but absent from `retrieval.performed` candidates | No generation ran → not applicable |
-| Interpretation change class | `stylistic` if the token edit distance is below the threshold and the extracted assertion features (modality, quantifier, commitment, numbers) are unchanged; otherwise `substantive`. The user can override with one click | Ambiguous → `unknown` (no prompt to the user) |
-| Owner routing error | Request rerouted, or the SME responded `wrong_owner` | — |
-| Failure type in analysis | See `07-metric-definitions.md` §5 | `unknown` |
+| **Observed** | A fact recorded directly by the system | An answer was edited; an SME responded after 2 days; a draft cited KN-0007 |
+| **Inferred** | A conclusion derived by rules or models, not confirmed by a person. AI-derived ones are labeled **inferred (AI)** | "The edit corrected an overstatement"; "this was a retrieval failure"; an interpretation change auto-classified as substantive |
+| **Validated** | Confirmed by an authorized person, or by the evaluation harness against ground truth | A reviewer selected "factual correction" on a rejection; an SME marked an interpretation inaccurate |
+
+Inferred results are never presented as deterministic telemetry. Optional AI classification of operational friction may be added later; it is labeled *inferred (AI)*, it never blocks anything, and it never asks anyone for confirmation as a required step. **No mandatory intervention classification exists.** Unknown is an acceptable value.
+
+The classifications below are computed automatically:
+
+| Classification | Derivation | Evidence level | When it can't be derived |
+|---|---|---|---|
+| Disposition | From citations, choice and SME links (PRD §5) | Observed | `unresolved` until approval |
+| First-pass acceptance | The approved version is the first AI draft version, unedited (normalized text equality) | Observed | — |
+| Edit magnitude | Normalized token-level edit distance between the AI draft and the approved text, bucketed: none, minor (<10%), moderate, replaced (>60%) | Observed (the *meaning* of an edit is not inferred from its size) | — |
+| Retrieval miss | The approved answer cites a revision that was eligible at generation time but absent from `retrieval.performed` candidates | Observed | No generation ran → not applicable |
+| Interpretation change class | `stylistic` if the token edit distance is below the threshold and the extracted assertion features (modality, quantifier, commitment, numbers) are unchanged; otherwise `substantive`. The user can override with one click | Inferred; validated when overridden or confirmed by a user | Ambiguous → `unknown` (no prompt to the user) |
+| Owner routing error | Request rerouted, or the SME responded `wrong_owner` | Observed | — |
+| Failure type in analysis | See `07-metric-definitions.md` §5 | Inferred | `unknown` |
 
 ## 5. Time measurements (elapsed only)
 
@@ -85,7 +97,7 @@ Medians and p90 are reported, not means. Calendar time is not adjusted for busin
 
 ## 6. Active-time measurement: excluded from the MVP
 
-Decision 00 S6: **not built and not reported.** If it is reconsidered later, the following protocol must pass before any figure is shown.
+Decision D2: **not built, not reported, and no implementation effort allocated.** The protocol below is kept only as a deferred consideration. If it is ever reconsidered with new evidence, it must pass before any figure is shown.
 
 - **Signals** (bounded): page visibility, window focus, idle state (no input events for 60 s; only the *presence* of input is recorded, never its content), current workflow context (route and entity ID), and a heartbeat every 30 s.
 - **Never captured:** keystrokes, text, clipboard, screenshots, other applications or tabs outside the app.
@@ -96,7 +108,13 @@ Decision 00 S6: **not built and not reported.** If it is reconsidered later, the
   - If it fails, the metric stays omitted.
 - **Display:** always labeled "approximate active time in this application". It never feeds time-saved calculations.
 
-## 7. Aggregation and reproducibility
+## 7. Retention and minimization of telemetry
+
+- Event payloads carry IDs and computed values only. Customer names, question text, answer text and SME text never appear in payloads (A10).
+- Detailed events are retained for 24 months by default (D11). Audit-category events (authentication, authorization denials, approvals, integration and authorization changes, retention runs) have their own configurable retention.
+- After detailed events expire, previously computed snapshots remain as aggregates marked **"underlying events expired"**. They can't be recomputed or drilled into, and the UI says so.
+
+## 8. Aggregation and reproducibility
 
 - Metrics are **pure functions over event sequences**, plus a snapshot of state where needed (07 §1).
 - Each snapshot stores `metric_version` and `input_watermark` (the highest event ID included). Recomputing with the same version and watermark must give the same result; CI tests this.

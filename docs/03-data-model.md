@@ -44,7 +44,9 @@ idempotency_keys, jobs     (infrastructure)
 
 ### Workspace, people and scopes
 - `workspace`: `name`, `environment ∈ {production, demo}` (immutable), `settings JSONB` (freshness window, recurrence threshold, budgets, approval policy, retention).
-- `people`: `display_name`, `email?`, `slack_user_id?`, `login_enabled bool`, `password_hash?`, `roles text[]`, `restricted_access bool`, `status`. **SMEs don't need a login.**
+- `people`: `display_name`, `email?`, `slack_user_id?`, `login_enabled bool`, `roles text[]`, `restricted_access bool`, `status`. **SMEs don't need a login.**
+- `identity_links`: `person_id`, `provider ∈ {local, oidc:<issuer>}`, `subject` (unique per provider), `email_at_link`, `created_at`. Local credentials live in `local_credentials(person_id, password_hash, password_changed_at, failed_attempts, locked_until?)`.
+- `sessions`: `id` (random, hashed at rest), `person_id`, `created_at`, `last_seen_at`, `expires_at`, `revoked_at?`, `csrf_secret`, `ip_hash?`.
 - `scope_entities`: `kind`, `name`, `parent_id?`, `status`, `metadata`. Created progressively, including inline from any screen.
 
 ### Ingestion
@@ -54,7 +56,7 @@ idempotency_keys, jobs     (infrastructure)
 - `source_records`: `document_id`, `ordinal`, `kind ∈ {preamble, header, question, section, blank, instruction, unknown}`, `status ∈ {extracted, failed, needs_mapping, n/a}`, `reason?`, `source_ref JSONB` (**opaque to the core**; CSV: record and field byte spans, quoted flags), `record_fingerprint`, `raw JSONB`, `question_id?`. Unique on `(document_id, ordinal)`. This is the stable mapping between questions and the original source (11 §3.4).
 - `format_templates`: `adapter`, `fingerprint UNIQUE`, `label`, `platform_label?`, `compatibility ∈ {structural, platform_verified}`, `verification_evidence JSONB?`.
 - `template_mappings`: `template_id`, `version`, `roles JSONB`, `write_authorized_fields`, `constraint_config JSONB`, `combine_rule?`, `neutralization?` (explicitly declared formula neutralization, if any), `status ∈ {draft, approved, superseded}`, `approved_by?`, `approved_at?`.
-- `exports`: `questionnaire_id`, `kind ∈ {completed, partial}`, `template_mapping_id`, `output_document_id`, `sha256`, `writes_count`, `byte_identical_to_original bool`, `validation_report JSONB` (internal only), `acknowledgments JSONB` (formula or override decisions with reasons), `created_by`.
+- `exports`: `questionnaire_id`, `kind ∈ {working, completed}` (original-template downloads are served from the immutable original and logged as events, not export records), `template_mapping_id`, `output_document_id`, `sha256`, `writes_count`, `byte_identical_to_original bool`, `validation_report JSONB` (internal only), `acknowledgments JSONB` (formula or override decisions with reasons), `created_by`.
 - `reimport_outcomes`: `export_id`, `outcome ∈ {accepted, rejected, partial}`, `note?`, `recorded_by`. Optional; never required.
 
 ### Questionnaires
@@ -81,15 +83,17 @@ idempotency_keys, jobs     (infrastructure)
   - `display_id`, `status ∈ {draft, approved, suspended, archived, rejected}`
   - `maintenance ∈ {on_demand, maintained}` (default `on_demand`)
   - `latest_revision_id`, `approved_revision_id?`, `owner_id?`
-  - `last_verified_at?`, `review_interval_days?` (maintained items only), `metadata JSONB`
+  - `last_verified_at?`, `review_interval_days?` (optional per-record override of the workspace freshness default; A9), `metadata JSONB`
 - `knowledge_revisions` (append-only):
   - `item_id`, `rev`, `statement`, `assertion_kind?`
   - `applicability ∈ {general, scoped, unknown}` (default `unknown`)
   - `disclosure ∈ {unknown, external, nda, internal, restricted}` (default `unknown`)
+  - `nda_authorization ∈ {unknown, any_customer_with_nda, listed_customers, case_by_case}` (only for `nda`; default `unknown`, which is treated as restricted; D8), `nda_customer_refs text[]?`, `disclosure_restrictions?` (free text; if present, the record needs a per-questionnaire grant)
   - `limitations?`, `metadata JSONB`, `change_reason?`, `author_id`, `parent_rev_id?`
 - `knowledge_scopes`: `revision_id`, `scope_entity_id`.
 - `knowledge_sources`: `revision_id`, `source_type ∈ {historical_answer, live_answer, sme_message, interpretation, note}`, `source_id?`, `note?`.
-- `knowledge_approvals`: `revision_id`, `kind ∈ {technical_accuracy, disclosure}`, `decision ∈ {approved, rejected}`, `approver_id`, `comment?`.
+- `knowledge_approvals`: `revision_id`, `kind ∈ {technical_accuracy, disclosure}`, `decision ∈ {approved, rejected}`, `approver_id`, `comment?`. Approvals bind to an immutable revision, so a **material edit** (new revision) invalidates them by construction (D7). Material fields: statement, assertion kind, applicability, scope, disclosure, NDA authorization, restrictions, limitations. Owner, maintenance, review interval and tags are stored on the item and don't create revisions.
+- `disclosure_grants`: `revision_id`, `questionnaire_id`, `granted_by`, `reason?`, `created_at`. A per-questionnaire authorization for `case_by_case` NDA records and records with restrictions. It never carries over to another customer or questionnaire.
 - `reverification_flags`:
   - `item_id`
   - `trigger ∈ {review_expired, source_conflict, owner_correction, owner_changed, scope_changed, renewed_demand, manual}`
@@ -97,10 +101,11 @@ idempotency_keys, jobs     (infrastructure)
 
 ### Normalization
 - `normalization_runs`: `config JSONB`, `mode ∈ {deterministic, ai_assisted}`, `input_count`, `started_at`, `finished_at`, `engine_version`.
-- `clusters`: `run_id`, `feature_vector JSONB`, `member_count`, `questionnaire_count`, `newest_source_date?`, `flags text[]`, `proposed bool`.
+- `clusters`: `run_id`, `feature_vector JSONB`, `member_count`, `questionnaire_family_count` (after copy and re-import deduplication), `newest_source_date?`, `flags text[]`, `proposed bool`, `attention bool`.
+- `questionnaire_families`: groups historical questionnaires that are copies or re-imports, used for recurrence counting (02 §5 step 2).
 - `cluster_members`: `cluster_id`, `answer_version_id`, `sentence_index`.
 - `proposals`:
-  - `run_id`, `cluster_id?`, `kind ∈ {new_item, merge_into, conflict, revise_item}`
+  - `run_id?`, `cluster_id?`, `kind ∈ {new_item, merge_into, conflict, revise_item}`, `route ∈ {recurrence, explicit, live_demand}`, `explicit_reason?`
   - `proposed_statement`, `target_item_id?`, `status ∈ {open, accepted, edited_accepted, rejected, deferred}`
   - `decided_by?`, `decided_at?`
 
@@ -165,7 +170,14 @@ def eligible_for_external(rev, item, questionnaire, now, settings) -> Eligibilit
     if not has_approval(rev, "disclosure"):                          return No("disclosure_unapproved")
     if rev.disclosure == "unknown":                                  return No("disclosure_unknown")
     if rev.disclosure in ("internal", "restricted"):                 return No("not_external")
-    if rev.disclosure == "nda" and questionnaire.nda_in_place != "yes": return No("nda_required")
+    if rev.disclosure == "nda":                                       # D8: an NDA alone is not authorization
+        if questionnaire.nda_in_place != "yes":                      return No("nda_required")
+        if rev.nda_authorization == "unknown":                       return No("nda_authorization_unknown")
+        if rev.nda_authorization == "listed_customers" and questionnaire.customer_ref not in rev.nda_customer_refs \
+           and not has_grant(rev, questionnaire):                    return No("nda_customer_not_authorized")
+        if rev.nda_authorization == "case_by_case" and not has_grant(rev, questionnaire):
+                                                                     return No("nda_grant_required")
+    if rev.disclosure_restrictions and not has_grant(rev, questionnaire): return No("restriction_grant_required")
     if rev.applicability == "unknown":                               return No("applicability_unknown")
     if rev.applicability == "scoped":
         if not questionnaire.scope_ids:                              return No("questionnaire_scope_unknown")
@@ -178,17 +190,26 @@ def eligible_for_external(rev, item, questionnaire, now, settings) -> Eligibilit
 The composer's context builder accepts only `EligibleStatement` values. That type can be constructed only by this module, so code that bypasses the check fails type checking and review, and it is caught by the invariant test INV-2 (see 05 §6).
 
 **Staleness (derived):**
-- `maintained` items are stale when `now > last_verified_at + review_interval_days`.
-- `on_demand` items are stale when `now > last_verified_at + settings.on_demand_freshness_days` (default 365).
-- An item with `last_verified_at IS NULL` is stale.
+- `maintained` items are stale when `now > last_verified_at + effective_interval` (workspace default for maintained items, 180 days unless configured).
+- `on_demand` items are stale when `now > last_verified_at + effective_interval` (workspace fallback 365 days; A9).
+- An item with `last_verified_at IS NULL` is stale. Missing freshness information never implies that a record is current.
+- The effective interval is the per-record `review_interval_days` if set, otherwise the workspace default for its maintenance mode (A9).
 - **Only** these events update `last_verified_at`: an approval of the technical-accuracy kind, an SME confirmation linked to the item, or an explicit "verified" resolution of a reverification flag. Retrieval and reuse never do.
 
-## 5. Missing vs negative
+## 5. Deletion and tombstones
+
+Retention (10 §3.3) deletes content but keeps provenance:
+- A deleted document keeps `display_id`, `sha256`, `size_bytes`, `deleted_at` and `deletion_reason`. `filename` and `blob_key` are cleared.
+- Deleted historical answers keep `display_id`, the record hash and `deleted_at`. Their text, embeddings and search vectors are removed in the same transaction.
+- `knowledge_sources` rows that point at deleted sources stay, and render as "HIST-0042 — source deleted 2028-01-03".
+- A `deletion_log` table (id, class, target id, executed_at) records every deletion. It is replayed after a backup restore.
+
+## 6. Missing vs negative
 
 - Optional facts use explicit `unknown` (for example `nda_in_place`, `disclosure`, `applicability`), so "not recorded" is distinguishable from "no".
 - A negative assertion is just a statement ("Customer data is not stored outside the EU") with `metadata.polarity = negative` set by the normalizer's lexicon. Absence of a statement is never treated as a negative.
 
-## 6. YAML export format
+## 7. YAML export format
 
 ```yaml
 id: KN-0001

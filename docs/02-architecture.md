@@ -92,7 +92,7 @@ upload → quarantine (size/type/magic checks) → hash → dedupe → [zip: saf
 Stages:
 
 1. **Canonicalize.** Normalize Unicode, whitespace, case and punctuation. Strip boilerplate ("Please see attached", "Yes."). Split compound answers into sentences.
-2. **Exact deduplication.** Group by hash of the canonical form.
+2. **Exact deduplication.** Group by hash of the canonical form. **Recurrence counting** (D6) runs after questionnaire-level deduplication. Identical files are already merged by SHA-256. Questionnaires that are copies or re-imports — the same customer reference (or both unknown) with ≥90% of question-answer pairs identical after canonicalization — form one *questionnaire family* and count once.
 3. **Assertion feature extraction (deterministic lexicon).** Each sentence gets:
    - *modality*: `supports`/`can`/`available` < `required`/`must` < `enforced`/`enabled by default`
    - *quantifier*: `some`/`certain` < unqualified < `all`/`every`/`always`/`never`/`100%`
@@ -104,17 +104,25 @@ Stages:
    - Without AI: trigram similarity above a threshold.
    - With embeddings: cosine similarity plus trigram.
    - **Hard constraint:** two sentences can only be in the same cluster if they have identical modality, quantifier, commitment and scope feature vectors. So "MFA is supported" and "MFA is enforced for all users" can never merge, whatever their similarity.
-5. **Conflict detection.** Clusters about the same subject — high topical similarity but different features, or opposite polarity ("we do not…") — are linked as *conflicts*, with the source dates shown so recency is visible.
+5. **Conflict detection over all clusters, including singletons** (D6). Clusters about the same subject — high topical similarity but different features, or opposite polarity ("we do not…") — are linked as *conflicts*, with source dates shown so recency is visible. **Surfacing is bounded:** a conflict enters the review queue only if it touches approved knowledge, an open proposal, a commitment-flagged statement or a question with live demand. Every other conflict is recorded and shown as a badge on history search results, and counted in Health metric H4b.
 6. **Flags.**
    - `universal_claim`: quantifier is universal.
    - `customer_commitment`: commitment markers present, or the customer's name appears in the text.
    - `possibly_outdated`: a temporal marker is present, or the newest source is older than the configured window, or a newer conflicting cluster exists.
    - `sensitive`: specificity markers (tool names, versions, network details, named vulnerabilities) or a configured sensitive-topic lexicon.
    - `unsupported_generalization`: a universal claim in a cluster whose other members are scoped.
-7. **Proposal generation** for clusters at or above the recurrence threshold:
+7. **Routes to a knowledge proposal.** Recurrence is *one* route, not an eligibility requirement (D6):
+   - **Recurrence:** feature-constrained clusters at or above the threshold (default ≥3 occurrences across ≥2 distinct questionnaire families) get an automatic promotion recommendation.
+   - **Explicit promotion:** an operator can propose any historical answer, cluster or manual answer as knowledge at any time. Typical reasons: foundational knowledge useful for composition, commercially important, contractually significant, high-risk. The reason is optional free text and is recorded.
+   - **Live demand:** rule `promote_on_demand` (07 §6), so knowledge that becomes important despite little history is surfaced.
+   - **Attention lane (not proposals):** below-threshold statements flagged `customer_commitment`, or in conflict with approved knowledge, are listed in a bounded, filterable Attention view ranked by flag severity and recency. It is a list, not a task queue. Each item can be dismissed, left alone, or promoted explicitly.
+   - Everything else stays as searchable history with no maintenance obligation.
+
+   Proposed wording:
    - *Without AI:* the representative is the newest member that carries no flags.
    - *With AI (optional):* a model proposes consolidated wording **constrained to the cluster's feature vector**. The proposal is rejected automatically if its extracted features differ from the cluster's.
    - Proposals are never auto-approved.
+   - Statements detected as non-English are marked `language_unsupported` and excluded from clustering, so they are never reported as normalized (A8).
 8. **Provenance.** Every proposal lists every member source ID. Nothing is discarded; clusters below the threshold are kept with `proposed = false`.
 
 Test fixtures include the MFA ladder (supported / required / enforced / enforced for all users), the CI ladder (required status check ≠ tests executed ≠ tests required to pass) and negation pairs. These are regression tests that must always pass.
@@ -160,6 +168,8 @@ question ─▶ [1 Interpret] ─▶ [2 Retrieve] ─▶ [3 Sufficiency] ─▶ 
 
 ## 7. AI adapter
 
+All provider-specific code lives behind this interface. Nothing outside `ai.providers.*` imports a provider SDK, and an `import-linter` contract enforces this (D4).
+
 ```python
 class ModelProvider(Protocol):
     def generate_structured(self, *, purpose: Purpose, system: str, input: list[Message],
@@ -168,12 +178,13 @@ class EmbeddingProvider(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 ```
 
-- **Purposes** are an enumeration: `interpret`, `sufficiency`, `compose`, `normalize_consolidate`, `sme_interpretation`. Each purpose has a fixed system prompt (versioned in code), a fixed output schema and an allowed **data class**:
+- **Workloads and model assignment** (D4): `normalization`, `embeddings`, `interpretation`, `generation` (sufficiency and composition), `validation` (optional; off unless evaluation justifies an AI check beyond the deterministic validators), `sme_translation`. Each workload is assigned independently to a provider destination and model ID in configuration. One real provider is enough for the MVP.
+- **Purposes** are an enumeration: `interpret`, `sufficiency`, `compose`, `normalize_consolidate`, `sme_interpretation`, `validate`. Each purpose has a fixed system prompt (versioned in code), a fixed output schema and an allowed **data class**:
   - `external_eligible`: only knowledge eligible for external use (compose, sufficiency).
   - `internal`: may include historical answers and SME wording (normalization, SME interpretation).
   - **`restricted` content is never sent to any provider.** This is enforced in the adapter by checking the data class of every record attached to the call.
-- **Data-destination policy.** The administrator enables a provider and records the approved destination, its region and its retention terms, and picks which purposes may use it. Nothing is sent until that is done.
-- **Customer names** are replaced with placeholders in prompts by default.
+- **Data-destination authorization** (D4, A5). An administrator records, per destination: the provider, region, retention terms, the organizational authorization reference (free text: who authorized, when), and **which workloads** it may serve. Authorizing a destination for generation does **not** authorize it for embeddings or any other workload. Nothing is sent until an authorization covers the workload. A demo deployment may use a configured provider with synthetic data; a production deployment shows each authorization on the Integrations screen.
+- **Customer identifiers** are replaced with placeholders in prompts and never sent to embedding models (A10).
 - **Call log.** Every call emits an `ai.call.completed` event with provider, model, purpose, latency, token counts, input record IDs and outcome. Prompt and completion text are **not** stored by default. A short-retention debug mode can be enabled.
 - **Implementations:**
   - `FakeProvider`: deterministic and scriptable; used in tests and the default for evaluation replay.
@@ -184,15 +195,40 @@ class EmbeddingProvider(Protocol):
   - Handle `refusal` and `max_tokens` stop reasons explicitly; they route to manual handling, never to a retry loop.
   - The model ID comes from configuration, not code.
   - Retention and zero-data-retention eligibility differ by model and account, so the destination record must state the retention terms the administrator approved.
-  - Embeddings need a separate `EmbeddingProvider`: either a local ONNX model, which keeps data inside the deployment, or a hosted embedding service, which is another destination. This is decision D5.
+  - Embeddings use a separate `EmbeddingProvider`. A **local ONNX** model is preferred if semantic retrieval passes evaluation (D5). Hosted embeddings are not offered by default. Lexical hybrid retrieval is the baseline, and the system works fully without embeddings.
 
-## 8. Authorization model
+## 8. Authentication and authorization boundaries
 
-The roles are `admin`, `compliance` (the operator), `approver` (an optional extra; compliance can approve by default), `sme` and `viewer`.
+**Authentication (D3).** Authentication is separate from authorization, so OIDC can be added without restructuring:
+
+```
+ credentials ──▶ IdentityProvider (LocalPasswordProvider now; OidcProvider later)
+                    └─▶ ExternalIdentity{provider, subject, email, display_name, verified}
+                           └─▶ IdentityLinker ─▶ Person (people.id)   [identity_links table]
+                                  └─▶ SessionService (server-side session, revocable) ─▶ Principal{person_id, roles, grants}
+ every request ──▶ session cookie ─▶ Principal ─▶ authorization policies (service layer)
+```
+
+- `IdentityProvider` implementations only establish *who* someone is. Roles and grants live on `people` and are never taken from the identity provider in the MVP. Mapping IdP groups to roles is a later, additive option.
+- **Local authentication** follows sound practice:
+  - Argon2id hashing.
+  - At least 12 characters, checked against a small common-password list.
+  - Login rate limiting per account and per source.
+  - Generic error messages.
+  - Server-side sessions with idle and absolute timeouts.
+  - Rotation on login and privilege change.
+  - HttpOnly, SameSite=Lax cookies (Secure outside local development).
+  - CSRF double-submit token on every mutating request.
+  - **No development bypass or default credentials.**
+- **Production-readiness notice:** a production-environment deployment using local authentication shows an admin-visible notice (10 §5).
+
+**Authorization.** The roles are `admin`, `compliance` (the operator), `approver` (an optional extra; compliance can approve by default), `sme` and `viewer`.
 
 Policies are code-level functions such as `can(actor, action, resource)`. They are checked in the service layer, not only in routes, and they are tested as a matrix.
 
 Restricted knowledge and restricted historical answers can be read only by `admin` and `compliance` users who have the `restricted_access` grant.
+
+Every route declares an `action`. A router-level check fails closed if a route has no declared action, and a test enumerates all routes to prove it.
 
 ## 9. Concurrency and idempotency
 

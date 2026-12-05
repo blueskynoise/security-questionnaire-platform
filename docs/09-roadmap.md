@@ -1,17 +1,25 @@
 # 09 — Phased Implementation Roadmap
 
-**Status legend:**
-- **Planned:** designed, not built.
-- **Implemented:** code merged.
-- **Verified:** acceptance criteria demonstrated with linked evidence.
-- **Limitation:** a known gap, documented.
+**Status vocabulary** (D19):
 
-Every milestone ships its own instrumentation (events), automated tests and an evidence note (`docs/evidence/Mn.md`) linking test runs, screenshots and fixtures. A milestone is **Verified** only when its evidence note exists and CI is green.
+| Status | Meaning |
+|---|---|
+| **Planned** | Designed, not built |
+| **Implemented** | Code committed |
+| **Tested** | Automated tests for the acceptance criteria pass, with results recorded in the evidence note |
+| **Independently verified** | Acceptance criteria confirmed by someone other than the implementer (the product owner or a reviewer), or by the evaluation harness on held-out fixtures not used during development. Evidence linked. The implementing agent never marks its own work Independently verified |
+| **Deferred** | Deliberately postponed, with a trigger for reconsidering it |
+| **Known limitation** | A documented gap in implemented functionality |
+
+Every milestone ships its own instrumentation (events), automated tests and an evidence note (`docs/evidence/Mn.md`) linking test runs, screenshots and fixtures. Each evidence note lists every acceptance criterion with one of the statuses above.
 
 | Milestone | Status |
 |---|---|
-| M0 Planning package | **Implemented** (this document set); awaiting review |
-| M1–M9 | Planned |
+| M0 Planning package | Implemented; decisions reconciled with the product owner (10 §3) |
+| M1 Foundation | In progress (see `docs/evidence/M1.md`) |
+| M2–M9 | Planned |
+| Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
+| Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |
 
 ---
 
@@ -19,8 +27,11 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 
 **Scope:**
 - Repository layout, Docker Compose (api, worker, postgres), CI (lint, type check, tests).
-- FastAPI skeleton, SQLAlchemy and Alembic, the job queue.
-- Authentication: local accounts, sessions, CSRF. The authorization policy framework.
+- FastAPI skeleton, SQLAlchemy and Alembic.
+- **Job queue spike** against the D9 criteria, with the decision recorded in `docs/adr/0001-job-queue.md`. The chosen queue is integrated into the worker.
+- **Authentication boundary** (02 §8): `IdentityProvider` interface, a local password provider, identity links, server-side sessions, CSRF, rate limiting. No development bypasses or default credentials. The authorization policy framework with deny by default and declared route actions.
+- Production-readiness notice when local authentication is used in a production environment (10 §5).
+- Backup and restore procedure covering the database and blob volume (`docs/operations/backup-restore.md`), exercised once in M1 and again in M9 with the deletion-log replay.
 - The event writer with idempotency.
 - First-run setup wizard. The environment flag with production/demo cross-checks.
 - Frontend shell: tokens, light and dark themes, sidebar, top bar, command palette, base and domain components, DataTable, empty, error and loading states.
@@ -28,7 +39,10 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 
 **Acceptance criteria:**
 - A fresh `docker compose up` gives an empty workspace. The setup wizard collects only the workspace name and the administrator. The database contains no content rows.
-- The authorization matrix test covers every endpoint (deny by default).
+- The authorization matrix test covers every endpoint (deny by default). INV-19: every route declares an action, and no authentication bypass exists.
+- Local authentication: passwords stored only as Argon2id hashes; login rate limiting; session revocation; CSRF enforced on mutating requests (tests).
+- The OIDC seam exists: a test `IdentityProvider` stub signs a person in through the same linker and session path, without changing authorization code.
+- The job queue ADR is written, and its spike tests demonstrate retries, recovery after worker interruption, and concurrent claiming.
 - Writing the same event twice with the same idempotency key stores one row.
 - Both themes pass axe-core and the contrast checks. The component gallery page covers every state.
 - The demo/production guard tests pass (INV-11).
@@ -44,7 +58,8 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - The questionnaire workspace (three panes, keyboard map).
 - Answer versions, approvals (single and bulk), reopen, N/A and restricted.
 - Optimistic concurrency.
-- Export into the original template by byte splicing; completed and partial exports; validation V1–V12; formula-like value resolution; optional reimport outcome. Copy answer.
+- Export into the original template by byte splicing from the immutable original: original-template download, working export (marked incomplete) and completed export; validation V1–V12; contextual formula-like value resolution; optional reimport outcome. Copy answer.
+- The 14 independently tested CSV properties in 11 §10.
 - Questionnaire completion, persistence decision control.
 
 **Acceptance criteria:**
@@ -67,6 +82,8 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 **Scope:**
 - Bulk upload of CSV and ZIP (of CSV), ZIP expansion with safety limits, hashing and duplicate detection. Other formats are stored and reported as `unsupported_format`.
 - Template families confirmed once per batch (fingerprint reuse).
+- Recurrence counted over questionnaire families (copies and re-imports count once). Contradiction detection over all historical records with bounded surfacing. Explicit promotion route and the Attention lane.
+- Performance: test the documented envelope (100 files, 50,000 answers) and stress-test at 5× or more. Record observed throughput, memory and real limits.
 - Extraction records with reconciliation.
 - Mapping templates by header fingerprint.
 - Metadata extraction with provenance.

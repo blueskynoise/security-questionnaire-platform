@@ -1,6 +1,6 @@
 # 11 — Questionnaire Format Subsystem (Import, Template Mapping, Export)
 
-Status: **Planning**. This document takes precedence over the format details in earlier documents where they differ.
+Status: **Planning — decisions D12–D17 approved 2026-12-05**. This document takes precedence over format details elsewhere.
 
 ## 1. Priorities
 
@@ -52,7 +52,7 @@ class FormatAdapter(Protocol):
 
 | Property | Supported | Detection | Uncertain → |
 |---|---|---|---|
-| Encoding | UTF-8 (with or without BOM), UTF-16 LE/BE (BOM required), Windows-1252 | BOM; strict UTF-8 decode; cp1252 fallback only if strict UTF-8 fails | Operator confirms with a preview of the non-ASCII characters (cp1252 is never assumed silently) |
+| Encoding | UTF-8 (with or without BOM), UTF-16 LE/BE **with BOM**, Windows-1252 (D15) | BOM; strict UTF-8 decode; Windows-1252 considered only if strict UTF-8 fails | Windows-1252 always needs operator confirmation with a preview of the non-ASCII characters. BOM-less UTF-16 (NUL-byte pattern) and anything else is **surfaced as unsupported or ambiguous**. Never converted lossily |
 | Delimiter | `,` `;` `\t` `\|` | Consistency of field counts across the first N records, outside quotes | Operator picks, with a live preview |
 | Quote character | `"` with doubled-quote escaping | Observed | Backslash escaping → **unsupported structure** (surfaced; not guessed) |
 | Record terminators | CRLF, LF, CR, and mixed | Recorded **per record** | — (preserved byte for byte) |
@@ -72,7 +72,9 @@ Record{ ordinal, byte_start, byte_end, terminator_bytes, fields: [Field{ index, 
 Required properties, each tested with hypothesis property tests and differential tests against Python's `csv` module on the RFC 4180 subset:
 - **Reconstruction identity:** concatenating every record's bytes and terminators reproduces the input exactly.
 - **Value agreement:** decoded field values equal `csv.reader` output for the same dialect.
-- **Ragged rows** (records with fewer or more fields than the header) are preserved and reported, never padded.
+- **Ragged rows** (records with fewer or more fields than the header) are preserved and reported, never padded. Trailing empty fields are preserved exactly.
+- **No type coercion:** every value stays a string. Leading zeros, numeric-looking or date-looking identifiers, and values like `1E5` are never converted.
+- **Streaming:** records are tokenized incrementally with bounded memory. No limit on file size or record count beyond the configurable safety limits (A1/A2).
 
 ### 3.3 Record classification
 
@@ -114,6 +116,8 @@ Every physical record gets exactly one kind, and **every record is kept**:
 | `required` | Per-row required flag provided by the template | Never |
 | `guidance` | Instructions or help text shown to the operator | Never |
 | `vendor_metadata` | Anything else that is shown or kept | Never |
+
+Columns are identified by **index**, not by name. Duplicate header names are therefore allowed, shown with their column position ("C: Comments" and "F: Comments"), and kept in the fingerprint in order.
 | `ignored` | Not displayed; preserved byte for byte | Never |
 
 Only the `response` and `explanation` roles can be marked **write-authorized**, and only by explicit approval of the mapping. Every other field is read-only by construction: the export planner refuses writes to non-authorized field indexes.
@@ -131,7 +135,7 @@ The mapping interface:
 
 ### 4.3 Fingerprints, versions and material changes
 
-- `template_fingerprint` = hash of: the adapter kind, the delimiter, the header row's exact cell values in order, and the header row index.
+- `template_fingerprint` = hash of: the adapter kind, the delimiter, the header row's exact cell values in order (duplicates included), and the header row index.
 - Mappings are stored as `template_mapping(template_id, version, roles, write_authorized_fields, constraint_config, combine_rule, status ∈ {draft, approved, superseded})`.
 
 **On import:**
@@ -139,7 +143,7 @@ The mapping interface:
 | Situation | Behavior |
 |---|---|
 | Fingerprint matches an **approved** mapping | Reuse it automatically. The import summary shows "Recognized template *X* (v3)" with record-kind counts, and the operator proceeds. No reconfiguration |
-| Header differs in any way (a column added, removed, renamed or reordered; a different header row; a different delimiter) | **Material change → revalidation required.** The previous mapping is prefilled and aligned by header name, a header diff is shown, and the result is saved as a new mapping version after confirmation. Never applied silently |
+| Header differs in any way (a column added, removed, renamed or reordered; a different header row; a different delimiter) | **Material change → revalidation required** (D14). The most similar approved mapping is offered as a *suggestion*, aligned by header name and position, with a header diff. It applies only after confirmation, as a new mapping version. Never applied silently |
 | No match | Automatic detection (§4.2) |
 
 The rule is deliberately strict: *any* header difference triggers revalidation. A looser "compatible change" heuristic would need evidence that it is safe, and revalidation with prefilled roles costs one confirmation.
@@ -168,25 +172,34 @@ The internal answer is `{choice?, text}`. Mapping options:
 
 ### 4.6 Existing (prefilled) responses
 
-Responses already in the template are imported as `answer_version(origin = prefilled)`. They are shown to the operator as "Provided in template", and they are **never treated as approved knowledge** or as the organization's answer. If a question is not answered and approved in the app, its original bytes are exported untouched.
+Responses already in the template are imported as `answer_version(origin = prefilled)`. They are shown to the operator as "Provided in template". They are **never treated as approved** through our workflow (D13), never treated as knowledge, and never count toward completeness.
+
+- **Keeping a prefilled answer** is an explicit approval action ("Approve existing response"). It creates an approved version with identical text, and it is counted and evented like any other approval.
+- If a question is not answered and approved in the app, its original bytes are exported untouched.
 
 ## 5. Export
 
-### 5.1 Two export kinds
+### 5.1 Three download kinds (D13)
 
-| Kind | Writes | Preconditions |
+| Kind | Content | Preconditions |
 |---|---|---|
-| **Completed export** | The approved answer for every mapped question | Every check in §5.4 passes, or each issue is resolved explicitly |
-| **Partial export** (labeled "partial" in the UI, the export record and the default filename suffix) | Only questions with approved answers. Every other record is untouched | Every check passes except completeness |
+| **Original template** | The immutable uploaded bytes, unchanged | Authorized user only |
+| **Working export** | Approved answers written. Unresolved questions are left exactly as in the original | Every check in §5.4 except completeness (V2). Marked **incomplete** in the application and in the download filename (for example `original-name.WORKING-INCOMPLETE.csv`). The file content and template structure are not changed to say so |
+| **Completed export** | The approved answer for every mapped question | Every check passes, or each issue is resolved explicitly |
 
-**Draft (unapproved) content is never written to any export.** Exporting is a file download; nothing is submitted anywhere.
+- **Unapproved generated responses are never written to any export**, and neither are drafts or prefilled answers that weren't approved in the app (INV-15).
+- Exporting is a file download; nothing is submitted anywhere.
 
 ### 5.2 Byte splicing
+
+The original upload is **immutable** (D16): its blob is content-addressed, written once, and never modified. Every export is computed from the original bytes plus the *current* approved answers, **never from a previous export**. So exports can't drift or accumulate errors.
 
 The export is built from the **original bytes**:
 1. For each authorized write `(record ordinal, field index, new value)`, encode the new value as a field token (§5.3).
 2. Copy the original bytes and replace **only** each written field's original byte span `[byte_start, byte_end)`, including its quotes, with the new token.
 3. Every other byte is copied verbatim: BOM, untouched fields, record terminators (per record), blank rows, section rows, preamble, quoting style and the trailing newline.
+4. **No-op writes are skipped.** If an approved value decodes identically to the original field (for example "Approve existing response"), the field is not rewritten, so its bytes stay identical.
+5. Replacements of different byte lengths are applied in descending offset order from the original, so spans never shift each other.
 
 **Consequences:**
 - **An unchanged export is byte-identical** (no writes means a pure copy). The test asserts SHA-256 equality through the full export code path, not a shortcut.
@@ -207,29 +220,32 @@ The export planner runs these checks before anything is written. The verifier re
 | # | Check | When | Failure handling |
 |---|---|---|---|
 | V1 | **Approval:** every written value is the `text`/`choice` of an approved answer version that is current for its question | Plan | Block |
-| V2 | **Completeness:** every mapped question has an approved answer (completed export only); questions marked required by the template are flagged first | Plan | Block the completed export (partial export is still available) |
+| V2 | **Completeness:** every mapped question has an approved answer (completed export only); questions marked required by the template are flagged first | Plan | Block the completed export (a working export is still available) |
 | V3 | **Response type:** choices are in the allowed set; known length limits respected | Plan | Block until edited |
-| V4 | **Template compatibility:** the questionnaire's source document fingerprint and mapping version still match; the original blob exists and its hash matches | Plan | Block |
+| V4 | **Template compatibility and immutability:** the questionnaire's source document fingerprint and mapping version still match; the original blob exists and its SHA-256 matches the recorded hash; the export is computed from the original, never from an earlier export | Plan | Block |
 | V5 | **Write authorization:** every write targets a write-authorized role field of a `question` record | Plan | Block (indicates a bug; logged as a security event) |
 | V6 | **Encoding representability** (§5.3) | Plan | Block until edited |
-| V7 | **Formula-like content** in values the app writes (§5.5) | Plan | Requires resolution |
+| V7 | **Formula-like content** in values the app writes, classified contextually (§5.5) | Plan | `executable_risk`: block until resolved; `leading_symbol_text`: informational |
 | V8 | **Internal metadata scan:** written values contain no internal reference patterns (`KN-`, `HIST-`, `SR-`, `Q-` display-ID patterns, citation markers) or configured internal markers. Export adds no columns, rows, comments or notes. The default filename carries no internal IDs | Plan | Block; resolved by editing, or by an explicit per-value override recorded with a reason |
 | V9 | **Structural preservation:** the output tokenizes into the same records, field counts and terminators as the original (except confirmed structural extensions) | Verify | Block (bug) |
 | V10 | **Unmodified-field preservation:** every byte outside written spans is identical to the original | Verify | Block (bug) |
 | V11 | **Written-value integrity:** each written field decodes to exactly the approved value (after the documented newline encoding) | Verify | Block (bug) |
 | V12 | **Malformed content:** no NUL or control characters other than TAB, CR and LF in written values | Plan | Block until edited |
 
-### 5.5 Formula-injection policy
+### 5.5 Formula-injection policy (D12)
 
 A cell beginning with `=`, `+`, `-`, `@`, TAB or CR may be executed as a formula when the CSV is opened in spreadsheet software. Silently prefixing `'` would **change the approved answer** and could break reimport into the originating platform. Bullet lists starting with `- ` are also legitimate answers.
 
-So:
-- For values **written by the app**, V7 raises an issue per value, with three options:
-  1. **Edit the answer** (for example start with a word).
-  2. **Export as-is**, with an explicit acknowledgment recorded on the export, for platforms that ingest CSV directly.
-  3. **Apply the neutralization configured for this template**, such as a leading apostrophe. This is available only if the mapping or platform profile explicitly declares it acceptable.
-- Completed exports are blocked until every V7 issue is resolved. Nothing is altered silently.
-- **Customer-provided fields are never modified**, even when formula-like. They are reported as informational, because changing them would violate fidelity.
+**Contextual detection** of app-written values, so legitimate formatting doesn't produce excessive false positives:
+
+| Class | Rule (applied to the value's first line, after the trigger character) | Handling |
+|---|---|---|
+| `executable_risk` | Starts with `=` or `@`; or with `+` or `-` followed by a function-call pattern (`NAME(`), a cell reference or range (`A1`, `A1:B2`), a DDE or external-link pattern (`cmd\|`, `!`), or an arithmetic expression; or starts with TAB or CR followed by any of these | **Must be resolved:** edit the answer, *or* apply a neutralization the template mapping explicitly declares, *or* an **authorized acknowledgment** (R1: approver or admin, with a reason). Blocks working and completed exports until resolved |
+| `leading_symbol_text` | Starts with `-`, `+` or `•` followed by a space and prose, for example a hyphenated bullet list `- Encryption at rest` | Shown as **informational** ("may display oddly if opened in a spreadsheet application"). Doesn't block. One acknowledgment can cover all such values in an export |
+| `safe` | Anything else | — |
+
+- Acknowledgments and any authorized neutralization are recorded on the export (`acknowledgments`: value location, class, decision, person, reason). **Nothing is altered silently.**
+- **Customer-provided fields are never modified**, even when formula-like. Fields in `executable_risk` are listed in the export report and the export dialog as a safety notice for the operator, because changing them would violate fidelity.
 
 ### 5.6 Internal information never leaves in exports
 
@@ -293,6 +309,22 @@ Events (see 06 §3, "Formats"):
 Durations are system processing times measured by the server, not human time. Metrics F1–F9 are defined in `07-metric-definitions.md` §2.
 
 ## 10. Test corpus and acceptance
+
+**Independently tested properties (each with its own test module):**
+1. Byte-identical unchanged round trips (zero writes, and "approve existing response" no-op writes).
+2. Preservation of all non-editable fields (every byte outside written spans).
+3. Multiple replacements of different byte lengths in one export (shorter, longer, empty to non-empty, non-empty to empty).
+4. BOMs and multibyte characters (UTF-8 multibyte, UTF-16 surrogate pairs, Windows-1252 high-range characters).
+5. UTF-8, UTF-16 (LE and BE, with BOM) and Windows-1252, including strict rejection of unrepresentable characters.
+6. Escaped quotes and embedded delimiters.
+7. Multiline responses (embedded LF and CRLF; newline convention selection).
+8. Mixed line endings within one file.
+9. Duplicate and missing question identifiers.
+10. Duplicate header names.
+11. Blank rows and trailing empty fields.
+12. Malformed or ambiguous structures (unterminated quotes, NUL bytes, backslash escapes, ambiguous delimiters, BOM-less UTF-16), each surfaced and never partially imported.
+13. Leading zeros and numeric-looking identifiers, never coerced.
+14. Post-export **independent verification** that only authorized fields changed (V9–V11), run on every export, including by a separate verifier that re-tokenizes with a different code path (Python's `csv` module for the field values).
 
 **Fixture corpus** (`tests/fixtures/csv/`):
 - Each supported encoding and BOM combination.

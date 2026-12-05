@@ -6,14 +6,18 @@ A company-agnostic platform that helps a small compliance engineering team:
 - reduce interruptions to subject-matter experts, and
 - decide which knowledge deserves maintenance and where automation is actually worth it.
 
-**Current status: M0 — planning package, awaiting review.** No application code exists yet.
+**Current status:** M0 planning package complete and reconciled with the product owner's decisions. **M1 (foundation) in progress.** See [the roadmap](docs/09-roadmap.md).
 
-| Status term | Meaning |
+> **Not approved for real organizational data.** Local authentication is for development and synthetic evaluation only. Real questionnaire data must not be introduced until the [production-readiness gate](docs/10-scope-assumptions-decisions.md#5-production-readiness-gate) is met.
+
+| Status | Meaning |
 |---|---|
 | Planned | Designed, not built |
-| Implemented | Code merged |
-| Verified | Acceptance criteria demonstrated with linked evidence (`docs/evidence/`) |
-| Limitation | Known gap, documented |
+| Implemented | Code committed |
+| Tested | Automated tests for the acceptance criteria pass; results in `docs/evidence/` |
+| Independently verified | Confirmed by someone other than the implementer, or by evaluation on held-out fixtures |
+| Deferred | Deliberately postponed, with a trigger for reconsidering it |
+| Known limitation | Documented gap |
 
 ## Planning package
 
@@ -29,7 +33,7 @@ A company-agnostic platform that helps a small compliance engineering team:
 | 07 | [Metric definitions](docs/07-metric-definitions.md) | Core and format metrics, evaluation-only metrics, post-questionnaire analysis, optimization rules, fixtures |
 | 08 | [Evaluation strategy](docs/08-evaluation-strategy.md) | Synthetic organization, ground truth, baseline ladder, scoring, decision rules |
 | 09 | [Roadmap](docs/09-roadmap.md) | Milestones M1–M9 with acceptance criteria and evidence requirements |
-| 10 | [Scope, assumptions, decisions](docs/10-scope-assumptions-decisions.md) | Non-goals, assumptions, unresolved decisions (D1–D15), risks |
+| 10 | [Scope, assumptions, decisions](docs/10-scope-assumptions-decisions.md) | Non-goals, approved assumptions, **decision register**, retention defaults, production-readiness gate, open items |
 | 11 | [Questionnaire format subsystem](docs/11-questionnaire-format-subsystem.md) | CSV-first adapter, lossless round trips through byte splicing, template mappings, export validation, future adapters |
 
 ## Key positions
