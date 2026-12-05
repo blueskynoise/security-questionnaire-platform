@@ -21,13 +21,17 @@ const SEVERITY = {
   info: { icon: Info, tone: "text-info", label: "Note" },
 } as const;
 
+// Which recorded decision clears which check. Each covers one value of one approved version only.
+const ACK_KIND: Record<string, string> = { V7: "formula", V8: "internal_reference", no_destination: "not_exported" };
+
 function AckForm({ issue, questionnaireId, onDone }: { issue: ExportIssue; questionnaireId: string; onDone: () => void }) {
   const [reason, setReason] = useState("");
+  const exclude = issue.check === "no_destination";
   const ack = useMutation({
     mutationFn: () =>
       api(`/api/questions/${issue.question_uuid}/acknowledgments`, {
         method: "POST",
-        body: { slot: issue.slot ?? "text", kind: issue.check === "V7" ? "formula" : "internal_reference", reason: reason.trim() },
+        body: { slot: issue.slot ?? "text", kind: ACK_KIND[issue.check], reason: reason.trim() },
       }),
     onSuccess: onDone,
   });
@@ -40,9 +44,15 @@ function AckForm({ issue, questionnaireId, onDone }: { issue: ExportIssue; quest
       }}
       data-questionnaire={questionnaireId}
     >
-      <Input aria-label={`Reason to allow ${issue.question}`} placeholder="Why this exact text must be sent" value={reason} onChange={(e) => setReason(e.target.value)} className="h-7 max-w-xs text-xs" />
+      <Input
+        aria-label={exclude ? `Reason to leave out ${issue.question}` : `Reason to allow ${issue.question}`}
+        placeholder={exclude ? "Why it doesn't need to go in the file" : "Why this exact text must be sent"}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        className="h-7 max-w-xs text-xs"
+      />
       <Button size="sm" type="submit" loading={ack.isPending} disabled={!reason.trim()}>
-        Allow this value
+        {exclude ? "Leave out of the file" : "Allow this value"}
       </Button>
       {ack.error && <span className="text-xs text-danger">{ack.error.message}</span>}
     </form>
@@ -61,7 +71,7 @@ function Issues({ plan, session, questionnaireId, onGoTo, onAcked }: { plan: Exp
         const items = groups.get(k)!;
         const first = items[0]!;
         const S = SEVERITY[first.severity];
-        const ackable = (first.check === "V7" || first.check === "V8") && first.severity === "block";
+        const ackable = first.check in ACK_KIND && first.severity === "block";
         const questions = (first.detail?.questions as string[] | undefined) ?? [];
         return (
           <li key={k} className="rounded-md border border-border p-2 text-sm">
@@ -93,7 +103,13 @@ function Issues({ plan, session, questionnaireId, onGoTo, onAcked }: { plan: Exp
                     {items.length > 50 && <li className="text-xs text-fg-muted">and {items.length - 50} more</li>}
                   </ul>
                 )}
-                {ackable && !can.acknowledgeValues(session) && <p className="mt-1 text-xs text-fg-muted">An approver or administrator can allow these values, or edit the answers.</p>}
+                {ackable && !can.acknowledgeValues(session) && (
+                  <p className="mt-1 text-xs text-fg-muted">
+                    {first.check === "no_destination"
+                      ? "An approver or administrator can record that these answers stay out of the file, or the template mapping can give them a column."
+                      : "An approver or administrator can allow these values, or edit the answers."}
+                  </p>
+                )}
               </div>
             </div>
           </li>

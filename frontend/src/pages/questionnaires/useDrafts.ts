@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBlocker } from "react-router-dom";
 import { api, ApiError } from "../../lib/api";
 import type { Question, SaveResult, ValidationIssue } from "../../lib/questionnaires";
 
@@ -177,23 +178,11 @@ export function useDrafts(questionnaireId: string) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
-  // An edit that failed to save or conflicts can't be sent on the way out, so an in-app link asks
-  // first (review L5). The router has no navigation blocking; a capturing listener runs before Link's.
+  // An edit that failed to save or conflicts can't be sent on the way out, so leaving the page by any
+  // in-app route (links, Back, Forward) is held until the operator decides (review L5, M2 closeout).
+  // Changes of the search string (the selected question) stay on the page and are never blocked.
   const stuck = Object.values(drafts).some((d) => d.state === "error" || d.state === "conflict");
-  useEffect(() => {
-    if (!stuck) return;
-    const onClick = (e: MouseEvent) => {
-      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!a || a.target || a.hasAttribute("download") || a.origin !== window.location.origin) return;
-      if (a.pathname === window.location.pathname) return;
-      if (!window.confirm("An edit on this page couldn't be saved. Leave anyway and lose it?")) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
-  }, [stuck]);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => stuck && currentLocation.pathname !== nextLocation.pathname);
   // Leaving the workspace inside the app: send what's pending (the request outlives the page). A draft
   // whose last save failed is tried once more.
   useEffect(
@@ -209,5 +198,5 @@ export function useDrafts(questionnaireId: string) {
   /** The live draft (not the last render's): what approval must check after awaiting a save. */
   const draftOf = useCallback((id: string): Draft | undefined => ref.current[id], []);
 
-  return { drafts, draftOf, edit, flush, flushAll, discard, keepMine, unsaved, putQuestion };
+  return { drafts, draftOf, edit, flush, flushAll, discard, keepMine, unsaved, putQuestion, blocker };
 }

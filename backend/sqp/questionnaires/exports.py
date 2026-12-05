@@ -47,6 +47,7 @@ from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, no
 Kind = Literal["working", "completed"]
 CORE_CHECKS = ("V1", "V2", "V3", "V4", "V8", "V12")
 ADAPTER_PLAN_CHECKS = ("V5", "V6", "V7")
+_SLOT_NAMES = {"choice": "response", "text": "explanation"}
 VERIFY_CHECKS = ("V9", "V10", "V11")
 INTERNAL_PATTERNS = (
     re.compile(r"\b(?:KN|HIST|SR|QN|Q)-\d{2,}\b"),  # display IDs
@@ -70,6 +71,7 @@ class Built:
     acknowledgments: list[dict[str, Any]]
     plan: Any = None
     checks_run: list[str] = field(default_factory=list)
+    approved_versions: dict[str, str] = field(default_factory=dict)  # display ID -> version written from
 
     def blocking(self) -> list[Issue]:
         return [i for i in self.issues if i.severity == "block"]
@@ -136,7 +138,9 @@ def original(ctx: Ctx, questionnaire_id: uuid.UUID) -> tuple[bytes, str, str]:
     return data, doc.filename or "original.csv", doc.media_type
 
 
-def build(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, Any]) -> Built:
+def build(
+    ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, Any], *, lock: bool = False
+) -> Built:
     qn, doc, mapping, tpl = _load(ctx, questionnaire_id)
     issues: list[Issue] = []
     # V4: the original exists and still matches its recorded hash; mapping and fingerprint still match.
@@ -162,9 +166,11 @@ def build(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, 
     if fp != tpl.fingerprint or doc.template_mapping_id != mapping.id:
         issues.append(Issue("V4", "block", "The source no longer matches the mapping it was imported with"))
 
-    questions = list(
-        ctx.db.scalars(select(Question).where(Question.questionnaire_id == qn.id).order_by(Question.ordinal))
-    )
+    # Generating holds the question rows FOR SHARE until the export is stored: a reopen or save (which
+    # take them FOR UPDATE) waits, so the file is written from exactly the versions approved when it is
+    # recorded (M2 closeout). Planning reads without a lock.
+    stmt = select(Question).where(Question.questionnaire_id == qn.id).order_by(Question.ordinal)
+    questions = list(ctx.db.scalars(stmt.with_for_update(read=True) if lock else stmt))
     approved_ids = [q.approved_answer_version_id for q in questions if q.approved_answer_version_id]
     versions = (
         {v.id: v for v in ctx.db.scalars(select(AnswerVersion).where(AnswerVersion.id.in_(approved_ids)))}
@@ -187,6 +193,7 @@ def build(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, 
     preview: list[dict[str, Any]] = []
     used_acks: list[dict[str, Any]] = []
     formula_acked: list[tuple[str, str]] = []
+    approved_versions: dict[str, str] = {}
     unresolved_required: list[Question] = []
     unresolved_other: list[Question] = []
     for q in questions:
@@ -200,36 +207,49 @@ def build(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, 
         if v is None or q.approved_answer_version_id != q.current_answer_version_id:
             issues.append(Issue("V1", "block", "Approved answer is not the current version", q.display_id))
             continue
+        approved_versions[q.display_id] = str(v.id)
         for problem in validate_values(q, v.choice, v.text):
             issues.append(Issue(problem["check"], "block", problem["message"], q.display_id, problem["slot"]))
         if missing_choice(q, v.choice):
             no_choice = "No response chosen from the allowed values"
             issues.append(Issue("V3", "block", no_choice, q.display_id, "choice"))
         values = {"choice": v.choice, "text": v.text}
-        # Approved content with nowhere to go is reported, never silently dropped (review L1).
-        if not q.targets:
+        # Approved content with nowhere to go never silently disappears (review L1, M2 closeout). A
+        # completed export needs a destination or a recorded decision to leave it out (`not_exported`
+        # acknowledgment, bound to this answer version); a working copy only warns.
+        for slot in ("choice", "text"):
+            if slot in q.targets or not (values[slot] or "").strip():
+                continue
+            excluded = ack_by.get((v.id, slot, "not_exported"))
+            if excluded is not None:
+                used_acks.append(_ack_out(excluded, q))
+                issues.append(
+                    Issue(
+                        "no_destination",
+                        "info",
+                        "Left out of the file by a recorded decision",
+                        q.display_id,
+                        slot,
+                        {"excluded": True, "reason": excluded.reason[:200]},
+                    )
+                )
+                continue
+            where = (
+                "No column of this template takes answers for this question"
+                if not q.targets
+                else "This template has no explanation field"
+                if slot == "text"
+                else "This template has no response field"
+            )
             issues.append(
                 Issue(
-                    "text_not_exported",
-                    "warn",
-                    "No column of this template takes answers for this question; nothing is exported",
+                    "no_destination",
+                    "block" if kind == "completed" else "warn",
+                    f"{where}; the approved {_SLOT_NAMES[slot]} has nowhere to go",
                     q.display_id,
+                    slot,
                 )
             )
-        else:
-            for slot in ("choice", "text"):
-                if slot not in q.targets and (values[slot] or "").strip():
-                    issues.append(
-                        Issue(
-                            "text_not_exported",
-                            "warn",
-                            "This template has no explanation field; the approved text is not exported"
-                            if slot == "text"
-                            else "This template has no response field; the chosen response is not exported",
-                            q.display_id,
-                            slot,
-                        )
-                    )
         for slot, target in sorted(q.targets.items()):
             value = values.get(slot)
             if value is None or value == "":
@@ -341,6 +361,7 @@ def build(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, 
         used_acks,
         plan,
         list(CORE_CHECKS + ADAPTER_PLAN_CHECKS),
+        approved_versions,
     )
 
 
@@ -399,7 +420,7 @@ def _failures(issues: list[Issue]) -> dict[str, int]:
 
 def generate(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, Any]) -> dict[str, Any]:
     watch = Stopwatch()
-    built = build(ctx, questionnaire_id, kind, options)
+    built = build(ctx, questionnaire_id, kind, options, lock=True)
     qn = built.questionnaire
     adapter = get_adapter(built.document.adapter or built.template.adapter)
     artifact: ExportArtifact | None = None
@@ -453,6 +474,7 @@ def generate(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[st
         "issues": [i.as_dict() for i in built.issues],
         "writes": len(built.writes),
         "applied": built.plan.applied,
+        "approved_versions": built.approved_versions,
     }
     extensions = sum(1 for i in built.issues if i.check == "structural_extension")
     exp = Export(
@@ -576,8 +598,10 @@ def record_reimport_outcome(ctx: Ctx, export_id: uuid.UUID, outcome: str, note: 
 
 
 def acknowledge(ctx: Ctx, question_id: uuid.UUID, slot: str, kind: str, reason: str) -> dict[str, Any]:
-    """An approver's or admin's recorded decision to export a flagged approved value unchanged (R1)."""
-    if slot not in ("choice", "text") or kind not in ("formula", "internal_reference"):
+    """An approver's or admin's recorded decision about one approved value (R1): export a flagged value
+    unchanged (`formula`, `internal_reference`), or leave a value with no destination out of the file
+    (`not_exported`)."""
+    if slot not in ("choice", "text") or kind not in ("formula", "internal_reference", "not_exported"):
         raise ServiceError(422, "invalid_acknowledgment", "Unknown slot or kind.")
     if not reason.strip():
         raise ServiceError(422, "reason_required", "Give a reason.")

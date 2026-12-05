@@ -369,7 +369,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
 
   const qn = useQuery({ queryKey: ["questionnaire", questionnaireId], queryFn: () => api<Questionnaire>(`/api/questionnaires/${questionnaireId}`) });
   const questions = useQuery({ queryKey: ["questions", questionnaireId], queryFn: () => api<Question[]>(`/api/questionnaires/${questionnaireId}/questions`) });
-  const { drafts, draftOf, edit, flush, discard, keepMine, unsaved, putQuestion } = useDrafts(questionnaireId);
+  const { drafts, draftOf, edit, flush, discard, keepMine, unsaved, putQuestion, blocker } = useDrafts(questionnaireId);
 
   const editAllowed = can.editAnswers(session);
   const approveAllowed = can.approveAnswers(session);
@@ -946,6 +946,24 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
         </aside>
       </div>
 
+      <Dialog
+        open={blocker.state === "blocked"}
+        onOpenChange={(o) => !o && blocker.reset?.()}
+        title="Leave without the unsaved edit?"
+        description="An edit on this page couldn't be saved (it failed or conflicts with someone else's). Leaving discards it."
+        footer={
+          <>
+            <Button variant="primary" onClick={() => blocker.reset?.()}>
+              Stay on this page
+            </Button>
+            <Button variant="danger" onClick={() => blocker.proceed?.()}>
+              Leave and discard
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg-muted">Questions with the edit: {Object.entries(drafts).filter(([, d]) => d.state === "error" || d.state === "conflict").map(([id]) => all.find((x) => x.id === id)?.display_id ?? "").join(", ")}</p>
+      </Dialog>
       <Dialog open={help} onOpenChange={setHelp} title="Keyboard shortcuts">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           {HELP.map(([keys, label]) => (

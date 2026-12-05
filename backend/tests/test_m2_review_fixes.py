@@ -85,7 +85,7 @@ def test_approved_text_without_a_target_is_a_warning(admin_client: Any) -> None:
     q = questions(c, qn)[1]
     approve_ok(c, save_ok(c, q, "Text with no column to go to", "Yes"))
     plan = c.post(f"/api/questionnaires/{qn}/export-plan", json={"kind": "working"}).json()
-    warns = [i for i in plan["issues"] if i["check"] == "text_not_exported"]
+    warns = [i for i in plan["issues"] if i["check"] == "no_destination"]
     assert len(warns) == 1 and warns[0]["severity"] == "warn" and warns[0]["slot"] == "text"
 
 
@@ -95,8 +95,8 @@ def test_a_question_with_no_writable_column_is_a_warning(admin_client: Any) -> N
     q = questions(c, qn)[1]
     approve_ok(c, save_ok(c, q, "Approved, but the operator authorized no column"))
     plan = c.post(f"/api/questionnaires/{qn}/export-plan", json={"kind": "working"}).json()
-    warns = [i for i in plan["issues"] if i["check"] == "text_not_exported"]
-    assert len(warns) == 1 and "nothing is exported" in warns[0]["message"]
+    warns = [i for i in plan["issues"] if i["check"] == "no_destination"]
+    assert len(warns) == 1 and "No column of this template" in warns[0]["message"]
 
 
 # --- L2: malformed input is a 422, never a 500 --------------------------------------------------------

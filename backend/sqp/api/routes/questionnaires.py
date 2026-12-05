@@ -128,7 +128,7 @@ class ExportIn(_In):
 
 class AckIn(_In):
     slot: Literal["choice", "text"]
-    kind: Literal["formula", "internal_reference"]
+    kind: Literal["formula", "internal_reference", "not_exported"]
     reason: str = Field(min_length=1, max_length=2000)
 
 

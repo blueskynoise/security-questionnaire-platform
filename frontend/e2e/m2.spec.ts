@@ -164,15 +164,18 @@ test("a concurrent edit is caught and both versions are shown", async () => {
   await expect(page.getByText("Someone else saved a different answer")).toBeVisible();
   await expect(page.getByText("A colleague's wording.")).toBeVisible();
   await axe(page, "conflict");
-  // While the edit conflicts, leaving through an in-app link asks first; declining stays here.
-  const asked = new Promise<string>((resolve) =>
-    page.once("dialog", (d) => {
-      resolve(d.message());
-      void d.dismiss();
-    }),
-  );
+  // While the edit conflicts, leaving by an in-app link or the browser's Back button asks first;
+  // staying keeps the page and the edit.
+  const leave = page.getByRole("dialog", { name: "Leave without the unsaved edit?" });
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Questionnaires", exact: true }).click();
-  expect(await asked).toContain("couldn't be saved");
+  await expect(leave).toBeVisible();
+  await axe(page, "leave-guard");
+  await leave.getByRole("button", { name: "Stay on this page" }).click();
+  await expect(leave).toHaveCount(0);
+  await page.evaluate(() => history.back());
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Stay on this page" }).click();
+  expect(new URL(page.url()).pathname).toBe(new URL(workspaceUrl).pathname);
   await expect(page.getByText("Someone else saved a different answer")).toBeVisible();
   // Approving now would approve their text while mine is on screen: refused until resolved.
   await page.keyboard.press("Control+Enter");

@@ -111,7 +111,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - Ownership assignment.
 - The Corpus screen with revision diffs, sources and usage.
 - Manual composition ("Insert" into answers) with citations.
-- Persistence decisions creating drafts.
+- Persistence decisions creating drafts. **Includes the persistence decision control deferred from M2** (M2 review L7; M2 closeout): at approval, an operator can choose `archive_only` (default), `reuse_on_demand`, `promote` or `update_existing`; every value except `archive_only` creates a knowledge draft or proposal, never approved knowledge. Until M4, approval always records `archive_only` and creates nothing.
 - YAML export.
 
 **Acceptance criteria:**
@@ -120,6 +120,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - Editing an approved item keeps the old revision in force until the new one is approved.
 - `knowledge.used` is emitted only on approval of a citing live answer.
 - A manual workflow cites knowledge and the disposition is derived correctly.
+- Persistence decision control (deferred from M2): each of the four values is selectable at approval, recorded on the answer, emitted as `answer.persistence_decided`, and only `promote` / `update_existing` / `reuse_on_demand` create a draft or proposal; `archive_only` still creates none (the M2 assertion keeps passing).
 
 **Events introduced:** knowledge.*, reverification.*, knowledge.used, knowledge.verified.
 

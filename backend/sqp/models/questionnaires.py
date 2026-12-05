@@ -257,7 +257,7 @@ class ValueAcknowledgment(Base):
 
     __tablename__ = "value_acknowledgments"
     __table_args__ = (
-        CheckConstraint(_in("kind", ("formula", "internal_reference")), name="kind"),
+        CheckConstraint(_in("kind", ("formula", "internal_reference", "not_exported")), name="kind"),
         UniqueConstraint("answer_version_id", "slot", "kind", name="version_slot_kind"),
     )
 

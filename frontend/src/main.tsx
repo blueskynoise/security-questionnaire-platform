@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { App } from "./App";
 import { TooltipProvider } from "./components/ui/Overlay";
 import { ToastProvider } from "./components/ui/Toast";
@@ -28,14 +28,16 @@ const queryClient: QueryClient = new QueryClient({
   },
 });
 
+// A data router (one catch-all route; App keeps its own <Routes>) so pages can block navigation,
+// including the browser's Back and Forward buttons, while an edit can't be saved (M2 closeout).
+const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <ToastProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </ToastProvider>
       </TooltipProvider>
     </QueryClientProvider>
