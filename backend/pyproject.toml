@@ -40,8 +40,12 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 ignore = ["S101"]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency markers are evaluated once at definition time by design.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Body", "fastapi.Query", "sqp.api.deps.require", "sqp.api.deps.public"]
+
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106", "S108"]
+"tests/**" = ["S105", "S106", "S107", "S108", "S608"]
 "spikes/**" = ["S", "B"]
 
 [tool.pytest.ini_options]
@@ -52,4 +56,4 @@ addopts = "-q"
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-exclude = ["spikes/", "alembic/"]
+exclude = ["spikes/", "sqp/migrations/"]

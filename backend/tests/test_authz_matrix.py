@@ -1,0 +1,148 @@
+"""INV-19: every API route declares an action or is explicitly public, and the policy is enforced."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from sqp.api.deps import route_declarations
+from sqp.core.authz import POLICY, Action, Principal, Role, can
+from tests.conftest import create_login_person, login, login_ready, new_client
+
+# The reviewed contract. Adding or changing a route without updating this table fails the test.
+EXPECTED: dict[tuple[str, str], str] = {
+    ("GET", "/api/health"): "public",
+    ("GET", "/api/setup"): "public",
+    ("POST", "/api/setup"): "public",
+    ("GET", "/api/auth/session"): "public",
+    ("POST", "/api/auth/login"): "public",
+    ("POST", "/api/auth/logout"): Action.ME_READ,
+    ("POST", "/api/auth/password"): Action.PASSWORD_CHANGE,
+    ("GET", "/api/people"): Action.PEOPLE_READ,
+    ("POST", "/api/people"): Action.PEOPLE_MANAGE,
+    ("PATCH", "/api/people/{person_id}"): Action.PEOPLE_MANAGE,
+    ("GET", "/api/scopes"): Action.SCOPES_READ,
+    ("POST", "/api/scopes"): Action.SCOPES_MANAGE,
+    ("PATCH", "/api/scopes/{scope_id}"): Action.SCOPES_MANAGE,
+    ("GET", "/api/settings"): Action.SETTINGS_READ,
+    ("PATCH", "/api/settings"): Action.SETTINGS_MANAGE,
+    ("GET", "/api/audit/events"): Action.AUDIT_READ,
+    ("GET", "/api/jobs/summary"): Action.JOBS_READ,
+}
+CATCH_ALL = "/api/{rest:path}"
+
+
+def _routes(app):  # type: ignore[no-untyped-def]
+    return [(m, p, a, r) for m, p, a, r in route_declarations(app) if p != CATCH_ALL]
+
+
+def test_every_route_is_declared_and_matches_contract(app) -> None:  # type: ignore[no-untyped-def]
+    actual = {(m, p): ("public" if r else a) for m, p, a, r in _routes(app)}
+    assert all(v is not None for v in actual.values())
+    assert actual == EXPECTED
+
+
+def test_every_action_has_a_policy() -> None:
+    assert set(POLICY) == set(Action)
+
+
+def test_route_walk_fails_closed_on_unsupported_include(settings) -> None:  # type: ignore[no-untyped-def]
+    from fastapi import APIRouter, FastAPI
+
+    from sqp.api.deps import verify_route_actions
+
+    bare = FastAPI()
+    r = APIRouter()
+
+    @r.get("/thing")
+    def thing() -> dict[str, str]:
+        return {}
+
+    bare.include_router(r, prefix="/api")
+    with pytest.raises(RuntimeError):
+        verify_route_actions(bare)
+
+
+def test_undeclared_route_fails_startup() -> None:
+    from fastapi import APIRouter, FastAPI
+
+    from sqp.api.deps import verify_route_actions
+
+    bare = FastAPI()
+    r = APIRouter(prefix="/api/x")
+
+    @r.get("")
+    def thing() -> dict[str, str]:
+        return {}
+
+    bare.include_router(r)
+    with pytest.raises(RuntimeError, match="without a declared authorization action"):
+        verify_route_actions(bare)
+
+
+def can_role(role: Role, action: Action) -> bool:
+    return can(Principal(person_id=uuid.uuid4(), display_name="x", roles=frozenset({role})), action)
+
+
+def _url(path: str) -> str:
+    return path.replace("{person_id}", str(uuid.uuid4())).replace("{scope_id}", str(uuid.uuid4()))
+
+
+def test_unauthenticated_requests_are_rejected(app, client) -> None:  # type: ignore[no-untyped-def]
+    for method, path, action, _ in _routes(app):
+        if action is None:
+            continue
+        r = client.request(method, _url(path), json={})
+        assert r.status_code == 401, (method, path, r.status_code)
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_role_matrix(app, admin_client, role: Role) -> None:  # type: ignore[no-untyped-def]
+    email = f"role-{role.value}@example.test"
+    create_login_person(admin_client, email, [role.value], password="role matrix password 9")
+    c = new_client(app)
+    login_ready(c, email, "role matrix password 9")
+    for method, path, action, _ in _routes(app):
+        if action is None or path == "/api/auth/logout":
+            continue
+        r = c.request(method, _url(path), json={})
+        allowed = can_role(role, Action(action))
+        if allowed:
+            assert r.status_code not in (401, 403), (role, method, path, r.status_code, r.text)
+        else:
+            assert r.status_code == 403, (role, method, path, r.status_code)
+            assert r.json()["error"]["code"] == "forbidden"
+
+
+def test_person_without_roles_is_denied_everything_but_self(app, admin_client) -> None:  # type: ignore[no-untyped-def]
+    create_login_person(admin_client, "noroles@example.test", [], password="no roles password 77")
+    c = new_client(app)
+    login_ready(c, "noroles@example.test", "no roles password 77")
+    for method, path, action, _ in _routes(app):
+        if action is None or action in (Action.ME_READ, Action.PASSWORD_CHANGE):
+            continue
+        assert c.request(method, _url(path), json={}).status_code == 403, (method, path)
+
+
+def test_denials_are_audited(app, admin_client, db) -> None:  # type: ignore[no-untyped-def]
+    from sqp.core.events import events_of_type
+
+    create_login_person(admin_client, "viewer@example.test", ["viewer"], password="plain long secret 123")
+    c = new_client(app)
+    login_ready(c, "viewer@example.test", "plain long secret 123")
+    assert c.get("/api/audit/events").status_code == 403
+    denied = events_of_type(db, "authz.denied")
+    assert len(denied) == 1 and denied[0].subject_id == "audit.read"
+
+
+def test_temporary_password_must_be_changed_first(app, admin_client) -> None:  # type: ignore[no-untyped-def]
+    create_login_person(admin_client, "temp@example.test", ["admin"], password="brief while secret 42")
+    c = new_client(app)
+    assert login(c, "temp@example.test", "brief while secret 42").status_code == 200
+    r = c.get("/api/people")
+    assert r.status_code == 403 and r.json()["error"]["code"] == "password_change_required"
+
+
+def test_unknown_api_path_is_404(client) -> None:  # type: ignore[no-untyped-def]
+    assert client.get("/api/nope").status_code == 404

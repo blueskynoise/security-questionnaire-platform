@@ -1,0 +1,147 @@
+"""Operational commands: `python -m sqp <command>`."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+
+from sqlalchemy import inspect, select
+
+from sqp.config import get_settings
+from sqp.core.environment import EnvironmentMismatchError, check_environment, require_demo
+from sqp.core.events import record_event
+from sqp.db import make_engine, make_sessionmaker
+from sqp.models import Person, ScopeEntity
+
+# Deliberately artificial names (08 §2). Seeded only into a demo deployment.
+SYNTHCO_SCOPES: list[tuple[str, str, str | None]] = [
+    ("business_unit", "SynthCo Platform", None),
+    ("product", "Atlas", "SynthCo Platform"),
+    ("product", "Beacon", "SynthCo Platform"),
+    ("product", "Comet", "SynthCo Platform"),
+    ("team", "Orion", None),
+    ("team", "Lyra", None),
+    ("service", "billing-legacy", None),
+]
+SYNTHCO_PEOPLE: list[tuple[str, str, list[str]]] = [
+    ("Synth SME — Orion (synthetic)", "orion.sme@synthco.example", ["sme"]),
+    ("Synth SME — Lyra (synthetic)", "lyra.sme@synthco.example", ["sme"]),
+    ("Synth SME — Security (synthetic)", "security.sme@synthco.example", ["sme"]),
+]
+
+
+def migrate(database_url: str) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    cfg = Config()
+    cfg.set_main_option("script_location", "sqp:migrations")
+    cfg.attributes["database_url"] = database_url
+    cfg.attributes["configure_logger"] = False
+    command.upgrade(cfg, "head")
+
+
+def demo_seed() -> int:
+    settings = get_settings()
+    factory = make_sessionmaker(make_engine(settings.database_url))
+    with factory() as db:
+        try:
+            require_demo(db, settings.environment)
+        except EnvironmentMismatchError as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 2
+        by_name: dict[str, ScopeEntity] = {}
+        for kind, name, parent in SYNTHCO_SCOPES:
+            existing = db.scalar(
+                select(ScopeEntity).where(ScopeEntity.kind == kind, ScopeEntity.name == name)
+            )
+            if existing is None:
+                existing = ScopeEntity(
+                    kind=kind,
+                    name=name,
+                    parent_id=by_name[parent].id if parent else None,
+                    attributes={"synthetic": True},
+                )
+                db.add(existing)
+                db.flush()
+                record_event(
+                    db,
+                    type="scope.created",
+                    origin="system",
+                    subject_type="scope",
+                    subject_id=existing.id,
+                    idempotency_key=f"scope.created:{existing.id}",
+                    actor_type="system",
+                    payload={"kind": kind, "synthetic": True},
+                )
+            by_name[name] = existing
+        for display, email, roles in SYNTHCO_PEOPLE:
+            if db.scalar(select(Person.id).where(Person.email == email)) is None:
+                person = Person(display_name=display, email=email, roles=roles, login_enabled=False)
+                db.add(person)
+                db.flush()
+                record_event(
+                    db,
+                    type="person.created",
+                    origin="system",
+                    category="audit",
+                    subject_type="person",
+                    subject_id=person.id,
+                    idempotency_key=f"person.created:{person.id}",
+                    actor_type="system",
+                    payload={"login_enabled": False, "synthetic": True},
+                )
+        db.commit()
+    print("demo seed complete (synthetic SynthCo scopes and SME people)")
+    return 0
+
+
+def check_env() -> int:
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    if not inspect(engine).has_table("workspace"):
+        return 0  # not migrated yet: nothing to mix with
+    factory = make_sessionmaker(engine)
+    with factory() as db:
+        try:
+            check_environment(db, settings.environment)
+        except EnvironmentMismatchError as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 2
+    return 0
+
+
+def worker() -> int:
+    from sqp.jobs.app import app
+
+    async def run() -> None:
+        async with app.open_async():
+            await app.run_worker_async(install_signal_handlers=True)
+
+    if check_env() != 0:
+        return 2
+    asyncio.run(run())
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="sqp")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("migrate", help="apply database migrations")
+    sub.add_parser("check-env", help="verify the database belongs to the configured environment")
+    sub.add_parser("demo-seed", help="load synthetic SynthCo scopes and people (demo deployments only)")
+    sub.add_parser("worker", help="run the background job worker")
+    args = parser.parse_args(argv)
+    if args.command == "migrate":
+        if check_env() != 0:
+            return 2
+        migrate(get_settings().database_url)
+        return 0
+    if args.command == "check-env":
+        return check_env()
+    if args.command == "demo-seed":
+        return demo_seed()
+    if args.command == "worker":
+        return worker()
+    return 1

@@ -1,0 +1,33 @@
+"""Maintenance tasks. Feature tasks are added by later milestones."""
+
+from __future__ import annotations
+
+import logging
+
+from sqp.jobs.app import FINISHED_JOB_RETENTION_DAYS, STALLED_AFTER_SECONDS, app
+
+logger = logging.getLogger(__name__)
+
+
+@app.periodic(cron="* * * * *", periodic_id="retry_stalled_jobs")
+@app.task(queue="periodic", queueing_lock="retry_stalled_jobs", pass_context=True)
+async def retry_stalled_jobs(context, timestamp: int) -> int:  # type: ignore[no-untyped-def]
+    """Recover jobs whose worker stopped heartbeating (procrastinate does not do this itself)."""
+    manager = context.app.job_manager
+    stalled = await manager.get_stalled_jobs(seconds_since_heartbeat=STALLED_AFTER_SECONDS)
+    for job in stalled:
+        await manager.retry_job(job)
+        logger.warning("retried stalled job", extra={"job_id": job.id, "task": job.task_name})
+    return len(stalled)
+
+
+@app.periodic(cron="17 3 * * *", periodic_id="prune_finished_jobs")
+@app.task(queue="periodic", queueing_lock="prune_finished_jobs", pass_context=True)
+async def prune_finished_jobs(context, timestamp: int) -> None:  # type: ignore[no-untyped-def]
+    """Queue rows are not the durable record of work (our event log is), so they are kept briefly."""
+    await context.app.job_manager.delete_old_jobs(
+        nb_hours=FINISHED_JOB_RETENTION_DAYS * 24,
+        include_failed=False,
+        include_cancelled=True,
+        include_aborted=True,
+    )
