@@ -38,4 +38,4 @@ projects.
 |---|---|---|
 | — | Local development container | **Not run: no Docker daemon is available in the development environment.** This is a verification limitation, not a pass |
 | 2026-12-05 | GitHub Actions, job `compose`, commit dfebd28 ([run 47561326010](https://github.com/blueskynoise/security-questionnaire-platform/actions/runs/47561326010/job/145803117925)) | **Passed**, checks 1–10. Earlier runs failed in the script itself (cookie jar created too late; demo password contained the e-mail's local part) and were fixed in c179457 and dfebd28 |
-| — | GitHub Actions, job `compose`, after check 5a and the blob restore checks were added | Recorded in docs/evidence/M2.md once that run has passed |
+| 2026-12-05 | GitHub Actions, job `compose`, commit 89e03b8 ([run 47563562448](https://github.com/blueskynoise/security-questionnaire-platform/actions/runs/47563562448/job/145810126309)) | **Passed**, checks 1–10 including 5a (questionnaire import, approval and export in the deployed image) and the blob restore checks (original and export byte-identical after restore; V4 passes) |

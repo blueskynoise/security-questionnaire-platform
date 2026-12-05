@@ -379,9 +379,11 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   const visible = useMemo(() => {
     const f = FILTERS.find((x) => x.id === filter) ?? FILTERS[0]!;
     const s = search.trim().toLowerCase();
+    // The selected question stays listed after it stops matching the filter (e.g. approved under
+    // "Unresolved"), so resolving it doesn't make the selection jump; it drops out once you move on.
     return all.filter(
       (q) =>
-        f.test(q) &&
+        (f.test(q) || q.id === currentId) &&
         (!s ||
           q.text.toLowerCase().includes(s) ||
           q.display_id.toLowerCase().includes(s) ||
@@ -389,7 +391,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
           (q.section ?? "").toLowerCase().includes(s) ||
           (q.current?.text ?? "").toLowerCase().includes(s)),
     );
-  }, [all, filter, search]);
+  }, [all, filter, search, currentId]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, all.filter(f.test).length])), [all]);
   const index = Math.max(0, visible.findIndex((q) => q.id === currentId));
   const current = visible[index] ?? null;

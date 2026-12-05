@@ -211,6 +211,70 @@ test("export a working copy into the original template", async () => {
   await page.keyboard.press("Escape");
 });
 
+test("every workspace action is reachable from the keyboard alone", async () => {
+  await page.goto(`${workspaceUrl}?filter=unresolved`);
+  await expect(page.getByRole("option", { selected: true })).toBeVisible();
+  const kb = page.keyboard;
+  const tabTo = async (name: RegExp) => {
+    for (let i = 0; i < 60; i++) {
+      await kb.press("Tab");
+      const label = await page.evaluate(() => (document.activeElement?.textContent ?? "") + (document.activeElement?.getAttribute("aria-label") ?? ""));
+      if (name.test(label)) return;
+    }
+    throw new Error(`could not reach ${name} with Tab`);
+  };
+  // Search is "/", Esc leaves it for the list.
+  await kb.press("/");
+  await expect(page.getByLabel("Search questions")).toBeFocused();
+  await kb.press("Escape");
+  await expect(page.getByRole("listbox", { name: "Questions" })).toBeFocused();
+  // Draft two answers and select both with x, then approve the selection with Shift+A.
+  const first = (await page.getByRole("option", { selected: true }).textContent())!.slice(0, 7);
+  await kb.press("Enter");
+  await kb.type("Keyboard-only answer one.");
+  await kb.press("Escape");
+  await kb.press("x");
+  await kb.press("j");
+  await kb.press("2");
+  await kb.press("Enter");
+  await kb.type("Keyboard-only answer two.");
+  await kb.press("Escape");
+  await kb.press("x");
+  await expect(page.locator('[role="option"][aria-checked="true"]')).toHaveCount(2);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await kb.press("Shift+A");
+  await expect(page.getByText("2 approved.")).toBeVisible();
+  // Restricted with t, reopened with r; versions with v; copy with c.
+  await page.getByRole("listbox", { name: "Questions" }).focus();
+  await kb.press("j");
+  await expect(page.getByRole("option", { selected: true })).toContainText("Open");
+  expect(first).toMatch(/^KA-/);
+  await kb.press("t");
+  await expect(page.getByRole("option", { selected: true })).toContainText("Restricted");
+  await kb.press("r");
+  await expect(page.getByRole("option", { selected: true })).toContainText("Open");
+  await kb.press("v");
+  await expect(page.getByRole("button", { name: "Versions" }).first()).toHaveAttribute("aria-pressed", "true");
+  await kb.press("v");
+  await kb.press("c");
+  await expect(page.getByText(/Nothing to copy yet|Answer copied/)).toBeVisible();
+  // Header actions are ordinary buttons in the tab order.
+  await tabTo(/^Add question$/);
+  await kb.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Add a question" })).toBeVisible();
+  await kb.type("Follow-up sent by email: who owns the vendor risk register?");
+  await tabTo(/^Add$/);
+  await kb.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Add a question" })).toHaveCount(0);
+  await expect(page.getByRole("option", { selected: true })).toContainText("who owns the vendor risk register");
+  await page.getByRole("listbox", { name: "Questions" }).focus();
+  await tabTo(/^Export$/);
+  await kb.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Export into the customer's template" })).toBeVisible();
+  await kb.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("the same template is recognized next time with nothing to confirm", async () => {
   await page.goto("/questionnaires");
   await page.getByRole("button", { name: "Import file" }).click();
