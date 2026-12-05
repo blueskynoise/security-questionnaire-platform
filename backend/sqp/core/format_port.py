@@ -74,6 +74,19 @@ class FormatError(Exception):
         self.status = status
 
 
+class MappingInvalid(ValueError):
+    """The operator's mapping cannot be applied to this source."""
+
+
+@dataclass(frozen=True)
+class TargetInfo:
+    """A human-readable location of a write target and the value currently there (export preview)."""
+
+    label: str
+    original: str
+    exists: bool = True
+
+
 @dataclass(frozen=True)
 class Detection:
     kind: str
@@ -212,6 +225,8 @@ class FormatAdapter(Protocol):
     def fingerprint(self, parsed: ParsedSource, header_row: int) -> tuple[str, tuple[str, ...]]: ...
 
     def extract(self, parsed: ParsedSource, mapping: dict[str, Any]) -> ExtractionResult: ...
+
+    def locate(self, parsed: ParsedSource, mapping: dict[str, Any], target: dict[str, Any]) -> TargetInfo: ...
 
     def plan_export(
         self, parsed: ParsedSource, mapping: dict[str, Any], writes: list[FieldWrite], options: dict[str, Any]

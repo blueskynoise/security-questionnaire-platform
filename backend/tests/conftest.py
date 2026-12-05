@@ -25,6 +25,17 @@ TEST_DB = os.environ.get("SQP_TEST_DB", "sqp_test")
 TEST_URL = ADMIN_DSN.rsplit("/", 1)[0].replace("postgresql://", "postgresql+psycopg://", 1) + f"/{TEST_DB}"
 
 APP_TABLES = [
+    "reimport_outcomes",
+    "exports",
+    "value_acknowledgments",
+    "answer_approvals",
+    "answer_versions",
+    "questions",
+    "source_records",
+    "questionnaires",
+    "documents",
+    "template_mappings",
+    "format_templates",
     "events",
     "idempotency_records",
     "identity_links",
@@ -56,10 +67,14 @@ def clean_db(database_url: str) -> Iterator[None]:
     engine.dispose()
 
 
+BLOB_ROOT = os.environ.get("SQP_TEST_BLOB_PATH", "/tmp/sqp-test-blobs")  # noqa: S108 (test-only path)
+
+
 def make_settings(
     database_url: str, environment: Environment = Environment.PRODUCTION, **kw: Any
 ) -> Settings:
     kw.setdefault("cookie_secure", False)
+    kw.setdefault("blob_path", BLOB_ROOT)
     return Settings(
         environment=environment,
         database_url=database_url,

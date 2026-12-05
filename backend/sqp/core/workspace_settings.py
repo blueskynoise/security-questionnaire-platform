@@ -35,5 +35,7 @@ class WorkspaceSettings(BaseModel):
     recurrence_min_occurrences: int = Field(3, ge=1)
     recurrence_min_questionnaires: int = Field(2, ge=1)
     sme_interpretation_review_required: bool = True
+    # Extra strings that must never leave in an export (V8), e.g. an internal project code name.
+    export_internal_markers: list[str] = Field(default_factory=list, max_length=50)
     approvals: ApprovalSettings = Field(default_factory=ApprovalSettings)
     retention: RetentionSettings = Field(default_factory=RetentionSettings)

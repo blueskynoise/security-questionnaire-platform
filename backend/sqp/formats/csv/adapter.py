@@ -20,6 +20,7 @@ from sqp.core.format_port import (
     ParsedSource,
     Problem,
     SourceInput,
+    TargetInfo,
     VerificationReport,
 )
 from sqp.formats.csv import dialect
@@ -81,6 +82,15 @@ def _profile(decoded: dialect.Decoded, delimiter: str, records: list[Record]) ->
         "multiline_newline": dialect.multiline_convention(records),
         "record_count": len(records),
     }
+
+
+def _column_letter(index: int) -> str:
+    out = ""
+    n = index + 1
+    while n:
+        n, rem = divmod(n - 1, 26)
+        out = chr(65 + rem) + out
+    return out
 
 
 def _record_fingerprint(data: bytes, r: Record) -> str:
@@ -148,6 +158,19 @@ class CsvAdapter:
     def extract(self, parsed: ParsedSource, mapping: dict[str, Any]) -> ExtractionResult:
         st: _State = parsed.opaque
         return csv_extract(st.records, mapping)
+
+    def locate(self, parsed: ParsedSource, mapping: dict[str, Any], target: dict[str, Any]) -> TargetInfo:
+        st: _State = parsed.opaque
+        ordinal, col = target.get("ordinal"), target.get("field")
+        rec = next((r for r in st.records if r.ordinal == ordinal), None)
+        if rec is None or not isinstance(col, int):
+            return TargetInfo("unknown location", "", exists=False)
+        header = next((r for r in st.records if r.ordinal == mapping.get("header_row")), None)
+        name = header.fields[col].value.strip() if header and col < len(header.fields) else ""
+        label = f"line {rec.line}, column {_column_letter(col)}" + (f" ({name})" if name else "")
+        if col >= len(rec.fields):
+            return TargetInfo(label, "", exists=False)
+        return TargetInfo(label, rec.fields[col].value)
 
     def plan_export(
         self, parsed: ParsedSource, mapping: dict[str, Any], writes: list[FieldWrite], options: dict[str, Any]

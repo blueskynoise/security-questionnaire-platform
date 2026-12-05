@@ -11,11 +11,13 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from sqp.api.deps import verify_route_actions
 from sqp.api.errors import ApiError, api_error_handler, error_body, validation_error_handler
-from sqp.api.routes import admin, auth, health, people, scopes, setup
+from sqp.api.routes import admin, auth, health, people, questionnaires, scopes, setup
 from sqp.auth.sessions import SessionService
 from sqp.config import Settings, get_settings
 from sqp.core.environment import check_environment
 from sqp.db import make_engine, make_sessionmaker
+from sqp.questionnaires.common import ServiceError
+from sqp.wiring import register_adapters
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
@@ -48,7 +50,9 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
                 db, settings.environment
             )  # INV-11: refuse to start against the other environment
 
+    register_adapters()
     app.add_exception_handler(ApiError, api_error_handler)
+    app.add_exception_handler(ServiceError, api_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     @app.middleware("http")
@@ -68,7 +72,7 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
-    for module in (health, setup, auth, people, scopes, admin):
+    for module in (health, setup, auth, people, scopes, admin, questionnaires):
         app.include_router(module.router)
 
     @app.api_route(

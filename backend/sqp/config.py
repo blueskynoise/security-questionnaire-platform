@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     login_failure_window_minutes: int = 15
     login_lockout_minutes: int = 15
 
+    # Safety limits for untrusted uploads (05 T5). Not workload caps.
+    import_max_bytes: int = 50 * 1024 * 1024
+    import_max_records: int = 200_000
+    import_max_field_chars: int = 1_000_000
+
 
 @lru_cache
 def get_settings() -> Settings:

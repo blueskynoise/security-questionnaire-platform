@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 
 import pytest
@@ -29,6 +30,32 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("PATCH", "/api/settings"): Action.SETTINGS_MANAGE,
     ("GET", "/api/audit/events"): Action.AUDIT_READ,
     ("GET", "/api/jobs/summary"): Action.JOBS_READ,
+    ("POST", "/api/imports"): Action.QUESTIONNAIRE_MANAGE,
+    ("GET", "/api/imports"): Action.QUESTIONNAIRE_READ,
+    ("GET", "/api/imports/{document_id}"): Action.QUESTIONNAIRE_MANAGE,
+    ("POST", "/api/imports/{document_id}/preview"): Action.QUESTIONNAIRE_MANAGE,
+    ("POST", "/api/imports/{document_id}/confirm"): Action.QUESTIONNAIRE_MANAGE,
+    ("GET", "/api/questionnaires"): Action.QUESTIONNAIRE_READ,
+    ("POST", "/api/questionnaires"): Action.QUESTIONNAIRE_MANAGE,
+    ("GET", "/api/questionnaires/{questionnaire_id}"): Action.QUESTIONNAIRE_READ,
+    ("PATCH", "/api/questionnaires/{questionnaire_id}"): Action.QUESTIONNAIRE_MANAGE,
+    ("POST", "/api/questionnaires/{questionnaire_id}/complete"): Action.QUESTIONNAIRE_MANAGE,
+    ("POST", "/api/questionnaires/{questionnaire_id}/reopen"): Action.QUESTIONNAIRE_MANAGE,
+    ("GET", "/api/questionnaires/{questionnaire_id}/questions"): Action.QUESTIONNAIRE_READ,
+    ("POST", "/api/questionnaires/{questionnaire_id}/questions"): Action.QUESTIONNAIRE_MANAGE,
+    ("POST", "/api/questionnaires/{questionnaire_id}/approvals"): Action.ANSWER_APPROVE,
+    ("PUT", "/api/questions/{question_id}/answer"): Action.ANSWER_EDIT,
+    ("POST", "/api/questions/{question_id}/approve"): Action.ANSWER_APPROVE,
+    ("POST", "/api/questions/{question_id}/reopen"): Action.ANSWER_APPROVE,
+    ("POST", "/api/questions/{question_id}/status"): Action.ANSWER_EDIT,
+    ("GET", "/api/questions/{question_id}/versions"): Action.QUESTIONNAIRE_READ,
+    ("POST", "/api/questions/{question_id}/acknowledgments"): Action.VALUE_ACKNOWLEDGE,
+    ("GET", "/api/questionnaires/{questionnaire_id}/original"): Action.EXPORT,
+    ("POST", "/api/questionnaires/{questionnaire_id}/export-plan"): Action.EXPORT,
+    ("POST", "/api/questionnaires/{questionnaire_id}/exports"): Action.EXPORT,
+    ("GET", "/api/questionnaires/{questionnaire_id}/exports"): Action.QUESTIONNAIRE_READ,
+    ("GET", "/api/exports/{export_id}/download"): Action.EXPORT,
+    ("POST", "/api/exports/{export_id}/reimport-outcome"): Action.EXPORT,
 }
 CATCH_ALL = "/api/{rest:path}"
 
@@ -86,7 +113,7 @@ def can_role(role: Role, action: Action) -> bool:
 
 
 def _url(path: str) -> str:
-    return path.replace("{person_id}", str(uuid.uuid4())).replace("{scope_id}", str(uuid.uuid4()))
+    return re.sub(r"\{[a-z_]+_id\}", lambda _: str(uuid.uuid4()), path)
 
 
 def test_unauthenticated_requests_are_rejected(app, client) -> None:  # type: ignore[no-untyped-def]

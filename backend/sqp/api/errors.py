@@ -21,8 +21,9 @@ def error_body(code: str, message: str, details: Any = None) -> dict[str, Any]:
 
 
 async def api_error_handler(_: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, ApiError)
-    return JSONResponse(error_body(exc.code, exc.message, exc.details), status_code=exc.status)
+    """Serves ApiError and the services' ServiceError, which carry the same four fields."""
+    status, code, message, details = exc.status, exc.code, exc.message, exc.details  # type: ignore[attr-defined]
+    return JSONResponse(error_body(code, message, details), status_code=status)
 
 
 async def validation_error_handler(_: Request, exc: Exception) -> JSONResponse:

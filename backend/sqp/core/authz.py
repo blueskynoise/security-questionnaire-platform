@@ -30,6 +30,12 @@ class Action(StrEnum):
     SETTINGS_MANAGE = "settings.manage"
     AUDIT_READ = "audit.read"
     JOBS_READ = "jobs.read"
+    QUESTIONNAIRE_READ = "questionnaire.read"
+    QUESTIONNAIRE_MANAGE = "questionnaire.manage"
+    ANSWER_EDIT = "answer.edit"
+    ANSWER_APPROVE = "answer.approve"
+    EXPORT = "questionnaire.export"
+    VALUE_ACKNOWLEDGE = "export.value_acknowledge"
 
 
 ANY_AUTHENTICATED = frozenset(Role)
@@ -48,6 +54,14 @@ POLICY: dict[Action, frozenset[Role]] = {
     Action.SETTINGS_MANAGE: frozenset({Role.ADMIN}),
     Action.AUDIT_READ: frozenset({Role.ADMIN}),
     Action.JOBS_READ: frozenset({Role.ADMIN}),
+    # M2. SMEs answer through their own inbox (M6), not the workspace.
+    Action.QUESTIONNAIRE_READ: STAFF,
+    Action.QUESTIONNAIRE_MANAGE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    Action.ANSWER_EDIT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    Action.ANSWER_APPROVE: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    Action.EXPORT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # R1: formula-like values and internal-reference overrides need an approver or admin (11 §5.5).
+    Action.VALUE_ACKNOWLEDGE: frozenset({Role.ADMIN, Role.APPROVER}),
 }
 
 assert set(POLICY) == set(Action), "every action needs an explicit policy"

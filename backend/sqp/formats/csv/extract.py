@@ -11,6 +11,7 @@ from sqp.core.format_port import (
     ExtractedQuestion,
     ExtractedRecord,
     ExtractionResult,
+    MappingInvalid,
     Problem,
 )
 from sqp.formats.csv.mapping import is_truthy, parse_allowed_cell
@@ -19,8 +20,7 @@ from sqp.formats.csv.tokenizer import Record
 INSTRUCTION_LEN = 120  # a lone cell this long reads as instructions, shorter as a heading
 
 
-class MappingInvalid(ValueError):
-    pass
+__all__ = ["MappingInvalid", "extract", "slot_binding", "validate_mapping"]
 
 
 def validate_mapping(mapping: dict[str, Any], width: int) -> None:
