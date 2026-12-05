@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import tempfile
 from pathlib import Path
 
 KEY_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -34,8 +35,11 @@ class BlobStore:
             self.get(key)  # an existing blob must still match its name
             return key
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        tmp = path.with_name(f".{key}.{os.getpid()}.tmp")
-        with open(tmp, "wb") as fh:
+        # A private temporary file per call: concurrent puts of the same bytes (threads of one process
+        # included) must never share one (review M5).
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{key}.", suffix=".tmp", dir=path.parent)
+        tmp = Path(tmp_name)
+        with os.fdopen(fd, "wb") as fh:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
@@ -43,7 +47,7 @@ class BlobStore:
         try:
             os.link(tmp, path)  # atomic and never overwrites
         except FileExistsError:
-            pass
+            pass  # another writer won; the existing file is verified below
         finally:
             tmp.unlink(missing_ok=True)
         self.get(key)

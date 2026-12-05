@@ -326,7 +326,8 @@ export const CHECK_LABELS: Record<string, string> = {
   V8: "Possible internal reference",
   V12: "Control characters",
   structural_extension: "Short record would be extended",
-  text_not_exported: "Explanation not exported",
+  text_not_exported: "Approved value not exported",
+  unapproved_existing_value: "Unapproved value already in the file",
   customer_formula: "Customer formulas preserved",
 };
 

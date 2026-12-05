@@ -163,9 +163,10 @@ export function ExportDialog({
   const id = questionnaire.id;
   const [kind, setKind] = useState<Kind>(questionnaire.progress.resolved === questionnaire.progress.total ? "completed" : "working");
   const [extend, setExtend] = useState(false);
+  const [clear, setClear] = useState(false);
   const [done, setDone] = useState<ExportResult | null>(null);
   const [key, setKey] = useState(newIdempotencyKey);
-  const options = { kind, confirm_structural_extensions: extend };
+  const options = { kind, confirm_structural_extensions: extend, clear_unapproved_values: clear };
   const plan = useQuery({
     queryKey: ["export-plan", id, options],
     queryFn: () => api<ExportPlan>(`/api/questionnaires/${id}/export-plan`, { method: "POST", body: options }),
@@ -186,6 +187,7 @@ export function ExportDialog({
   });
   const p = plan.data;
   const hasExtension = p?.issues.some((i) => i.check === "structural_extension");
+  const hasUnapproved = clear || p?.issues.some((i) => i.check === "unapproved_existing_value");
 
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
@@ -268,6 +270,14 @@ export function ExportDialog({
                         description="Some rows end before the answer column. Writing there adds empty fields to just those rows."
                         checked={extend}
                         onChange={(e) => setExtend(e.target.checked)}
+                      />
+                    )}
+                    {hasUnapproved && (
+                      <Checkbox
+                        label="Clear values in the file that aren't part of an approved answer"
+                        description="Some approved answers leave a field empty that already holds text in the file. Clearing empties those fields; the changes list shows each one."
+                        checked={clear}
+                        onChange={(e) => setClear(e.target.checked)}
                       />
                     )}
                   </section>

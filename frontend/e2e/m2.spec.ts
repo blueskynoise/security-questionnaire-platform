@@ -107,10 +107,16 @@ test("answer and approve from the keyboard", async () => {
   const list = page.getByRole("listbox", { name: "Questions" });
   await list.focus();
   await expect(page.getByRole("option", { selected: true })).toContainText("KA-0001");
-  // First question: free text. Enter edits, Esc returns, Ctrl+Enter approves and moves on.
+  // First question: Enter edits, Esc returns, Ctrl+Enter approves and moves on. The template lists
+  // allowed responses, so an explanation alone can't be approved until one is picked.
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Explanation")).toBeFocused();
   await page.keyboard.type("Passwords follow NIST SP 800-63B: 12+ characters, breach screening, no forced rotation.");
+  await expect(page.getByText("Pick a response to approve.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Approve Keyboard/ })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("1");
+  await expect(page.getByText("Pick a response to approve.")).toHaveCount(0);
   await page.keyboard.press("Control+Enter");
   await expect(page.getByText("1 of 320 resolved")).toBeVisible();
   await expect(page.getByRole("option", { selected: true })).toContainText("KA-0002");
@@ -158,11 +164,28 @@ test("a concurrent edit is caught and both versions are shown", async () => {
   await expect(page.getByText("Someone else saved a different answer")).toBeVisible();
   await expect(page.getByText("A colleague's wording.")).toBeVisible();
   await axe(page, "conflict");
+  // While the edit conflicts, leaving through an in-app link asks first; declining stays here.
+  const asked = new Promise<string>((resolve) =>
+    page.once("dialog", (d) => {
+      resolve(d.message());
+      void d.dismiss();
+    }),
+  );
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Questionnaires", exact: true }).click();
+  expect(await asked).toContain("couldn't be saved");
+  await expect(page.getByText("Someone else saved a different answer")).toBeVisible();
+  // Approving now would approve their text while mine is on screen: refused until resolved.
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("Resolve the conflict with the other edit first.")).toBeVisible();
   await page.getByRole("button", { name: "Save mine on top of theirs" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.getByRole("listbox", { name: "Questions" }).focus();
+  const saved = page.waitForResponse((r) => r.url().endsWith(`/api/questions/${id}/answer`) && r.request().method() === "PUT");
+  await page.keyboard.press("1"); // a response, so the bulk step can approve it
+  expect((await saved).status()).toBe(200);
   const after = await (await page.request.get(`/api/questions/${id}/versions`)).json();
-  expect(after[0].text).toBe("My wording, typed without knowing.");
-  expect(after[1].text).toBe("A colleague's wording.");
+  const texts = after.map((v: { text: string }) => v.text);
+  expect(texts.indexOf("My wording, typed without knowing.")).toBeLessThan(texts.indexOf("A colleague's wording."));
 });
 
 test("bulk approval of selected drafts", async () => {
@@ -171,6 +194,7 @@ test("bulk approval of selected drafts", async () => {
   for (const text of ["Quarterly access reviews.", "Hardware keys for admins.", "Logged centrally for 400 days."]) {
     await list.focus();
     await page.keyboard.press("j");
+    await page.keyboard.press("1");
     await page.keyboard.press("Enter");
     await page.keyboard.type(text);
     await page.keyboard.press("Escape");
@@ -194,7 +218,7 @@ test("export a working copy into the original template", async () => {
   await expect(dialog.getByText("Structure preserved", { exact: true })).toBeVisible();
   await expect(dialog.getByText("kestrel-assurance.WORKING-INCOMPLETE.csv")).toBeVisible();
   await expect(dialog.getByText(/Unresolved questions/)).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: /Changes to the file: 7 fields/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /Changes to the file: 12 fields/ })).toBeVisible();
   await bothThemes(page, "export-dialog", false);
   await dialog.getByRole("button", { name: "Generate working copy" }).click();
   await expect(dialog.getByText("Export ready")).toBeVisible();
@@ -230,6 +254,7 @@ test("every workspace action is reachable from the keyboard alone", async () => 
   await expect(page.getByRole("listbox", { name: "Questions" })).toBeFocused();
   // Draft two answers and select both with x, then approve the selection with Shift+A.
   const first = (await page.getByRole("option", { selected: true }).textContent())!.slice(0, 7);
+  await kb.press("1");
   await kb.press("Enter");
   await kb.type("Keyboard-only answer one.");
   await kb.press("Escape");

@@ -41,7 +41,7 @@ from sqp.models import (
     Workspace,
 )
 from sqp.models.questionnaires import RESOLVED_STATUSES
-from sqp.questionnaires.answers import validate_values
+from sqp.questionnaires.answers import missing_choice, validate_values
 from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, not_found
 
 Kind = Literal["working", "completed"]
@@ -202,21 +202,67 @@ def build(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[str, 
             continue
         for problem in validate_values(q, v.choice, v.text):
             issues.append(Issue(problem["check"], "block", problem["message"], q.display_id, problem["slot"]))
+        if missing_choice(q, v.choice):
+            no_choice = "No response chosen from the allowed values"
+            issues.append(Issue("V3", "block", no_choice, q.display_id, "choice"))
         values = {"choice": v.choice, "text": v.text}
-        if "text" not in q.targets and v.text.strip() and "choice" in q.targets:
+        # Approved content with nowhere to go is reported, never silently dropped (review L1).
+        if not q.targets:
             issues.append(
                 Issue(
                     "text_not_exported",
                     "warn",
-                    "This template has no explanation field; the approved text is not exported",
+                    "No column of this template takes answers for this question; nothing is exported",
                     q.display_id,
-                    "text",
                 )
             )
+        else:
+            for slot in ("choice", "text"):
+                if slot not in q.targets and (values[slot] or "").strip():
+                    issues.append(
+                        Issue(
+                            "text_not_exported",
+                            "warn",
+                            "This template has no explanation field; the approved text is not exported"
+                            if slot == "text"
+                            else "This template has no response field; the chosen response is not exported",
+                            q.display_id,
+                            slot,
+                        )
+                    )
         for slot, target in sorted(q.targets.items()):
             value = values.get(slot)
             if value is None or value == "":
-                continue  # an empty slot never erases what the customer's file contains
+                # An empty slot never silently erases the customer's file, but an approved question must
+                # not leave unapproved text beside its answer either (review M1): block, or clear on request.
+                info = adapter.locate(parsed, mapping.mapping, target)
+                if info.exists and info.original.strip():
+                    if options.get("clear_unapproved_values"):
+                        writes.append(FieldWrite(q.display_id, slot, target, ""))  # type: ignore[arg-type]
+                        preview.append(
+                            {
+                                "question_id": str(q.id),
+                                "display_id": q.display_id,
+                                "slot": slot,
+                                "location": info.label,
+                                "original": info.original,
+                                "value": "",
+                                "replaces_existing": True,
+                                "unchanged": False,
+                            }
+                        )
+                    else:
+                        issues.append(
+                            Issue(
+                                "unapproved_existing_value",
+                                "block",
+                                "The file already has a value here that isn't part of the approved answer",
+                                q.display_id,
+                                slot,
+                                {"original": info.original[:200]},
+                            )
+                        )
+                continue
             hits = internal_reference_hits(value, markers)
             if hits:
                 ack = ack_by.get((v.id, slot, "internal_reference"))
@@ -520,7 +566,11 @@ def record_reimport_outcome(ctx: Ctx, export_id: uuid.UUID, outcome: str, note: 
         exp.id,
         key=f"export.reimport_outcome_recorded:{row.id}",
         correlation_id=exp.questionnaire_id,
-        payload={"outcome": outcome, "template_id": str(mapping.template_id) if mapping else None},
+        payload={
+            "outcome": outcome,
+            "export_kind": exp.kind,
+            "template_id": str(mapping.template_id) if mapping else None,
+        },
     )
     return {"id": str(row.id), "outcome": outcome}
 

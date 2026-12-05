@@ -29,6 +29,8 @@ def test_every_question_answered_approved_and_exported(name: str, admin_client: 
     for q in qs:
         allowed = (q["constraints"].get("choice") or {}).get("allowed_values")
         choice = allowed[q["ordinal"] % len(allowed)] if allowed and "choice" in q["slots"] else None
+        if choice is None and "choice" in q["slots"] and q["current"]:
+            choice = q["current"]["choice"]  # keep the file's response: an empty one would block (review M1)
         text = f"Answer for row {q['ordinal'] + 1} – reviewed annually, evidence on request."
         saved.append(save_ok(c, q, text, choice))
         expected[q["ordinal"]] = {"choice": choice, "text": text}

@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import insert, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from sqp.core.format_port import (
@@ -571,11 +572,16 @@ def _parse_dt(value: Any) -> datetime | None:
     if value in (None, ""):
         return None
     if isinstance(value, datetime):
-        return value
+        value = value.isoformat()
     try:
-        return datetime.fromisoformat(str(value))
+        parsed = datetime.fromisoformat(str(value))
     except ValueError as exc:
         raise ServiceError(422, "invalid_date", "Dates must be ISO 8601.") from exc
+    if parsed.tzinfo is None:
+        raise ServiceError(
+            422, "invalid_date", "Dates need a time zone offset (for example 2026-01-31T00:00:00Z)."
+        )
+    return parsed
 
 
 def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str, Any]:
@@ -626,15 +632,22 @@ def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str,
         similar = _similar(db, adapter.kind, header) if found is None else None
         reason = "material_change" if similar else ("new_template" if found is None else "low_confidence")
         if found is None:
-            found = FormatTemplate(
+            candidate = FormatTemplate(
                 adapter=adapter.kind,
                 fingerprint=fp,
                 label=(body.get("template_label") or doc.filename or "Template")[:300],
                 header_row=mapping_in["header_row"],
                 header=list(header),
             )
-            db.add(found)
-            db.flush()
+            try:
+                with db.begin_nested():  # two first confirms of one layout race on the unique fingerprint
+                    db.add(candidate)
+                    db.flush()
+                found = candidate
+            except IntegrityError:
+                found = db.scalars(
+                    select(FormatTemplate).where(FormatTemplate.fingerprint == fp).with_for_update()
+                ).one()
         tpl = found
         current = _approved_mapping(db, tpl.id)
         if current is not None and _same_mapping(current.mapping, mapping_in):

@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -32,43 +31,58 @@ from sqp.questionnaires.common import Ctx
 
 router = APIRouter(prefix="/api", tags=["questionnaires"])
 
-Mapping = dict[str, Any]
-
 
 class _In(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class ConstraintIn(_In):
+    allowed_values: list[str] | None = Field(default=None, max_length=500)
+    max_length: int | None = Field(default=None, ge=1)
+    match: Literal["exact", "case_insensitive"] | None = None
+    source: str | None = Field(default=None, max_length=50)  # e.g. "header_annotation", from the proposal
+
+
+class MappingIn(_In):
+    """Typed at the edge so malformed input is a 422, not a 500 (review L2). Semantics are the adapter's."""
+
+    header_row: int = Field(ge=0)
+    roles: list[str] = Field(min_length=1, max_length=1000)
+    write_authorized: list[int] = Field(default_factory=list, max_length=1000)
+    constraints: dict[str, ConstraintIn] = Field(default_factory=dict)
+    confirmed_needs: list[str] | None = None
 
 
 class PreviewIn(_In):
     encoding: str | None = None
     delimiter: str | None = Field(default=None, max_length=1)
     header_row: int | None = Field(default=None, ge=0)
-    mapping: Mapping | None = None
+    mapping: MappingIn | None = None
 
 
 class ConfirmIn(_In):
     encoding: str | None = None
     delimiter: str | None = Field(default=None, max_length=1)
-    mapping: Mapping | None = None
+    mapping: MappingIn | None = None
     title: str | None = Field(default=None, max_length=300)
     customer_name: str | None = Field(default=None, max_length=300)
-    due_at: datetime | None = None
-    received_at: datetime | None = None
+    due_at: AwareDatetime | None = None
+    received_at: AwareDatetime | None = None
     template_label: str | None = Field(default=None, max_length=300)
 
 
 class QuestionnaireIn(_In):
     title: str = Field(min_length=1, max_length=300)
     customer_name: str | None = Field(default=None, max_length=300)
-    due_at: datetime | None = None
-    received_at: datetime | None = None
+    due_at: AwareDatetime | None = None
+    received_at: AwareDatetime | None = None
 
 
 class QuestionnairePatch(_In):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     customer_name: str | None = Field(default=None, max_length=300)
-    due_at: datetime | None = None
-    received_at: datetime | None = None
+    due_at: AwareDatetime | None = None
+    received_at: AwareDatetime | None = None
     nda_in_place: Literal["yes", "no", "unknown"] | None = None
 
 
@@ -109,6 +123,7 @@ class MarkIn(_In):
 class ExportIn(_In):
     kind: Literal["working", "completed"]
     confirm_structural_extensions: bool = False
+    clear_unapproved_values: bool = False
 
 
 class AckIn(_In):

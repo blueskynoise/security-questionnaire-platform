@@ -46,6 +46,11 @@ export function validate(q: Question, choice: string | null, text: string): Vali
   return out;
 }
 
+/** Mirrors the server's choice_required rule: a closed list of responses needs one picked to approve. */
+export function missingChoice(q: Question, choice: string | null): boolean {
+  return q.slots.includes("choice") && !!q.constraints.choice?.allowed_values?.length && !(choice ?? "").trim();
+}
+
 export function useDrafts(questionnaireId: string) {
   const qc = useQueryClient();
   const key = ["questions", questionnaireId];
@@ -172,13 +177,37 @@ export function useDrafts(questionnaireId: string) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
-  // Leaving the workspace inside the app: send what's pending (the request outlives the page).
+  // An edit that failed to save or conflicts can't be sent on the way out, so an in-app link asks
+  // first (review L5). The router has no navigation blocking; a capturing listener runs before Link's.
+  const stuck = Object.values(drafts).some((d) => d.state === "error" || d.state === "conflict");
+  useEffect(() => {
+    if (!stuck) return;
+    const onClick = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!a || a.target || a.hasAttribute("download") || a.origin !== window.location.origin) return;
+      if (a.pathname === window.location.pathname) return;
+      if (!window.confirm("An edit on this page couldn't be saved. Leave anyway and lose it?")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [stuck]);
+  // Leaving the workspace inside the app: send what's pending (the request outlives the page). A draft
+  // whose last save failed is tried once more.
   useEffect(
     () => () => {
-      for (const id of Object.keys(ref.current)) if (ref.current[id]!.state === "dirty") void save(id).catch(() => null);
+      for (const id of Object.keys(ref.current)) {
+        const st = ref.current[id]!.state;
+        if (st === "dirty" || st === "error") void save(id).catch(() => null);
+      }
     },
     [save],
   );
 
-  return { drafts, edit, flush, flushAll, discard, keepMine, unsaved, putQuestion };
+  /** The live draft (not the last render's): what approval must check after awaiting a save. */
+  const draftOf = useCallback((id: string): Draft | undefined => ref.current[id], []);
+
+  return { drafts, draftOf, edit, flush, flushAll, discard, keepMine, unsaved, putQuestion };
 }

@@ -18,7 +18,7 @@ import math
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from statistics import median
 from typing import Any
 
@@ -204,6 +204,8 @@ def q6_turnaround(events: Sequence[Ev], window: Window) -> Metric:
             received = start_ev.payload.get("received_at")
             if received:
                 start, kind = datetime.fromisoformat(received), "received_at"
+                if start.tzinfo is None:  # stored by an older client without an offset: read as UTC
+                    start = start.replace(tzinfo=UTC)
             else:
                 start, kind = start_ev.recorded_at, "created_at"
             hours.append((e.recorded_at - start).total_seconds() / 3600)
@@ -398,15 +400,21 @@ def f8_reimport_outcomes(events: Sequence[Ev], window: Window) -> Metric:
     for e in ev:
         if e.type == "export.reimport_outcome_recorded":
             latest[e.subject_id] = e  # one outcome per export: the latest recorded
+    # Only completed exports count (review L6): a working copy tried in a portal is a different signal,
+    # and counting it would push coverage (outcomes ÷ completed exports) past 1.
+    counted = [e for e in latest.values() if e.payload.get("export_kind") == "completed"]
     per: dict[str, Counter[str]] = defaultdict(Counter)
-    for e in latest.values():
+    for e in counted:
         per[str(e.payload.get("template_id"))][str(e.payload.get("outcome"))] += 1
     return Metric(
         "F8",
         {t: dict(sorted(c.items())) for t, c in sorted(per.items())},
-        n=len(latest),
+        n=len(counted),
         evidence="validated",
-        detail={"coverage": len(latest) / len(completed) if completed else None},
+        detail={
+            "coverage": len(counted) / len(completed) if completed else None,
+            "working_copy_outcomes": len(latest) - len(counted),
+        },
     )
 
 

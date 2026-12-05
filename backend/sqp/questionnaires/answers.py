@@ -107,12 +107,27 @@ def validate_values(q: Question, choice: str | None, text: str) -> list[dict[str
     return issues
 
 
+def missing_choice(q: Question, choice: str | None) -> bool:
+    """A written response column with a fixed set of values needs one of them (review M2, 11 §5.4 V2)."""
+    allowed, _ = _allowed(q)
+    return "choice" in (q.targets or {}) and bool(allowed) and not (choice or "").strip()
+
+
 def _question(ctx: Ctx, question_id: uuid.UUID, *, lock: bool = True) -> tuple[Question, Questionnaire]:
-    q = ctx.db.get(Question, question_id, with_for_update=lock)
-    if q is None:
+    """Locks the questionnaire (shared) before the question: the same order as bulk approval and
+    completion, so completing can't race a reopen or save (review L4) and no lock cycle is possible."""
+    qn_id = ctx.db.scalar(select(Question.questionnaire_id).where(Question.id == question_id))
+    if qn_id is None:
         raise not_found("Question")
-    qn = ctx.db.get(Questionnaire, q.questionnaire_id)
-    assert qn is not None
+    qn = (
+        ctx.db.scalars(
+            select(Questionnaire).where(Questionnaire.id == qn_id).with_for_update(read=True)
+        ).one()
+        if lock
+        else ctx.db.get(Questionnaire, qn_id)
+    )
+    q = ctx.db.get(Question, question_id, with_for_update=lock, populate_existing=lock)
+    assert qn is not None and q is not None
     return q, qn
 
 
@@ -223,6 +238,8 @@ def _approve_one(
     problems = validate_values(q, current.choice, current.text)
     if problems:
         raise ServiceError(422, "answer_invalid", problems[0]["message"], {"issues": problems})
+    if missing_choice(q, current.choice):
+        raise ServiceError(422, "choice_required", "Pick one of the allowed responses before approving.")
     approved_existing = current.origin == "prefilled"
     if approved_existing:
         # Keeping a template-provided response is an explicit approval of an identical copy (11 §4.6).

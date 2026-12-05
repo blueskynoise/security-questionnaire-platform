@@ -25,6 +25,18 @@ from .helpers import export, load
         "- cmd|' /C calc'!A0",
         "-'Sheet 1'!A1",
         "+Sheet1!B2",
+        # Review H1: classic DDE payloads behind arithmetic, and expressions after a second sign.
+        "+2+5+cmd|' /C calc'!A0",
+        "-2+3+cmd|' /C calc'!A0",
+        "+ 2+cmd|' /C calc'!A0",
+        "-+A1",
+        "--A1",
+        "-(1)",
+        '-"a"&"b"',
+        "+1.5E3*2",
+        "-1%+1",
+        "+1+SUM(A1)",
+        "-5*A2",
     ],
 )
 def test_executable_risk(value: str) -> None:
@@ -46,7 +58,17 @@ def test_leading_symbol_text(value: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "value", ["Yes", "-1", "+44 20 7946 0000", "", "Email us at sec@example.test", "a=b"]
+    "value",
+    [
+        "Yes",
+        "-1",
+        "+44 20 7946 0000",
+        "+44 (0)20 7946 0000",
+        "",
+        "Email us at sec@example.test",
+        "a=b",
+        "-15%",
+    ],
 )
 def test_safe(value: str) -> None:
     assert classify(value) == "safe"

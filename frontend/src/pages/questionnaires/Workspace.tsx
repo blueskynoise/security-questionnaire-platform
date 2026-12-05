@@ -30,7 +30,7 @@ import type { AnswerVersion, Question, QuestionStatus, Questionnaire } from "../
 import { can } from "../../lib/session";
 import { ExportDialog } from "./ExportDialog";
 import { QUESTIONNAIRES_KEY } from "./List";
-import { useDrafts, validate, type Draft } from "./useDrafts";
+import { missingChoice, useDrafts, validate, type Draft } from "./useDrafts";
 
 const STATUS: Record<QuestionStatus, { label: string; tone: Tone }> = {
   open: { label: "Open", tone: "neutral" },
@@ -369,7 +369,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
 
   const qn = useQuery({ queryKey: ["questionnaire", questionnaireId], queryFn: () => api<Questionnaire>(`/api/questionnaires/${questionnaireId}`) });
   const questions = useQuery({ queryKey: ["questions", questionnaireId], queryFn: () => api<Question[]>(`/api/questionnaires/${questionnaireId}/questions`) });
-  const { drafts, edit, flush, discard, keepMine, unsaved, putQuestion } = useDrafts(questionnaireId);
+  const { drafts, draftOf, edit, flush, discard, keepMine, unsaved, putQuestion } = useDrafts(questionnaireId);
 
   const editAllowed = can.editAnswers(session);
   const approveAllowed = can.approveAnswers(session);
@@ -449,9 +449,16 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
 
   const approve = useMutation({
     mutationFn: async (q: Question) => {
-      const saved = drafts[q.id] ? await flush(q.id) : null;
-      const fresh = saved ?? qc.getQueryData<Question[]>(["questions", questionnaireId])?.find((x) => x.id === q.id) ?? q;
+      // Approve exactly what is on screen (review M4): the draft must save cleanly first. A conflict or a
+      // failed save stops here instead of approving the stored (possibly someone else's) version.
+      if (draftOf(q.id)) {
+        if (draftOf(q.id)!.state === "conflict") throw new ApiError(409, "conflict", "Resolve the conflict with the other edit first.");
+        await flush(q.id);
+        if (draftOf(q.id)) throw new ApiError(409, "unsaved", "The answer changed while saving. Approve again once it's saved.");
+      }
+      const fresh = qc.getQueryData<Question[]>(["questions", questionnaireId])?.find((x) => x.id === q.id) ?? q;
       if (!fresh.current) throw new ApiError(422, "no_answer", "There's no answer to approve yet.");
+      if (missingChoice(fresh, fresh.current.choice)) throw new ApiError(422, "choice_required", "Pick one of the allowed responses first.");
       return api<{ question: Question }>(`/api/questions/${q.id}/approve`, { method: "POST", body: { version_id: fresh.current.id } });
     },
     onSuccess: (r) => {
@@ -475,21 +482,32 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   });
   const bulk = useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.allSettled(ids.filter((id) => drafts[id]).map((id) => flush(id)));
+      await Promise.allSettled(ids.filter((id) => draftOf(id)).map((id) => flush(id)));
       const byId = new Map((qc.getQueryData<Question[]>(["questions", questionnaireId]) ?? []).map((q) => [q.id, q]));
-      const items = ids.map((id) => byId.get(id)).filter((q): q is Question => !!q && approvable(q)).map((q) => ({ question_id: q.id, version_id: q.current!.id }));
-      if (!items.length) throw new ApiError(422, "nothing", "None of the selected questions has an answer waiting for approval.");
-      return api<{ approved: Question[]; skipped: { display_id?: string; message?: string; code: string }[] }>(`/api/questionnaires/${questionnaireId}/approvals`, {
+      // A question whose edit didn't save (conflict, error, still changing) is left out, never approved
+      // at its older stored version (review M4).
+      const unsavedIds = ids.filter((id) => draftOf(id));
+      const items = ids
+        .filter((id) => !draftOf(id))
+        .map((id) => byId.get(id))
+        .filter((q): q is Question => !!q && approvable(q))
+        .map((q) => ({ question_id: q.id, version_id: q.current!.id }));
+      const local = unsavedIds.map((id) => ({ display_id: byId.get(id)?.display_id, message: "edit not saved", code: "unsaved" }));
+      if (!items.length) {
+        throw new ApiError(422, "nothing", unsavedIds.length ? "The selected edits haven't saved yet; nothing was approved." : "None of the selected questions has an answer waiting for approval.");
+      }
+      const r = await api<{ approved: Question[]; skipped: { display_id?: string; message?: string; code: string }[] }>(`/api/questionnaires/${questionnaireId}/approvals`, {
         method: "POST",
         body: { items },
       });
+      return { ...r, skipped: [...local, ...r.skipped] };
     },
     onSuccess: (r) => {
       r.approved.forEach(putQuestion);
       setSelected(new Set());
       invalidate();
       toast(
-        `${r.approved.length} approved.` + (r.skipped.length ? ` ${r.skipped.length} skipped: ${r.skipped.slice(0, 3).map((s) => `${s.display_id ?? ""} ${s.message ?? s.code}`).join("; ")}` : ""),
+        `${r.approved.length} approved.` + (r.skipped.length ? ` ${r.skipped.length} skipped: ${r.skipped.slice(0, 3).map((s) => `${s.display_id ?? ""} ${(s.message ?? s.code).replace(/\.$/, "")}`).join("; ")}` : ""),
         r.skipped.length ? "info" : "success",
       );
       if (r.skipped.length) void qc.invalidateQueries({ queryKey: ["questions", questionnaireId] });
@@ -608,6 +626,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
 
   const q = current;
   const draft = q ? drafts[q.id] : undefined;
+  const choiceMissing = !!q && missingChoice(q, draft ? draft.choice : (q.current?.choice ?? null));
   const p = qn.data.progress;
   const selectableVisible = visible.filter(approvable);
   const unresolvedCount = all.filter((x) => !RESOLVED.includes(x.status)).length;
@@ -828,10 +847,21 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                     icon={<Check size={14} aria-hidden="true" />}
                     onClick={() => approve.mutate(q)}
                     loading={approve.isPending}
-                    disabled={!(approvable(q) || draft) || draft?.state === "conflict" || validate(q, draft ? draft.choice : (q.current?.choice ?? null), draft ? draft.text : (q.current?.text ?? "")).length > 0}
+                    disabled={
+                      !(approvable(q) || draft) ||
+                      draft?.state === "conflict" ||
+                      choiceMissing ||
+                      validate(q, draft ? draft.choice : (q.current?.choice ?? null), draft ? draft.text : (q.current?.text ?? "")).length > 0
+                    }
+                    aria-describedby={choiceMissing ? "choice-needed" : undefined}
                   >
                     {q.current?.origin === "prefilled" && !draft ? "Approve value from file" : "Approve"} <KeyboardHint keys={["Ctrl", "Enter"]} />
                   </Button>
+                )}
+                {approveAllowed && open && !RESOLVED.includes(q.status) && choiceMissing && (approvable(q) || draft) && (
+                  <span id="choice-needed" className="text-sm text-text-muted">
+                    Pick a response to approve.
+                  </span>
                 )}
                 {editAllowed && open && !RESOLVED.includes(q.status) && (
                   <>

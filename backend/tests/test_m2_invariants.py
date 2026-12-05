@@ -76,9 +76,12 @@ def test_exports_write_only_approved_values_into_authorized_fields(
     qs = [q for q in questions(c, qn) if q["ordinal"] not in short]
     expected: dict[int, dict[str, str | None]] = {}  # ordinal -> approved values
     forbidden: dict[int, set[str]] = {}  # ordinal -> values that must not be written
+    untouched: set[int] = set()  # prefilled (or empty) and never approved: the row must not change
     for q in rng.sample(qs, min(SAMPLE, len(qs))):
         allowed = (q["constraints"].get("choice") or {}).get("allowed_values")
         choice = rng.choice(allowed) if allowed and "choice" in q["slots"] else None
+        if choice is None and "choice" in q["slots"] and q["current"]:
+            choice = q["current"]["choice"]  # keep the file's response: an empty one would now block (M1)
         state = rng.choice(["draft", "approved", "approved", "redrafted", "na", "restricted", "prefilled"])
         if state in ("na", "restricted"):
             status = "not_applicable" if state == "na" else "restricted"
@@ -86,8 +89,7 @@ def test_exports_write_only_approved_values_into_authorized_fields(
             assert r.status_code == 200
             continue
         if state == "prefilled":
-            if q["current"]:
-                forbidden.setdefault(q["ordinal"], set()).add(q["current"]["text"])
+            untouched.add(q["ordinal"])
             continue
         text = _value(rng, q["ordinal"])
         q = save_ok(c, q, text, choice)
@@ -112,6 +114,8 @@ def test_exports_write_only_approved_values_into_authorized_fields(
     assert not [i for i in body["issues"] if i["severity"] == "block"]
     before, after = rows(original), rows(data)
     assert len(before) == len(after)
+    for r_i in untouched:
+        assert after[r_i] == before[r_i], (name, r_i, "prefilled row changed")
     for r_i, (b, a) in enumerate(zip(before, after, strict=True)):
         assert len(b) == len(a)
         for col, (x, y) in enumerate(zip(b, a, strict=True)):
@@ -124,8 +128,8 @@ def test_exports_write_only_approved_values_into_authorized_fields(
             want = expected[r_i][slot]
             assert want is not None and y.replace("\r\n", "\n").replace("\r", "\n") == want, (name, r_i, col)
         for bad in forbidden.get(r_i, set()):
-            if bad and bad not in b:
-                assert bad not in a, (name, r_i, "unapproved text exported")
+            assert bad not in b  # draft texts are generated, never already in the file
+            assert bad not in a, (name, r_i, "unapproved text exported")
     # Every approved value with a target was written (or was already identical).
     for ordinal, vals in expected.items():
         for col, slot in writable.items():
@@ -139,7 +143,19 @@ def test_formula_like_values_never_leave_without_acknowledgment(admin_client: An
     c = admin_client
     qn = import_with(c, TEMPLATES / "quillon-security-survey.csv")["questionnaire_id"]
     qs = questions(c, qn)
-    values = ["=1+1", "+A1", "-SUM(A1:A3)", "@cmd", "\t=1+1", "\r=1+1", "+1-2"]
+    values = [
+        "=1+1",
+        "+A1",
+        "-SUM(A1:A3)",
+        "@cmd",
+        "\t=1+1",
+        "\r=1+1",
+        "+1-2",
+        "+2+5+cmd|' /C calc'!A0",  # review H1
+        "-2+3+cmd|' /C calc'!A0",
+        "--A1",
+        '-"a"&"b"',
+    ]
     for q, v in zip(qs, values, strict=False):
         approve_ok(c, save_ok(c, q, v))
     r = export(c, qn, "working")
