@@ -33,7 +33,12 @@ services:
     <<: *app
     command: ["sh", "-c", "python -m sqp check-env && exec python -m sqp worker"]
     healthcheck:
-      disable: true
+      # Healthy while the worker keeps heartbeating in the job queue tables.
+      test: ["CMD", "python", "-m", "sqp", "worker-health"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
     depends_on:
       api:
         condition: service_healthy

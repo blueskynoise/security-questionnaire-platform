@@ -191,6 +191,23 @@ def reset_admin(email: str, grant_admin: bool) -> int:
     return 0
 
 
+def worker_health(max_age_seconds: int = 60) -> int:
+    """Container health check for the worker: a worker heartbeat in the queue tables is recent."""
+    from sqlalchemy import text
+
+    engine = make_engine(get_settings().database_url)
+    with engine.connect() as conn:
+        recent = conn.scalar(
+            text(
+                "select count(*) from procrastinate_workers "
+                "where last_heartbeat > now() - make_interval(secs => :age)"
+            ),
+            {"age": max_age_seconds},
+        )
+    engine.dispose()
+    return 0 if recent else 1
+
+
 def worker() -> int:
     from sqp.jobs.app import app
 
@@ -211,6 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check-env", help="verify the database belongs to the configured environment")
     sub.add_parser("demo-seed", help="load synthetic SynthCo scopes and people (demo deployments only)")
     sub.add_parser("worker", help="run the background job worker")
+    sub.add_parser("worker-health", help="exit 0 if a worker heartbeat is recent (container health check)")
     ra = sub.add_parser(
         "reset-admin", help="break-glass: temporary password and sign-in for an administrator"
     )
@@ -228,6 +246,8 @@ def main(argv: list[str] | None = None) -> int:
         return demo_seed()
     if args.command == "worker":
         return worker()
+    if args.command == "worker-health":
+        return worker_health()
     if args.command == "reset-admin":
         return reset_admin(args.email, args.grant_admin)
     return 1

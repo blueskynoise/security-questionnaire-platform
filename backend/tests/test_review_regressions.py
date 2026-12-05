@@ -296,3 +296,30 @@ def test_deactivation_marks_sessions_revoked(app, admin_client, db) -> None:  # 
         .where(UserSession.person_id == pid, UserSession.revoked_at.is_(None))
     )
     assert open_sessions == 0
+
+
+def test_worker_health_reflects_heartbeat(db, monkeypatch, database_url) -> None:  # type: ignore[no-untyped-def]
+    for k, v in {
+        "SQP_ENVIRONMENT": "production",
+        "SQP_DATABASE_URL": database_url,
+        "SQP_SECRET_KEY": "s" * 40,
+        "SQP_ENCRYPTION_KEY": "e" * 40,
+    }.items():
+        monkeypatch.setenv(k, v)
+    from sqp.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        db.execute(text("delete from procrastinate_workers"))
+        db.commit()
+        assert cli_main(["worker-health"]) == 1
+        db.execute(text("insert into procrastinate_workers default values"))
+        db.commit()
+        assert cli_main(["worker-health"]) == 0
+        db.execute(text("update procrastinate_workers set last_heartbeat = now() - interval '5 minutes'"))
+        db.commit()
+        assert cli_main(["worker-health"]) == 1
+    finally:
+        db.execute(text("delete from procrastinate_workers"))
+        db.commit()
+        get_settings.cache_clear()
