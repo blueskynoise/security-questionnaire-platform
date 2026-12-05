@@ -8,6 +8,7 @@
 # backup and restore with the real ops scripts; restored sessions invalidated and sign-in suspended;
 # break-glass recovery.
 set -euo pipefail
+trap 'printf "   FAIL: unexpected error at line %s (exit %s)\n" "$LINENO" "$?" >&2' ERR
 cd "$(dirname "$0")/.."
 
 P=sqp-smoke
@@ -52,7 +53,8 @@ trap cleanup EXIT
 call() {  # call <jar> <method> <url> [json]
   local jar=$1 method=$2 url=$3 body=${4:-}
   local csrf
-  csrf="$(awk '$6=="sqp_csrf"{print $7}' "$jar" 2>/dev/null | tail -1)"
+  [ -f "$jar" ] || : > "$jar"  # awk on a missing jar would fail the pipeline under pipefail
+  csrf="$(awk '$6=="sqp_csrf"{print $7}' "$jar" | tail -1)"
   curl -sS -o "$WORK/body" -w '%{http_code}' -b "$jar" -c "$jar" -X "$method" "$url" \
     -H 'content-type: application/json' -H 'x-sqp-client: web' ${csrf:+-H "x-csrf-token: $csrf"} \
     ${body:+--data "$body"}
