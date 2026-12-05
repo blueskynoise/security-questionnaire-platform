@@ -1,0 +1,105 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "../../components/ui/Button";
+import { Alert, ErrorState, LoadingBlock, PermissionDenied } from "../../components/ui/Feedback";
+import { Checkbox, Field, Input } from "../../components/ui/Form";
+import { useToast } from "../../components/ui/Toast";
+import { api, ApiError, type SessionInfo, type WorkspaceSettingsResponse } from "../../lib/api";
+import { can, SESSION_KEY } from "../../lib/session";
+
+type NumField = { key: string; label: string; hint: string; path: string[]; nullable?: boolean };
+
+const NUMBERS: NumField[] = [
+  { key: "maintained", label: "Maintained knowledge: freshness (days)", hint: "Fallback review interval for maintained items.", path: ["maintained_freshness_days"] },
+  { key: "ondemand", label: "On-demand knowledge: freshness (days)", hint: "Fallback; items can override it.", path: ["on_demand_freshness_days"] },
+  { key: "rec_occ", label: "Recurrence: minimum occurrences", hint: "Default proposal threshold (D6). Operators can still promote rare items.", path: ["recurrence_min_occurrences"] },
+  { key: "rec_q", label: "Recurrence: minimum questionnaires", hint: "Occurrences must span at least this many questionnaires.", path: ["recurrence_min_questionnaires"] },
+  { key: "ret_hist", label: "Historical files retention (months)", hint: "Empty means no automatic deletion.", path: ["retention", "historical_files_months"], nullable: true },
+  { key: "ret_sme", label: "SME communications retention (months)", hint: "Empty means no automatic deletion.", path: ["retention", "sme_communications_months"], nullable: true },
+  { key: "ret_ops", label: "Operational events retention (months)", hint: "Empty means no automatic deletion.", path: ["retention", "operational_events_months"], nullable: true },
+  { key: "ret_audit", label: "Audit records retention (months)", hint: "Not set by default: your organization decides (O6).", path: ["retention", "audit_records_months"], nullable: true },
+];
+
+function getPath(obj: Record<string, unknown>, path: string[]): unknown {
+  return path.reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], obj);
+}
+
+export function WorkspaceSettingsPage({ session }: { session: SessionInfo }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ["settings"], queryFn: () => api<WorkspaceSettingsResponse>("/api/settings"), enabled: can.readSettings(session) });
+  const [name, setName] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [smeReview, setSmeReview] = useState(true);
+  const [separate, setSeparate] = useState(false);
+  const readOnly = !can.manageSettings(session);
+
+  useEffect(() => {
+    if (!q.data) return;
+    setName(q.data.name);
+    setValues(Object.fromEntries(NUMBERS.map((f) => [f.key, String(getPath(q.data!.settings, f.path) ?? "")])));
+    setSmeReview(q.data.settings.sme_interpretation_review_required);
+    setSeparate(q.data.settings.approvals.require_separate_approvers);
+  }, [q.data]);
+
+  const m = useMutation({
+    mutationFn: () => {
+      const settings: Record<string, unknown> = { retention: {}, approvals: { require_separate_approvers: separate }, sme_interpretation_review_required: smeReview };
+      for (const f of NUMBERS) {
+        const raw = values[f.key]?.trim() ?? "";
+        const v = raw === "" && f.nullable ? null : Number(raw);
+        if (f.path.length === 2) (settings[f.path[0]!] as Record<string, unknown>)[f.path[1]!] = v;
+        else settings[f.path[0]!] = v;
+      }
+      return api<WorkspaceSettingsResponse>("/api/settings", { method: "PATCH", body: { name, settings } });
+    },
+    onSuccess: (d) => {
+      qc.setQueryData(["settings"], d);
+      void qc.invalidateQueries({ queryKey: SESSION_KEY });
+      toast("Settings saved.");
+    },
+  });
+
+  if (!can.readSettings(session)) return <PermissionDenied what="workspace settings" />;
+  if (q.isLoading) return <LoadingBlock label="Loading settings" rows={6} />;
+  if (q.error) return <ErrorState title="Couldn't load settings" error={q.error} onRetry={() => q.refetch()} />;
+  const err = m.error instanceof ApiError ? m.error : null;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    m.mutate();
+  };
+  return (
+    <form onSubmit={submit} className="flex max-w-3xl flex-col gap-6">
+      <Alert tone="info">
+        These are configurable product defaults, not established requirements of your organization. Environment: <strong>{q.data?.environment}</strong> (fixed at setup).
+      </Alert>
+      <fieldset disabled={readOnly} className="flex flex-col gap-4">
+        <Field label="Workspace name">
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {NUMBERS.map((f) => (
+            <Field key={f.key} label={f.label} hint={f.hint} error={err?.details && JSON.stringify(err.details).includes(f.path[f.path.length - 1]!) ? "Enter a whole number of at least 1." : null}>
+              <Input inputMode="numeric" value={values[f.key] ?? ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+            </Field>
+          ))}
+        </div>
+        <Checkbox label="Review SME interpretations before they go back to the expert" checked={smeReview} onChange={(e) => setSmeReview(e.target.checked)} />
+        <Checkbox
+          label="Require different people for accuracy and disclosure approval"
+          description="Off by default: one authorized person may grant both, recorded separately (D7)."
+          checked={separate}
+          onChange={(e) => setSeparate(e.target.checked)}
+        />
+      </fieldset>
+      {err && <Alert tone="danger">{err.message}</Alert>}
+      {!readOnly && (
+        <div>
+          <Button type="submit" variant="primary" loading={m.isPending}>
+            Save settings
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}

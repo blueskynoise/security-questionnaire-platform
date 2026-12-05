@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Starts the real backend serving the built SPA against a fresh, empty e2e database.
+set -euo pipefail
+ADMIN_DSN="${SQP_TEST_ADMIN_DSN:-postgresql://postgres@localhost:5432/postgres}"
+DB="${SQP_E2E_DB:-sqp_e2e}"
+BASE="${ADMIN_DSN%/*}"
+psql "$ADMIN_DSN" -qc "drop database if exists \"$DB\" with (force)" -c "create database \"$DB\""
+export SQP_ENVIRONMENT="${SQP_E2E_ENVIRONMENT:-production}"
+export SQP_DATABASE_URL="${BASE/postgresql:/postgresql+psycopg:}/$DB"
+export SQP_SECRET_KEY="e2e-secret-key-not-for-production-000000"
+export SQP_ENCRYPTION_KEY="e2e-encryption-key-not-for-production-00"
+export SQP_COOKIE_SECURE=false
+export SQP_FRONTEND_DIST="$(cd "$(dirname "$0")/.." && pwd)/dist"
+cd "$(dirname "$0")/../../backend"
+uv run python -m sqp migrate
+exec uv run uvicorn --factory sqp.app:create_app --host 127.0.0.1 --port "${SQP_E2E_PORT:-8123}"

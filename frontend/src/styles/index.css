@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-bg: var(--sqp-bg);
+  --color-surface: var(--sqp-surface);
+  --color-surface-raised: var(--sqp-surface-raised);
+  --color-surface-sunken: var(--sqp-surface-sunken);
+  --color-border: var(--sqp-border);
+  --color-border-strong: var(--sqp-border-strong);
+  --color-fg: var(--sqp-fg);
+  --color-fg-muted: var(--sqp-fg-muted);
+  --color-accent: var(--sqp-accent);
+  --color-accent-hover: var(--sqp-accent-hover);
+  --color-accent-fg: var(--sqp-accent-fg);
+  --color-accent-subtle: var(--sqp-accent-subtle);
+  --color-success: var(--sqp-success);
+  --color-success-bg: var(--sqp-success-bg);
+  --color-warning: var(--sqp-warning);
+  --color-warning-bg: var(--sqp-warning-bg);
+  --color-danger: var(--sqp-danger);
+  --color-danger-bg: var(--sqp-danger-bg);
+  --color-info: var(--sqp-info);
+  --color-info-bg: var(--sqp-info-bg);
+  --color-demo: var(--sqp-demo);
+  --color-demo-fg: var(--sqp-demo-fg);
+  --color-focus: var(--sqp-focus);
+  --shadow-raised: var(--sqp-shadow);
+}
+
+@theme {
+  /* Type scale 13/14/16/20/24 (04 §2) */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 2rem;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--sqp-bg);
+    color: var(--sqp-fg);
+    font-family: var(--font-sans);
+    font-size: 16px;
+  }
+  body {
+    @apply text-sm antialiased;
+    min-height: 100vh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--sqp-focus);
+    outline-offset: 2px;
+  }
+  * {
+    transition-duration: 120ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

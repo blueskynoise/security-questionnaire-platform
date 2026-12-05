@@ -1,0 +1,79 @@
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AppShell } from "./components/layout/AppShell";
+import { NAV } from "./components/layout/nav";
+import { ErrorState, LoadingBlock } from "./components/ui/Feedback";
+import { useSession } from "./lib/session";
+import { ChangePasswordPage } from "./pages/ChangePassword";
+import { LoginPage } from "./pages/Login";
+import { OverviewPage } from "./pages/Overview";
+import { NotFoundPage, PlannedPage } from "./pages/Planned";
+import { SetupPage } from "./pages/Setup";
+import { AccountPage } from "./pages/settings/Account";
+import { AuditPage } from "./pages/settings/Audit";
+import { PeoplePage } from "./pages/settings/People";
+import { ScopesPage } from "./pages/settings/Scopes";
+import { SettingsLayout } from "./pages/settings/SettingsLayout";
+import { WorkspaceSettingsPage } from "./pages/settings/Workspace";
+import { can, hasRole } from "./lib/session";
+
+// The gallery is a design-system reference page; load it on demand.
+const GalleryPage = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.GalleryPage })));
+
+export function App() {
+  const { data: session, isLoading, error, refetch } = useSession();
+  if (isLoading) {
+    return (
+      <div className="mx-auto mt-24 max-w-sm">
+        <LoadingBlock label="Loading workspace" />
+      </div>
+    );
+  }
+  if (error || !session) {
+    return (
+      <div className="mx-auto mt-24 max-w-md">
+        <ErrorState title="Couldn't reach the workspace" error={error} onRetry={() => refetch()} />
+      </div>
+    );
+  }
+  if (session.setup_required) {
+    return (
+      <Routes>
+        <Route path="*" element={<SetupPage environment={session.environment} />} />
+      </Routes>
+    );
+  }
+  if (!session.authenticated) {
+    return (
+      <Routes>
+        <Route path="*" element={<LoginPage session={session} />} />
+      </Routes>
+    );
+  }
+  if (session.must_change_password) return <ChangePasswordPage session={session} />;
+
+  const staff = hasRole(session, "admin", "compliance", "approver", "viewer");
+  const planned = NAV.flatMap((g) => g.items).filter((i) => i.plannedFor);
+  const settingsHome = can.readSettings(session) ? "workspace" : can.readPeople(session) ? "people" : "account";
+  return (
+    <Routes>
+      <Route path="/login" element={<Navigate to="/" replace />} />
+      <Route element={<AppShell session={session} />}>
+        <Route index element={staff ? <OverviewPage session={session} /> : <Navigate to="/my-requests" replace />} />
+        {planned.map((i) => (
+          <Route key={i.to} path={i.to} element={<PlannedPage title={i.label} milestone={i.plannedFor!} />} />
+        ))}
+        <Route path="/settings" element={<SettingsLayout session={session} />}>
+          <Route index element={<Navigate to={settingsHome} replace />} />
+          <Route path="workspace" element={<WorkspaceSettingsPage session={session} />} />
+          <Route path="people" element={<PeoplePage session={session} />} />
+          <Route path="scopes" element={<ScopesPage session={session} />} />
+          <Route path="audit" element={<AuditPage session={session} />} />
+          <Route path="account" element={<AccountPage session={session} />} />
+          <Route path="components" element={<Suspense fallback={<LoadingBlock label="Loading component gallery" />}><GalleryPage /></Suspense>} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

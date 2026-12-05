@@ -1,0 +1,61 @@
+/*
+ * Design tokens (04 §2). Color is reserved for meaning; every status also has a text label.
+ * The contrast check (scripts/check-contrast.mjs) reads this file: keep values as 6-digit hex.
+ * The `demo` color is used only by the synthetic-data banner and never in production UI.
+ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --sqp-bg: #f6f7f9;
+  --sqp-surface: #ffffff;
+  --sqp-surface-raised: #ffffff;
+  --sqp-surface-sunken: #eef0f3;
+  --sqp-border: #d8dbe1;
+  --sqp-border-strong: #7c828c;
+  --sqp-fg: #1a1d22;
+  --sqp-fg-muted: #555c67;
+  --sqp-accent: #2754c5;
+  --sqp-accent-hover: #1f46a8;
+  --sqp-accent-fg: #ffffff;
+  --sqp-accent-subtle: #e9effc;
+  --sqp-success: #1b6e40;
+  --sqp-success-bg: #e5f3eb;
+  --sqp-warning: #7f5200;
+  --sqp-warning-bg: #fcf1d9;
+  --sqp-danger: #b3261e;
+  --sqp-danger-bg: #fcebe9;
+  --sqp-info: #1d5a9e;
+  --sqp-info-bg: #e7f0fa;
+  --sqp-demo: #6b21a8;
+  --sqp-demo-fg: #ffffff;
+  --sqp-focus: #2754c5;
+  --sqp-shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 4px 12px rgb(16 24 40 / 0.08);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --sqp-bg: #111318;
+  --sqp-surface: #181b21;
+  --sqp-surface-raised: #1f232a;
+  --sqp-surface-sunken: #0c0e12;
+  --sqp-border: #2f343d;
+  --sqp-border-strong: #767d89;
+  --sqp-fg: #e7e9ed;
+  --sqp-fg-muted: #a4abb6;
+  --sqp-accent: #7ea4ff;
+  --sqp-accent-hover: #9bb8ff;
+  --sqp-accent-fg: #0b1324;
+  --sqp-accent-subtle: #1b2640;
+  --sqp-success: #63c98f;
+  --sqp-success-bg: #12291d;
+  --sqp-warning: #e5b553;
+  --sqp-warning-bg: #2c2210;
+  --sqp-danger: #ff8f85;
+  --sqp-danger-bg: #3a1714;
+  --sqp-info: #82b9ff;
+  --sqp-info-bg: #10233b;
+  --sqp-demo: #c99bff;
+  --sqp-demo-fg: #1d0b33;
+  --sqp-focus: #7ea4ff;
+  --sqp-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px rgb(0 0 0 / 0.35);
+}
