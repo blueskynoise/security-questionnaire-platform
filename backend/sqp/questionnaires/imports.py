@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from sqp.core.format_port import (
     REGISTRY,
+    Detection,
     FormatAdapter,
     FormatError,
     MappingInvalid,
@@ -97,14 +98,23 @@ def _normalize_mapping(mapping: dict[str, Any]) -> dict[str, Any]:
         str(k): {kk: vv for kk, vv in (v or {}).items() if vv is not None}
         for k, v in sorted((out.get("constraints") or {}).items())
     }
-    if "profile_confirmations" in mapping:
-        out["profile_confirmations"] = mapping["profile_confirmations"]
+    if mapping.get("confirmed_needs"):
+        out["confirmed_needs"] = sorted(set(mapping["confirmed_needs"]))
     return out
 
 
 def _same_mapping(a: dict[str, Any], b: dict[str, Any]) -> bool:
     na, nb = _normalize_mapping(a), _normalize_mapping(b)
     return all(na.get(k) == nb.get(k) for k in MAPPING_KEYS)
+
+
+def _pending(needs: tuple[str, ...] | list[str], mapping: TemplateMapping) -> list[str]:
+    confirmed = set(mapping.mapping.get("confirmed_needs") or ())
+    return [n for n in needs if n not in confirmed]
+
+
+def _overrides(body: dict[str, Any]) -> bool:
+    return any(body.get(k) for k in ("encoding", "delimiter"))
 
 
 def _approved_mapping(db: Session, template_id: uuid.UUID) -> TemplateMapping | None:
@@ -309,10 +319,7 @@ def _state(
     recognized = _recognize(ctx.db, adapter, parsed, proposal)
     if recognized is not None:
         tpl, mapping = recognized
-        confirmed = (mapping.mapping.get("profile_confirmations") or {}).get("encoding")
-        pending = [
-            n for n in needs if not (n == "encoding_windows_1252" and confirmed == parsed.profile["encoding"])
-        ]
+        pending = _pending(needs, mapping)
         if not pending:
             extraction = adapter.extract(parsed, mapping.mapping)
             return {
@@ -347,6 +354,33 @@ def _state(
     else:
         out.update(state="new_template", reason="new_template" if proposal.confident else "low_confidence")
     return out
+
+
+class _NoAdapter(Exception):
+    def __init__(self, adapter: FormatAdapter, error: FormatError) -> None:
+        super().__init__(error.problem.message)
+        self.adapter, self.error = adapter, error
+
+
+def _detect(ctx: Ctx, source: SourceInput) -> tuple[FormatAdapter, Detection]:
+    """Ask every registered adapter; the most confident detection wins. If none accepts the source,
+    report the first adapter's reason (the registry order is the preference order)."""
+    if not REGISTRY:
+        raise RuntimeError("no format adapters registered")
+    best: tuple[FormatAdapter, Detection] | None = None
+    first_error: tuple[FormatAdapter, FormatError] | None = None
+    for adapter in REGISTRY.values():
+        try:
+            detection = adapter.detect(source, ctx.limits)
+        except FormatError as exc:
+            first_error = first_error or (adapter, exc)
+            continue
+        if best is None or detection.confidence > best[1].confidence:
+            best = (adapter, detection)
+    if best is not None:
+        return best
+    assert first_error is not None
+    raise _NoAdapter(*first_error)
 
 
 def upload(ctx: Ctx, data: bytes, filename: str | None) -> dict[str, Any]:
@@ -401,10 +435,10 @@ def upload(ctx: Ctx, data: bytes, filename: str | None) -> dict[str, Any]:
         result.update(document=document_out(doc), state="unsupported")
         return result
 
-    adapter = get_adapter("csv") if "csv" in REGISTRY else next(iter(REGISTRY.values()))
     try:
-        detection = adapter.detect(SourceInput(data, name), ctx.limits)
-    except FormatError as exc:
+        adapter, detection = _detect(ctx, SourceInput(data, name))
+    except _NoAdapter as failure:
+        adapter, exc = failure.adapter, failure.error
         doc.adapter = adapter.kind
         doc.parse_status = "unsupported_format" if exc.status == "unsupported" else "failed"
         doc.detected_type = adapter.kind if exc.status == "malformed" else (exc.problem.code or "unknown")
@@ -426,7 +460,8 @@ def upload(ctx: Ctx, data: bytes, filename: str | None) -> dict[str, Any]:
         )
         return result
 
-    doc.adapter, doc.detected_type, doc.media_type = detection.kind, detection.kind, "text/csv"
+    doc.adapter, doc.detected_type = detection.kind, detection.kind
+    doc.media_type = str(detection.profile.get("media_type") or "application/octet-stream")
     doc.format_profile = {**detection.profile, "needs_confirmation": list(detection.needs_confirmation)}
     ctx.event(
         "format.detected",
@@ -564,9 +599,14 @@ def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str,
                 422, "mapping_required", "This template is not recognized. Confirm its structure."
             )
         tpl, mapping_row = recognized
-        confirmed = (mapping_row.mapping.get("profile_confirmations") or {}).get("encoding")
-        if (doc.format_profile or {}).get("encoding") == "cp1252" and confirmed != parsed.profile["encoding"]:
-            raise ServiceError(422, "profile_confirmation_required", "Confirm the file's encoding first.")
+        needs = tuple((doc.format_profile or {}).get("needs_confirmation") or ())
+        if _pending(needs, mapping_row) and not _overrides(body):
+            raise ServiceError(
+                422,
+                "profile_confirmation_required",
+                "Confirm how the file is read first.",
+                {"needs": list(needs)},
+            )
         reused = True
     else:
         mapping_in = _normalize_mapping(requested)
@@ -574,8 +614,11 @@ def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str,
             adapter.extract(parsed, mapping_in)
         except MappingInvalid as exc:
             raise ServiceError(422, "mapping_invalid", str(exc)) from exc
-        if parsed.profile["encoding"] == "cp1252":
-            mapping_in["profile_confirmations"] = {"encoding": "cp1252"}
+        # Submitting the structure confirms how the file is read; later files of this template with the
+        # same detection doubts need no confirmation again.
+        doubts = list((doc.format_profile or {}).get("needs_confirmation") or [])
+        if doubts:
+            mapping_in["confirmed_needs"] = sorted(set(doubts))
         fp, header = adapter.fingerprint(parsed, mapping_in["header_row"])
         found = db.scalars(
             select(FormatTemplate).where(FormatTemplate.fingerprint == fp).with_for_update()
@@ -771,6 +814,7 @@ def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str,
             "document_id": str(doc.id),
             "question_count": len(question_rows),
             "prefilled_count": len(answer_rows),
+            "received_at": qn.received_at.isoformat() if qn.received_at else None,
         },
     )
     return {"questionnaire_id": str(qn.id), "display_id": qn.display_id, "questions": len(question_rows)}

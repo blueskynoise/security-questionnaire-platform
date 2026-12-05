@@ -427,7 +427,13 @@ def create_manual(ctx: Ctx, body: dict[str, Any]) -> Questionnaire:
         qn.id,
         key=f"questionnaire.created:{qn.id}",
         correlation_id=qn.id,
-        payload={"origin": "live", "source": "manual", "question_count": 0, "prefilled_count": 0},
+        payload={
+            "origin": "live",
+            "source": "manual",
+            "question_count": 0,
+            "prefilled_count": 0,
+            "received_at": qn.received_at.isoformat() if qn.received_at else None,
+        },
     )
     return qn
 

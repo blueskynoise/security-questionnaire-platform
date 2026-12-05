@@ -75,12 +75,17 @@ class Built:
         return [i for i in self.issues if i.severity == "block"]
 
 
-def export_filename(original: str, kind: Kind) -> str:
-    """The customer's filename; a working export says so in the name and nowhere in the content (D13)."""
-    if kind == "completed":
-        return original
+def export_filename(original: str, kind: Kind, *, fill_plan: bool = False) -> str:
+    """The customer's filename; a working export says so in the name and nowhere in the content (D13).
+    A non-file source (e.g. a portal capture) exports a fill plan the user applies, never a file."""
     stem, dot, ext = original.rpartition(".")
-    return f"{stem}.WORKING-INCOMPLETE.{ext}" if dot else f"{original}.WORKING-INCOMPLETE"
+    if not dot:
+        stem, ext = original, ""
+    if fill_plan:
+        stem, ext = stem + ".fill-plan", "json"
+    if kind == "working":
+        stem += ".WORKING-INCOMPLETE"
+    return f"{stem}.{ext}" if ext else stem
 
 
 def internal_reference_hits(value: str, markers: list[str]) -> list[str]:
@@ -322,7 +327,11 @@ def plan_out(ctx: Ctx, built: Built, kind: Kind) -> dict[str, Any]:
     blocking = built.blocking()
     return {
         "kind": kind,
-        "filename": export_filename(built.document.filename or "export.csv", kind),
+        "filename": export_filename(
+            built.document.filename or "export",
+            kind,
+            fill_plan=(built.document.format_profile or {}).get("export_output") == "fill_plan",
+        ),
         "can_export": not blocking,
         "issues": issues,
         "blocking": len(blocking),
@@ -386,10 +395,11 @@ def generate(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[st
             "template_id": str(built.template.id),
         },
     )
-    if blocking or artifact is None or artifact.data is None:
+    if blocking or artifact is None:
         return {"exported": False, **plan_out(ctx, built, kind)}
 
-    data = artifact.data
+    is_plan = artifact.data is None
+    data = artifact.data if artifact.data is not None else _fill_plan_bytes(artifact)
     key = ctx.blobs.put(data)
     sha = hashlib.sha256(data).hexdigest()
     report_json = {
@@ -407,7 +417,7 @@ def generate(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[st
         blob_key=key,
         sha256=sha,
         size_bytes=len(data),
-        filename=export_filename(built.document.filename or "export.csv", kind),
+        filename=export_filename(built.document.filename or "export", kind, fill_plan=is_plan),
         writes_count=built.plan.applied,
         structural_extensions=extensions,
         byte_identical_to_original=sha == built.document.sha256,
@@ -442,6 +452,13 @@ def generate(ctx: Ctx, questionnaire_id: uuid.UUID, kind: Kind, options: dict[st
         payload={"format": adapter.kind, "kind": kind, "export_id": str(exp.id)},
     )
     return {"exported": True, "export": export_out(exp), **plan_out(ctx, built, kind)}
+
+
+def _fill_plan_bytes(artifact: ExportArtifact) -> bytes:
+    """A fill plan is stored and downloaded as JSON; the application never submits it anywhere."""
+    import json
+
+    return json.dumps({"fill_plan": list(artifact.fill_plan or ())}, ensure_ascii=False, indent=2).encode()
 
 
 def export_out(e: Export) -> dict[str, Any]:

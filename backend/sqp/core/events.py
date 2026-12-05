@@ -81,3 +81,20 @@ def record_event(
 
 def events_of_type(session: Session, type: str) -> list[Event]:
     return list(session.scalars(select(Event).where(Event.type == type).order_by(Event.id)))
+
+
+def load_events(session: Session) -> list[dict[str, object]]:
+    """Every event as a plain mapping, for the pure metric functions in `sqp.analytics`."""
+    cols = (
+        "id",
+        "type",
+        "origin",
+        "recorded_at",
+        "subject_id",
+        "idempotency_key",
+        "actor_id",
+        "correlation_id",
+        "payload",
+    )
+    rows = session.execute(select(*(getattr(Event, c) for c in cols)).order_by(Event.id))
+    return [dict(zip(cols, r, strict=True)) for r in rows]

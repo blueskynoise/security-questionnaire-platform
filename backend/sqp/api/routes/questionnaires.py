@@ -137,7 +137,9 @@ def _attachment(data: bytes, filename: str, media_type: str = "text/csv") -> Res
     disposition = f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
     return Response(
         data,
-        media_type="application/octet-stream" if media_type != "text/csv" else "text/csv",
+        media_type=media_type
+        if media_type in ("text/csv", "application/json")
+        else "application/octet-stream",
         headers={"Content-Disposition": disposition, "X-Content-Type-Options": "nosniff"},
     )
 
@@ -554,7 +556,7 @@ def download_export(
     db: Session = Depends(get_db),
 ) -> Response:
     data, filename = exports.download(_ctx(request, db, principal), export_id)
-    return _attachment(data, filename)
+    return _attachment(data, filename, "application/json" if filename.endswith(".json") else "text/csv")
 
 
 @router.post("/exports/{export_id}/reimport-outcome", status_code=201)

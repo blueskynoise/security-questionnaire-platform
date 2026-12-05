@@ -43,7 +43,9 @@ jobs:
         run: uv run ruff check sqp tests && uv run ruff format --check sqp tests
       - name: Type check
         run: uv run mypy sqp
-      - name: Tests (authorization matrix, auth, events, environment guard, OIDC seam)
+      - name: Layer boundaries (import-linter; the core never imports format adapters)
+        run: uv run lint-imports
+      - name: Tests (authorization, auth, events, environment guard, CSV fidelity, M2 workflow, metrics)
         run: uv run pytest
         env:
           SQP_REQUIRE_OPS_TESTS: "1"

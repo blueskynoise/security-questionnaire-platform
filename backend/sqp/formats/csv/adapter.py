@@ -70,6 +70,7 @@ def _profile(decoded: dialect.Decoded, delimiter: str, records: list[Record]) ->
     terms = dialect.terminator_summary(records)
     return {
         "adapter": "csv",
+        "media_type": "text/csv",
         "encoding": decoded.encoding,
         "encoding_label": dialect.ENCODING_LABELS[decoded.encoding],
         "bom": bool(decoded.bom),

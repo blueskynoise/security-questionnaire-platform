@@ -3,6 +3,10 @@
 Adapters (CSV now; XLSX, DOCX or a browser capture later) register themselves in `REGISTRY` at
 application wiring time. Everything an adapter needs to find its place in a source again lives in
 opaque `source_ref` / `target` dictionaries that the core stores and hands back without reading.
+
+Profiles are opaque too, except for two optional keys the core reads: `media_type` (stored on the
+document) and `export_output` (`"file"`, the default, or `"fill_plan"` for sources such as a portal
+capture whose export is a list of values the user applies; the application never submits it).
 """
 
 from __future__ import annotations

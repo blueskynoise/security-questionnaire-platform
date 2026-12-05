@@ -58,3 +58,35 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["spikes/", "sqp/migrations/"]
+
+# Layer boundaries (11 §2). `sqp.wiring` is the only module that connects adapters to the core.
+[tool.importlinter]
+root_package = "sqp"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The core never imports format adapters"
+type = "forbidden"
+source_modules = [
+  "sqp.core",
+  "sqp.questionnaires",
+  "sqp.analytics",
+  "sqp.models",
+  "sqp.api",
+  "sqp.auth",
+  "sqp.jobs",
+]
+forbidden_modules = ["sqp.formats"]
+
+[[tool.importlinter.contracts]]
+name = "Format adapters depend only on the format port"
+type = "forbidden"
+source_modules = ["sqp.formats"]
+forbidden_modules = ["sqp.models", "sqp.db", "sqp.api", "sqp.auth", "sqp.questionnaires", "sqp.analytics", "sqp.jobs"]
+
+[[tool.importlinter.contracts]]
+name = "Metrics are pure functions over events"
+type = "forbidden"
+source_modules = ["sqp.analytics"]
+forbidden_modules = ["sqp.db", "sqp.models", "sqp.api", "sqp.questionnaires", "sqp.formats", "sqlalchemy"]
+allow_indirect_imports = true
