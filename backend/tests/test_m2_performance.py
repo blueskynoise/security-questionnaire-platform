@@ -21,7 +21,8 @@ def test_tamarack_2405_questions_timings(admin_client: Any) -> None:
     s = time.perf_counter()
     up = upload_ok(c, path)
     t["upload_and_detect"] = time.perf_counter() - s
-    mapping = {k: up["proposal"]["mapping"][k] for k in ("header_row", "roles", "write_authorized", "constraints")}
+    keys = ("header_row", "roles", "write_authorized", "constraints")
+    mapping = {k: up["proposal"]["mapping"][k] for k in keys}
     _tamarack_fix(mapping)
 
     s = time.perf_counter()
