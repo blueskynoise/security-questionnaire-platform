@@ -40,7 +40,7 @@ A company-agnostic platform that helps a small compliance engineering team:
 
 - **Production starts empty.** The synthetic demonstration runs as a separate deployment with its own database.
 - **Manual work is a first-class path.** Everything works without an AI provider or Slack.
-- **One-off answers never enter the maintained corpus by default.** Knowledge proposals come only from recurring history.
+- **One-off answers never enter the maintained corpus by default.** Recurring history produces promotion recommendations. Operators can still promote rare but important knowledge explicitly (D6).
 - **Disclosure is enforced in code.** An eligibility function gates what any model sees. Model instructions are not relied on for this.
 - **No time tracking, active-time estimates or time-saved figures.** Only elapsed times, clearly labeled.
 - **Questionnaires come back in the customer's own CSV template.** An unchanged round trip is byte-identical, and only approved answers in authorized fields are written.
