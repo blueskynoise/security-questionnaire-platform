@@ -6,7 +6,7 @@ A company-agnostic platform that helps a small compliance engineering team:
 - reduce interruptions to subject-matter experts, and
 - decide which knowledge deserves maintenance and where automation is actually worth it.
 
-**Current status:** M0 planning complete. **M1 (foundation and design system) Tested**, with known limitations, and awaiting independent verification: see [the M1 evidence](docs/evidence/M1.md). M2–M9 are planned ([roadmap](docs/09-roadmap.md)).
+**Current status:** M0 planning complete. **M1 (foundation and design system) Tested**, with known limitations, and awaiting independent verification: see [the M1 evidence](docs/evidence/M1.md). **M2 (manual questionnaire operations: CSV import, structure confirmation, manual answering and approval, export into the original template) Tested**, with known limitations: see [the M2 evidence](docs/evidence/M2.md). Compose deployment is verified by the CI smoke test. M3–M9 are planned ([roadmap](docs/09-roadmap.md)).
 
 > **Not approved for real organizational data.** Local authentication is for development and synthetic evaluation only. Real questionnaire data must not be introduced until the [production-readiness gate](docs/10-scope-assumptions-decisions.md#5-production-readiness-gate) is met.
 
