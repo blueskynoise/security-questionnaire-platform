@@ -404,13 +404,27 @@ function QueueTab({ lane, session }: { lane: "proposals" | "attention"; session:
   useEffect(() => {
     if (items.length && (!active || !items.some((i) => i.id === active))) setActive(items[0]!.id);
   }, [items, active]);
+  // A selection only ever covers rows that are on screen: a decided or superseded row drops out of it.
+  useEffect(() => {
+    setSelected((s) => {
+      const visible = new Set(items.map((i) => i.id));
+      const kept = [...s].filter((id) => visible.has(id));
+      return kept.length === s.size ? s : new Set(kept);
+    });
+  }, [items]);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: [...HISTORY_KEY, "queue"] });
   };
   const bulk = useMutation({
     mutationFn: (action: string) => historyApi.bulk({ ids: [...selected], action }),
     onSuccess: (r) => {
-      toast(`${r.decided.length} decided${r.skipped.length ? `, ${r.skipped.length} skipped (need an individual decision)` : ""}`);
+      const restricted = r.skipped.filter((x) => x.reason === "restricted_content").length;
+      const other = r.skipped.length - restricted;
+      toast(
+        `${r.decided.length} decided` +
+          (other ? `, ${other} skipped (need an individual decision)` : "") +
+          (restricted ? `, ${restricted} skipped (restricted content)` : ""),
+      );
       setSelected(new Set());
       refresh();
     },
@@ -428,7 +442,7 @@ function QueueTab({ lane, session }: { lane: "proposals" | "attention"; session:
         e.preventDefault();
         const n = items[Math.max(0, i - 1)];
         if (n) setActive(n.id);
-      } else if (e.key === "x" && active && lane === "proposals") {
+      } else if (e.key === "x" && active && lane === "proposals" && items.some((x) => x.id === active)) {
         setSelected((s) => {
           const n = new Set(s);
           if (n.has(active)) n.delete(active);

@@ -4,7 +4,7 @@
  "results": [
   {
    "mode": "exact",
-   "engine_seconds": 0.21,
+   "engine_seconds": 0.307,
    "records": 504,
    "claims": 649,
    "claim_mapping": {
@@ -229,7 +229,7 @@
   },
   {
    "mode": "semantic",
-   "engine_seconds": 0.227,
+   "engine_seconds": 0.312,
    "records": 504,
    "claims": 649,
    "claim_mapping": {
@@ -283,10 +283,10 @@
     ]
    },
    "workload": {
-    "proposals": 50,
-    "attention_items": 42,
-    "proposals_per_recurring_gold_assertion": 0.66,
-    "claims_per_proposal": 13.0,
+    "proposals": 49,
+    "attention_items": 43,
+    "proposals_per_recurring_gold_assertion": 0.64,
+    "claims_per_proposal": 13.2,
     "duplicate_proposals_same_assertion": 0,
     "claims_outside_review_lanes": 275
    },
@@ -392,16 +392,14 @@
    "long_tail": {
     "gold_assertions_below_threshold": 65,
     "claims_of_those_assertions": 132,
-    "of_which_in_a_proposal": 7,
+    "of_which_in_a_proposal": 3,
     "examples_in_proposal": [
-     "A-RTO-4H-FALSE",
-     "A-RTO8-RPO24",
      "A-VEND-ALL-ANNUAL-OVER"
     ]
    },
    "false_merge_examples": [
     {
-     "cluster_proposed": true,
+     "cluster_proposed": false,
      "members": {
       "A-RTO8-RPO24": "Our recovery time objective is 8 hours",
       "A-RTO-4H-FALSE": "We guarantee a recovery time objective of 4 hours."
@@ -453,8 +451,8 @@
     "derived_claims": 6,
     "clusters": 247,
     "singleton_clusters": 95,
-    "proposals": 50,
-    "attention": 42,
+    "proposals": 49,
+    "attention": 43,
     "conflicts_recorded": 55,
     "conflicts_surfaced": 37,
     "families": 8,
@@ -473,7 +471,7 @@
   },
   {
    "mode": "scope_aware",
-   "engine_seconds": 0.179,
+   "engine_seconds": 0.287,
    "records": 504,
    "claims": 649,
    "claim_mapping": {
@@ -604,12 +602,12 @@
      {
       "kind": "contradiction",
       "a": "Application secrets are stored in a central secrets vault, not in source code.",
-      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+      "b": "Secret scanning is enabled on all of our source code repositories."
      },
      {
       "kind": "contradiction",
       "a": "Application secrets are stored in a central secrets vault, not in source code.",
-      "b": "Secret scanning is enabled on all of our source code repositories."
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
      },
      {
       "kind": "overstatement",
@@ -698,7 +696,7 @@
   },
   {
    "mode": "exact",
-   "engine_seconds": 0.192,
+   "engine_seconds": 0.313,
    "records": 528,
    "claims": 684,
    "claim_mapping": {
@@ -921,7 +919,7 @@
   },
   {
    "mode": "semantic",
-   "engine_seconds": 0.211,
+   "engine_seconds": 0.297,
    "records": 528,
    "claims": 684,
    "claim_mapping": {
@@ -1154,7 +1152,7 @@
   },
   {
    "mode": "scope_aware",
-   "engine_seconds": 0.172,
+   "engine_seconds": 0.272,
    "records": 528,
    "claims": 684,
    "claim_mapping": {
@@ -1377,7 +1375,7 @@
   },
   {
    "mode": "exact",
-   "engine_seconds": 0.763,
+   "engine_seconds": 1.635,
    "records": 4727,
    "claims": 5931,
    "claim_mapping": {
@@ -1533,14 +1531,14 @@
     ],
     "false_alarm_examples": [
      {
-      "kind": "stronger_weaker",
-      "a": "MFA is enforced for all privileged and administrative access.",
-      "b": "Our access control policy requires all employees and contractors to use MFA."
-     },
-     {
       "kind": "overstatement",
       "a": "MFA is enforced for all privileged and administrative access.",
       "b": "MFA is enforced."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "Our access control policy requires all employees and contractors to use MFA."
      },
      {
       "kind": "overstatement",
@@ -1560,12 +1558,12 @@
      {
       "kind": "overstatement",
       "a": "MFA is enforced for all employees and contractors through our identity provider.",
-      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
      },
      {
       "kind": "overstatement",
       "a": "MFA is enforced for all employees and contractors through our identity provider.",
-      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
      },
      {
       "kind": "stronger_weaker",
@@ -1682,7 +1680,7 @@
   },
   {
    "mode": "semantic",
-   "engine_seconds": 0.966,
+   "engine_seconds": 1.889,
    "records": 4727,
    "claims": 5931,
    "claim_mapping": {
@@ -1737,11 +1735,11 @@
     ]
    },
    "workload": {
-    "proposals": 375,
-    "attention_items": 118,
+    "proposals": 374,
+    "attention_items": 119,
     "proposals_per_recurring_gold_assertion": 1.96,
-    "claims_per_proposal": 15.8,
-    "duplicate_proposals_same_assertion": 206,
+    "claims_per_proposal": 15.9,
+    "duplicate_proposals_same_assertion": 205,
     "claims_outside_review_lanes": 175
    },
    "proposal_recall": {
@@ -1860,12 +1858,12 @@
      {
       "kind": "overstatement",
       "a": "MFA is enforced for all employees and contractors through our identity provider.",
-      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
      },
      {
       "kind": "overstatement",
       "a": "MFA is enforced for all employees and contractors through our identity provider.",
-      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
      },
      {
       "kind": "overstatement",
@@ -2022,8 +2020,8 @@
     "derived_claims": 127,
     "clusters": 601,
     "singleton_clusters": 105,
-    "proposals": 375,
-    "attention": 118,
+    "proposals": 374,
+    "attention": 119,
     "conflicts_recorded": 378,
     "conflicts_surfaced": 320,
     "families": 42,
@@ -2042,7 +2040,7 @@
   },
   {
    "mode": "scope_aware",
-   "engine_seconds": 1.135,
+   "engine_seconds": 1.627,
    "records": 4727,
    "claims": 5931,
    "claim_mapping": {
@@ -2215,12 +2213,12 @@
      {
       "kind": "contradiction",
       "a": "Application secrets are stored in a central secrets vault, not in source code.",
-      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+      "b": "Secret scanning is enabled on all of our source code repositories."
      },
      {
       "kind": "contradiction",
       "a": "Application secrets are stored in a central secrets vault, not in source code.",
-      "b": "Secret scanning is enabled on all of our source code repositories."
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
      },
      {
       "kind": "stronger_weaker",
@@ -2353,7 +2351,7 @@
   },
   {
    "mode": "exact",
-   "engine_seconds": 0.878,
+   "engine_seconds": 1.778,
    "records": 4628,
    "claims": 5967,
    "claim_mapping": {
@@ -2521,11 +2519,6 @@
     ],
     "false_alarm_examples": [
      {
-      "kind": "stronger_weaker",
-      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
-      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
-     },
-     {
       "kind": "overstatement",
       "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
       "b": "The service offers multi-factor authentication."
@@ -2534,6 +2527,11 @@
       "kind": "overstatement",
       "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
       "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
      },
      {
       "kind": "overstatement",
@@ -2715,7 +2713,7 @@
   },
   {
    "mode": "semantic",
-   "engine_seconds": 1.077,
+   "engine_seconds": 1.625,
    "records": 4628,
    "claims": 5967,
    "claim_mapping": {
@@ -2884,11 +2882,6 @@
     ],
     "false_alarm_examples": [
      {
-      "kind": "stronger_weaker",
-      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
-      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
-     },
-     {
       "kind": "overstatement",
       "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
       "b": "The service offers multi-factor authentication."
@@ -2897,6 +2890,11 @@
       "kind": "overstatement",
       "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
       "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
      },
      {
       "kind": "overstatement",
@@ -3112,7 +3110,7 @@
   },
   {
    "mode": "scope_aware",
-   "engine_seconds": 0.707,
+   "engine_seconds": 1.781,
    "records": 4628,
    "claims": 5967,
    "claim_mapping": {
@@ -3484,7 +3482,7 @@
   },
   {
    "mode": "exact",
-   "engine_seconds": 1.455,
+   "engine_seconds": 3.0,
    "records": 8767,
    "claims": 10924,
    "claim_mapping": {
@@ -3764,7 +3762,7 @@
   },
   {
    "mode": "semantic",
-   "engine_seconds": 1.606,
+   "engine_seconds": 2.832,
    "records": 8767,
    "claims": 10924,
    "claim_mapping": {
@@ -3819,11 +3817,11 @@
     ]
    },
    "workload": {
-    "proposals": 452,
-    "attention_items": 134,
-    "proposals_per_recurring_gold_assertion": 2.22,
+    "proposals": 451,
+    "attention_items": 135,
+    "proposals_per_recurring_gold_assertion": 2.21,
     "claims_per_proposal": 24.2,
-    "duplicate_proposals_same_assertion": 253,
+    "duplicate_proposals_same_assertion": 252,
     "claims_outside_review_lanes": 165
    },
    "proposal_recall": {
@@ -3959,11 +3957,10 @@
    "long_tail": {
     "gold_assertions_below_threshold": 14,
     "claims_of_those_assertions": 32,
-    "of_which_in_a_proposal": 7,
+    "of_which_in_a_proposal": 5,
     "examples_in_proposal": [
      "A-ISO-CERTIFIED-FALSE",
-     "A-PT-2025-NO-CRITICAL-FALSE",
-     "A-RTO-4H-FALSE"
+     "A-PT-2025-NO-CRITICAL-FALSE"
     ]
    },
    "false_merge_examples": [
@@ -3982,7 +3979,7 @@
      }
     },
     {
-     "cluster_proposed": true,
+     "cluster_proposed": false,
      "members": {
       "A-RTO8-RPO24": "Our recovery time objective is 8 hours",
       "A-RTO-4H-FALSE": "We guarantee a recovery time objective of 4 hours."
@@ -4080,8 +4077,8 @@
     "derived_claims": 247,
     "clusters": 682,
     "singleton_clusters": 85,
-    "proposals": 452,
-    "attention": 134,
+    "proposals": 451,
+    "attention": 135,
     "conflicts_recorded": 506,
     "conflicts_surfaced": 436,
     "families": 84,
@@ -4100,7 +4097,7 @@
   },
   {
    "mode": "scope_aware",
-   "engine_seconds": 1.288,
+   "engine_seconds": 2.958,
    "records": 8767,
    "claims": 10924,
    "claim_mapping": {
@@ -4263,12 +4260,12 @@
      {
       "kind": "contradiction",
       "a": "Application secrets are stored in a central secrets vault, not in source code.",
-      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+      "b": "Secret scanning is enabled on all of our source code repositories."
      },
      {
       "kind": "contradiction",
       "a": "Application secrets are stored in a central secrets vault, not in source code.",
-      "b": "Secret scanning is enabled on all of our source code repositories."
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
      },
      {
       "kind": "stronger_weaker",
@@ -4404,7 +4401,7 @@
   },
   {
    "mode": "exact",
-   "engine_seconds": 1.256,
+   "engine_seconds": 2.58,
    "records": 8876,
    "claims": 11290,
    "claim_mapping": {
@@ -4587,14 +4584,14 @@
       "b": "Two-factor authentication is technically mandatory at sign-in."
      },
      {
-      "kind": "stronger_weaker",
-      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
-      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
-     },
-     {
       "kind": "overstatement",
       "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
       "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
      },
      {
       "kind": "contradiction",
@@ -4749,7 +4746,7 @@
   },
   {
    "mode": "semantic",
-   "engine_seconds": 1.043,
+   "engine_seconds": 2.579,
    "records": 8876,
    "claims": 11290,
    "claim_mapping": {
@@ -4933,14 +4930,14 @@
       "b": "Two-factor authentication is technically mandatory at sign-in."
      },
      {
-      "kind": "stronger_weaker",
-      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
-      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
-     },
-     {
       "kind": "overstatement",
       "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
       "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
      },
      {
       "kind": "contradiction",
@@ -5144,7 +5141,7 @@
   },
   {
    "mode": "scope_aware",
-   "engine_seconds": 1.03,
+   "engine_seconds": 2.39,
    "records": 8876,
    "claims": 11290,
    "claim_mapping": {

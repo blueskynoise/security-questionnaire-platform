@@ -20,67 +20,67 @@
  "same_family_pairs_gold": 17,
  "same_family_pairs_found": 15,
  "same_family_pairs_correct": 15,
- "ingest_seconds": 22.53,
+ "ingest_seconds": 15.05,
  "timings_seconds": {
-  "upload_all_files": 1.682,
-  "process_jobs_first_pass": 2.558,
-  "confirm_layouts_and_process": 18.293,
-  "reprocess_all_extracted_documents": 0.363,
-  "reimport_all_files": 2.216,
-  "normalization_run": 3.315,
-  "normalization_rerun": 3.958,
-  "queue_first_page": 0.151
+  "upload_all_files": 1.366,
+  "process_jobs_first_pass": 1.809,
+  "confirm_layouts_and_process": 11.875,
+  "reprocess_all_extracted_documents": 0.243,
+  "reimport_all_files": 1.479,
+  "normalization_run": 4.066,
+  "normalization_rerun": 3.953,
+  "queue_first_page": 0.094
  },
  "run_stats": {
-  "claims": 10929,
+  "claims": 10924,
   "copies": 7,
   "records": 8767,
-  "clusters": 791,
+  "clusters": 787,
   "families": 86,
-  "total_ms": 3238,
-  "attention": 194,
-  "engine_ms": 1320,
+  "total_ms": 4003,
+  "attention": 193,
+  "engine_ms": 2670,
   "proposals": 490,
   "revisions": 8,
-  "comparisons": 33768,
+  "comparisons": 33669,
   "model_calls": 0,
   "model_tokens": 0,
-  "unique_claims": 791,
+  "unique_claims": 787,
   "derived_claims": 247,
   "questionnaires": 100,
   "skipped_tokens": 0,
-  "records_excluded": 125,
-  "attention_created": 194,
+  "records_excluded": 127,
+  "attention_created": 193,
   "proposals_created": 490,
-  "conflicts_recorded": 892,
-  "conflicts_surfaced": 727,
-  "singleton_clusters": 134,
-  "records_with_claims": 8642,
+  "conflicts_recorded": 894,
+  "conflicts_surfaced": 724,
+  "singleton_clusters": 131,
+  "records_with_claims": 8640,
   "carried_over_decisions": 0,
   "superseded_open_candidates": 0
  },
  "open_counts": {
   "proposals": 490,
-  "attention": 194
+  "attention": 193
  },
  "coverage": {
   "answers": 8767,
-  "answers_with_claims": 8642,
-  "answers_excluded": 125,
-  "claims": 10929,
+  "answers_with_claims": 8640,
+  "answers_excluded": 127,
+  "claims": 10924,
   "claims_by_state": {
-   "awaiting_review": 10741,
-   "history_only_never_proposed": 188
+   "awaiting_review": 10740,
+   "history_only_never_proposed": 184
   },
   "excluded_by_reason": {
    "not_applicable": 124,
-   "embedded_instructions": 1
+   "embedded_instructions": 3
   }
  },
  "search_ms": {
   "n": 30,
-  "median": 32.0,
-  "p95": 40.3,
-  "max": 243.4
+  "median": 36.5,
+  "p95": 42.7,
+  "max": 49.9
  }
 }

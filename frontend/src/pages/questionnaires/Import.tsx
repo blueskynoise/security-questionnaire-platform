@@ -24,6 +24,7 @@ import {
   type Role,
 } from "../../lib/questionnaires";
 import { can } from "../../lib/session";
+import { HISTORY_KEY } from "../../lib/history";
 import { QUESTIONNAIRES_KEY } from "./List";
 
 interface Details {
@@ -83,9 +84,14 @@ function useConfirm(documentId: string) {
 }
 
 function useHistoryConfirm(documentId: string, onDone?: (r: unknown) => void) {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api<unknown>(`/api/history/files/${documentId}/confirm`, { method: "POST", body }),
-    onSuccess: (r) => onDone?.(r),
+    // A confirmation re-queues every waiting file with the same layout: cached batch views are stale.
+    onSuccess: async (r) => {
+      await qc.invalidateQueries({ queryKey: HISTORY_KEY, refetchType: "all" });
+      onDone?.(r);
+    },
   });
 }
 

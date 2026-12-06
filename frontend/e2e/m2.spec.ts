@@ -175,6 +175,7 @@ test("a concurrent edit is caught and both versions are shown", async () => {
   await page.evaluate(() => history.back());
   await expect(leave).toBeVisible();
   await leave.getByRole("button", { name: "Stay on this page" }).click();
+  await expect(leave).toHaveCount(0); // shortcuts are ignored while any dialog is still in the page
   expect(new URL(page.url()).pathname).toBe(new URL(workspaceUrl).pathname);
   await expect(page.getByText("Someone else saved a different answer")).toBeVisible();
   // Approving now would approve their text while mine is on screen: refused until resolved.

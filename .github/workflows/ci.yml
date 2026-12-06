@@ -45,10 +45,14 @@ jobs:
         run: uv run mypy sqp
       - name: Layer boundaries (import-linter; the core never imports format adapters)
         run: uv run lint-imports
-      - name: Tests (authorization, auth, events, environment guard, CSV fidelity, M2 workflow, metrics)
+      - name: Tests (authorization, auth, events, environment guard, CSV fidelity, M2 workflow, metrics, M3 history and normalization, small synthetic corpus end to end)
         run: uv run pytest
         env:
           SQP_REQUIRE_OPS_TESTS: "1"
+      - name: M3 synthetic ground truth is consistent, and the evaluation harness runs (synthetic only, no AI service)
+        run: |
+          python3 ../eval/synthco/check_facts.py
+          uv run python ../eval/synthco/evaluate.py --profiles small --pools dev heldout --out "$RUNNER_TEMP/evaluation-small.json"
       - name: Job queue spike tests (ADR 0001)
         run: uv run pytest spikes/job_queue
       - name: Migrations match the models

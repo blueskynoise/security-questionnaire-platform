@@ -114,7 +114,8 @@ test("each layout is confirmed once; files with the same layout follow", async (
   expect(confirmed).toBeGreaterThan(0);
   expect(confirmed).toBeLessThanOrEqual(7);
   // The pricing sheet has no questions: it stays unresolved and the batch says so.
-  await expect(page.getByText("Some files still need you")).toBeVisible();
+  const note = page.getByRole("note").filter({ hasText: "Ingestion is not complete yet" });
+  await expect(note).toContainText("1 file is still queued, processing or waiting for a structure confirmation");
   await expect(page.locator("tbody tr", { hasText: "pricing_sheet.csv" })).toContainText("Needs structure");
   await expect(page.locator("tbody tr", { hasText: "copy_of_" })).toContainText("Duplicate file");
   await expect(page.locator("tbody tr", { hasText: "legacy_questionnaire.pdf" })).toContainText("Unsupported");
@@ -125,8 +126,10 @@ test("history never appears in live work", async () => {
   const r = await page.request.get("/api/questionnaires");
   expect(r.ok()).toBeTruthy();
   const body = await r.json();
-  const items = Array.isArray(body) ? body : body.items;
-  expect(items).toEqual([]);
+  const items: { origin: string }[] = Array.isArray(body) ? body : body.items;
+  // Other specs may have created live questionnaires on the same server; none of these is historical.
+  expect(items.filter((q) => q.origin !== "live")).toEqual([]);
+  expect(items.length).toBeLessThan(50);
 });
 
 test("a normalization run proposes candidates and accounts for every statement", async () => {
@@ -150,13 +153,19 @@ test("review candidates from the keyboard; bulk cannot accept", async () => {
   await page.keyboard.press("h");
   await expect(page.getByText(/: Kept as history$/)).toBeVisible();
   await expect(page.locator("article")).not.toHaveAttribute("aria-label", first ?? "");
+  const second = await page.locator("article").getAttribute("aria-label");
   await page.keyboard.press("a");
   await expect(page.getByText(/: Accepted as candidate$/)).toBeVisible();
+  await expect(page.locator("article")).not.toHaveAttribute("aria-label", second ?? "");
+  await page.waitForLoadState("networkidle");
   await page.keyboard.press("e");
   const box = page.getByLabel("Corrected statement");
   await box.fill(`${await box.inputValue()} (confirm scope before reuse)`);
   await page.getByRole("button", { name: "Accept corrected statement" }).click();
-  await expect(page.getByText(/: Accepted after correction$/)).toBeVisible();
+  const corrected = (await page.getByText(/: Accepted after correction$/).textContent())!.split(":")[0]!;
+  // The queue refreshes without the decided candidate before anything else is selected.
+  await expect(list.locator("li", { hasText: corrected })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
 
   // Bulk: only history / defer / reject are offered.
   await page.keyboard.press("x");
@@ -183,12 +192,12 @@ test("attention items need a reason to accept", async () => {
 test("history search finds the long tail and can promote a rare item", async () => {
   await page.getByRole("tab", { name: "History search" }).click();
   await page.getByLabel("Search past questions and answers").fill("badge");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText(/^\d+ results? · \d+ ms$/)).toBeVisible();
   await bothThemes(page, "review-history-search", false);
   await page.getByLabel("Show").selectOption("history_only");
   await page.getByLabel("Search past questions and answers").fill("");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   const promote = page.getByRole("button", { name: "Make this a candidate…" }).first();
   await expect(promote).toBeVisible();
   await promote.click();
