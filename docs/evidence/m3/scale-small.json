@@ -20,16 +20,16 @@
  "same_family_pairs_gold": 3,
  "same_family_pairs_found": 3,
  "same_family_pairs_correct": 3,
- "ingest_seconds": 1.63,
+ "ingest_seconds": 1.69,
  "timings_seconds": {
-  "upload_all_files": 0.201,
-  "process_jobs_first_pass": 0.271,
-  "confirm_layouts_and_process": 1.161,
-  "reprocess_all_extracted_documents": 0.024,
-  "reimport_all_files": 0.196,
-  "normalization_run": 0.452,
-  "normalization_rerun": 0.414,
-  "queue_first_page": 0.036
+  "upload_all_files": 0.29,
+  "process_jobs_first_pass": 0.228,
+  "confirm_layouts_and_process": 1.17,
+  "reprocess_all_extracted_documents": 0.058,
+  "reimport_all_files": 0.262,
+  "normalization_run": 0.837,
+  "normalization_rerun": 0.349,
+  "queue_first_page": 0.04
  },
  "run_stats": {
   "claims": 649,
@@ -37,9 +37,9 @@
   "records": 504,
   "clusters": 257,
   "families": 8,
-  "total_ms": 418,
+  "total_ms": 795,
   "attention": 50,
-  "engine_ms": 290,
+  "engine_ms": 655,
   "proposals": 47,
   "revisions": 1,
   "comparisons": 3410,
@@ -57,7 +57,8 @@
   "singleton_clusters": 98,
   "records_with_claims": 500,
   "carried_over_decisions": 0,
-  "superseded_open_candidates": 0
+  "superseded_open_candidates": 0,
+  "decided_candidates_newly_restricted": 0
  },
  "open_counts": {
   "proposals": 47,
@@ -78,8 +79,8 @@
  },
  "search_ms": {
   "n": 30,
-  "median": 24.0,
-  "p95": 32.6,
-  "max": 47.2
+  "median": 22.4,
+  "p95": 25.4,
+  "max": 28.4
  }
 }
