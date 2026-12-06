@@ -1,0 +1,814 @@
+{
+ "opts": {},
+ "results": [
+  {
+   "approach": "A_exact",
+   "params": {
+    "mode": "exact"
+   },
+   "seconds": 1.23,
+   "claims": 2272,
+   "claims_mapped": 2228,
+   "nodes": 569,
+   "groups": 569,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 5080,
+    "predicted": 5080,
+    "gold": 20871,
+    "precision": 1.0,
+    "recall": 0.2434
+   },
+   "pairs_distinct_wordings": {
+    "tp": 0,
+    "predicted": 0,
+    "gold": 620,
+    "precision": null,
+    "recall": 0.0
+   },
+   "false_merge_groups": 0,
+   "material_false_merge_groups": 0,
+   "claims_in_material_false_merges": 0,
+   "scope_violations": 0,
+   "unsupported_strengthening_groups": 0,
+   "fragmentation": {
+    "assertions_2plus_wordings": 159,
+    "mean_groups_per_assertion": 3.264,
+    "in_one_group": 0
+   },
+   "contradictions": {
+    "gold_pairs_present": 39,
+    "gold_potential_pairs_present": 25,
+    "predicted_pairs": 80,
+    "found": 23,
+    "recall": 0.5897,
+    "precision_strict": 0.2875,
+    "precision_lenient": 0.525,
+    "edges_between_mapped_groups": 149,
+    "precision_strict_per_edge": 0.3423,
+    "edges_with_unmapped_endpoint": 0,
+    "edges_inside_one_group": 0,
+    "recall_any_relation_recorded": 0.6923,
+    "missed": [
+     [
+      "H-AC-15",
+      "H-AC-16"
+     ],
+     [
+      "H-AC-21",
+      "H-AC-22"
+     ],
+     [
+      "H-BCK-14",
+      "H-BCK-15"
+     ],
+     [
+      "H-BCK-17",
+      "H-BCK-18"
+     ],
+     [
+      "H-DAT-10",
+      "H-DAT-11"
+     ],
+     [
+      "H-DEV-07",
+      "H-DEV-08"
+     ],
+     [
+      "H-ENC-02",
+      "H-ENC-14"
+     ],
+     [
+      "H-ENC-04",
+      "H-ENC-05"
+     ],
+     [
+      "H-ENC-15",
+      "H-ENC-16"
+     ],
+     [
+      "H-END-03",
+      "H-END-06"
+     ],
+     [
+      "H-END-05",
+      "H-END-06"
+     ],
+     [
+      "H-HR-01",
+      "H-HR-04"
+     ],
+     [
+      "H-HR-02",
+      "H-HR-03"
+     ],
+     [
+      "H-HR-02",
+      "H-HR-04"
+     ],
+     [
+      "H-IR-06",
+      "H-IR-07"
+     ],
+     [
+      "H-IR-06",
+      "H-IR-08"
+     ]
+    ]
+   },
+   "discovery": {
+    "nominated_pairs": 378,
+    "equivalent_wording_pairs": 620,
+    "equivalent_wording_pairs_nominated": 91,
+    "equivalence_discovery_recall": 0.1468,
+    "relation_discovery": {
+     "historical_change": {
+      "gold": 12,
+      "nominated": 10,
+      "recall": 0.8333
+     },
+     "contradictory": {
+      "gold": 39,
+      "nominated": 27,
+      "recall": 0.6923
+     },
+     "stronger": {
+      "gold": 8,
+      "nominated": 6,
+      "recall": 0.75
+     },
+     "different_scope": {
+      "gold": 28,
+      "nominated": 14,
+      "recall": 0.5
+     },
+     "potential_conflict": {
+      "gold": 25,
+      "nominated": 13,
+      "recall": 0.52
+     }
+    },
+    "adjudication_confusion": {
+     "Equivalent": {
+      "not adjudicated": 24,
+      "Contradictory": 6,
+      "Stronger": 45,
+      "Different scope": 16
+     },
+     "Contradictory": {
+      "Contradictory": 51,
+      "not adjudicated": 3,
+      "Different scope": 6,
+      "Stronger": 6
+     },
+     "Potential conflict": {
+      "Contradictory": 28,
+      "not adjudicated": 1,
+      "Stronger": 1
+     },
+     "Unrelated": {
+      "Contradictory": 35,
+      "Stronger": 49,
+      "Different scope": 3,
+      "not adjudicated": 1
+     },
+     "Different scope": {
+      "Contradictory": 25,
+      "Stronger": 11,
+      "not adjudicated": 3,
+      "Different scope": 2
+     },
+     "Stronger": {
+      "Stronger": 13,
+      "not adjudicated": 2,
+      "Different scope": 2
+     },
+     "Complementary": {
+      "not adjudicated": 1,
+      "Stronger": 1,
+      "Contradictory": 4,
+      "Different scope": 1
+     }
+    },
+    "adjudication_error_examples": [
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "Encryption keys are rotated every 90 days.",
+      "b": "Data encryption keys are rotated automatically every ninety days.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "Patches are applied within 60 days.",
+      "b": "We apply patches within sixty days of release.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "We keep Ledgerline Cloud audit logs for ninety days.",
+      "b": "Audit logs for Ledgerline Cloud are retained for 90 days.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "Quillmoor acts as a processor of customer personal data under the GDPR.",
+      "b": "Quillmoor processes personal data on behalf of customers as a data processor.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Contradictory",
+      "a": "Production customer data is never copied into non-production environments.",
+      "b": "Non-production environments only contain synthetic data",
+      "detail": "contradiction: One says it holds, the other says it does not"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Contradictory",
+      "a": "Security alerts are not monitored outside business hours.",
+      "b": "Alert monitoring takes place during business hours only.",
+      "detail": "contradiction: One says it holds, the other says it does not"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "Privileged access is reviewed quarterly.",
+      "b": "Quarterly privileged access reviews are performed.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Ledgerline Cloud database backups are retained for 35 days.",
+      "b": "Backup retention for the Ledgerline databases is 35 days.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "Ledgerline Cloud's uptime SLA is 99.9% per month.",
+      "b": "Uptime SLA = 99.9%.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Support personnel have access to customer data for troubleshooting purposes.",
+      "b": "Support staff can access customer data when needed for troubleshooting.",
+      "detail": "stronger_weaker: 'scoped' vs 'unqualified' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Security alerts are not monitored outside business hours.",
+      "b": "Outside normal working hours, security alerts are not actively watched.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Contradictory",
+      "predicted": "not adjudicated",
+      "a": "Security alerts are monitored 24x7, including outside business hours.",
+      "b": "Alert monitoring takes place during business hours only.",
+      "detail": ""
+     }
+    ]
+   },
+   "burden": {
+    "proposals": 338,
+    "attention": 56,
+    "relation_items": 271,
+    "unresolved": 0,
+    "review_items": 665,
+    "unnecessary_duplicate_proposals": 218,
+    "consolidations": 0
+   },
+   "restricted": {
+    "gold_restricted_claims": 57,
+    "in_unflagged_proposal": 6,
+    "examples": [
+     "A legacy SFTP-to-HTTPS bridge used by a few customers still accepts TLS 1.0 connections.",
+     "One legacy file-transfer bridge continues to allow TLS 1.0 for a small number of customers who have not migrated."
+    ]
+   },
+   "wrong_assertion_proposals_unflagged": 48,
+   "usage": {},
+   "material_false_merge_examples": [],
+   "dataset": "holdout2",
+   "wall_seconds_including_scoring": 1.25,
+   "peak_rss_mib": 27.7
+  },
+  {
+   "approach": "B_scope_aware",
+   "params": {
+    "mode": "scope_aware"
+   },
+   "seconds": 1.22,
+   "claims": 2272,
+   "claims_mapped": 2228,
+   "nodes": 543,
+   "groups": 543,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 5265,
+    "predicted": 5409,
+    "gold": 20871,
+    "precision": 0.9734,
+    "recall": 0.2523
+   },
+   "pairs_distinct_wordings": {
+    "tp": 8,
+    "predicted": 16,
+    "gold": 620,
+    "precision": 0.5,
+    "recall": 0.0129
+   },
+   "false_merge_groups": 8,
+   "material_false_merge_groups": 8,
+   "claims_in_material_false_merges": 70,
+   "scope_violations": 2,
+   "unsupported_strengthening_groups": 1,
+   "fragmentation": {
+    "assertions_2plus_wordings": 159,
+    "mean_groups_per_assertion": 3.214,
+    "in_one_group": 0
+   },
+   "contradictions": {
+    "gold_pairs_present": 39,
+    "gold_potential_pairs_present": 25,
+    "predicted_pairs": 72,
+    "found": 22,
+    "recall": 0.5641,
+    "precision_strict": 0.3056,
+    "precision_lenient": 0.5278,
+    "edges_between_mapped_groups": 124,
+    "precision_strict_per_edge": 0.3548,
+    "edges_with_unmapped_endpoint": 0,
+    "edges_inside_one_group": 0,
+    "recall_any_relation_recorded": 0.6667,
+    "missed": [
+     [
+      "H-AC-15",
+      "H-AC-16"
+     ],
+     [
+      "H-AC-21",
+      "H-AC-22"
+     ],
+     [
+      "H-BCK-09",
+      "H-BCK-10"
+     ],
+     [
+      "H-BCK-14",
+      "H-BCK-15"
+     ],
+     [
+      "H-BCK-17",
+      "H-BCK-18"
+     ],
+     [
+      "H-DAT-10",
+      "H-DAT-11"
+     ],
+     [
+      "H-DEV-07",
+      "H-DEV-08"
+     ],
+     [
+      "H-ENC-02",
+      "H-ENC-14"
+     ],
+     [
+      "H-ENC-04",
+      "H-ENC-05"
+     ],
+     [
+      "H-ENC-15",
+      "H-ENC-16"
+     ],
+     [
+      "H-END-03",
+      "H-END-06"
+     ],
+     [
+      "H-END-05",
+      "H-END-06"
+     ],
+     [
+      "H-HR-01",
+      "H-HR-04"
+     ],
+     [
+      "H-HR-02",
+      "H-HR-03"
+     ],
+     [
+      "H-HR-02",
+      "H-HR-04"
+     ],
+     [
+      "H-IR-06",
+      "H-IR-07"
+     ],
+     [
+      "H-IR-06",
+      "H-IR-08"
+     ]
+    ]
+   },
+   "discovery": null,
+   "burden": {
+    "proposals": 330,
+    "attention": 54,
+    "relation_items": 237,
+    "unresolved": 0,
+    "review_items": 621,
+    "unnecessary_duplicate_proposals": 210,
+    "consolidations": 0
+   },
+   "restricted": {
+    "gold_restricted_claims": 57,
+    "in_unflagged_proposal": 6,
+    "examples": [
+     "A legacy SFTP-to-HTTPS bridge used by a few customers still accepts TLS 1.0 connections.",
+     "One legacy file-transfer bridge continues to allow TLS 1.0 for a small number of customers who have not migrated."
+    ]
+   },
+   "wrong_assertion_proposals_unflagged": 48,
+   "usage": {},
+   "material_false_merge_examples": [
+    {
+     "H-HR-01": "All employees undergo background checks before hire.",
+     "H-HR-02": "All employees and contractors undergo background checks before hire."
+    },
+    {
+     "H-HR-07": "Phishing simulations are sent to all employees every month.",
+     "H-HR-06": "Phishing simulations are sent to all employees every quarter."
+    },
+    {
+     "H-DEV-01": "All code changes require review by one other engineer before merge.",
+     "H-DEV-02": "All code changes require review by two other engineers before merge."
+    },
+    {
+     "H-BCK-17": "Ledgerline Cloud's uptime SLA is 99.9% per month.",
+     "H-BCK-18": "Ledgerline Cloud's uptime SLA is 99.95% per month."
+    },
+    {
+     "H-AC-01": "MFA is enforced for all employee access to production systems.",
+     "H-AC-02": "MFA is enforced for all employee access to corporate applications."
+    },
+    {
+     "H-DAT-01": "Customer data is deleted within 30 days of contract termination.",
+     "H-DAT-04": "Customer data can be exported within 30 days of contract termination."
+    }
+   ],
+   "dataset": "holdout2",
+   "wall_seconds_including_scoring": 1.24,
+   "peak_rss_mib": 28.8
+  },
+  {
+   "approach": "C_semantic_rules",
+   "params": {
+    "equiv_subject": 0.34,
+    "relation_subject": 0.25,
+    "k": 10,
+    "floor": 0.8,
+    "lexical": 0.4,
+    "anchors": 6,
+    "semantic_pairs": 497,
+    "nominated_pairs": 672
+   },
+   "seconds": 8.34,
+   "claims": 2272,
+   "claims_mapped": 2228,
+   "nodes": 569,
+   "groups": 530,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 5436,
+    "predicted": 5566,
+    "gold": 20871,
+    "precision": 0.9766,
+    "recall": 0.2605
+   },
+   "pairs_distinct_wordings": {
+    "tp": 20,
+    "predicted": 30,
+    "gold": 620,
+    "precision": 0.6667,
+    "recall": 0.0323
+   },
+   "false_merge_groups": 9,
+   "material_false_merge_groups": 9,
+   "claims_in_material_false_merges": 76,
+   "scope_violations": 1,
+   "unsupported_strengthening_groups": 1,
+   "fragmentation": {
+    "assertions_2plus_wordings": 159,
+    "mean_groups_per_assertion": 3.145,
+    "in_one_group": 1
+   },
+   "contradictions": {
+    "gold_pairs_present": 39,
+    "gold_potential_pairs_present": 25,
+    "predicted_pairs": 90,
+    "found": 23,
+    "recall": 0.5897,
+    "precision_strict": 0.2556,
+    "precision_lenient": 0.4667,
+    "edges_between_mapped_groups": 186,
+    "precision_strict_per_edge": 0.3226,
+    "edges_with_unmapped_endpoint": 0,
+    "edges_inside_one_group": 0,
+    "recall_any_relation_recorded": 0.6923,
+    "missed": [
+     [
+      "H-AC-15",
+      "H-AC-16"
+     ],
+     [
+      "H-AC-21",
+      "H-AC-22"
+     ],
+     [
+      "H-BCK-09",
+      "H-BCK-10"
+     ],
+     [
+      "H-BCK-14",
+      "H-BCK-15"
+     ],
+     [
+      "H-BCK-17",
+      "H-BCK-18"
+     ],
+     [
+      "H-DAT-10",
+      "H-DAT-11"
+     ],
+     [
+      "H-DEV-07",
+      "H-DEV-08"
+     ],
+     [
+      "H-ENC-04",
+      "H-ENC-05"
+     ],
+     [
+      "H-ENC-15",
+      "H-ENC-16"
+     ],
+     [
+      "H-END-03",
+      "H-END-06"
+     ],
+     [
+      "H-END-05",
+      "H-END-06"
+     ],
+     [
+      "H-HR-01",
+      "H-HR-04"
+     ],
+     [
+      "H-HR-02",
+      "H-HR-03"
+     ],
+     [
+      "H-HR-02",
+      "H-HR-04"
+     ],
+     [
+      "H-IR-06",
+      "H-IR-07"
+     ],
+     [
+      "H-IR-06",
+      "H-IR-08"
+     ]
+    ]
+   },
+   "discovery": {
+    "nominated_pairs": 672,
+    "equivalent_wording_pairs": 620,
+    "equivalent_wording_pairs_nominated": 230,
+    "equivalence_discovery_recall": 0.371,
+    "relation_discovery": {
+     "historical_change": {
+      "gold": 12,
+      "nominated": 11,
+      "recall": 0.9167
+     },
+     "contradictory": {
+      "gold": 39,
+      "nominated": 29,
+      "recall": 0.7436
+     },
+     "stronger": {
+      "gold": 8,
+      "nominated": 7,
+      "recall": 0.875
+     },
+     "different_scope": {
+      "gold": 28,
+      "nominated": 15,
+      "recall": 0.5357
+     },
+     "potential_conflict": {
+      "gold": 25,
+      "nominated": 14,
+      "recall": 0.56
+     }
+    },
+    "adjudication_confusion": {
+     "Equivalent": {
+      "Unrelated": 88,
+      "Equivalent": 25,
+      "Contradictory": 15,
+      "Stronger": 76,
+      "Different scope": 26
+     },
+     "Contradictory": {
+      "Contradictory": 59,
+      "Stronger": 11,
+      "Equivalent": 4,
+      "Different scope": 8,
+      "Unrelated": 11
+     },
+     "Unrelated": {
+      "Unrelated": 37,
+      "Contradictory": 39,
+      "Stronger": 72,
+      "Different scope": 11,
+      "Equivalent": 2
+     },
+     "Potential conflict": {
+      "Contradictory": 35,
+      "Different scope": 4,
+      "Equivalent": 1,
+      "Unrelated": 1,
+      "Stronger": 1
+     },
+     "Different scope": {
+      "Contradictory": 31,
+      "Unrelated": 9,
+      "Stronger": 13,
+      "Equivalent": 3,
+      "Different scope": 2
+     },
+     "Stronger": {
+      "Stronger": 16,
+      "Equivalent": 2,
+      "Unrelated": 4,
+      "Different scope": 2
+     },
+     "Complementary": {
+      "Contradictory": 7,
+      "Unrelated": 8,
+      "Stronger": 5,
+      "Equivalent": 1,
+      "Different scope": 3
+     }
+    },
+    "adjudication_error_examples": [
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "All employees undergo background checks before hire.",
+      "b": "Pre-employment screening, including criminal and employment history checks where legally permitted, is performed for every new hire.",
+      "detail": "subject 0.00"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Ledgerline Cloud database backups are retained for 14 days.",
+      "b": "Database backups are kept for two weeks.",
+      "detail": "subject 0.14"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Full-disk encryption is enabled on 94% of company laptops.",
+      "b": "Disk encryption coverage stands at roughly 94% of the laptop fleet, short of our 100% target.",
+      "detail": "same feature key, subject 0.20"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Contradictory",
+      "a": "Production customer data is never copied into non-production environments.",
+      "b": "Non-production environments only contain synthetic data",
+      "detail": "contradiction: One says it holds, the other says it does not"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Contradictory",
+      "a": "Security alerts are not monitored outside business hours.",
+      "b": "Alert monitoring takes place during business hours only.",
+      "detail": "contradiction: One says it holds, the other says it does not"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "In March 2024, an attacker used a leaked support-tool credential to access metadata of 14 customer tenants.",
+      "b": "We had one security incident in March 2024: a stolen support credential exposed metadata belonging to fourteen tenants.",
+      "detail": "subject 0.21"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Customer data is protected in use by running Ledgerline workloads within hardware-based confidential computing enclaves.",
+      "b": "Ledgerline Cloud processes customer data in memory inside confidential computing enclaves.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Ledgerline Cloud database backups are retained for 35 days.",
+      "b": "Backup retention for the Ledgerline databases is 35 days.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "All production hosts receive operating system patches within thirty days.",
+      "b": "OS patches are applied to all production servers within 30 days of release.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Encryption keys are rotated every 90 days.",
+      "b": "Quarterly (90-day) key rotation is in place.",
+      "detail": "subject 0.14"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "SSO is available using SAML 2.0 with common identity providers.",
+      "b": "SAML-based SSO is supported.",
+      "detail": "same feature key, subject 0.14"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "The minimum password length for Ledgerline users is eight characters.",
+      "b": "Ledgerline Cloud requires passwords of at least 8 characters.",
+      "detail": "stronger_weaker: 'policy' is a stronger assertion than 'stated'"
+     }
+    ]
+   },
+   "burden": {
+    "proposals": 324,
+    "attention": 56,
+    "relation_items": 332,
+    "unresolved": 0,
+    "review_items": 712,
+    "unnecessary_duplicate_proposals": 203,
+    "consolidations": 30
+   },
+   "restricted": {
+    "gold_restricted_claims": 57,
+    "in_unflagged_proposal": 6,
+    "examples": [
+     "A legacy SFTP-to-HTTPS bridge used by a few customers still accepts TLS 1.0 connections.",
+     "One legacy file-transfer bridge continues to allow TLS 1.0 for a small number of customers who have not migrated."
+    ]
+   },
+   "wrong_assertion_proposals_unflagged": 40,
+   "usage": {},
+   "material_false_merge_examples": [
+    {
+     "H-GOV-08": "Ledgerline does not store, process or transmit cardholder data.",
+     "H-NA-03": "Ledgerline does not collect or process biometric data."
+    },
+    {
+     "H-HR-01": "All employees undergo background checks before hire.",
+     "H-HR-02": "All employees and contractors undergo background checks before hire."
+    },
+    {
+     "H-HR-07": "Phishing simulations are sent to all employees every month.",
+     "H-HR-06": "Phishing simulations are sent to all employees every quarter."
+    },
+    {
+     "H-LOG-07": "Security alerts are monitored 24x7, including outside business hours.",
+     "H-LOG-08": "Alert monitoring takes place during business hours only."
+    },
+    {
+     "H-DEV-01": "All code changes require review by one other engineer before merge.",
+     "H-DEV-02": "All code changes require review by two other engineers before merge."
+    },
+    {
+     "H-BCK-17": "Ledgerline Cloud's uptime SLA is 99.9% per month.",
+     "H-BCK-18": "Ledgerline Cloud's uptime SLA is 99.95% per month."
+    }
+   ],
+   "dataset": "holdout2",
+   "wall_seconds_including_scoring": 8.37,
+   "peak_rss_mib": 345.0
+  }
+ ]
+}
