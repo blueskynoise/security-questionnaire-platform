@@ -1,0 +1,2264 @@
+{
+ "opts": {},
+ "results": [
+  {
+   "approach": "A_exact",
+   "params": {
+    "mode": "exact"
+   },
+   "seconds": 2.69,
+   "claims": 10924,
+   "claims_mapped": 10656,
+   "nodes": 787,
+   "groups": 787,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 203302,
+    "predicted": 203302,
+    "gold": 457064,
+    "precision": 1.0,
+    "recall": 0.4448
+   },
+   "pairs_distinct_wordings": {
+    "tp": 0,
+    "predicted": 0,
+    "gold": 876,
+    "precision": null,
+    "recall": 0.0
+   },
+   "false_merge_groups": 0,
+   "material_false_merge_groups": 0,
+   "claims_in_material_false_merges": 0,
+   "scope_violations": 0,
+   "unsupported_strengthening_groups": 0,
+   "fragmentation": {
+    "assertions_2plus_wordings": 204,
+    "mean_groups_per_assertion": 3.118,
+    "in_one_group": 0
+   },
+   "contradictions": {
+    "gold_pairs_present": 64,
+    "gold_potential_pairs_present": 0,
+    "predicted_pairs": 56,
+    "found": 18,
+    "recall": 0.2812,
+    "precision_strict": 0.3214,
+    "precision_lenient": 0.3214,
+    "recall_any_relation_recorded": 0.4062,
+    "missed": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ],
+     [
+      "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+      "A-DR-NO-FAILOVER-BEACON-COMET"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-2025-STAGING-KEY",
+      "A-IR-NEVER-INCIDENT-FALSE"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-JIT-NO-STANDING-OVER",
+      "A-LEGACY-STANDING-ACCESS"
+     ],
+     [
+      "A-LOG-CENTRAL-ALL-OVER",
+      "A-LOG-LEGACY-NOT-CENTRAL"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-BEACON-STD-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-COMET-NO-NATIVE",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-REQUIRED-POLICY"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ],
+     [
+      "A-ONPREM-FALSE",
+      "A-SAAS-ONLY"
+     ],
+     [
+      "A-PATCH-ALL-MONTHLY-OVER",
+      "A-PATCH-LEGACY-EOL"
+     ],
+     [
+      "A-PATCH-LEGACY-EOL",
+      "A-VULN-NO-CRITICAL-FALSE"
+     ],
+     [
+      "A-PRIV-DELETE-30",
+      "A-PRIV-DELETE-IMMEDIATE-FALSE"
+     ],
+     [
+      "A-PT-2025-NO-CRITICAL-FALSE",
+      "A-PT-2025-ONE-CRITICAL"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-DEFAULT",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-ONLY-STALE",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+      "A-RES-SUPPORT-US-ACCESS"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-BEACON-ANNUAL"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-LEGACY-NEVER"
+     ],
+     [
+      "A-SHARED-NONE-OVER",
+      "A-SHARED-PROHIBITED-BREAKGLASS"
+     ],
+     [
+      "A-SLA-ALL-999-OVER",
+      "A-SLA-BEACON-COMET-NONE"
+     ],
+     [
+      "A-SOC2-ALL-OVER",
+      "A-SOC2-COMET-PLANNED"
+     ],
+     [
+      "A-SSO-CUSTOMER-CONFIG",
+      "A-SSO-SYNTHCO-CONFIGURES-FALSE"
+     ],
+     [
+      "A-SSO-LEGACY-LOCAL",
+      "A-SSO-WF-ALL-APPS-OVER"
+     ],
+     [
+      "A-TLS10-LEGACY-STALE",
+      "A-TLS12-MIN"
+     ],
+     [
+      "A-VEND-ALL-ANNUAL-OVER",
+      "A-VEND-NONCRIT-ONBOARD-ONLY"
+     ],
+     [
+      "A-VULN-SLA-14-45-STALE",
+      "A-VULN-SLA-7-30-90"
+     ],
+     [
+      "A-VULN-SLA-14-45-STALE",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ],
+     [
+      "A-VULN-SLA-7-30-90",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ]
+    ]
+   },
+   "discovery": {
+    "nominated_pairs": 1034,
+    "equivalent_wording_pairs": 876,
+    "equivalent_wording_pairs_nominated": 285,
+    "equivalence_discovery_recall": 0.3253,
+    "relation_discovery": {
+     "contradictory": {
+      "gold": 64,
+      "nominated": 26,
+      "recall": 0.4062
+     },
+     "stronger": {
+      "gold": 57,
+      "nominated": 32,
+      "recall": 0.5614
+     },
+     "different_scope": {
+      "gold": 63,
+      "nominated": 9,
+      "recall": 0.1429
+     },
+     "historical_change": {
+      "gold": 13,
+      "nominated": 1,
+      "recall": 0.0769
+     }
+    },
+    "adjudication_confusion": {
+     "Equivalent": {
+      "Stronger": 130,
+      "Different scope": 65,
+      "not adjudicated": 81,
+      "Contradictory": 9
+     },
+     "Unrelated": {
+      "Stronger": 129,
+      "not adjudicated": 15,
+      "Contradictory": 30,
+      "Different scope": 10
+     },
+     "Stronger": {
+      "Stronger": 58,
+      "Different scope": 11,
+      "Contradictory": 14
+     },
+     "Different scope": {
+      "Contradictory": 5,
+      "Stronger": 15,
+      "Different scope": 4,
+      "not adjudicated": 1
+     },
+     "Contradictory": {
+      "Contradictory": 33,
+      "Stronger": 16,
+      "not adjudicated": 1,
+      "Different scope": 4
+     }
+    },
+    "adjudication_error_examples": [
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "We will notify Acme-Synth within 24 hours of any security incident.",
+      "b": "We will notify Umbrella-Synth within 24 hours of any security incident.",
+      "detail": "stronger_weaker: 'scoped' vs 'unqualified' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "Our SOC 2 Type II report covers Atlas and Beacon.",
+      "b": "Atlas and Beacon are in scope of SynthCo's SOC 2 Type II audit.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "We will notify Hooli-Synth within 24 hours of any security incident.",
+      "b": "We will notify Globex-Synth within 24 hours of any security incident.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Production customer data is not used in development or test environments.",
+      "b": "Test and development systems do not contain production customer data.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.",
+      "b": "Under our DPA, customers are told about a confirmed personal data breach without undue delay and no later than 72 hours.",
+      "detail": "stronger_weaker: 'unqualified' vs 'scoped' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "MFA is required by policy.",
+      "b": "Our security policy requires multi-factor authentication.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Production access is reviewed every six months.",
+      "b": "Semi-annual reviews are conducted for production access.",
+      "detail": "overstatement: One applies it to all, the other is limited"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "Per our agreement, Cyberdyne-Synth will be notified within 48 hours of a confirmed data breach.",
+      "b": "Per our agreement, Hooli-Synth will be notified within 48 hours of a confirmed data breach.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "We do not process protected health information.",
+      "b": "no protected health information is processed by our services.",
+      "detail": "stronger_weaker: 'unqualified' vs 'scoped' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Per our agreement, Umbrella-Synth will be notified within 48 hours of a confirmed data breach.",
+      "b": "Per our agreement, Tyrell-Synth will be notified within 48 hours of a confirmed data breach.",
+      "detail": "stronger_weaker: 'scoped' vs 'unqualified' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "OS patches are applied monthly to Atlas, Beacon and Comet production hosts.",
+      "b": "Monthly OS patching covers the Atlas, Beacon and Comet production fleets.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Contradictory",
+      "a": "We always meet our vulnerability remediation SLAs.",
+      "b": "Our remediation SLAs have never been missed.",
+      "detail": "contradiction: One says it holds, the other says it does not"
+     }
+    ]
+   },
+   "burden": {
+    "proposals": 481,
+    "attention": 105,
+    "relation_items": 687,
+    "unresolved": 0,
+    "review_items": 1273,
+    "unnecessary_duplicate_proposals": 280,
+    "consolidations": 0
+   },
+   "restricted": {
+    "gold_restricted_claims": 124,
+    "in_unflagged_proposal": 0,
+    "examples": []
+   },
+   "wrong_assertion_proposals_unflagged": 20,
+   "usage": {},
+   "material_false_merge_examples": [],
+   "dataset": "dev",
+   "wall_seconds_including_scoring": 2.79,
+   "peak_rss_mib": 43.9
+  },
+  {
+   "approach": "B_scope_aware",
+   "params": {
+    "mode": "scope_aware"
+   },
+   "seconds": 2.56,
+   "claims": 10924,
+   "claims_mapped": 10656,
+   "nodes": 736,
+   "groups": 736,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 213478,
+    "predicted": 213549,
+    "gold": 457064,
+    "precision": 0.9997,
+    "recall": 0.4671
+   },
+   "pairs_distinct_wordings": {
+    "tp": 51,
+    "predicted": 54,
+    "gold": 876,
+    "precision": 0.9444,
+    "recall": 0.0582
+   },
+   "false_merge_groups": 3,
+   "material_false_merge_groups": 3,
+   "claims_in_material_false_merges": 40,
+   "scope_violations": 0,
+   "unsupported_strengthening_groups": 1,
+   "fragmentation": {
+    "assertions_2plus_wordings": 204,
+    "mean_groups_per_assertion": 2.971,
+    "in_one_group": 1
+   },
+   "contradictions": {
+    "gold_pairs_present": 64,
+    "gold_potential_pairs_present": 0,
+    "predicted_pairs": 55,
+    "found": 18,
+    "recall": 0.2812,
+    "precision_strict": 0.3273,
+    "precision_lenient": 0.3273,
+    "recall_any_relation_recorded": 0.4062,
+    "missed": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ],
+     [
+      "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+      "A-DR-NO-FAILOVER-BEACON-COMET"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-2025-STAGING-KEY",
+      "A-IR-NEVER-INCIDENT-FALSE"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-JIT-NO-STANDING-OVER",
+      "A-LEGACY-STANDING-ACCESS"
+     ],
+     [
+      "A-LOG-CENTRAL-ALL-OVER",
+      "A-LOG-LEGACY-NOT-CENTRAL"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-BEACON-STD-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-COMET-NO-NATIVE",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-REQUIRED-POLICY"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ],
+     [
+      "A-ONPREM-FALSE",
+      "A-SAAS-ONLY"
+     ],
+     [
+      "A-PATCH-ALL-MONTHLY-OVER",
+      "A-PATCH-LEGACY-EOL"
+     ],
+     [
+      "A-PATCH-LEGACY-EOL",
+      "A-VULN-NO-CRITICAL-FALSE"
+     ],
+     [
+      "A-PRIV-DELETE-30",
+      "A-PRIV-DELETE-IMMEDIATE-FALSE"
+     ],
+     [
+      "A-PT-2025-NO-CRITICAL-FALSE",
+      "A-PT-2025-ONE-CRITICAL"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-DEFAULT",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-ONLY-STALE",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+      "A-RES-SUPPORT-US-ACCESS"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-BEACON-ANNUAL"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-LEGACY-NEVER"
+     ],
+     [
+      "A-SHARED-NONE-OVER",
+      "A-SHARED-PROHIBITED-BREAKGLASS"
+     ],
+     [
+      "A-SLA-ALL-999-OVER",
+      "A-SLA-BEACON-COMET-NONE"
+     ],
+     [
+      "A-SOC2-ALL-OVER",
+      "A-SOC2-COMET-PLANNED"
+     ],
+     [
+      "A-SSO-CUSTOMER-CONFIG",
+      "A-SSO-SYNTHCO-CONFIGURES-FALSE"
+     ],
+     [
+      "A-SSO-LEGACY-LOCAL",
+      "A-SSO-WF-ALL-APPS-OVER"
+     ],
+     [
+      "A-TLS10-LEGACY-STALE",
+      "A-TLS12-MIN"
+     ],
+     [
+      "A-VEND-ALL-ANNUAL-OVER",
+      "A-VEND-NONCRIT-ONBOARD-ONLY"
+     ],
+     [
+      "A-VULN-SLA-14-45-STALE",
+      "A-VULN-SLA-7-30-90"
+     ],
+     [
+      "A-VULN-SLA-14-45-STALE",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ],
+     [
+      "A-VULN-SLA-7-30-90",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ]
+    ]
+   },
+   "discovery": null,
+   "burden": {
+    "proposals": 468,
+    "attention": 86,
+    "relation_items": 530,
+    "unresolved": 0,
+    "review_items": 1084,
+    "unnecessary_duplicate_proposals": 271,
+    "consolidations": 0
+   },
+   "restricted": {
+    "gold_restricted_claims": 124,
+    "in_unflagged_proposal": 0,
+    "examples": []
+   },
+   "wrong_assertion_proposals_unflagged": 20,
+   "usage": {},
+   "material_false_merge_examples": [
+    {
+     "A-PT-2024-NO-CRITICAL": "Our 2024 penetration test found no critical issues.",
+     "A-PT-2025-NO-CRITICAL-FALSE": "Our 2025 penetration test found no critical issues."
+    },
+    {
+     "A-CI-REQUIRED-CHECKS": "Merges are blocked until the required CI status checks pass.",
+     "A-CI-COMET-REQUIRED-CHECKS": "Comet pull requests cannot be merged until the required CI checks pass."
+    },
+    {
+     "A-HR-TRAINING-97-2025": "Completion of the 2025 security awareness training reached 97% of staff.",
+     "A-HR-TRAINING-100-FALSE": "100% of employees completed security awareness training in 2025."
+    }
+   ],
+   "dataset": "dev",
+   "wall_seconds_including_scoring": 2.65,
+   "peak_rss_mib": 52.5
+  },
+  {
+   "approach": "C_semantic_rules",
+   "params": {
+    "equiv_subject": 0.34,
+    "relation_subject": 0.25,
+    "k": 10,
+    "floor": 0.8,
+    "lexical": 0.4,
+    "anchors": 6,
+    "semantic_pairs": 979,
+    "nominated_pairs": 1536
+   },
+   "seconds": 2.6,
+   "claims": 10924,
+   "claims_mapped": 10656,
+   "nodes": 787,
+   "groups": 709,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 226262,
+    "predicted": 229916,
+    "gold": 457064,
+    "precision": 0.9841,
+    "recall": 0.495
+   },
+   "pairs_distinct_wordings": {
+    "tp": 39,
+    "predicted": 52,
+    "gold": 876,
+    "precision": 0.75,
+    "recall": 0.0445
+   },
+   "false_merge_groups": 7,
+   "material_false_merge_groups": 7,
+   "claims_in_material_false_merges": 256,
+   "scope_violations": 0,
+   "unsupported_strengthening_groups": 2,
+   "fragmentation": {
+    "assertions_2plus_wordings": 204,
+    "mean_groups_per_assertion": 2.926,
+    "in_one_group": 2
+   },
+   "contradictions": {
+    "gold_pairs_present": 64,
+    "gold_potential_pairs_present": 0,
+    "predicted_pairs": 65,
+    "found": 19,
+    "recall": 0.2969,
+    "precision_strict": 0.2923,
+    "precision_lenient": 0.2923,
+    "recall_any_relation_recorded": 0.4219,
+    "missed": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ],
+     [
+      "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+      "A-DR-NO-FAILOVER-BEACON-COMET"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-2025-STAGING-KEY",
+      "A-IR-NEVER-INCIDENT-FALSE"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-JIT-NO-STANDING-OVER",
+      "A-LEGACY-STANDING-ACCESS"
+     ],
+     [
+      "A-LOG-CENTRAL-ALL-OVER",
+      "A-LOG-LEGACY-NOT-CENTRAL"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-BEACON-STD-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-COMET-NO-NATIVE",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-REQUIRED-POLICY"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ],
+     [
+      "A-ONPREM-FALSE",
+      "A-SAAS-ONLY"
+     ],
+     [
+      "A-PATCH-ALL-MONTHLY-OVER",
+      "A-PATCH-LEGACY-EOL"
+     ],
+     [
+      "A-PATCH-LEGACY-EOL",
+      "A-VULN-NO-CRITICAL-FALSE"
+     ],
+     [
+      "A-PRIV-DELETE-30",
+      "A-PRIV-DELETE-IMMEDIATE-FALSE"
+     ],
+     [
+      "A-PT-2025-NO-CRITICAL-FALSE",
+      "A-PT-2025-ONE-CRITICAL"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-DEFAULT",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-ONLY-STALE",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+      "A-RES-SUPPORT-US-ACCESS"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-BEACON-ANNUAL"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-LEGACY-NEVER"
+     ],
+     [
+      "A-SHARED-NONE-OVER",
+      "A-SHARED-PROHIBITED-BREAKGLASS"
+     ],
+     [
+      "A-SLA-ALL-999-OVER",
+      "A-SLA-BEACON-COMET-NONE"
+     ],
+     [
+      "A-SOC2-ALL-OVER",
+      "A-SOC2-COMET-PLANNED"
+     ],
+     [
+      "A-SSO-CUSTOMER-CONFIG",
+      "A-SSO-SYNTHCO-CONFIGURES-FALSE"
+     ],
+     [
+      "A-SSO-LEGACY-LOCAL",
+      "A-SSO-WF-ALL-APPS-OVER"
+     ],
+     [
+      "A-TLS10-LEGACY-STALE",
+      "A-TLS12-MIN"
+     ],
+     [
+      "A-VEND-ALL-ANNUAL-OVER",
+      "A-VEND-NONCRIT-ONBOARD-ONLY"
+     ],
+     [
+      "A-VULN-SLA-14-45-STALE",
+      "A-VULN-SLA-7-30-90"
+     ],
+     [
+      "A-VULN-SLA-14-45-STALE",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ],
+     [
+      "A-VULN-SLA-7-30-90",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ]
+    ]
+   },
+   "discovery": {
+    "nominated_pairs": 1536,
+    "equivalent_wording_pairs": 876,
+    "equivalent_wording_pairs_nominated": 512,
+    "equivalence_discovery_recall": 0.5845,
+    "relation_discovery": {
+     "contradictory": {
+      "gold": 64,
+      "nominated": 27,
+      "recall": 0.4219
+     },
+     "stronger": {
+      "gold": 57,
+      "nominated": 37,
+      "recall": 0.6491
+     },
+     "different_scope": {
+      "gold": 63,
+      "nominated": 11,
+      "recall": 0.1746
+     },
+     "historical_change": {
+      "gold": 13,
+      "nominated": 1,
+      "recall": 0.0769
+     }
+    },
+    "adjudication_confusion": {
+     "Unrelated": {
+      "Equivalent": 15,
+      "Stronger": 142,
+      "Unrelated": 43,
+      "Contradictory": 33,
+      "Different scope": 15
+     },
+     "Equivalent": {
+      "Stronger": 187,
+      "Equivalent": 89,
+      "Different scope": 132,
+      "Unrelated": 90,
+      "Contradictory": 14
+     },
+     "Stronger": {
+      "Stronger": 74,
+      "Different scope": 16,
+      "Contradictory": 14,
+      "Unrelated": 13
+     },
+     "Contradictory": {
+      "Contradictory": 36,
+      "Unrelated": 11,
+      "Stronger": 20,
+      "Equivalent": 1,
+      "Different scope": 6
+     },
+     "Different scope": {
+      "Stronger": 24,
+      "Unrelated": 7,
+      "Contradictory": 7,
+      "Different scope": 7,
+      "Equivalent": 1
+     }
+    },
+    "adjudication_error_examples": [
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.",
+      "b": "Under our DPA, customers are told about a confirmed personal data breach without undue delay and no later than 72 hours.",
+      "detail": "stronger_weaker: 'unqualified' vs 'scoped' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "All copies of customer data, backups included, are destroyed the moment a contract terminates.",
+      "b": "Customer data, including all backups, is deleted immediately when the contract ends.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "Under the contract with Globex-Synth, we notify them of a confirmed breach within 48 hours.",
+      "b": "Per our agreement, Cyberdyne-Synth will be notified within 48 hours of a confirmed data breach.",
+      "detail": "outdated: 'current' vs 'planned'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Each of our products undergoes an annual full DR failover exercise.",
+      "b": "Full failover testing is carried out yearly across every product.",
+      "detail": "same feature key, subject 0.25"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Per our agreement, Umbrella-Synth will be notified within 48 hours of a confirmed data breach.",
+      "b": "Per our agreement, Tyrell-Synth will be notified within 48 hours of a confirmed data breach.",
+      "detail": "stronger_weaker: 'scoped' vs 'unqualified' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "OS patches are applied monthly to Atlas, Beacon and Comet production hosts.",
+      "b": "Monthly OS patching covers the Atlas, Beacon and Comet production fleets.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Every public endpoint benefits from cloud-based DDoS protection.",
+      "b": "All internet-facing endpoints are protected by the cloud provider's DDoS mitigation.",
+      "detail": "same feature key, subject 0.25"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Our access control policy requires periodic reviews of user access.",
+      "b": "Periodic access reviews are required under our information security policy.",
+      "detail": "stronger_weaker: 'scoped' vs 'unqualified' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "We will notify Initech-Synth within 24 hours of any security incident.",
+      "b": "We will notify Cyberdyne-Synth within 24 hours of any security incident.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "MFA is enforced for all users.",
+      "b": "Every user, without exception, is required to authenticate with multi-factor authentication.",
+      "detail": "stronger_weaker: 'enforced' is a stronger assertion than 'policy'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "We will notify Hooli-Synth within 24 hours of any security incident.",
+      "b": "We will notify Initech-Synth within 24 hours of any security incident.",
+      "detail": "stronger_weaker: 'unqualified' vs 'scoped' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "Under the contract with Globex-Synth, we notify them of a confirmed breach within 48 hours.",
+      "b": "Per our agreement, Tyrell-Synth will be notified within 48 hours of a confirmed data breach.",
+      "detail": "outdated: 'current' vs 'planned'"
+     }
+    ]
+   },
+   "burden": {
+    "proposals": 444,
+    "attention": 105,
+    "relation_items": 675,
+    "unresolved": 13,
+    "review_items": 1237,
+    "unnecessary_duplicate_proposals": 249,
+    "consolidations": 65
+   },
+   "restricted": {
+    "gold_restricted_claims": 124,
+    "in_unflagged_proposal": 0,
+    "examples": []
+   },
+   "wrong_assertion_proposals_unflagged": 16,
+   "usage": {},
+   "material_false_merge_examples": [
+    {
+     "A-TLS-IN-TRANSIT": "Data in transit is encrypted using TLS.",
+     "A-EAR-UNQUAL": "We encrypt customer data at rest."
+    },
+    {
+     "A-MFA-ENFORCED-PRIV": "Privileged accounts cannot authenticate without 2FA.",
+     "A-MFA-ENFORCED": "MFA is enforced."
+    },
+    {
+     "A-CI-ATLAS-REQUIRED-CHECKS": "Atlas repositories require passing CI status checks before any pull request can be merged.",
+     "A-CI-REQUIRED-CHECKS": "CI checks are required before merging."
+    },
+    {
+     "A-RES-COMET-US-DEFAULT": "Comet customer data is hosted in the United States by default.",
+     "A-RES-COMET-US-ONLY-STALE": "Comet can only be hosted in the United States."
+    },
+    {
+     "A-PT-2024-NO-CRITICAL": "Our 2024 penetration test found no critical issues.",
+     "A-PT-2025-NO-CRITICAL-FALSE": "Our 2025 penetration test found no critical issues."
+    },
+    {
+     "A-CI-REQUIRED-CHECKS": "Merges are blocked until the required CI status checks pass.",
+     "A-CI-COMET-REQUIRED-CHECKS": "Comet pull requests cannot be merged until the required CI checks pass.",
+     "A-CI-BEACON-REQUIRED-FALSE": "Beacon pull requests cannot be merged unless CI passes."
+    }
+   ],
+   "dataset": "dev",
+   "wall_seconds_including_scoring": 2.69,
+   "peak_rss_mib": 61.5
+  },
+  {
+   "approach": "A_exact",
+   "params": {
+    "mode": "exact"
+   },
+   "seconds": 2.22,
+   "claims": 11290,
+   "claims_mapped": 11055,
+   "nodes": 591,
+   "groups": 591,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 284837,
+    "predicted": 284837,
+    "gold": 512967,
+    "precision": 1.0,
+    "recall": 0.5553
+   },
+   "pairs_distinct_wordings": {
+    "tp": 0,
+    "predicted": 0,
+    "gold": 372,
+    "precision": null,
+    "recall": 0.0
+   },
+   "false_merge_groups": 0,
+   "material_false_merge_groups": 0,
+   "claims_in_material_false_merges": 0,
+   "scope_violations": 0,
+   "unsupported_strengthening_groups": 0,
+   "fragmentation": {
+    "assertions_2plus_wordings": 200,
+    "mean_groups_per_assertion": 2.22,
+    "in_one_group": 0
+   },
+   "contradictions": {
+    "gold_pairs_present": 65,
+    "gold_potential_pairs_present": 0,
+    "predicted_pairs": 19,
+    "found": 11,
+    "recall": 0.1692,
+    "precision_strict": 0.5789,
+    "precision_lenient": 0.5789,
+    "recall_any_relation_recorded": 0.2462,
+    "missed": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ],
+     [
+      "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+      "A-DR-NO-FAILOVER-BEACON-COMET"
+     ],
+     [
+      "A-EAR-ALL-DATASTORES",
+      "A-EAR-BEACON-INDEX-GAP"
+     ],
+     [
+      "A-HR-BG-HIRE-ONLY",
+      "A-HR-BG-PERIODIC-FALSE"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-JIT-NO-STANDING-OVER",
+      "A-LEGACY-STANDING-ACCESS"
+     ],
+     [
+      "A-KMS-ROTATION-90-FALSE",
+      "A-KMS-ROTATION-ANNUAL"
+     ],
+     [
+      "A-LOG-CENTRAL-ALL-OVER",
+      "A-LOG-LEGACY-NOT-CENTRAL"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-7Y-FALSE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-BEACON-STD-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-COMET-NO-NATIVE",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-REQUIRED-POLICY"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ],
+     [
+      "A-ONPREM-FALSE",
+      "A-SAAS-ONLY"
+     ],
+     [
+      "A-PATCH-ALL-MONTHLY-OVER",
+      "A-PATCH-LEGACY-EOL"
+     ],
+     [
+      "A-PATCH-LEGACY-EOL",
+      "A-VULN-NO-CRITICAL-FALSE"
+     ],
+     [
+      "A-PRIV-DELETE-30",
+      "A-PRIV-DELETE-IMMEDIATE-FALSE"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-EU-OPTION",
+      "A-RES-COMET-US-ONLY-STALE"
+     ],
+     [
+      "A-RES-COMET-US-DEFAULT",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-ONLY-STALE",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-EU-ONLY-ALL-FALSE",
+      "A-RES-EU-OR-US"
+     ],
+     [
+      "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+      "A-RES-SUPPORT-US-ACCESS"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-BEACON-ANNUAL"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-LEGACY-NEVER"
+     ],
+     [
+      "A-RTO-4H-FALSE",
+      "A-RTO8-RPO24"
+     ],
+     [
+      "A-SHARED-NONE-OVER",
+      "A-SHARED-PROHIBITED-BREAKGLASS"
+     ],
+     [
+      "A-SLA-ALL-999-OVER",
+      "A-SLA-BEACON-COMET-NONE"
+     ],
+     [
+      "A-SOC2-ALL-OVER",
+      "A-SOC2-COMET-PLANNED"
+     ],
+     [
+      "A-SSO-CUSTOMER-CONFIG",
+      "A-SSO-SYNTHCO-CONFIGURES-FALSE"
+     ],
+     [
+      "A-SSO-LEGACY-LOCAL",
+      "A-SSO-WF-ALL-APPS-OVER"
+     ],
+     [
+      "A-TLS10-LEGACY-STALE",
+      "A-TLS12-MIN"
+     ],
+     [
+      "A-VEND-ALL-ANNUAL-OVER",
+      "A-VEND-NONCRIT-ONBOARD-ONLY"
+     ],
+     [
+      "A-VULN-SLA-7-30-90",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ],
+     [
+      "A-VULN-SLA-ADHERENCE-92",
+      "A-VULN-SLA-ALWAYS-MET-OVER"
+     ]
+    ]
+   },
+   "discovery": {
+    "nominated_pairs": 448,
+    "equivalent_wording_pairs": 372,
+    "equivalent_wording_pairs_nominated": 131,
+    "equivalence_discovery_recall": 0.3522,
+    "relation_discovery": {
+     "contradictory": {
+      "gold": 65,
+      "nominated": 16,
+      "recall": 0.2462
+     },
+     "stronger": {
+      "gold": 57,
+      "nominated": 19,
+      "recall": 0.3333
+     },
+     "different_scope": {
+      "gold": 61,
+      "nominated": 8,
+      "recall": 0.1311
+     },
+     "historical_change": {
+      "gold": 13,
+      "nominated": 0,
+      "recall": 0.0
+     }
+    },
+    "adjudication_confusion": {
+     "Stronger": {
+      "Different scope": 2,
+      "Stronger": 27
+     },
+     "Equivalent": {
+      "Stronger": 48,
+      "not adjudicated": 61,
+      "Different scope": 20,
+      "Contradictory": 2
+     },
+     "Contradictory": {
+      "Contradictory": 17,
+      "Stronger": 6
+     },
+     "Unrelated": {
+      "Stronger": 40,
+      "not adjudicated": 3,
+      "Contradictory": 7,
+      "Different scope": 1
+     },
+     "Different scope": {
+      "Contradictory": 1,
+      "Stronger": 7,
+      "Different scope": 2,
+      "not adjudicated": 1
+     }
+    },
+    "adjudication_error_examples": [
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "As set out in our contract with Cyberdyne-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "b": "As set out in our contract with Soylent-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "detail": "stronger_weaker: 'scoped' vs 'unqualified' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Customer data is not used as training data for any machine-learning model.",
+      "b": "We never train AI or ML models on customer data.",
+      "detail": "overstatement: One applies it to all, the other is limited"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "each backup is kept for 35 days.",
+      "b": "Daily production database backups are retained for thirty-five days.",
+      "detail": "overstatement: One applies it to all, the other is limited"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "Globex-Synth will receive notice of any security incident within 24 hours.",
+      "b": "Tyrell-Synth will receive notice of any security incident within 24 hours.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Atlas, Beacon and Comet are deployed to production via automated pipelines.",
+      "b": "Our automated release pipelines handle all production deployments for Atlas, Beacon and Comet.",
+      "detail": "overstatement: One applies it to all, the other is limited"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "We have no paid bug bounty program open to the public.",
+      "b": "A public bug bounty program is not something SynthCo operates.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Contradictory",
+      "predicted": "Stronger",
+      "a": "Customer-managed encryption keys are not supported in Beacon or in Comet.",
+      "b": "Customer-managed keys are available in each of our products.",
+      "detail": "overstatement: A universal statement and an exception"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "not adjudicated",
+      "a": "Tyrell-Synth is guaranteed 99.95% availability.",
+      "b": "Stark-Synth is guaranteed 99.95% availability.",
+      "detail": ""
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "For Acme-Synth, we will commit to 99.95% uptime.",
+      "b": "Acme-Synth is guaranteed 99.95% availability.",
+      "detail": "stronger_weaker: 'unqualified' vs 'scoped' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Our production environment lives in its own cloud account, separate from non-production.",
+      "b": "Separate cloud accounts are used for production and for development and test.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "All Atlas and Beacon customer data, backups included, stays within EU regions.",
+      "b": "Atlas and Beacon customer data, along with every backup of it, is kept exclusively in the EU.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "For Stark-Synth, we will commit to 99.95% uptime.",
+      "b": "For Hooli-Synth, we will commit to 99.95% uptime.",
+      "detail": "stronger_weaker: 'unqualified' vs 'scoped' coverage"
+     }
+    ]
+   },
+   "burden": {
+    "proposals": 358,
+    "attention": 70,
+    "relation_items": 288,
+    "unresolved": 0,
+    "review_items": 716,
+    "unnecessary_duplicate_proposals": 162,
+    "consolidations": 0
+   },
+   "restricted": {
+    "gold_restricted_claims": 111,
+    "in_unflagged_proposal": 3,
+    "examples": [
+     "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+    ]
+   },
+   "wrong_assertion_proposals_unflagged": 44,
+   "usage": {},
+   "material_false_merge_examples": [],
+   "dataset": "regression",
+   "wall_seconds_including_scoring": 2.31,
+   "peak_rss_mib": 67.5
+  },
+  {
+   "approach": "B_scope_aware",
+   "params": {
+    "mode": "scope_aware"
+   },
+   "seconds": 2.13,
+   "claims": 11290,
+   "claims_mapped": 11055,
+   "nodes": 559,
+   "groups": 559,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 287273,
+    "predicted": 287273,
+    "gold": 512967,
+    "precision": 1.0,
+    "recall": 0.56
+   },
+   "pairs_distinct_wordings": {
+    "tp": 54,
+    "predicted": 54,
+    "gold": 372,
+    "precision": 1.0,
+    "recall": 0.1452
+   },
+   "false_merge_groups": 0,
+   "material_false_merge_groups": 0,
+   "claims_in_material_false_merges": 0,
+   "scope_violations": 0,
+   "unsupported_strengthening_groups": 0,
+   "fragmentation": {
+    "assertions_2plus_wordings": 200,
+    "mean_groups_per_assertion": 2.11,
+    "in_one_group": 4
+   },
+   "contradictions": {
+    "gold_pairs_present": 65,
+    "gold_potential_pairs_present": 0,
+    "predicted_pairs": 19,
+    "found": 11,
+    "recall": 0.1692,
+    "precision_strict": 0.5789,
+    "precision_lenient": 0.5789,
+    "recall_any_relation_recorded": 0.2462,
+    "missed": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ],
+     [
+      "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+      "A-DR-NO-FAILOVER-BEACON-COMET"
+     ],
+     [
+      "A-EAR-ALL-DATASTORES",
+      "A-EAR-BEACON-INDEX-GAP"
+     ],
+     [
+      "A-HR-BG-HIRE-ONLY",
+      "A-HR-BG-PERIODIC-FALSE"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-JIT-NO-STANDING-OVER",
+      "A-LEGACY-STANDING-ACCESS"
+     ],
+     [
+      "A-KMS-ROTATION-90-FALSE",
+      "A-KMS-ROTATION-ANNUAL"
+     ],
+     [
+      "A-LOG-CENTRAL-ALL-OVER",
+      "A-LOG-LEGACY-NOT-CENTRAL"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-7Y-FALSE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-BEACON-STD-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-COMET-NO-NATIVE",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-REQUIRED-POLICY"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ],
+     [
+      "A-ONPREM-FALSE",
+      "A-SAAS-ONLY"
+     ],
+     [
+      "A-PATCH-ALL-MONTHLY-OVER",
+      "A-PATCH-LEGACY-EOL"
+     ],
+     [
+      "A-PATCH-LEGACY-EOL",
+      "A-VULN-NO-CRITICAL-FALSE"
+     ],
+     [
+      "A-PRIV-DELETE-30",
+      "A-PRIV-DELETE-IMMEDIATE-FALSE"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-EU-OPTION",
+      "A-RES-COMET-US-ONLY-STALE"
+     ],
+     [
+      "A-RES-COMET-US-DEFAULT",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-ONLY-STALE",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-EU-ONLY-ALL-FALSE",
+      "A-RES-EU-OR-US"
+     ],
+     [
+      "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+      "A-RES-SUPPORT-US-ACCESS"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-BEACON-ANNUAL"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-LEGACY-NEVER"
+     ],
+     [
+      "A-RTO-4H-FALSE",
+      "A-RTO8-RPO24"
+     ],
+     [
+      "A-SHARED-NONE-OVER",
+      "A-SHARED-PROHIBITED-BREAKGLASS"
+     ],
+     [
+      "A-SLA-ALL-999-OVER",
+      "A-SLA-BEACON-COMET-NONE"
+     ],
+     [
+      "A-SOC2-ALL-OVER",
+      "A-SOC2-COMET-PLANNED"
+     ],
+     [
+      "A-SSO-CUSTOMER-CONFIG",
+      "A-SSO-SYNTHCO-CONFIGURES-FALSE"
+     ],
+     [
+      "A-SSO-LEGACY-LOCAL",
+      "A-SSO-WF-ALL-APPS-OVER"
+     ],
+     [
+      "A-TLS10-LEGACY-STALE",
+      "A-TLS12-MIN"
+     ],
+     [
+      "A-VEND-ALL-ANNUAL-OVER",
+      "A-VEND-NONCRIT-ONBOARD-ONLY"
+     ],
+     [
+      "A-VULN-SLA-7-30-90",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ],
+     [
+      "A-VULN-SLA-ADHERENCE-92",
+      "A-VULN-SLA-ALWAYS-MET-OVER"
+     ]
+    ]
+   },
+   "discovery": null,
+   "burden": {
+    "proposals": 353,
+    "attention": 51,
+    "relation_items": 249,
+    "unresolved": 0,
+    "review_items": 653,
+    "unnecessary_duplicate_proposals": 159,
+    "consolidations": 0
+   },
+   "restricted": {
+    "gold_restricted_claims": 111,
+    "in_unflagged_proposal": 3,
+    "examples": [
+     "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+    ]
+   },
+   "wrong_assertion_proposals_unflagged": 45,
+   "usage": {},
+   "material_false_merge_examples": [],
+   "dataset": "regression",
+   "wall_seconds_including_scoring": 2.25,
+   "peak_rss_mib": 67.6
+  },
+  {
+   "approach": "C_semantic_rules",
+   "params": {
+    "equiv_subject": 0.34,
+    "relation_subject": 0.25,
+    "k": 10,
+    "floor": 0.8,
+    "lexical": 0.4,
+    "anchors": 6,
+    "semantic_pairs": 492,
+    "nominated_pairs": 704
+   },
+   "seconds": 5.41,
+   "claims": 11290,
+   "claims_mapped": 11055,
+   "nodes": 591,
+   "groups": 561,
+   "provenance_ok": true,
+   "pairs_all": {
+    "tp": 293308,
+    "predicted": 295099,
+    "gold": 512967,
+    "precision": 0.9939,
+    "recall": 0.5718
+   },
+   "pairs_distinct_wordings": {
+    "tp": 9,
+    "predicted": 11,
+    "gold": 372,
+    "precision": 0.8182,
+    "recall": 0.0242
+   },
+   "false_merge_groups": 2,
+   "material_false_merge_groups": 2,
+   "claims_in_material_false_merges": 111,
+   "scope_violations": 0,
+   "unsupported_strengthening_groups": 0,
+   "fragmentation": {
+    "assertions_2plus_wordings": 200,
+    "mean_groups_per_assertion": 2.175,
+    "in_one_group": 9
+   },
+   "contradictions": {
+    "gold_pairs_present": 65,
+    "gold_potential_pairs_present": 0,
+    "predicted_pairs": 22,
+    "found": 11,
+    "recall": 0.1692,
+    "precision_strict": 0.5,
+    "precision_lenient": 0.5,
+    "recall_any_relation_recorded": 0.2615,
+    "missed": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ],
+     [
+      "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+      "A-DR-NO-FAILOVER-BEACON-COMET"
+     ],
+     [
+      "A-EAR-ALL-DATASTORES",
+      "A-EAR-BEACON-INDEX-GAP"
+     ],
+     [
+      "A-HR-BG-HIRE-ONLY",
+      "A-HR-BG-PERIODIC-FALSE"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-JIT-NO-STANDING-OVER",
+      "A-LEGACY-STANDING-ACCESS"
+     ],
+     [
+      "A-KMS-ROTATION-90-FALSE",
+      "A-KMS-ROTATION-ANNUAL"
+     ],
+     [
+      "A-LOG-CENTRAL-ALL-OVER",
+      "A-LOG-LEGACY-NOT-CENTRAL"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-7Y-FALSE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-LOG-RET-7Y-FALSE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-BEACON-STD-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-COMET-NO-NATIVE",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-REQUIRED-POLICY"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ],
+     [
+      "A-ONPREM-FALSE",
+      "A-SAAS-ONLY"
+     ],
+     [
+      "A-PATCH-ALL-MONTHLY-OVER",
+      "A-PATCH-LEGACY-EOL"
+     ],
+     [
+      "A-PATCH-LEGACY-EOL",
+      "A-VULN-NO-CRITICAL-FALSE"
+     ],
+     [
+      "A-PRIV-DELETE-30",
+      "A-PRIV-DELETE-IMMEDIATE-FALSE"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-EU-OPTION",
+      "A-RES-COMET-US-ONLY-STALE"
+     ],
+     [
+      "A-RES-COMET-US-DEFAULT",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-COMET-US-ONLY-STALE",
+      "A-RES-EU-ONLY-ALL-FALSE"
+     ],
+     [
+      "A-RES-EU-ONLY-ALL-FALSE",
+      "A-RES-EU-OR-US"
+     ],
+     [
+      "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+      "A-RES-SUPPORT-US-ACCESS"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-BEACON-ANNUAL"
+     ],
+     [
+      "A-RESTORE-ALL-QUARTERLY-OVER",
+      "A-RESTORE-LEGACY-NEVER"
+     ],
+     [
+      "A-RTO-4H-FALSE",
+      "A-RTO8-RPO24"
+     ],
+     [
+      "A-SHARED-NONE-OVER",
+      "A-SHARED-PROHIBITED-BREAKGLASS"
+     ],
+     [
+      "A-SLA-ALL-999-OVER",
+      "A-SLA-BEACON-COMET-NONE"
+     ],
+     [
+      "A-SOC2-ALL-OVER",
+      "A-SOC2-COMET-PLANNED"
+     ],
+     [
+      "A-SSO-CUSTOMER-CONFIG",
+      "A-SSO-SYNTHCO-CONFIGURES-FALSE"
+     ],
+     [
+      "A-SSO-LEGACY-LOCAL",
+      "A-SSO-WF-ALL-APPS-OVER"
+     ],
+     [
+      "A-TLS10-LEGACY-STALE",
+      "A-TLS12-MIN"
+     ],
+     [
+      "A-VEND-ALL-ANNUAL-OVER",
+      "A-VEND-NONCRIT-ONBOARD-ONLY"
+     ],
+     [
+      "A-VULN-SLA-7-30-90",
+      "A-VULN-SLA-CRIT-24H-FALSE"
+     ],
+     [
+      "A-VULN-SLA-ADHERENCE-92",
+      "A-VULN-SLA-ALWAYS-MET-OVER"
+     ]
+    ]
+   },
+   "discovery": {
+    "nominated_pairs": 704,
+    "equivalent_wording_pairs": 372,
+    "equivalent_wording_pairs_nominated": 216,
+    "equivalence_discovery_recall": 0.5806,
+    "relation_discovery": {
+     "contradictory": {
+      "gold": 65,
+      "nominated": 18,
+      "recall": 0.2769
+     },
+     "stronger": {
+      "gold": 57,
+      "nominated": 28,
+      "recall": 0.4912
+     },
+     "different_scope": {
+      "gold": 61,
+      "nominated": 12,
+      "recall": 0.1967
+     },
+     "historical_change": {
+      "gold": 13,
+      "nominated": 1,
+      "recall": 0.0769
+     }
+    },
+    "adjudication_confusion": {
+     "Contradictory": {
+      "Different scope": 2,
+      "Contradictory": 18,
+      "Stronger": 6,
+      "Unrelated": 5
+     },
+     "Equivalent": {
+      "Unrelated": 57,
+      "Stronger": 68,
+      "Equivalent": 62,
+      "Different scope": 25,
+      "Contradictory": 4
+     },
+     "Stronger": {
+      "Different scope": 5,
+      "Unrelated": 8,
+      "Stronger": 33
+     },
+     "Unrelated": {
+      "Unrelated": 24,
+      "Stronger": 55,
+      "Equivalent": 3,
+      "Contradictory": 9,
+      "Different scope": 2
+     },
+     "Different scope": {
+      "Different scope": 3,
+      "Contradictory": 1,
+      "Stronger": 10,
+      "Equivalent": 1,
+      "Unrelated": 7
+     }
+    },
+    "adjudication_error_examples": [
+     {
+      "gold": "Contradictory",
+      "predicted": "Different scope",
+      "a": "We retain security logs for a full year.",
+      "b": "Our security logs have a retention period of ninety days.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "As set out in our contract with Cyberdyne-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "b": "Tyrell-Synth has a contractual right to notification within 48 hours of a confirmed data breach.",
+      "detail": "subject 0.23"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "As set out in our contract with Cyberdyne-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "b": "As set out in our contract with Soylent-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "detail": "stronger_weaker: 'scoped' vs 'unqualified' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Customer data is not used as training data for any machine-learning model.",
+      "b": "We never train AI or ML models on customer data.",
+      "detail": "overstatement: One applies it to all, the other is limited"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "No critical vulnerabilities exist in our environment.",
+      "b": "We currently have no open critical vulnerabilities anywhere.",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Hooli-Synth has a contractual right to notification within 48 hours of a confirmed data breach.",
+      "b": "As set out in our contract with Stark-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "detail": "subject 0.23"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "We review alerts in business hours and escalate only critical ones to on-call outside those hours.",
+      "b": "Outside working hours, only critical security alerts are escalated",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "each backup is kept for 35 days.",
+      "b": "Daily production database backups are retained for thirty-five days.",
+      "detail": "overstatement: One applies it to all, the other is limited"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Stronger",
+      "a": "Atlas's recovery point objective is one hour, using point-in-time recovery.",
+      "b": "Point-in-time recovery limits potential data loss in Atlas to one hour (RPO 1h).",
+      "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Production database access is granted on an approved, just-in-time basis and expires after at most eight hours.",
+      "b": "Approved, time-limited production database access is revoked automatically after 8 hours.",
+      "detail": "same feature key, subject 0.30"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Automated tests are part of how we build software.",
+      "b": "Our SDLC makes use of automated testing.",
+      "detail": "subject 0.17"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Unrelated",
+      "a": "Our commitment to Cyberdyne-Synth is notification of any incident within one day of discovery.",
+      "b": "Cyberdyne-Synth will receive notice of any security incident within 24 hours.",
+      "detail": "subject 0.20"
+     }
+    ]
+   },
+   "burden": {
+    "proposals": 347,
+    "attention": 70,
+    "relation_items": 322,
+    "unresolved": 1,
+    "review_items": 740,
+    "unnecessary_duplicate_proposals": 152,
+    "consolidations": 27
+   },
+   "restricted": {
+    "gold_restricted_claims": 111,
+    "in_unflagged_proposal": 3,
+    "examples": [
+     "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+    ]
+   },
+   "wrong_assertion_proposals_unflagged": 33,
+   "usage": {},
+   "material_false_merge_examples": [
+    {
+     "A-TLS-IN-TRANSIT": "TLS is used to encrypt data in transit.",
+     "A-EAR-BACKUPS": "Backup data is encrypted."
+    },
+    {
+     "A-EAR-UNQUAL": "Customer data is stored in encrypted form.",
+     "A-EAR-SOME": "Part of the infrastructure that stores customer data is encrypted at rest."
+    }
+   ],
+   "dataset": "regression",
+   "wall_seconds_including_scoring": 5.57,
+   "peak_rss_mib": 380.1
+  }
+ ]
+}

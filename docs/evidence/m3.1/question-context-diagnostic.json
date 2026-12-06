@@ -1,0 +1,20 @@
+[
+ {
+  "dataset": "dev",
+  "questions": 393,
+  "nodes": 787,
+  "candidate_pairs": 8380,
+  "gold_contradictions": 64,
+  "nominated": 64,
+  "recall": 1.0
+ },
+ {
+  "dataset": "regression",
+  "questions": 393,
+  "nodes": 591,
+  "candidate_pairs": 4764,
+  "gold_contradictions": 65,
+  "nominated": 63,
+  "recall": 0.9692
+ }
+]

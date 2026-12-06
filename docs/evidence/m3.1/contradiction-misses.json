@@ -1,0 +1,4160 @@
+{
+ "regression": {
+  "dataset": "regression",
+  "gold_pairs_present": 65,
+  "found": 11,
+  "missed": 54,
+  "causes": {
+   "threshold": 10,
+   "candidate_discovery": 36,
+   "lexical_normalization": 3,
+   "misclassification": 5
+  },
+  "semantic_discovery_would_nominate": 7,
+  "period_difference_in_gold": 3,
+  "rows": [
+   {
+    "a": "A-AR-ALL-QUARTERLY",
+    "b": "A-AR-CORP-ANNUAL",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "Each quarter, access to all systems is reviewed for every user.",
+    "text_b": "Corporate applications outside production have their user access reviewed yearly.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "system",
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "annual"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-AR-ALL-QUARTERLY",
+    "b": "A-AR-PROD-SEMIANNUAL-STALE",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "Each quarter, access to all systems is reviewed for every user.",
+    "text_b": "Reviews of production access happen every half year.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "system",
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "production"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-AR-PROD-QUARTERLY",
+    "b": "A-AR-PROD-SEMIANNUAL-STALE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Quarterly reviews are carried out for privileged and production access.",
+    "text_b": "Reviews of production access happen every half year.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "privileged",
+      "production"
+     ],
+     "entities": [],
+     "values": [
+      "quarterly"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "production"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-AUDITLOG-ALL-OVER",
+    "b": "A-AUDITLOG-BEACON-ADMIN-90",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "Each of our products offers customers complete audit logs.",
+    "text_b": "Beacon logs only administrator actions and shows them to customers for ninety days.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "all",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-AUDITLOG-ALL-OVER",
+    "b": "A-AUDITLOG-COMET-NONE",
+    "cause": "lexical_normalization",
+    "classified_as": {},
+    "best_subject_jaccard": 0.0,
+    "semantic_discovery_nominates": false,
+    "text_a": "Each of our products offers customers complete audit logs.",
+    "text_b": "Comet has no audit log that customers can access.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "all",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "capability",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "product_feature"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-BYOK-ALL-OVER",
+    "b": "A-BYOK-NOT-BEACON-COMET",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.4,
+    "semantic_discovery_nominates": true,
+    "text_a": "Customer-managed keys are available in each of our products.",
+    "text_b": "Customer-managed encryption keys are not supported in Beacon or in Comet.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "customers",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon",
+      "comet"
+     ],
+     "values": [],
+     "party": "customers",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CHG-ALL-PIPELINE-OVER",
+    "b": "A-CHG-LEGACY-MANUAL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.143,
+    "semantic_discovery_nominates": false,
+    "text_a": "Nothing is ever deployed to production by hand",
+    "text_b": "An engineer deploys the legacy billing service manually via SSH.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "production"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-ALL-REPOS-REQUIRED",
+    "b": "A-CI-BEACON-NOT-REQUIRED",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Required CI checks gate merges in every one of our repositories.",
+    "text_b": "A failing test run in Beacon's CI does not prevent the pull request from being merged.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-ALL-REPOS-REQUIRED",
+    "b": "A-CI-LEGACY-NONE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.143,
+    "semantic_discovery_nominates": false,
+    "text_a": "Required CI checks gate merges in every one of our repositories.",
+    "text_b": "No CI pipeline exists for the legacy billing service.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "legacy",
+      "service"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-BEACON-NOT-REQUIRED",
+    "b": "A-CI-BEACON-REQUIRED-FALSE",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.375,
+    "semantic_discovery_nominates": false,
+    "text_a": "A failing test run in Beacon's CI does not prevent the pull request from being merged.",
+    "text_b": "Beacon merges are blocked until CI is green.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-EVERY-PR-UNIT-TESTS",
+    "b": "A-CI-LEGACY-NONE",
+    "cause": "lexical_normalization",
+    "classified_as": {},
+    "best_subject_jaccard": 0.0,
+    "semantic_discovery_nominates": false,
+    "text_a": "Automated unit tests run for every single pull request we open.",
+    "text_b": "No CI pipeline exists for the legacy billing service.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "legacy",
+      "service"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CR-BEACON-NOT-ENFORCED",
+    "b": "A-CR-ENFORCED-ALL-OVER",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.286,
+    "semantic_discovery_nominates": false,
+    "text_a": "Beacon's repositories don't technically block merges that lack a review.",
+    "text_b": "All repositories technically require an approved review before anything can be merged.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+    "b": "A-DR-NO-FAILOVER-BEACON-COMET",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "Every product gets a full DR failover test once a year.",
+    "text_b": "Neither Beacon nor Comet has been through a complete DR failover test.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "annual"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon",
+      "comet"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-EAR-ALL-DATASTORES",
+    "b": "A-EAR-BEACON-INDEX-GAP",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.4,
+    "semantic_discovery_nominates": true,
+    "text_a": "All customer data stores, including indexes and caches, are encrypted at rest.",
+    "text_b": "Data in Beacon's search index cluster is currently stored unencrypted at rest.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-HR-BG-HIRE-ONLY",
+    "b": "A-HR-BG-PERIODIC-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "Background screening is done at hire only and is not repeated periodically.",
+    "text_b": "Every two years, all staff undergo a new background check.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "2 years",
+      "every 2 years"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-HR-TRAINING-100-FALSE",
+    "b": "A-HR-TRAINING-97-2025",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 2
+    },
+    "best_subject_jaccard": 0.833,
+    "semantic_discovery_nominates": true,
+    "text_a": "All employees, 100% of them, completed security awareness training in 2025.",
+    "text_b": "Security awareness training completion for 2025 stood at 97% of the workforce.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-IR-NOTIFY-24H-ALL-FALSE",
+    "b": "A-IR-NOTIFY-72H",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.071,
+    "semantic_discovery_nominates": false,
+    "text_a": "Any security incident is reported to all customers within 24 hours.",
+    "text_b": "Once a personal data breach is confirmed, we notify affected customers without undue delay and in any case within 72 hours.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [
+      "24 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "72 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-JIT-NO-STANDING-OVER",
+    "b": "A-LEGACY-STANDING-ACCESS",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.222,
+    "semantic_discovery_nominates": false,
+    "text_a": "nobody holds permanent access.",
+    "text_b": "On the legacy billing hosts, two engineers still hold always-on SSH access.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [
+      "legacy",
+      "system"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-KMS-ROTATION-90-FALSE",
+    "b": "A-KMS-ROTATION-ANNUAL",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.3,
+    "semantic_discovery_nominates": true,
+    "text_a": "Keys used for data encryption are rotated at ninety-day intervals.",
+    "text_b": "Data encryption keys rotate automatically once a year.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "annual"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-CENTRAL-ALL-OVER",
+    "b": "A-LOG-LEGACY-NOT-CENTRAL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "Every production system feeds its logs into our central SIEM.",
+    "text_b": "those logs remain local.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-MON-24X7",
+    "b": "A-LOG-MON-BH-STALE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.214,
+    "semantic_discovery_nominates": false,
+    "text_a": "A managed detection and response provider monitors our security alerts 24 hours a day, 7 days a week.",
+    "text_b": "Outside working hours, only critical security alerts are escalated",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "24 hours",
+      "7 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-RET-365",
+    "b": "A-LOG-RET-7Y-FALSE",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.6,
+    "semantic_discovery_nominates": true,
+    "text_a": "We retain security logs for a full year.",
+    "text_b": "All of our logs are retained for seven years.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "7 years"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-RET-7Y-FALSE",
+    "b": "A-LOG-RET-90-STALE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.286,
+    "semantic_discovery_nominates": false,
+    "text_a": "We store all log data for 7 years.",
+    "text_b": "Security log data is kept for 90 days.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "7 years"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-RET-7Y-FALSE",
+    "b": "A-LOG-RET-HOT90-ARCHIVE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "All of our logs are retained for seven years.",
+    "text_b": "Security logs are kept hot for three months and archived until they are one year old.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "7 years"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "1 year",
+      "3 months"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-RET-90-STALE",
+    "b": "A-LOG-RET-HOT90-ARCHIVE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Our security logs have a retention period of ninety days.",
+    "text_b": "Logs remain in searchable hot storage for 90 days and are then archived, giving 365 days of retention in total.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "365 days",
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-ATLAS-OPTIONAL",
+    "b": "A-MFA-ENFORCED-ALL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Atlas end users can opt in to multi-factor authentication",
+    "text_b": "Multi-factor authentication is enforced for 100% of user accounts.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "product_feature"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-BEACON-STD-OPTIONAL",
+    "b": "A-MFA-ENFORCED-ALL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "In Beacon, two-factor authentication is not mandatory for ordinary user accounts.",
+    "text_b": "Multi-factor authentication is enforced for 100% of user accounts.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [
+      "user"
+     ],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-COMET-NO-NATIVE",
+    "b": "A-MFA-ENFORCED-ALL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.125,
+    "semantic_discovery_nominates": false,
+    "text_a": "Comet relies entirely on the customer's SAML IdP for authentication and has no MFA capability of its own.",
+    "text_b": "Multi-factor authentication is enforced for 100% of user accounts.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "customer"
+     ],
+     "entities": [
+      "saml idp"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-ENFORCED-ALL",
+    "b": "A-MFA-WF-OPTIONAL-STALE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Multi-factor authentication is enforced for 100% of user accounts.",
+    "text_b": "For employees, turning on MFA is currently voluntary.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-ENFORCED-WORKFORCE",
+    "b": "A-MFA-WF-OPTIONAL-STALE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+    "text_b": "For employees, turning on MFA is currently voluntary.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [
+      "idp"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-WF-OPTIONAL-STALE",
+    "b": "A-MFA-WF-REQUIRED-POLICY",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "For employees, turning on MFA is currently voluntary.",
+    "text_b": "SynthCo policy states that every employee and contractor must use multi-factor authentication.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "employees",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-WF-OPTIONAL-STALE",
+    "b": "A-MFA-WF-ROLLOUT-2025",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "For employees, turning on MFA is currently voluntary.",
+    "text_b": "Enforcement of MFA across all employee and contractor accounts was completed in February 2025.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [
+      "february"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": "timing differs (current vs historical): may be a period difference, not a contradiction"
+   },
+   {
+    "a": "A-ONPREM-FALSE",
+    "b": "A-SAAS-ONLY",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.222,
+    "semantic_discovery_nominates": false,
+    "text_a": "Customers can install our products on-premises in their own data centers.",
+    "text_b": "This doesn't apply, because SynthCo is SaaS-only and there is nothing for customers to install on-premises.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "product_feature"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "customer"
+     ],
+     "entities": [
+      "saas"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PATCH-ALL-MONTHLY-OVER",
+    "b": "A-PATCH-LEGACY-EOL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.125,
+    "semantic_discovery_nominates": false,
+    "text_a": "Each production system is patched every month.",
+    "text_b": "The legacy billing hosts run end-of-life BaseOS 7 and have open critical vulnerabilities that cannot be patched.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "baseos"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PATCH-LEGACY-EOL",
+    "b": "A-VULN-NO-CRITICAL-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "The legacy billing hosts run end-of-life BaseOS 7 and have open critical vulnerabilities that cannot be patched.",
+    "text_b": "We currently have no open critical vulnerabilities anywhere.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "baseos"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PRIV-DELETE-30",
+    "b": "A-PRIV-DELETE-IMMEDIATE-FALSE",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.429,
+    "semantic_discovery_nominates": true,
+    "text_a": "Customer data is removed no later than 30 days after the contract ends",
+    "text_b": "As soon as a contract ends, all customer data",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "30 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PW-NO-ROTATION",
+    "b": "A-PW-ROTATION-90-FALSE",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "Passwords don't expire periodically",
+    "text_b": "Every ninety days, employee passwords expire and must be replaced.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "90 days",
+      "every 90 days"
+     ],
+     "party": "employees",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-COMET-EU-OPTION",
+    "b": "A-RES-COMET-US-ONLY-STALE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "An EU region has been selectable for new Comet tenants since March 2026.",
+    "text_b": "The US region is the only place Comet can be hosted.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "customer",
+      "new"
+     ],
+     "entities": [
+      "comet",
+      "march"
+     ],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "comet"
+     ],
+     "values": [
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-COMET-US-DEFAULT",
+    "b": "A-RES-EU-ONLY-ALL-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "Comet's default hosting location for customer data is our US region.",
+    "text_b": "We store all customer data, across every product, only in the EU.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-COMET-US-ONLY-STALE",
+    "b": "A-RES-EU-ONLY-ALL-FALSE",
+    "cause": "lexical_normalization",
+    "classified_as": {},
+    "best_subject_jaccard": 0.0,
+    "semantic_discovery_nominates": false,
+    "text_a": "Comet is hosted exclusively in the United States.",
+    "text_b": "We store all customer data, across every product, only in the EU.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "united states"
+     ],
+     "values": [
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-EU-ONLY-ALL-FALSE",
+    "b": "A-RES-EU-OR-US",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "Customer data never resides anywhere but the European Union, for any of our products.",
+    "text_b": "Customer data resides in the EU or the US, according to which product is used.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [
+      "european union"
+     ],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "eu",
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+    "b": "A-RES-SUPPORT-US-ACCESS",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "EU-hosted customer data cannot be accessed by anyone located outside the EU.",
+    "text_b": "EU-hosted customer data may be accessed remotely from the US by support staff, provided the customer has approved the support ticket.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "eu",
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RESTORE-ALL-QUARTERLY-OVER",
+    "b": "A-RESTORE-BEACON-ANNUAL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "All systems undergo restore testing each quarter.",
+    "text_b": "Beacon restore tests are carried out annually.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "annual"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RESTORE-ALL-QUARTERLY-OVER",
+    "b": "A-RESTORE-LEGACY-NEVER",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "All systems undergo restore testing each quarter.",
+    "text_b": "No restore test has ever been done for the legacy billing database.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "datastore",
+      "legacy"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RTO-4H-FALSE",
+    "b": "A-RTO8-RPO24",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "We guarantee service restoration within four hours (RTO 4h).",
+    "text_b": "Recovery objectives: eight hours for RTO and twenty-four hours for RPO.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "rto"
+     ],
+     "values": [
+      "4 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "rpo",
+      "rto"
+     ],
+     "values": [
+      "24 hours",
+      "8 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SHARED-NONE-OVER",
+    "b": "A-SHARED-PROHIBITED-BREAKGLASS",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "Not one shared or generic account exists in our environment.",
+    "text_b": "Shared logins are not permitted",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "environment"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SLA-ALL-999-OVER",
+    "b": "A-SLA-BEACON-COMET-NONE",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.375,
+    "semantic_discovery_nominates": false,
+    "text_a": "Each SynthCo product carries a contractual 99.9% uptime SLA.",
+    "text_b": "No contractual uptime SLA is offered for Beacon or for Comet.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon",
+      "comet"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SOC2-ALL-OVER",
+    "b": "A-SOC2-COMET-PLANNED",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.3,
+    "semantic_discovery_nominates": false,
+    "text_a": "Every one of our products, Comet included, is within the scope of our current SOC 2 Type II report.",
+    "text_b": "Comet has been brought into scope for the 2026 SOC 2 audit period",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [
+      "comet",
+      "type ii"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": "timing differs (current vs planned): may be a period difference, not a contradiction"
+   },
+   {
+    "a": "A-SSO-CUSTOMER-CONFIG",
+    "b": "A-SSO-SYNTHCO-CONFIGURES-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.273,
+    "semantic_discovery_nominates": false,
+    "text_a": "The customer sets up and maintains its own SAML identity provider integration.",
+    "text_b": "Responsibility for setting up each customer's identity provider connection lies with SynthCo.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SSO-LEGACY-LOCAL",
+    "b": "A-SSO-WF-ALL-APPS-OVER",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Our legacy billing console has not been moved to SSO and still relies on local user accounts.",
+    "text_b": "Without exception, every internal system authenticates via our SSO and none has local user accounts.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-TLS10-LEGACY-STALE",
+    "b": "A-TLS12-MIN",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "TLS 1.0 and 1.1 are still accepted by the legacy v1 API.",
+    "text_b": "Internet-facing endpoints accept only TLS 1.2 and newer.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "legacy"
+     ],
+     "entities": [],
+     "values": [
+      "tls 1.0"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "tls 1.2"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-VEND-ALL-ANNUAL-OVER",
+    "b": "A-VEND-NONCRIT-ONBOARD-ONLY",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "All of our vendors undergo an annual security reassessment.",
+    "text_b": "Vendors that are not critical get a security review at onboarding only.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [
+      "vendor"
+     ],
+     "entities": [],
+     "values": [
+      "annual"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-VULN-SLA-7-30-90",
+    "b": "A-VULN-SLA-CRIT-24H-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.143,
+    "semantic_discovery_nominates": true,
+    "text_a": "We remediate critical vulnerabilities within 7 days, high within 30 days and medium within 90 days.",
+    "text_b": "Critical vulnerabilities are remediated within one day.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "30 days",
+      "7 days",
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "1 day"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-VULN-SLA-ADHERENCE-92",
+    "b": "A-VULN-SLA-ALWAYS-MET-OVER",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.286,
+    "semantic_discovery_nominates": false,
+    "text_a": "92% of critical vulnerabilities in 2025 were fixed within the seven-day SLA.",
+    "text_b": "Every vulnerability is fixed within its SLA, every time.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "critical"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": "timing differs (time_specific vs current): may be a period difference, not a contradiction"
+   }
+  ]
+ },
+ "dev": {
+  "dataset": "dev",
+  "gold_pairs_present": 64,
+  "found": 18,
+  "missed": 46,
+  "causes": {
+   "candidate_discovery": 23,
+   "misclassification": 8,
+   "threshold": 14,
+   "lexical_normalization": 1
+  },
+  "semantic_discovery_would_nominate": 9,
+  "period_difference_in_gold": 3,
+  "rows": [
+   {
+    "a": "A-AUDITLOG-ALL-OVER",
+    "b": "A-AUDITLOG-BEACON-ADMIN-90",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.111,
+    "semantic_discovery_nominates": false,
+    "text_a": "All of our products give customers full audit logs of user activity.",
+    "text_b": "Beacon's audit log covers admin activity only and is visible to customers for ninety days.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "customer",
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-AUDITLOG-ALL-OVER",
+    "b": "A-AUDITLOG-COMET-NONE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.143,
+    "semantic_discovery_nominates": false,
+    "text_a": "All of our products give customers full audit logs of user activity.",
+    "text_b": "Customers cannot access audit logs in Comet at this time.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "customer",
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "comet"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-BYOK-ALL-OVER",
+    "b": "A-BYOK-NOT-BEACON-COMET",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.4,
+    "semantic_discovery_nominates": true,
+    "text_a": "Every SynthCo product offers customer-managed encryption keys.",
+    "text_b": "Beacon and Comet do not offer customer-managed keys.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "customers",
+     "timing": "current",
+     "kind": "product_feature"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "comet"
+     ],
+     "values": [],
+     "party": "customers",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CHG-ALL-PIPELINE-OVER",
+    "b": "A-CHG-LEGACY-MANUAL",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "Manual deployments to production are not possible anywhere in our environment.",
+    "text_b": "Legacy billing deployments are done manually by an engineer over SSH.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "environment",
+      "production"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "engineer"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-ALL-REPOS-REQUIRED",
+    "b": "A-CI-BEACON-NOT-REQUIRED",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.083,
+    "semantic_discovery_nominates": false,
+    "text_a": "Every repository requires passing CI checks before any merge.",
+    "text_b": "Lyra's pipeline executes Beacon's test suite on PRs, yet a failing run does not block the merge.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon",
+      "prs"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-ALL-REPOS-REQUIRED",
+    "b": "A-CI-LEGACY-NONE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.222,
+    "semantic_discovery_nominates": false,
+    "text_a": "No code in any SynthCo repository can be merged without passing required CI checks.",
+    "text_b": "Billing-legacy is not covered by any CI, so its code changes are never automatically built or tested.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "policy",
+     "quantifier": "scoped",
+     "scope": [
+      "repo"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-BEACON-NOT-REQUIRED",
+    "b": "A-CI-BEACON-REQUIRED-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.143,
+    "semantic_discovery_nominates": false,
+    "text_a": "Lyra's pipeline executes Beacon's test suite on PRs, yet a failing run does not block the merge.",
+    "text_b": "Branch protection on Beacon requires green CI before merge.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon",
+      "prs"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CI-EVERY-PR-UNIT-TESTS",
+    "b": "A-CI-LEGACY-NONE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.111,
+    "semantic_discovery_nominates": false,
+    "text_a": "Unit tests run automatically on each",
+    "text_b": "Billing-legacy is not covered by any CI, so its code changes are never automatically built or tested.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-CR-BEACON-NOT-ENFORCED",
+    "b": "A-CR-ENFORCED-ALL-OVER",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "In Beacon repositories, peer review is expected by policy but not enforced by branch protection.",
+    "text_b": "Branch protection technically prevents any code change from being merged without an approved review.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [
+      "repo"
+     ],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+    "b": "A-DR-NO-FAILOVER-BEACON-COMET",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.375,
+    "semantic_discovery_nominates": false,
+    "text_a": "We perform full disaster recovery failover tests for all products every year.",
+    "text_b": "We have yet to perform a full failover test of Beacon and Comet.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon",
+      "comet"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-HR-TRAINING-100-FALSE",
+    "b": "A-HR-TRAINING-97-2025",
+    "cause": "misclassification",
+    "classified_as": {
+     "scope_variant": 2,
+     "same_features": 1,
+     "stronger_weaker": 2
+    },
+    "best_subject_jaccard": 1.0,
+    "semantic_discovery_nominates": true,
+    "text_a": "100% of employees completed security awareness training in 2025.",
+    "text_b": "In 2025, 97% of the workforce completed the annual security awareness training.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [
+      "annual"
+     ],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-IR-2025-STAGING-KEY",
+    "b": "A-IR-NEVER-INCIDENT-FALSE",
+    "cause": "lexical_normalization",
+    "classified_as": {},
+    "best_subject_jaccard": 0.0,
+    "semantic_discovery_nominates": false,
+    "text_a": "In March 2025 a Beacon staging API key was exposed in a public repository",
+    "text_b": "We have not experienced a single security incident of any kind.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "public",
+      "repo"
+     ],
+     "entities": [
+      "beacon",
+      "march"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": "timing differs (historical vs current): may be a period difference, not a contradiction"
+   },
+   {
+    "a": "A-IR-NOTIFY-24H-ALL-FALSE",
+    "b": "A-IR-NOTIFY-72H",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.182,
+    "semantic_discovery_nominates": false,
+    "text_a": "We notify all customers within 24 hours of any security incident.",
+    "text_b": "We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "24 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "72 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-JIT-NO-STANDING-OVER",
+    "b": "A-LEGACY-STANDING-ACCESS",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.286,
+    "semantic_discovery_nominates": false,
+    "text_a": "No one at SynthCo has standing access to production.",
+    "text_b": "Two engineers keep standing SSH access to the legacy billing hosts.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "production"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "legacy",
+      "system"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-CENTRAL-ALL-OVER",
+    "b": "A-LOG-LEGACY-NOT-CENTRAL",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.4,
+    "semantic_discovery_nominates": true,
+    "text_a": "Logs from every production system are centralized in our SIEM.",
+    "text_b": "Logs from the legacy billing service are not forwarded to the SIEM.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "production",
+      "system"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "legacy",
+      "service"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-MON-24X7",
+    "b": "A-LOG-MON-BH-STALE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.2,
+    "semantic_discovery_nominates": false,
+    "text_a": "An external MDR service watches our security alerts around the clock.",
+    "text_b": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "mdr"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "critical"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-RET-7Y-FALSE",
+    "b": "A-LOG-RET-HOT90-ARCHIVE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.286,
+    "semantic_discovery_nominates": false,
+    "text_a": "All log data is kept for a period of 7 years.",
+    "text_b": "Log data is kept in the SIEM's hot tier for ninety days and in cold archive for the rest of a 12-month retention period.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "7 years"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-LOG-RET-90-STALE",
+    "b": "A-LOG-RET-HOT90-ARCHIVE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": true,
+    "text_a": "Security logs are retained for 90 days.",
+    "text_b": "Security logs stay searchable in hot storage for 90 days and are archived for a total retention of one year.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "1 year",
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-ATLAS-OPTIONAL",
+    "b": "A-MFA-ENFORCED-ALL",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "In Atlas, MFA is available to end users but is not mandatory by default.",
+    "text_b": "MFA is enforced for all users.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "enforced",
+     "quantifier": "scoped",
+     "scope": [
+      "user"
+     ],
+     "entities": [
+      "atlas"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-BEACON-STD-OPTIONAL",
+    "b": "A-MFA-ENFORCED-ALL",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "MFA is optional for standard (non-admin) Beacon users.",
+    "text_b": "MFA is enforced for all users.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-COMET-NO-NATIVE",
+    "b": "A-MFA-ENFORCED-ALL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.25,
+    "semantic_discovery_nominates": false,
+    "text_a": "Comet does not provide built-in MFA",
+    "text_b": "MFA is enforced for all users.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-ENFORCED-ALL",
+    "b": "A-MFA-WF-OPTIONAL-STALE",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 5
+    },
+    "best_subject_jaccard": 1.0,
+    "semantic_discovery_nominates": true,
+    "text_a": "MFA is enforced for all users.",
+    "text_b": "MFA is available to employees but is currently optional.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [
+      "user"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-ENFORCED-WORKFORCE",
+    "b": "A-MFA-WF-OPTIONAL-STALE",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "All staff, contractors included, are technically required to use 2FA for corporate and production systems.",
+    "text_b": "MFA is available to employees but is currently optional.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "employees",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "stale"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-WF-OPTIONAL-STALE",
+    "b": "A-MFA-WF-REQUIRED-POLICY",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.5,
+    "semantic_discovery_nominates": true,
+    "text_a": "MFA is available to employees but is currently optional.",
+    "text_b": "Per SynthCo policy, every member of the workforce must use multi-factor authentication.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "all",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "employees",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-MFA-WF-OPTIONAL-STALE",
+    "b": "A-MFA-WF-ROLLOUT-2025",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "MFA is available to employees but is currently optional.",
+    "text_b": "SynthCo finished enforcing 2FA across the entire workforce in February 2025.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "enforced",
+     "quantifier": "all",
+     "scope": [
+      "workforce"
+     ],
+     "entities": [
+      "february"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": "timing differs (current vs historical): may be a period difference, not a contradiction"
+   },
+   {
+    "a": "A-ONPREM-FALSE",
+    "b": "A-SAAS-ONLY",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "Customers may choose to run SynthCo software on their own infrastructure.",
+    "text_b": "all SynthCo products are SaaS-only and cannot be installed on customer infrastructure.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [
+      "customer"
+     ],
+     "entities": [
+      "saas"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PATCH-ALL-MONTHLY-OVER",
+    "b": "A-PATCH-LEGACY-EOL",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.1,
+    "semantic_discovery_nominates": false,
+    "text_a": "All production systems are patched monthly.",
+    "text_b": "Billing-legacy is still on the end-of-life BaseOS 7 image and carries known critical vulnerabilities that cannot be patched.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "monthly"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "baseos"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PATCH-LEGACY-EOL",
+    "b": "A-VULN-NO-CRITICAL-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.125,
+    "semantic_discovery_nominates": false,
+    "text_a": "The legacy billing service runs on BaseOS 7, which is end-of-life and has unpatched critical CVEs.",
+    "text_b": "SynthCo has zero unpatched critical vulnerabilities.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "baseos",
+      "cves"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PRIV-DELETE-30",
+    "b": "A-PRIV-DELETE-IMMEDIATE-FALSE",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.4,
+    "semantic_discovery_nominates": true,
+    "text_a": "Customer data is deleted within 30 days of contract termination, and backups expire within a further 35 days.",
+    "text_b": "Customer data, including all backups, is deleted immediately when the contract ends.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "30 days",
+      "35 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PT-2025-NO-CRITICAL-FALSE",
+    "b": "A-PT-2025-ONE-CRITICAL",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "Our 2025 penetration test found no critical issues.",
+    "text_b": "Our 2025 pentest found a single critical issue, in Beacon",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "result"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "beacon"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "result"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-PW-NO-ROTATION",
+    "b": "A-PW-ROTATION-90-FALSE",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "We do not force periodic password rotation",
+    "text_b": "A 90-day password rotation applies to all staff accounts.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "user",
+      "workforce"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-COMET-US-DEFAULT",
+    "b": "A-RES-EU-ONLY-ALL-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.286,
+    "semantic_discovery_nominates": false,
+    "text_a": "Unless another region is chosen, Comet stores customer data in the US.",
+    "text_b": "All customer data is stored exclusively in the EU.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "comet"
+     ],
+     "values": [
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-COMET-US-ONLY-STALE",
+    "b": "A-RES-EU-ONLY-ALL-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "it runs solely in the US region.",
+    "text_b": "Every SynthCo product keeps customer data solely within the European Union.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [
+      "region"
+     ],
+     "entities": [],
+     "values": [
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [
+      "european union"
+     ],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RES-NO-ACCESS-OUTSIDE-EU-FALSE",
+    "b": "A-RES-SUPPORT-US-ACCESS",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.3,
+    "semantic_discovery_nominates": false,
+    "text_a": "No one outside the European Union can access EU-hosted customer data.",
+    "text_b": "Remote access to EU-hosted customer data by our US support team happens only under a support ticket the customer has approved.",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "european union"
+     ],
+     "values": [
+      "eu"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "capability",
+     "quantifier": "scoped",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [
+      "eu",
+      "us"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "false",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RESTORE-ALL-QUARTERLY-OVER",
+    "b": "A-RESTORE-BEACON-ANNUAL",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.4,
+    "semantic_discovery_nominates": true,
+    "text_a": "We test restoration of all backups every quarter, across the board.",
+    "text_b": "Beacon backup restores are tested annually.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "annual"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-RESTORE-ALL-QUARTERLY-OVER",
+    "b": "A-RESTORE-LEGACY-NEVER",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "Restores are tested quarterly for all systems.",
+    "text_b": "Restores of the legacy billing database have never been tested.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [
+      "system"
+     ],
+     "entities": [],
+     "values": [
+      "quarterly"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [
+      "datastore",
+      "legacy"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SHARED-NONE-OVER",
+    "b": "A-SHARED-PROHIBITED-BREAKGLASS",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.333,
+    "semantic_discovery_nominates": false,
+    "text_a": "There are no shared accounts anywhere in our environment.",
+    "text_b": "Our policy forbids shared logins",
+    "features_a": {
+     "polarity": "negative",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "environment"
+     ],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "policy",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SLA-ALL-999-OVER",
+    "b": "A-SLA-BEACON-COMET-NONE",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.375,
+    "semantic_discovery_nominates": false,
+    "text_a": "All SynthCo products come with a contractual 99.9% uptime SLA.",
+    "text_b": "Beacon and Comet do not have a contractual uptime SLA.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "scoped",
+     "scope": [],
+     "entities": [
+      "comet"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SOC2-ALL-OVER",
+    "b": "A-SOC2-COMET-PLANNED",
+    "cause": "threshold",
+    "classified_as": {},
+    "best_subject_jaccard": 0.3,
+    "semantic_discovery_nominates": false,
+    "text_a": "All products, Comet included, are covered by our current SOC 2 Type II report.",
+    "text_b": "Comet is in scope for our 2026 SOC 2 audit period, with the report expected in early 2027.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [
+      "comet",
+      "type ii"
+     ],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "time_specific",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": "timing differs (current vs planned): may be a period difference, not a contradiction"
+   },
+   {
+    "a": "A-SSO-CUSTOMER-CONFIG",
+    "b": "A-SSO-SYNTHCO-CONFIGURES-FALSE",
+    "cause": "misclassification",
+    "classified_as": {
+     "overstatement": 1
+    },
+    "best_subject_jaccard": 0.429,
+    "semantic_discovery_nominates": true,
+    "text_a": "Customers are responsible for configuring SSO with their own identity provider.",
+    "text_b": "SynthCo is responsible for configuring and maintaining each customer's SSO integration.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "customers",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-SSO-LEGACY-LOCAL",
+    "b": "A-SSO-WF-ALL-APPS-OVER",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.222,
+    "semantic_discovery_nominates": false,
+    "text_a": "The legacy billing admin console still uses local accounts instead of SSO.",
+    "text_b": "Every internal application is integrated with SSO, and no local accounts exist anywhere.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "product_feature"
+    },
+    "features_b": {
+     "polarity": "negative",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "accurate",
+     "overstated"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-TLS10-LEGACY-STALE",
+    "b": "A-TLS12-MIN",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.167,
+    "semantic_discovery_nominates": false,
+    "text_a": "Our legacy v1 API endpoint still accepts TLS 1.0 and 1.1 for older clients.",
+    "text_b": "Our public endpoints reject connections using anything older than TLS 1.2.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "customer"
+     ],
+     "entities": [],
+     "values": [
+      "tls 1.0"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "tls 1.2"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-VEND-ALL-ANNUAL-OVER",
+    "b": "A-VEND-NONCRIT-ONBOARD-ONLY",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.143,
+    "semantic_discovery_nominates": false,
+    "text_a": "Every supplier we use goes through a security review each year.",
+    "text_b": "Non-critical vendors are reviewed only at onboarding.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "all",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "overstated",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-VULN-SLA-14-45-STALE",
+    "b": "A-VULN-SLA-7-30-90",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.286,
+    "semantic_discovery_nominates": false,
+    "text_a": "Our SLA is fourteen days for criticals and forty-five days for highs.",
+    "text_b": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "14 days",
+      "45 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "critical"
+     ],
+     "entities": [],
+     "values": [
+      "30 days",
+      "7 days",
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "accuracy": [
+     "stale",
+     "accurate"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-VULN-SLA-14-45-STALE",
+    "b": "A-VULN-SLA-CRIT-24H-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.143,
+    "semantic_discovery_nominates": false,
+    "text_a": "Critical vulnerabilities must be remediated within 14 days and high-severity ones within 45 days.",
+    "text_b": "Critical vulnerabilities are patched within 24 hours.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "policy",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "14 days",
+      "45 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "24 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "accuracy": [
+     "stale",
+     "false"
+    ],
+    "gold_note": ""
+   },
+   {
+    "a": "A-VULN-SLA-7-30-90",
+    "b": "A-VULN-SLA-CRIT-24H-FALSE",
+    "cause": "candidate_discovery",
+    "classified_as": {},
+    "best_subject_jaccard": 0.125,
+    "semantic_discovery_nominates": false,
+    "text_a": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+    "text_b": "Critical vulnerabilities are patched within 24 hours.",
+    "features_a": {
+     "polarity": "positive",
+     "modality": "stated",
+     "quantifier": "scoped",
+     "scope": [
+      "critical"
+     ],
+     "entities": [],
+     "values": [
+      "30 days",
+      "7 days",
+      "90 days"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "general"
+    },
+    "features_b": {
+     "polarity": "positive",
+     "modality": "implemented",
+     "quantifier": "unqualified",
+     "scope": [],
+     "entities": [],
+     "values": [
+      "24 hours"
+     ],
+     "party": "organization",
+     "timing": "current",
+     "kind": "commitment"
+    },
+    "accuracy": [
+     "accurate",
+     "false"
+    ],
+    "gold_note": ""
+   }
+  ]
+ }
+}
