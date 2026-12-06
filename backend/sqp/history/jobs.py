@@ -8,6 +8,8 @@ neither leave half a questionnaire behind nor leave a file silently "processing"
 from __future__ import annotations
 
 import logging
+import random
+import time
 import uuid
 from functools import lru_cache
 
@@ -21,6 +23,14 @@ from sqp.questionnaires.common import Ctx
 
 logger = logging.getLogger(__name__)
 _SYSTEM = uuid.UUID(int=0)
+TRANSIENT_ATTEMPTS = 4
+
+
+def _transient(exc: BaseException) -> bool:
+    from psycopg import errors as pg
+
+    orig = getattr(exc, "orig", None)
+    return isinstance(orig, (pg.DeadlockDetected, pg.SerializationFailure, pg.LockNotAvailable))
 
 
 @lru_cache(maxsize=1)
@@ -42,21 +52,53 @@ def run_document_job(
     make = factory or _factory()
     cfg = settings or get_settings()
     did = uuid.UUID(document_id)
-    with make() as db:
-        doc = db.get(Document, did)
-        owner = doc.created_by if doc else None
-        try:
-            state = process_document(system_ctx(db, cfg, owner), did)
-            db.commit()
-            return state
-        except Exception as exc:
-            db.rollback()
-            logger.exception("historical document processing failed", extra={"document_id": document_id})
-            error_type = type(exc).__name__
+    error_type = "unknown"
+    for attempt in range(1, TRANSIENT_ATTEMPTS + 1):
+        with make() as db:
+            doc = db.get(Document, did)
+            owner = doc.created_by if doc else None
+            try:
+                state = process_document(system_ctx(db, cfg, owner), did)
+                db.commit()
+                _settle(make, cfg, did, owner)
+                return state
+            except Exception as exc:
+                db.rollback()
+                error_type = type(exc).__name__
+                if _transient(exc) and attempt < TRANSIENT_ATTEMPTS:
+                    # Deadlocks and serialization failures between workers: the work rolled back
+                    # completely, so it is simply done again.
+                    logger.warning(
+                        "historical document retried after %s",
+                        error_type,
+                        extra={"document_id": document_id, "attempt": attempt},
+                    )
+                    time.sleep(0.2 * attempt + random.random() * 0.3)  # noqa: S311 - jitter, not security
+                    continue
+                logger.exception("historical document processing failed", extra={"document_id": document_id})
+                break
     with make() as db:
         mark_failed(system_ctx(db, cfg, owner), did, error_type)
         db.commit()
     return "failed"
+
+
+def _settle(make: sessionmaker[Session], cfg: Settings, did: uuid.UUID, owner: uuid.UUID | None) -> None:
+    from sqp.history.ingest import settle_batch_of
+
+    for attempt in range(1, TRANSIENT_ATTEMPTS + 1):
+        with make() as db:
+            try:
+                settle_batch_of(system_ctx(db, cfg, owner), did)
+                db.commit()
+                return
+            except Exception as exc:
+                db.rollback()
+                if not (_transient(exc) and attempt < TRANSIENT_ATTEMPTS):
+                    # The batch status is derived; the next settle (or the report) recomputes it.
+                    logger.exception("batch settle failed", extra={"document_id": str(did)})
+                    return
+                time.sleep(0.2 * attempt)
 
 
 def run_normalization_job(

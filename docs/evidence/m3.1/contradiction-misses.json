@@ -2,15 +2,15 @@
  "regression": {
   "dataset": "regression",
   "gold_pairs_present": 65,
-  "found": 11,
-  "missed": 54,
+  "found": 12,
+  "missed": 53,
   "causes": {
    "threshold": 10,
    "candidate_discovery": 36,
    "lexical_normalization": 3,
-   "misclassification": 5
+   "misclassification": 4
   },
-  "semantic_discovery_would_nominate": 7,
+  "semantic_discovery_would_nominate": 6,
   "period_difference_in_gold": 3,
   "rows": [
    {
@@ -216,48 +216,6 @@
      "party": "organization",
      "timing": "current",
      "kind": "product_feature"
-    },
-    "accuracy": [
-     "overstated",
-     "accurate"
-    ],
-    "gold_note": ""
-   },
-   {
-    "a": "A-BYOK-ALL-OVER",
-    "b": "A-BYOK-NOT-BEACON-COMET",
-    "cause": "misclassification",
-    "classified_as": {
-     "overstatement": 1
-    },
-    "best_subject_jaccard": 0.4,
-    "semantic_discovery_nominates": true,
-    "text_a": "Customer-managed keys are available in each of our products.",
-    "text_b": "Customer-managed encryption keys are not supported in Beacon or in Comet.",
-    "features_a": {
-     "polarity": "positive",
-     "modality": "capability",
-     "quantifier": "all",
-     "scope": [],
-     "entities": [],
-     "values": [],
-     "party": "customers",
-     "timing": "current",
-     "kind": "general"
-    },
-    "features_b": {
-     "polarity": "negative",
-     "modality": "capability",
-     "quantifier": "scoped",
-     "scope": [],
-     "entities": [
-      "beacon",
-      "comet"
-     ],
-     "values": [],
-     "party": "customers",
-     "timing": "current",
-     "kind": "general"
     },
     "accuracy": [
      "overstated",
@@ -2234,15 +2192,15 @@
  "dev": {
   "dataset": "dev",
   "gold_pairs_present": 64,
-  "found": 18,
-  "missed": 46,
+  "found": 21,
+  "missed": 43,
   "causes": {
    "candidate_discovery": 23,
-   "misclassification": 8,
    "threshold": 14,
+   "misclassification": 5,
    "lexical_normalization": 1
   },
-  "semantic_discovery_would_nominate": 9,
+  "semantic_discovery_would_nominate": 6,
   "period_difference_in_gold": 3,
   "rows": [
    {
@@ -2322,47 +2280,6 @@
      ],
      "values": [],
      "party": "organization",
-     "timing": "current",
-     "kind": "general"
-    },
-    "accuracy": [
-     "overstated",
-     "accurate"
-    ],
-    "gold_note": ""
-   },
-   {
-    "a": "A-BYOK-ALL-OVER",
-    "b": "A-BYOK-NOT-BEACON-COMET",
-    "cause": "misclassification",
-    "classified_as": {
-     "overstatement": 1
-    },
-    "best_subject_jaccard": 0.4,
-    "semantic_discovery_nominates": true,
-    "text_a": "Every SynthCo product offers customer-managed encryption keys.",
-    "text_b": "Beacon and Comet do not offer customer-managed keys.",
-    "features_a": {
-     "polarity": "positive",
-     "modality": "capability",
-     "quantifier": "all",
-     "scope": [],
-     "entities": [],
-     "values": [],
-     "party": "customers",
-     "timing": "current",
-     "kind": "product_feature"
-    },
-    "features_b": {
-     "polarity": "negative",
-     "modality": "capability",
-     "quantifier": "scoped",
-     "scope": [],
-     "entities": [
-      "comet"
-     ],
-     "values": [],
-     "party": "customers",
      "timing": "current",
      "kind": "general"
     },
@@ -2827,51 +2744,6 @@
     "gold_note": ""
    },
    {
-    "a": "A-LOG-CENTRAL-ALL-OVER",
-    "b": "A-LOG-LEGACY-NOT-CENTRAL",
-    "cause": "misclassification",
-    "classified_as": {
-     "overstatement": 1
-    },
-    "best_subject_jaccard": 0.4,
-    "semantic_discovery_nominates": true,
-    "text_a": "Logs from every production system are centralized in our SIEM.",
-    "text_b": "Logs from the legacy billing service are not forwarded to the SIEM.",
-    "features_a": {
-     "polarity": "positive",
-     "modality": "implemented",
-     "quantifier": "all",
-     "scope": [
-      "production",
-      "system"
-     ],
-     "entities": [],
-     "values": [],
-     "party": "organization",
-     "timing": "current",
-     "kind": "general"
-    },
-    "features_b": {
-     "polarity": "negative",
-     "modality": "implemented",
-     "quantifier": "scoped",
-     "scope": [
-      "legacy",
-      "service"
-     ],
-     "entities": [],
-     "values": [],
-     "party": "organization",
-     "timing": "current",
-     "kind": "general"
-    },
-    "accuracy": [
-     "overstated",
-     "accurate"
-    ],
-    "gold_note": ""
-   },
-   {
     "a": "A-LOG-MON-24X7",
     "b": "A-LOG-MON-BH-STALE",
     "cause": "candidate_discovery",
@@ -3115,49 +2987,6 @@
     "accuracy": [
      "accurate",
      "overstated"
-    ],
-    "gold_note": ""
-   },
-   {
-    "a": "A-MFA-ENFORCED-ALL",
-    "b": "A-MFA-WF-OPTIONAL-STALE",
-    "cause": "misclassification",
-    "classified_as": {
-     "overstatement": 5
-    },
-    "best_subject_jaccard": 1.0,
-    "semantic_discovery_nominates": true,
-    "text_a": "MFA is enforced for all users.",
-    "text_b": "MFA is available to employees but is currently optional.",
-    "features_a": {
-     "polarity": "positive",
-     "modality": "enforced",
-     "quantifier": "all",
-     "scope": [
-      "user"
-     ],
-     "entities": [],
-     "values": [],
-     "party": "organization",
-     "timing": "current",
-     "kind": "general"
-    },
-    "features_b": {
-     "polarity": "positive",
-     "modality": "capability",
-     "quantifier": "scoped",
-     "scope": [
-      "workforce"
-     ],
-     "entities": [],
-     "values": [],
-     "party": "organization",
-     "timing": "current",
-     "kind": "general"
-    },
-    "accuracy": [
-     "overstated",
-     "stale"
     ],
     "gold_note": ""
    },

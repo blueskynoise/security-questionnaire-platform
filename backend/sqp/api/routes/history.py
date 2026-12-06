@@ -163,9 +163,10 @@ def preview_file(
     principal: Principal = require(Action.HISTORY_IMPORT),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    return imports.preview(
-        _ctx(request, db, principal), document_id, body.model_dump(exclude_none=True), origin="historical"
-    )
+    ctx = _ctx(request, db, principal)
+    out = imports.preview(ctx, document_id, body.model_dump(exclude_none=True), origin="historical")
+    out["records"] = ingest.mask_preview(ctx, out["records"])
+    return out
 
 
 @router.post("/files/{document_id}/confirm")

@@ -1,0 +1,985 @@
+{
+ "source": "docs/evidence/m3.1/contradiction-misses.json (SynthCo, synthetic)",
+ "fixtures": [
+  {
+   "id": "regression:A-AR-ALL-QUARTERLY~A-AR-CORP-ANNUAL",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "Each quarter, access to all systems is reviewed for every user.",
+   "b": "Corporate applications outside production have their user access reviewed yearly.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-AR-ALL-QUARTERLY~A-AR-PROD-SEMIANNUAL-STALE",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "Each quarter, access to all systems is reviewed for every user.",
+   "b": "Reviews of production access happen every half year.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-AR-PROD-QUARTERLY~A-AR-PROD-SEMIANNUAL-STALE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Quarterly reviews are carried out for privileged and production access.",
+   "b": "Reviews of production access happen every half year.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-AUDITLOG-ALL-OVER~A-AUDITLOG-BEACON-ADMIN-90",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Each of our products offers customers complete audit logs.",
+   "b": "Beacon logs only administrator actions and shows them to customers for ninety days.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-AUDITLOG-ALL-OVER~A-AUDITLOG-COMET-NONE",
+   "dataset": "regression",
+   "cause": "lexical_normalization",
+   "a": "Each of our products offers customers complete audit logs.",
+   "b": "Comet has no audit log that customers can access.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-CHG-ALL-PIPELINE-OVER~A-CHG-LEGACY-MANUAL",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Nothing is ever deployed to production by hand",
+   "b": "An engineer deploys the legacy billing service manually via SSH.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-CI-ALL-REPOS-REQUIRED~A-CI-BEACON-NOT-REQUIRED",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Required CI checks gate merges in every one of our repositories.",
+   "b": "A failing test run in Beacon's CI does not prevent the pull request from being merged.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-CI-ALL-REPOS-REQUIRED~A-CI-LEGACY-NONE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Required CI checks gate merges in every one of our repositories.",
+   "b": "No CI pipeline exists for the legacy billing service.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-CI-BEACON-NOT-REQUIRED~A-CI-BEACON-REQUIRED-FALSE",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "A failing test run in Beacon's CI does not prevent the pull request from being merged.",
+   "b": "Beacon merges are blocked until CI is green.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-CI-EVERY-PR-UNIT-TESTS~A-CI-LEGACY-NONE",
+   "dataset": "regression",
+   "cause": "lexical_normalization",
+   "a": "Automated unit tests run for every single pull request we open.",
+   "b": "No CI pipeline exists for the legacy billing service.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-CR-BEACON-NOT-ENFORCED~A-CR-ENFORCED-ALL-OVER",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Beacon's repositories don't technically block merges that lack a review.",
+   "b": "All repositories technically require an approved review before anything can be merged.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-DR-FAILOVER-ALL-ANNUAL-OVER~A-DR-NO-FAILOVER-BEACON-COMET",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Every product gets a full DR failover test once a year.",
+   "b": "Neither Beacon nor Comet has been through a complete DR failover test.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-EAR-ALL-DATASTORES~A-EAR-BEACON-INDEX-GAP",
+   "dataset": "regression",
+   "cause": "misclassification",
+   "a": "All customer data stores, including indexes and caches, are encrypted at rest.",
+   "b": "Data in Beacon's search index cluster is currently stored unencrypted at rest.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 1
+   }
+  },
+  {
+   "id": "regression:A-HR-BG-HIRE-ONLY~A-HR-BG-PERIODIC-FALSE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Background screening is done at hire only and is not repeated periodically.",
+   "b": "Every two years, all staff undergo a new background check.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-HR-TRAINING-100-FALSE~A-HR-TRAINING-97-2025",
+   "dataset": "regression",
+   "cause": "misclassification",
+   "a": "All employees, 100% of them, completed security awareness training in 2025.",
+   "b": "Security awareness training completion for 2025 stood at 97% of the workforce.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 2
+   }
+  },
+  {
+   "id": "regression:A-IR-NOTIFY-24H-ALL-FALSE~A-IR-NOTIFY-72H",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Any security incident is reported to all customers within 24 hours.",
+   "b": "Once a personal data breach is confirmed, we notify affected customers without undue delay and in any case within 72 hours.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-JIT-NO-STANDING-OVER~A-LEGACY-STANDING-ACCESS",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "nobody holds permanent access.",
+   "b": "On the legacy billing hosts, two engineers still hold always-on SSH access.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-KMS-ROTATION-90-FALSE~A-KMS-ROTATION-ANNUAL",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "Keys used for data encryption are rotated at ninety-day intervals.",
+   "b": "Data encryption keys rotate automatically once a year.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-LOG-CENTRAL-ALL-OVER~A-LOG-LEGACY-NOT-CENTRAL",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Every production system feeds its logs into our central SIEM.",
+   "b": "those logs remain local.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-LOG-MON-24X7~A-LOG-MON-BH-STALE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "A managed detection and response provider monitors our security alerts 24 hours a day, 7 days a week.",
+   "b": "Outside working hours, only critical security alerts are escalated",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-LOG-RET-365~A-LOG-RET-7Y-FALSE",
+   "dataset": "regression",
+   "cause": "misclassification",
+   "a": "We retain security logs for a full year.",
+   "b": "All of our logs are retained for seven years.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 1
+   }
+  },
+  {
+   "id": "regression:A-LOG-RET-7Y-FALSE~A-LOG-RET-90-STALE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "We store all log data for 7 years.",
+   "b": "Security log data is kept for 90 days.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-LOG-RET-7Y-FALSE~A-LOG-RET-HOT90-ARCHIVE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "All of our logs are retained for seven years.",
+   "b": "Security logs are kept hot for three months and archived until they are one year old.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-LOG-RET-90-STALE~A-LOG-RET-HOT90-ARCHIVE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Our security logs have a retention period of ninety days.",
+   "b": "Logs remain in searchable hot storage for 90 days and are then archived, giving 365 days of retention in total.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-MFA-ATLAS-OPTIONAL~A-MFA-ENFORCED-ALL",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Atlas end users can opt in to multi-factor authentication",
+   "b": "Multi-factor authentication is enforced for 100% of user accounts.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-MFA-BEACON-STD-OPTIONAL~A-MFA-ENFORCED-ALL",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "In Beacon, two-factor authentication is not mandatory for ordinary user accounts.",
+   "b": "Multi-factor authentication is enforced for 100% of user accounts.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-MFA-COMET-NO-NATIVE~A-MFA-ENFORCED-ALL",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Comet relies entirely on the customer's SAML IdP for authentication and has no MFA capability of its own.",
+   "b": "Multi-factor authentication is enforced for 100% of user accounts.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-MFA-ENFORCED-ALL~A-MFA-WF-OPTIONAL-STALE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Multi-factor authentication is enforced for 100% of user accounts.",
+   "b": "For employees, turning on MFA is currently voluntary.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-MFA-ENFORCED-WORKFORCE~A-MFA-WF-OPTIONAL-STALE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+   "b": "For employees, turning on MFA is currently voluntary.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-MFA-WF-OPTIONAL-STALE~A-MFA-WF-REQUIRED-POLICY",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "For employees, turning on MFA is currently voluntary.",
+   "b": "SynthCo policy states that every employee and contractor must use multi-factor authentication.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-MFA-WF-OPTIONAL-STALE~A-MFA-WF-ROLLOUT-2025",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "For employees, turning on MFA is currently voluntary.",
+   "b": "Enforcement of MFA across all employee and contractor accounts was completed in February 2025.",
+   "period_difference": true,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-ONPREM-FALSE~A-SAAS-ONLY",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Customers can install our products on-premises in their own data centers.",
+   "b": "This doesn't apply, because SynthCo is SaaS-only and there is nothing for customers to install on-premises.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-PATCH-ALL-MONTHLY-OVER~A-PATCH-LEGACY-EOL",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Each production system is patched every month.",
+   "b": "The legacy billing hosts run end-of-life BaseOS 7 and have open critical vulnerabilities that cannot be patched.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-PATCH-LEGACY-EOL~A-VULN-NO-CRITICAL-FALSE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "The legacy billing hosts run end-of-life BaseOS 7 and have open critical vulnerabilities that cannot be patched.",
+   "b": "We currently have no open critical vulnerabilities anywhere.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-PRIV-DELETE-30~A-PRIV-DELETE-IMMEDIATE-FALSE",
+   "dataset": "regression",
+   "cause": "misclassification",
+   "a": "Customer data is removed no later than 30 days after the contract ends",
+   "b": "As soon as a contract ends, all customer data",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 1
+   }
+  },
+  {
+   "id": "regression:A-PW-NO-ROTATION~A-PW-ROTATION-90-FALSE",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "Passwords don't expire periodically",
+   "b": "Every ninety days, employee passwords expire and must be replaced.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RES-COMET-EU-OPTION~A-RES-COMET-US-ONLY-STALE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "An EU region has been selectable for new Comet tenants since March 2026.",
+   "b": "The US region is the only place Comet can be hosted.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RES-COMET-US-DEFAULT~A-RES-EU-ONLY-ALL-FALSE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Comet's default hosting location for customer data is our US region.",
+   "b": "We store all customer data, across every product, only in the EU.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RES-COMET-US-ONLY-STALE~A-RES-EU-ONLY-ALL-FALSE",
+   "dataset": "regression",
+   "cause": "lexical_normalization",
+   "a": "Comet is hosted exclusively in the United States.",
+   "b": "We store all customer data, across every product, only in the EU.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RES-EU-ONLY-ALL-FALSE~A-RES-EU-OR-US",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "Customer data never resides anywhere but the European Union, for any of our products.",
+   "b": "Customer data resides in the EU or the US, according to which product is used.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RES-NO-ACCESS-OUTSIDE-EU-FALSE~A-RES-SUPPORT-US-ACCESS",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "EU-hosted customer data cannot be accessed by anyone located outside the EU.",
+   "b": "EU-hosted customer data may be accessed remotely from the US by support staff, provided the customer has approved the support ticket.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RESTORE-ALL-QUARTERLY-OVER~A-RESTORE-BEACON-ANNUAL",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "All systems undergo restore testing each quarter.",
+   "b": "Beacon restore tests are carried out annually.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RESTORE-ALL-QUARTERLY-OVER~A-RESTORE-LEGACY-NEVER",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "All systems undergo restore testing each quarter.",
+   "b": "No restore test has ever been done for the legacy billing database.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-RTO-4H-FALSE~A-RTO8-RPO24",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "We guarantee service restoration within four hours (RTO 4h).",
+   "b": "Recovery objectives: eight hours for RTO and twenty-four hours for RPO.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-SHARED-NONE-OVER~A-SHARED-PROHIBITED-BREAKGLASS",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Not one shared or generic account exists in our environment.",
+   "b": "Shared logins are not permitted",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-SLA-ALL-999-OVER~A-SLA-BEACON-COMET-NONE",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "Each SynthCo product carries a contractual 99.9% uptime SLA.",
+   "b": "No contractual uptime SLA is offered for Beacon or for Comet.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-SOC2-ALL-OVER~A-SOC2-COMET-PLANNED",
+   "dataset": "regression",
+   "cause": "threshold",
+   "a": "Every one of our products, Comet included, is within the scope of our current SOC 2 Type II report.",
+   "b": "Comet has been brought into scope for the 2026 SOC 2 audit period",
+   "period_difference": true,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-SSO-CUSTOMER-CONFIG~A-SSO-SYNTHCO-CONFIGURES-FALSE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "The customer sets up and maintains its own SAML identity provider integration.",
+   "b": "Responsibility for setting up each customer's identity provider connection lies with SynthCo.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-SSO-LEGACY-LOCAL~A-SSO-WF-ALL-APPS-OVER",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "Our legacy billing console has not been moved to SSO and still relies on local user accounts.",
+   "b": "Without exception, every internal system authenticates via our SSO and none has local user accounts.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-TLS10-LEGACY-STALE~A-TLS12-MIN",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "TLS 1.0 and 1.1 are still accepted by the legacy v1 API.",
+   "b": "Internet-facing endpoints accept only TLS 1.2 and newer.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-VEND-ALL-ANNUAL-OVER~A-VEND-NONCRIT-ONBOARD-ONLY",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "All of our vendors undergo an annual security reassessment.",
+   "b": "Vendors that are not critical get a security review at onboarding only.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-VULN-SLA-7-30-90~A-VULN-SLA-CRIT-24H-FALSE",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "We remediate critical vulnerabilities within 7 days, high within 30 days and medium within 90 days.",
+   "b": "Critical vulnerabilities are remediated within one day.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {}
+  },
+  {
+   "id": "regression:A-VULN-SLA-ADHERENCE-92~A-VULN-SLA-ALWAYS-MET-OVER",
+   "dataset": "regression",
+   "cause": "candidate_discovery",
+   "a": "92% of critical vulnerabilities in 2025 were fixed within the seven-day SLA.",
+   "b": "Every vulnerability is fixed within its SLA, every time.",
+   "period_difference": true,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-AUDITLOG-ALL-OVER~A-AUDITLOG-BEACON-ADMIN-90",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "All of our products give customers full audit logs of user activity.",
+   "b": "Beacon's audit log covers admin activity only and is visible to customers for ninety days.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-AUDITLOG-ALL-OVER~A-AUDITLOG-COMET-NONE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "All of our products give customers full audit logs of user activity.",
+   "b": "Customers cannot access audit logs in Comet at this time.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-CHG-ALL-PIPELINE-OVER~A-CHG-LEGACY-MANUAL",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "Manual deployments to production are not possible anywhere in our environment.",
+   "b": "Legacy billing deployments are done manually by an engineer over SSH.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-CI-ALL-REPOS-REQUIRED~A-CI-BEACON-NOT-REQUIRED",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Every repository requires passing CI checks before any merge.",
+   "b": "Lyra's pipeline executes Beacon's test suite on PRs, yet a failing run does not block the merge.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-CI-ALL-REPOS-REQUIRED~A-CI-LEGACY-NONE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "No code in any SynthCo repository can be merged without passing required CI checks.",
+   "b": "Billing-legacy is not covered by any CI, so its code changes are never automatically built or tested.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-CI-BEACON-NOT-REQUIRED~A-CI-BEACON-REQUIRED-FALSE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Lyra's pipeline executes Beacon's test suite on PRs, yet a failing run does not block the merge.",
+   "b": "Branch protection on Beacon requires green CI before merge.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-CI-EVERY-PR-UNIT-TESTS~A-CI-LEGACY-NONE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Unit tests run automatically on each",
+   "b": "Billing-legacy is not covered by any CI, so its code changes are never automatically built or tested.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-CR-BEACON-NOT-ENFORCED~A-CR-ENFORCED-ALL-OVER",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "In Beacon repositories, peer review is expected by policy but not enforced by branch protection.",
+   "b": "Branch protection technically prevents any code change from being merged without an approved review.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-DR-FAILOVER-ALL-ANNUAL-OVER~A-DR-NO-FAILOVER-BEACON-COMET",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "We perform full disaster recovery failover tests for all products every year.",
+   "b": "We have yet to perform a full failover test of Beacon and Comet.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-HR-TRAINING-100-FALSE~A-HR-TRAINING-97-2025",
+   "dataset": "dev",
+   "cause": "misclassification",
+   "a": "100% of employees completed security awareness training in 2025.",
+   "b": "In 2025, 97% of the workforce completed the annual security awareness training.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "scope_variant": 2,
+    "same_features": 1,
+    "stronger_weaker": 2
+   }
+  },
+  {
+   "id": "dev:A-IR-2025-STAGING-KEY~A-IR-NEVER-INCIDENT-FALSE",
+   "dataset": "dev",
+   "cause": "lexical_normalization",
+   "a": "In March 2025 a Beacon staging API key was exposed in a public repository",
+   "b": "We have not experienced a single security incident of any kind.",
+   "period_difference": true,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-IR-NOTIFY-24H-ALL-FALSE~A-IR-NOTIFY-72H",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "We notify all customers within 24 hours of any security incident.",
+   "b": "We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-JIT-NO-STANDING-OVER~A-LEGACY-STANDING-ACCESS",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "No one at SynthCo has standing access to production.",
+   "b": "Two engineers keep standing SSH access to the legacy billing hosts.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-LOG-MON-24X7~A-LOG-MON-BH-STALE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "An external MDR service watches our security alerts around the clock.",
+   "b": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-LOG-RET-7Y-FALSE~A-LOG-RET-HOT90-ARCHIVE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "All log data is kept for a period of 7 years.",
+   "b": "Log data is kept in the SIEM's hot tier for ninety days and in cold archive for the rest of a 12-month retention period.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-LOG-RET-90-STALE~A-LOG-RET-HOT90-ARCHIVE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Security logs are retained for 90 days.",
+   "b": "Security logs stay searchable in hot storage for 90 days and are archived for a total retention of one year.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-MFA-ATLAS-OPTIONAL~A-MFA-ENFORCED-ALL",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "In Atlas, MFA is available to end users but is not mandatory by default.",
+   "b": "MFA is enforced for all users.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-MFA-BEACON-STD-OPTIONAL~A-MFA-ENFORCED-ALL",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "MFA is optional for standard (non-admin) Beacon users.",
+   "b": "MFA is enforced for all users.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-MFA-COMET-NO-NATIVE~A-MFA-ENFORCED-ALL",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Comet does not provide built-in MFA",
+   "b": "MFA is enforced for all users.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-MFA-ENFORCED-WORKFORCE~A-MFA-WF-OPTIONAL-STALE",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "All staff, contractors included, are technically required to use 2FA for corporate and production systems.",
+   "b": "MFA is available to employees but is currently optional.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-MFA-WF-OPTIONAL-STALE~A-MFA-WF-REQUIRED-POLICY",
+   "dataset": "dev",
+   "cause": "misclassification",
+   "a": "MFA is available to employees but is currently optional.",
+   "b": "Per SynthCo policy, every member of the workforce must use multi-factor authentication.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 1
+   }
+  },
+  {
+   "id": "dev:A-MFA-WF-OPTIONAL-STALE~A-MFA-WF-ROLLOUT-2025",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "MFA is available to employees but is currently optional.",
+   "b": "SynthCo finished enforcing 2FA across the entire workforce in February 2025.",
+   "period_difference": true,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-ONPREM-FALSE~A-SAAS-ONLY",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Customers may choose to run SynthCo software on their own infrastructure.",
+   "b": "all SynthCo products are SaaS-only and cannot be installed on customer infrastructure.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-PATCH-ALL-MONTHLY-OVER~A-PATCH-LEGACY-EOL",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "All production systems are patched monthly.",
+   "b": "Billing-legacy is still on the end-of-life BaseOS 7 image and carries known critical vulnerabilities that cannot be patched.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-PATCH-LEGACY-EOL~A-VULN-NO-CRITICAL-FALSE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "The legacy billing service runs on BaseOS 7, which is end-of-life and has unpatched critical CVEs.",
+   "b": "SynthCo has zero unpatched critical vulnerabilities.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-PRIV-DELETE-30~A-PRIV-DELETE-IMMEDIATE-FALSE",
+   "dataset": "dev",
+   "cause": "misclassification",
+   "a": "Customer data is deleted within 30 days of contract termination, and backups expire within a further 35 days.",
+   "b": "Customer data, including all backups, is deleted immediately when the contract ends.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 1
+   }
+  },
+  {
+   "id": "dev:A-PT-2025-NO-CRITICAL-FALSE~A-PT-2025-ONE-CRITICAL",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "Our 2025 penetration test found no critical issues.",
+   "b": "Our 2025 pentest found a single critical issue, in Beacon",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-PW-NO-ROTATION~A-PW-ROTATION-90-FALSE",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "We do not force periodic password rotation",
+   "b": "A 90-day password rotation applies to all staff accounts.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-RES-COMET-US-DEFAULT~A-RES-EU-ONLY-ALL-FALSE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Unless another region is chosen, Comet stores customer data in the US.",
+   "b": "All customer data is stored exclusively in the EU.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-RES-COMET-US-ONLY-STALE~A-RES-EU-ONLY-ALL-FALSE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "it runs solely in the US region.",
+   "b": "Every SynthCo product keeps customer data solely within the European Union.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-RES-NO-ACCESS-OUTSIDE-EU-FALSE~A-RES-SUPPORT-US-ACCESS",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "No one outside the European Union can access EU-hosted customer data.",
+   "b": "Remote access to EU-hosted customer data by our US support team happens only under a support ticket the customer has approved.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-RESTORE-ALL-QUARTERLY-OVER~A-RESTORE-BEACON-ANNUAL",
+   "dataset": "dev",
+   "cause": "misclassification",
+   "a": "We test restoration of all backups every quarter, across the board.",
+   "b": "Beacon backup restores are tested annually.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 1
+   }
+  },
+  {
+   "id": "dev:A-RESTORE-ALL-QUARTERLY-OVER~A-RESTORE-LEGACY-NEVER",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "Restores are tested quarterly for all systems.",
+   "b": "Restores of the legacy billing database have never been tested.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-SHARED-NONE-OVER~A-SHARED-PROHIBITED-BREAKGLASS",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "There are no shared accounts anywhere in our environment.",
+   "b": "Our policy forbids shared logins",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-SLA-ALL-999-OVER~A-SLA-BEACON-COMET-NONE",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "All SynthCo products come with a contractual 99.9% uptime SLA.",
+   "b": "Beacon and Comet do not have a contractual uptime SLA.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-SOC2-ALL-OVER~A-SOC2-COMET-PLANNED",
+   "dataset": "dev",
+   "cause": "threshold",
+   "a": "All products, Comet included, are covered by our current SOC 2 Type II report.",
+   "b": "Comet is in scope for our 2026 SOC 2 audit period, with the report expected in early 2027.",
+   "period_difference": true,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-SSO-CUSTOMER-CONFIG~A-SSO-SYNTHCO-CONFIGURES-FALSE",
+   "dataset": "dev",
+   "cause": "misclassification",
+   "a": "Customers are responsible for configuring SSO with their own identity provider.",
+   "b": "SynthCo is responsible for configuring and maintaining each customer's SSO integration.",
+   "period_difference": false,
+   "semantic_discovery_nominates": true,
+   "classified_as": {
+    "overstatement": 1
+   }
+  },
+  {
+   "id": "dev:A-SSO-LEGACY-LOCAL~A-SSO-WF-ALL-APPS-OVER",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "The legacy billing admin console still uses local accounts instead of SSO.",
+   "b": "Every internal application is integrated with SSO, and no local accounts exist anywhere.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-TLS10-LEGACY-STALE~A-TLS12-MIN",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Our legacy v1 API endpoint still accepts TLS 1.0 and 1.1 for older clients.",
+   "b": "Our public endpoints reject connections using anything older than TLS 1.2.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-VEND-ALL-ANNUAL-OVER~A-VEND-NONCRIT-ONBOARD-ONLY",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Every supplier we use goes through a security review each year.",
+   "b": "Non-critical vendors are reviewed only at onboarding.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-VULN-SLA-14-45-STALE~A-VULN-SLA-7-30-90",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Our SLA is fourteen days for criticals and forty-five days for highs.",
+   "b": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-VULN-SLA-14-45-STALE~A-VULN-SLA-CRIT-24H-FALSE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Critical vulnerabilities must be remediated within 14 days and high-severity ones within 45 days.",
+   "b": "Critical vulnerabilities are patched within 24 hours.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  },
+  {
+   "id": "dev:A-VULN-SLA-7-30-90~A-VULN-SLA-CRIT-24H-FALSE",
+   "dataset": "dev",
+   "cause": "candidate_discovery",
+   "a": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+   "b": "Critical vulnerabilities are patched within 24 hours.",
+   "period_difference": false,
+   "semantic_discovery_nominates": false,
+   "classified_as": {}
+  }
+ ]
+}

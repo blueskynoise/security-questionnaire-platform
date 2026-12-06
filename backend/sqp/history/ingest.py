@@ -300,9 +300,18 @@ def process_document(ctx: Ctx, document_id: uuid.UUID) -> str:
         correlation_id=doc.batch_id,
         payload={"state": doc.ingest_state, "duration_ms": watch.ms(), "detected_type": doc.detected_type},
     )
-    if batch is not None:
-        _settle_batch(ctx, db.get(ImportBatch, batch.id, with_for_update=True) or batch)
+    # The batch is settled by settle_batch_of() in its own transaction once this one commits: holding
+    # the batch row lock inside every document transaction made concurrent workers deadlock (found by
+    # the M3.1 multi-worker Compose run).
     return str(doc.ingest_state)
+
+
+def settle_batch_of(ctx: Ctx, document_id: uuid.UUID) -> None:
+    """Recompute the status of the document's batch (short transaction, batch row locked first)."""
+    ctx = replace(history_ctx(ctx), actor_type="system")
+    doc = ctx.db.get(Document, document_id)
+    if doc is not None and doc.batch_id:
+        _settle_batch(ctx, _batch(ctx.db, doc.batch_id, lock=True))
 
 
 def mark_failed(ctx: Ctx, document_id: uuid.UUID, error_type: str) -> None:
@@ -615,6 +624,18 @@ def retry_document(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
     return document_out(doc)
 
 
+def mask_preview(ctx: Ctx, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Raw cells of a historical file, with restricted cells masked for viewers without restricted
+    access (review M3.1-R3). Importers need the layout, not the restricted wording."""
+    from sqp.history.normalize import _restricted_viewer, _text_restricted
+
+    if _restricted_viewer(ctx):
+        return records
+    for r in records:
+        r["values"] = ["[restricted]" if _text_restricted(v, None) else v for v in r["values"]]
+    return records
+
+
 def waiting_file(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
     """What Confirm structure needs for a waiting file (same shape as the live import screen)."""
     doc = ctx.db.get(Document, document_id)
@@ -633,7 +654,7 @@ def waiting_file(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
         "profile": doc.format_profile,
         "needs_confirmation": list(needs),
     }
-    out["records"] = imports._records_preview(parsed)
+    out["records"] = mask_preview(ctx, imports._records_preview(parsed))
     fp = (doc.format_profile or {}).get("template_fingerprint")
     out["same_layout_waiting"] = (
         ctx.db.scalar(

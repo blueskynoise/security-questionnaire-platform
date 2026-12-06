@@ -63,10 +63,18 @@ _KIND = {
 }
 
 
+def _label(kind: str, detail: str) -> str:
+    # "overstatement" covers two engine cases: a universal positive against a negative exception (the
+    # two cannot both hold: Contradictory) and a universal against a limited positive (Stronger).
+    if kind == "overstatement" and detail.startswith("A universal statement and an exception"):
+        return CON
+    return _KIND[kind]
+
+
 def _rule_edge(fa, fb, i: int, j: int) -> Edge:
     kind, detail, stronger = classify(fa, fb)
     s = None if stronger is None else (i if stronger == 0 else j)
-    return Edge(_KIND[kind], s, f"{kind}: {detail}")
+    return Edge(_label(kind, detail), s, f"{kind}: {detail}")
 
 
 def _restricted(f) -> bool:
@@ -81,7 +89,7 @@ def _engine_outcome(name: str, gc: GoldCorpus, mode: str) -> Outcome:
     edges = {}
     for x in res.conflicts:
         a, b = sorted((x.a, x.b))
-        edges[(a, b)] = Edge(_KIND[x.kind], x.stronger, f"{x.kind}: {x.detail}")
+        edges[(a, b)] = Edge(_label(x.kind, x.detail), x.stronger, f"{x.kind}: {x.detail}")
     nominated = None
     if mode == "exact":
         subjects = [c.features.subject for c in res.clusters]

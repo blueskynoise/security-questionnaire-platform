@@ -19,7 +19,8 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str) -> Engine:
-    return create_engine(url, pool_pre_ping=True, future=True)
+    # hide_parameters: a failed statement's bound values (historical answer text) never reach logs.
+    return create_engine(url, pool_pre_ping=True, future=True, hide_parameters=True)
 
 
 def make_sessionmaker(engine: Engine) -> sessionmaker[Session]:

@@ -6,7 +6,7 @@
    "params": {
     "mode": "exact"
    },
-   "seconds": 2.69,
+   "seconds": 2.63,
    "claims": 10924,
    "claims_mapped": 10656,
    "nodes": 787,
@@ -39,11 +39,11 @@
    "contradictions": {
     "gold_pairs_present": 64,
     "gold_potential_pairs_present": 0,
-    "predicted_pairs": 56,
-    "found": 18,
-    "recall": 0.2812,
-    "precision_strict": 0.3214,
-    "precision_lenient": 0.3214,
+    "predicted_pairs": 61,
+    "found": 21,
+    "recall": 0.3281,
+    "precision_strict": 0.3443,
+    "precision_lenient": 0.3443,
     "recall_any_relation_recorded": 0.4062,
     "missed": [
      [
@@ -53,10 +53,6 @@
      [
       "A-AUDITLOG-ALL-OVER",
       "A-AUDITLOG-COMET-NONE"
-     ],
-     [
-      "A-BYOK-ALL-OVER",
-      "A-BYOK-NOT-BEACON-COMET"
      ],
      [
       "A-CHG-ALL-PIPELINE-OVER",
@@ -103,10 +99,6 @@
       "A-LEGACY-STANDING-ACCESS"
      ],
      [
-      "A-LOG-CENTRAL-ALL-OVER",
-      "A-LOG-LEGACY-NOT-CENTRAL"
-     ],
-     [
       "A-LOG-MON-24X7",
       "A-LOG-MON-BH-STALE"
      ],
@@ -129,10 +121,6 @@
      [
       "A-MFA-COMET-NO-NATIVE",
       "A-MFA-ENFORCED-ALL"
-     ],
-     [
-      "A-MFA-ENFORCED-ALL",
-      "A-MFA-WF-OPTIONAL-STALE"
      ],
      [
       "A-MFA-ENFORCED-WORKFORCE",
@@ -261,15 +249,15 @@
     },
     "adjudication_confusion": {
      "Equivalent": {
-      "Stronger": 130,
+      "Stronger": 129,
       "Different scope": 65,
       "not adjudicated": 81,
-      "Contradictory": 9
+      "Contradictory": 10
      },
      "Unrelated": {
-      "Stronger": 129,
+      "Stronger": 128,
       "not adjudicated": 15,
-      "Contradictory": 30,
+      "Contradictory": 31,
       "Different scope": 10
      },
      "Stronger": {
@@ -278,14 +266,14 @@
       "Contradictory": 14
      },
      "Different scope": {
-      "Contradictory": 5,
-      "Stronger": 15,
+      "Contradictory": 9,
+      "Stronger": 11,
       "Different scope": 4,
       "not adjudicated": 1
      },
      "Contradictory": {
-      "Contradictory": 33,
-      "Stronger": 16,
+      "Contradictory": 37,
+      "Stronger": 12,
       "not adjudicated": 1,
       "Different scope": 4
      }
@@ -395,15 +383,15 @@
    "usage": {},
    "material_false_merge_examples": [],
    "dataset": "dev",
-   "wall_seconds_including_scoring": 2.79,
-   "peak_rss_mib": 43.9
+   "wall_seconds_including_scoring": 2.76,
+   "peak_rss_mib": 44.0
   },
   {
    "approach": "B_scope_aware",
    "params": {
     "mode": "scope_aware"
    },
-   "seconds": 2.56,
+   "seconds": 2.45,
    "claims": 10924,
    "claims_mapped": 10656,
    "nodes": 736,
@@ -436,11 +424,11 @@
    "contradictions": {
     "gold_pairs_present": 64,
     "gold_potential_pairs_present": 0,
-    "predicted_pairs": 55,
-    "found": 18,
-    "recall": 0.2812,
-    "precision_strict": 0.3273,
-    "precision_lenient": 0.3273,
+    "predicted_pairs": 60,
+    "found": 21,
+    "recall": 0.3281,
+    "precision_strict": 0.35,
+    "precision_lenient": 0.35,
     "recall_any_relation_recorded": 0.4062,
     "missed": [
      [
@@ -450,10 +438,6 @@
      [
       "A-AUDITLOG-ALL-OVER",
       "A-AUDITLOG-COMET-NONE"
-     ],
-     [
-      "A-BYOK-ALL-OVER",
-      "A-BYOK-NOT-BEACON-COMET"
      ],
      [
       "A-CHG-ALL-PIPELINE-OVER",
@@ -500,10 +484,6 @@
       "A-LEGACY-STANDING-ACCESS"
      ],
      [
-      "A-LOG-CENTRAL-ALL-OVER",
-      "A-LOG-LEGACY-NOT-CENTRAL"
-     ],
-     [
       "A-LOG-MON-24X7",
       "A-LOG-MON-BH-STALE"
      ],
@@ -526,10 +506,6 @@
      [
       "A-MFA-COMET-NO-NATIVE",
       "A-MFA-ENFORCED-ALL"
-     ],
-     [
-      "A-MFA-ENFORCED-ALL",
-      "A-MFA-WF-OPTIONAL-STALE"
      ],
      [
       "A-MFA-ENFORCED-WORKFORCE",
@@ -661,7 +637,7 @@
     }
    ],
    "dataset": "dev",
-   "wall_seconds_including_scoring": 2.65,
+   "wall_seconds_including_scoring": 2.54,
    "peak_rss_mib": 52.5
   },
   {
@@ -676,7 +652,7 @@
     "semantic_pairs": 979,
     "nominated_pairs": 1536
    },
-   "seconds": 2.6,
+   "seconds": 2.56,
    "claims": 10924,
    "claims_mapped": 10656,
    "nodes": 787,
@@ -709,11 +685,11 @@
    "contradictions": {
     "gold_pairs_present": 64,
     "gold_potential_pairs_present": 0,
-    "predicted_pairs": 65,
-    "found": 19,
-    "recall": 0.2969,
-    "precision_strict": 0.2923,
-    "precision_lenient": 0.2923,
+    "predicted_pairs": 70,
+    "found": 22,
+    "recall": 0.3438,
+    "precision_strict": 0.3143,
+    "precision_lenient": 0.3143,
     "recall_any_relation_recorded": 0.4219,
     "missed": [
      [
@@ -723,10 +699,6 @@
      [
       "A-AUDITLOG-ALL-OVER",
       "A-AUDITLOG-COMET-NONE"
-     ],
-     [
-      "A-BYOK-ALL-OVER",
-      "A-BYOK-NOT-BEACON-COMET"
      ],
      [
       "A-CHG-ALL-PIPELINE-OVER",
@@ -773,10 +745,6 @@
       "A-LEGACY-STANDING-ACCESS"
      ],
      [
-      "A-LOG-CENTRAL-ALL-OVER",
-      "A-LOG-LEGACY-NOT-CENTRAL"
-     ],
-     [
       "A-LOG-MON-24X7",
       "A-LOG-MON-BH-STALE"
      ],
@@ -795,10 +763,6 @@
      [
       "A-MFA-COMET-NO-NATIVE",
       "A-MFA-ENFORCED-ALL"
-     ],
-     [
-      "A-MFA-ENFORCED-ALL",
-      "A-MFA-WF-OPTIONAL-STALE"
      ],
      [
       "A-MFA-ENFORCED-WORKFORCE",
@@ -928,17 +892,17 @@
     "adjudication_confusion": {
      "Unrelated": {
       "Equivalent": 15,
-      "Stronger": 142,
+      "Stronger": 141,
       "Unrelated": 43,
-      "Contradictory": 33,
+      "Contradictory": 34,
       "Different scope": 15
      },
      "Equivalent": {
-      "Stronger": 187,
+      "Stronger": 186,
       "Equivalent": 89,
       "Different scope": 132,
       "Unrelated": 90,
-      "Contradictory": 14
+      "Contradictory": 15
      },
      "Stronger": {
       "Stronger": 74,
@@ -947,16 +911,16 @@
       "Unrelated": 13
      },
      "Contradictory": {
-      "Contradictory": 36,
+      "Contradictory": 40,
       "Unrelated": 11,
-      "Stronger": 20,
+      "Stronger": 16,
       "Equivalent": 1,
       "Different scope": 6
      },
      "Different scope": {
-      "Stronger": 24,
+      "Contradictory": 12,
       "Unrelated": 7,
-      "Contradictory": 7,
+      "Stronger": 19,
       "Different scope": 7,
       "Equivalent": 1
      }
@@ -1092,15 +1056,15 @@
     }
    ],
    "dataset": "dev",
-   "wall_seconds_including_scoring": 2.69,
-   "peak_rss_mib": 61.5
+   "wall_seconds_including_scoring": 2.68,
+   "peak_rss_mib": 62.4
   },
   {
    "approach": "A_exact",
    "params": {
     "mode": "exact"
    },
-   "seconds": 2.22,
+   "seconds": 2.14,
    "claims": 11290,
    "claims_mapped": 11055,
    "nodes": 591,
@@ -1133,11 +1097,11 @@
    "contradictions": {
     "gold_pairs_present": 65,
     "gold_potential_pairs_present": 0,
-    "predicted_pairs": 19,
-    "found": 11,
-    "recall": 0.1692,
-    "precision_strict": 0.5789,
-    "precision_lenient": 0.5789,
+    "predicted_pairs": 20,
+    "found": 12,
+    "recall": 0.1846,
+    "precision_strict": 0.6,
+    "precision_lenient": 0.6,
     "recall_any_relation_recorded": 0.2462,
     "missed": [
      [
@@ -1159,10 +1123,6 @@
      [
       "A-AUDITLOG-ALL-OVER",
       "A-AUDITLOG-COMET-NONE"
-     ],
-     [
-      "A-BYOK-ALL-OVER",
-      "A-BYOK-NOT-BEACON-COMET"
      ],
      [
       "A-CHG-ALL-PIPELINE-OVER",
@@ -1397,8 +1357,8 @@
       "Contradictory": 2
      },
      "Contradictory": {
-      "Contradictory": 17,
-      "Stronger": 6
+      "Contradictory": 18,
+      "Stronger": 5
      },
      "Unrelated": {
       "Stronger": 40,
@@ -1457,13 +1417,6 @@
       "detail": "stronger_weaker: 'implemented' is a stronger assertion than 'stated'"
      },
      {
-      "gold": "Contradictory",
-      "predicted": "Stronger",
-      "a": "Customer-managed encryption keys are not supported in Beacon or in Comet.",
-      "b": "Customer-managed keys are available in each of our products.",
-      "detail": "overstatement: A universal statement and an exception"
-     },
-     {
       "gold": "Equivalent",
       "predicted": "not adjudicated",
       "a": "Tyrell-Synth is guaranteed 99.95% availability.",
@@ -1497,6 +1450,13 @@
       "a": "For Stark-Synth, we will commit to 99.95% uptime.",
       "b": "For Hooli-Synth, we will commit to 99.95% uptime.",
       "detail": "stronger_weaker: 'unqualified' vs 'scoped' coverage"
+     },
+     {
+      "gold": "Equivalent",
+      "predicted": "Different scope",
+      "a": "Security awareness training completion for 2025 stood at 97% of the workforce.",
+      "b": "In the 2025 cycle, 97% of staff completed the annual security awareness training.",
+      "detail": "scope_variant: Same subject, different scope, party or kind"
      }
     ]
    },
@@ -1520,15 +1480,15 @@
    "usage": {},
    "material_false_merge_examples": [],
    "dataset": "regression",
-   "wall_seconds_including_scoring": 2.31,
-   "peak_rss_mib": 67.5
+   "wall_seconds_including_scoring": 2.23,
+   "peak_rss_mib": 70.7
   },
   {
    "approach": "B_scope_aware",
    "params": {
     "mode": "scope_aware"
    },
-   "seconds": 2.13,
+   "seconds": 2.09,
    "claims": 11290,
    "claims_mapped": 11055,
    "nodes": 559,
@@ -1561,11 +1521,11 @@
    "contradictions": {
     "gold_pairs_present": 65,
     "gold_potential_pairs_present": 0,
-    "predicted_pairs": 19,
-    "found": 11,
-    "recall": 0.1692,
-    "precision_strict": 0.5789,
-    "precision_lenient": 0.5789,
+    "predicted_pairs": 20,
+    "found": 12,
+    "recall": 0.1846,
+    "precision_strict": 0.6,
+    "precision_lenient": 0.6,
     "recall_any_relation_recorded": 0.2462,
     "missed": [
      [
@@ -1587,10 +1547,6 @@
      [
       "A-AUDITLOG-ALL-OVER",
       "A-AUDITLOG-COMET-NONE"
-     ],
-     [
-      "A-BYOK-ALL-OVER",
-      "A-BYOK-NOT-BEACON-COMET"
      ],
      [
       "A-CHG-ALL-PIPELINE-OVER",
@@ -1807,8 +1763,8 @@
    "usage": {},
    "material_false_merge_examples": [],
    "dataset": "regression",
-   "wall_seconds_including_scoring": 2.25,
-   "peak_rss_mib": 67.6
+   "wall_seconds_including_scoring": 2.19,
+   "peak_rss_mib": 70.8
   },
   {
    "approach": "C_semantic_rules",
@@ -1822,7 +1778,7 @@
     "semantic_pairs": 492,
     "nominated_pairs": 704
    },
-   "seconds": 5.41,
+   "seconds": 2.25,
    "claims": 11290,
    "claims_mapped": 11055,
    "nodes": 591,
@@ -1855,11 +1811,11 @@
    "contradictions": {
     "gold_pairs_present": 65,
     "gold_potential_pairs_present": 0,
-    "predicted_pairs": 22,
-    "found": 11,
-    "recall": 0.1692,
-    "precision_strict": 0.5,
-    "precision_lenient": 0.5,
+    "predicted_pairs": 23,
+    "found": 12,
+    "recall": 0.1846,
+    "precision_strict": 0.5217,
+    "precision_lenient": 0.5217,
     "recall_any_relation_recorded": 0.2615,
     "missed": [
      [
@@ -1881,10 +1837,6 @@
      [
       "A-AUDITLOG-ALL-OVER",
       "A-AUDITLOG-COMET-NONE"
-     ],
-     [
-      "A-BYOK-ALL-OVER",
-      "A-BYOK-NOT-BEACON-COMET"
      ],
      [
       "A-CHG-ALL-PIPELINE-OVER",
@@ -2110,9 +2062,9 @@
     "adjudication_confusion": {
      "Contradictory": {
       "Different scope": 2,
-      "Contradictory": 18,
-      "Stronger": 6,
-      "Unrelated": 5
+      "Contradictory": 19,
+      "Unrelated": 5,
+      "Stronger": 5
      },
      "Equivalent": {
       "Unrelated": 57,
@@ -2257,8 +2209,8 @@
     }
    ],
    "dataset": "regression",
-   "wall_seconds_including_scoring": 5.57,
-   "peak_rss_mib": 380.1
+   "wall_seconds_including_scoring": 2.36,
+   "peak_rss_mib": 70.9
   }
  ]
 }

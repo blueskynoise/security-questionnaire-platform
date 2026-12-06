@@ -42,14 +42,21 @@ export interface HistoryFile {
   error: { code?: string; message?: string; line?: number } | null;
   metadata: Record<string, MetaValue>;
   template_fingerprint: string | null;
-  archive: { entries: number; skipped: { name: string; reason: string }[] } | null;
+  archive: {
+    entries: number;
+    skipped: { name: string; reason: string }[];
+  } | null;
   questionnaire: { id: string; display_id: string } | null;
   records: number;
   records_by_kind_status: Record<string, number>;
   questions: number;
   answers: number;
   unanswered_questions: number;
-  relations: { kind: "copy" | "revision"; of: string; role: "newer" | "older" }[];
+  relations: {
+    kind: "copy" | "revision";
+    of: string;
+    role: "newer" | "older";
+  }[];
   created_at: string;
 }
 
@@ -106,7 +113,15 @@ export interface Representative {
   date?: string | null;
 }
 
-export type CandidateStatus = "open" | "accepted" | "edited_accepted" | "rejected" | "deferred" | "history_only" | "superseded" | "merged";
+export type CandidateStatus =
+  | "open"
+  | "accepted"
+  | "edited_accepted"
+  | "rejected"
+  | "deferred"
+  | "history_only"
+  | "superseded"
+  | "merged";
 
 export interface Candidate {
   id: string;
@@ -143,6 +158,8 @@ export interface Source {
   claim: string | null;
   sentence_index: number;
   representative: boolean;
+  /** The whole answer is withheld: it holds restricted wording (this sentence may still be shown). */
+  answer_redacted?: boolean;
   hist_id: string;
   choice?: string | null;
   answer?: string;
@@ -173,7 +190,11 @@ export interface CandidateDetail extends Candidate {
   sources: Source[];
   source_count: number;
   questionnaire_count: number;
-  features: { inferred_from_wording: Record<string, unknown>; cues: Record<string, string[]>; basis: string } | null;
+  features: {
+    inferred_from_wording: Record<string, unknown>;
+    cues: Record<string, string[]>;
+    basis: string;
+  } | null;
   related: Related[];
 }
 
@@ -211,7 +232,10 @@ export interface Coverage {
 
 export const HISTORY_KEY = ["history"] as const;
 
-export const STATE_LABELS: Record<IngestState, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }> = {
+export const STATE_LABELS: Record<
+  IngestState,
+  { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }
+> = {
   queued: { label: "Queued", tone: "neutral" },
   processing: { label: "Processing", tone: "info" },
   extracted: { label: "Imported", tone: "success" },
@@ -287,48 +311,93 @@ export const EXCLUSION_LABELS: Record<string, string> = {
 };
 
 /** Upload one file as the raw request body (no multipart), as the live import does. */
-export async function uploadHistoryFile(batchId: string, file: File): Promise<HistoryFile> {
-  const headers: Record<string, string> = { "X-SQP-Client": "web", "Content-Type": "application/octet-stream" };
+export async function uploadHistoryFile(
+  batchId: string,
+  file: File,
+): Promise<HistoryFile> {
+  const headers: Record<string, string> = {
+    "X-SQP-Client": "web",
+    "Content-Type": "application/octet-stream",
+  };
   const csrf = document.cookie
     .split("; ")
     .find((c) => c.startsWith("sqp_csrf="))
     ?.slice("sqp_csrf=".length);
   if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf);
-  const res = await fetch(`/api/history/batches/${batchId}/files?filename=${encodeURIComponent(file.name)}`, {
-    method: "POST",
-    headers,
-    credentials: "same-origin",
-    body: file,
-  });
+  const res = await fetch(
+    `/api/history/batches/${batchId}/files?filename=${encodeURIComponent(file.name)}`,
+    {
+      method: "POST",
+      headers,
+      credentials: "same-origin",
+      body: file,
+    },
+  );
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error?.message ?? `Upload failed (${res.status})`);
+  if (!res.ok)
+    throw new Error(data?.error?.message ?? `Upload failed (${res.status})`);
   return data as HistoryFile;
 }
 
 export const historyApi = {
   batches: () => api<Batch[]>("/api/history/batches"),
   batch: (id: string) => api<Reconciliation>(`/api/history/batches/${id}`),
-  createBatch: (body: { label: string; defaults: Record<string, string | null> }) =>
-    api<Batch>("/api/history/batches", { method: "POST", body }),
-  retry: (id: string) => api<HistoryFile>(`/api/history/files/${id}/retry`, { method: "POST" }),
+  createBatch: (body: {
+    label: string;
+    defaults: Record<string, string | null>;
+  }) => api<Batch>("/api/history/batches", { method: "POST", body }),
+  retry: (id: string) =>
+    api<HistoryFile>(`/api/history/files/${id}/retry`, { method: "POST" }),
   runs: () => api<Run[]>("/api/history/runs"),
   startRun: () => api<Run>("/api/history/runs", { method: "POST", body: {} }),
   coverage: () => api<Coverage>("/api/history/coverage"),
   queue: (p: { lane: string; status: string; sort: string; offset?: number }) =>
-    api<Queue>(`/api/history/candidates?lane=${p.lane}&status=${p.status}&sort=${p.sort}&limit=100&offset=${p.offset ?? 0}`),
-  candidate: (id: string) => api<CandidateDetail>(`/api/history/candidates/${id}`),
-  decide: (id: string, body: { action: string; revision: number; statement?: string; reason?: string }) =>
-    api<Candidate>(`/api/history/candidates/${id}/decision`, { method: "POST", body }),
-  bulk: (body: { ids: string[]; action: string; reason?: string }) =>
-    api<{ decided: string[]; skipped: { display_id?: string; reason: string }[] }>("/api/history/candidates/bulk-decision", {
+    api<Queue>(
+      `/api/history/candidates?lane=${p.lane}&status=${p.status}&sort=${p.sort}&limit=100&offset=${p.offset ?? 0}`,
+    ),
+  candidate: (id: string) =>
+    api<CandidateDetail>(`/api/history/candidates/${id}`),
+  decide: (
+    id: string,
+    body: {
+      action: string;
+      revision: number;
+      statement?: string;
+      reason?: string;
+    },
+  ) =>
+    api<Candidate>(`/api/history/candidates/${id}/decision`, {
       method: "POST",
       body,
     }),
-  split: (id: string, body: { sources: string[]; revision: number; statement?: string }) =>
-    api<{ original: Candidate; new: Candidate }>(`/api/history/candidates/${id}/split`, { method: "POST", body }),
-  merge: (body: { ids: string[]; statement: string; acknowledge_differences: boolean }) =>
+  bulk: (body: { ids: string[]; action: string; reason?: string }) =>
+    api<{
+      decided: string[];
+      skipped: { display_id?: string; reason: string }[];
+    }>("/api/history/candidates/bulk-decision", {
+      method: "POST",
+      body,
+    }),
+  split: (
+    id: string,
+    body: { sources: string[]; revision: number; statement?: string },
+  ) =>
+    api<{ original: Candidate; new: Candidate }>(
+      `/api/history/candidates/${id}/split`,
+      { method: "POST", body },
+    ),
+  merge: (body: {
+    ids: string[];
+    statement: string;
+    acknowledge_differences: boolean;
+  }) =>
     api<Candidate>("/api/history/candidates/merge", { method: "POST", body }),
-  promote: (body: { answer_version_id: string; category: string; reason: string; sentence_index?: number }) =>
+  promote: (body: {
+    answer_version_id: string;
+    category: string;
+    reason: string;
+    sentence_index?: number;
+  }) =>
     api<Candidate>("/api/history/candidates/promote", { method: "POST", body }),
   search: (q: string, coverage: string, offset = 0) =>
     api<{ total: number; items: SearchHit[]; duration_ms: number }>(

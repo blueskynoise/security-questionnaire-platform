@@ -313,6 +313,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             )
         )
     )
+    reflagged = _reflag_decided(db, result)
     items: list[tuple[int, str, str, list[str], dict[str, Any], list[str], list[str] | None]] = []
     for p in result.proposals:
         items.append((p.cluster, p.key, p.route, p.notes, p.priority, p.flags, p.representatives))
@@ -403,6 +404,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             "skipped_tokens": len(result.bounds.skipped_tokens),
             "families_refresh": families,
             "carried_over_decisions": carried,
+            "decided_candidates_newly_restricted": reflagged,
             "superseded_open_candidates": superseded,
             "proposals_created": sum(1 for r in prop_rows if r["route"] != "attention"),
             "attention_created": sum(1 for r in prop_rows if r["route"] == "attention"),
@@ -500,6 +502,35 @@ def _hist_context(db: Session, av_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[
     }
 
 
+def _reflag_decided(db: Session, result: engine.Result) -> int:
+    """Decided candidates are carried over between runs, so their flags must follow what this run (and
+    the current lexicon) knows about their sources; a decision never freezes a classification (review
+    M3.1-R2). Flags are only ever added here."""
+    by_record: dict[str, set[str]] = defaultdict(set)
+    for cl in result.clusters:
+        fl = RESTRICTED_FLAGS & set(cl.features.flags)
+        if fl:
+            for i in cl.claims:
+                by_record[result.claims[i].record] |= fl
+    rows = db.execute(
+        select(Proposal.id, ProposalSource.answer_version_id, ProposalSource.claim_text)
+        .join(ProposalSource, ProposalSource.proposal_id == Proposal.id)
+        .where(Proposal.status.notin_(("open", *INACTIVE_STATUSES)))
+    ).all()
+    add: dict[uuid.UUID, set[str]] = defaultdict(set)
+    for pid, av_id, claim in rows:
+        add[pid] |= by_record.get(str(av_id), set()) | set(_text_restricted(claim, None))
+    changed = 0
+    for pid, new_flags in add.items():
+        if not new_flags:
+            continue
+        p = db.get(Proposal, pid)
+        if p is not None and not new_flags <= set(p.flags):
+            p.flags = sorted(set(p.flags) | new_flags)
+            changed += 1
+    return changed
+
+
 def _text_restricted(text: str | None, customer: str | None) -> list[str]:
     """Restricted flags read from wording alone (no run needed): the same lexicon the engine uses."""
     if not (text or "").strip():
@@ -509,6 +540,40 @@ def _text_restricted(text: str | None, customer: str | None) -> list[str]:
 
 def _redact(ctx: Ctx, flags: list[str]) -> bool:
     return bool(RESTRICTED_FLAGS & set(flags)) and not _restricted_viewer(ctx)
+
+
+def _restricted_answers(db: Session, rows: list[tuple[uuid.UUID, str | None, str | None]]) -> set[uuid.UUID]:
+    """Answers (id, text, customer) that are restricted: by their own wording, by any active candidate's
+    flags, or by membership in a flagged cluster of the latest run. Unknown is not permission: this is
+    the one test every surface that shows a whole answer uses."""
+    ids = [r[0] for r in rows]
+    out = {av for av, txt, cust in rows if _text_restricted(txt, cust)}
+    if not ids:
+        return out
+    for av_id, flags in db.execute(
+        select(ProposalSource.answer_version_id, Proposal.flags)
+        .join(Proposal, Proposal.id == ProposalSource.proposal_id)
+        .where(ProposalSource.answer_version_id.in_(ids), Proposal.status.notin_(INACTIVE_STATUSES))
+    ):
+        if RESTRICTED_FLAGS & set(flags or []):
+            out.add(av_id)
+    latest = db.scalar(
+        select(NormalizationRun.id)
+        .where(NormalizationRun.status == "completed")
+        .order_by(NormalizationRun.finished_at.desc())
+    )
+    if latest:
+        for (av_id,) in db.execute(
+            select(ClusterMember.answer_version_id)
+            .join(Cluster, Cluster.id == ClusterMember.cluster_id)
+            .where(
+                Cluster.run_id == latest,
+                ClusterMember.answer_version_id.in_(ids),
+                Cluster.flags.overlap(list(RESTRICTED_FLAGS)),
+            )
+        ):
+            out.add(av_id)
+    return out
 
 
 def proposal_summary(ctx: Ctx, p: Proposal, sources: list[ProposalSource] | None = None) -> dict[str, Any]:
@@ -528,8 +593,9 @@ def proposal_summary(ctx: Ctx, p: Proposal, sources: list[ProposalSource] | None
         "notes": p.notes,
         "priority": p.priority,
         "flags": p.flags,
-        "explicit_reason": p.explicit_reason,
-        "decision_reason": p.decision_reason,
+        # Free text written by a restricted reviewer about restricted wording: hidden with it.
+        "explicit_reason": None if redacted else p.explicit_reason,
+        "decision_reason": None if redacted else p.decision_reason,
         "derived_from": p.derived_from,
         "revision": p.revision,
         "decided_at": p.decided_at.isoformat() if p.decided_at else None,
@@ -636,16 +702,25 @@ def get_proposal(ctx: Ctx, pid: uuid.UUID) -> dict[str, Any]:
     out = proposal_summary(ctx, p, sources)
     redacted = out["redacted"]
     hist = _hist_context(db, list({s.answer_version_id for s in sources}))
+    # A source's whole answer can hold other sentences that are restricted even when this candidate
+    # is not (review M3.1-R1): each answer is judged on its own, as search does.
+    hidden_answers = (
+        set()
+        if _restricted_viewer(ctx)
+        else _restricted_answers(db, [(av, h.get("answer"), h.get("customer")) for av, h in hist.items()])
+    )
     out["sources"] = [
         {
             "claim": None if redacted else s.claim_text,
             "sentence_index": s.sentence_index,
             "representative": s.representative,
+            "answer_redacted": redacted or s.answer_version_id in hidden_answers,
             **(
                 {
                     k: v
                     for k, v in hist.get(s.answer_version_id, {}).items()
-                    if not redacted or k not in ("answer", "choice")
+                    if not (redacted or s.answer_version_id in hidden_answers)
+                    or k not in ("answer", "choice")
                 }
             ),
         }
@@ -777,6 +852,8 @@ def decide(
         if len(s) > 4000:
             raise ServiceError(422, "statement_too_long", "Keep the statement under 4,000 characters.")
         p.edited_statement = s
+        # Reviewer-written text is classified like any other wording (review M3.1-R6).
+        p.flags = sorted(set(p.flags) | set(_text_restricted(s, None)))
     if action in ("accept", "edit_accept") and p.route == "attention" and not (reason or "").strip():
         raise ServiceError(422, "reason_required", "Say why this flagged item should become a candidate.")
     previous = p.status
@@ -920,6 +997,10 @@ def split(
     _check_revision(p, revision)
     if p.status != "open":
         raise conflict("already_decided", "Only an open candidate can be split.")
+    if _redact(ctx, list(p.flags)):
+        raise ServiceError(
+            403, "restricted_content", "Restructuring restricted content needs restricted access."
+        )
     sources = list(db.scalars(select(ProposalSource).where(ProposalSource.proposal_id == p.id)))
     hist = _hist_context(db, list({s.answer_version_id for s in sources}))
     wanted = set(source_hist_ids)
@@ -938,7 +1019,7 @@ def split(
         route=p.route,
         reason=f"Split from {p.display_id}",
         derived_from=[p.display_id],
-        flags=list(p.flags),
+        flags=sorted(set(p.flags) | set(_text_restricted(statement, None))),
         notes=["Split off by a reviewer; check the wording against these sources."],
         run_id=None,
         cluster_id=p.cluster_id,
@@ -979,6 +1060,10 @@ def merge(
         raise conflict("already_decided", "Only open candidates can be merged.")
     if any(p.route == "attention" for p in props):
         raise conflict("attention_item", "Decide flagged items individually; they can't be merged.")
+    if any(_redact(ctx, list(p.flags)) for p in props):
+        raise ServiceError(
+            403, "restricted_content", "Restructuring restricted content needs restricted access."
+        )
     vectors = {}
     for p in props:
         c = db.get(Cluster, p.cluster_id) if p.cluster_id else None
@@ -998,7 +1083,7 @@ def merge(
     sources = list(
         db.scalars(select(ProposalSource).where(ProposalSource.proposal_id.in_([p.id for p in props])))
     )
-    flags = sorted({f for p in props for f in p.flags})
+    flags = sorted({f for p in props for f in p.flags} | set(_text_restricted(statement, None)))
     new = _new_from_sources(
         ctx,
         sources,
@@ -1045,12 +1130,6 @@ def promote(
     av = db.get(AnswerVersion, answer_version_id)
     if av is None or av.origin != "historical":
         raise not_found("Historical answer")
-    claims = split_claims(av.text or "") or ([av.text] if (av.text or "").strip() else [])
-    if not claims:
-        raise ServiceError(422, "no_statement", "This answer has no statement to promote (choice only).")
-    idx = sentence_index or 1
-    if idx < 1 or idx > len(claims):
-        raise ServiceError(422, "bad_sentence", "That sentence does not exist in this answer.")
     customer = db.scalar(
         select(Questionnaire.customer_name)
         .join(Question, Question.questionnaire_id == Questionnaire.id)
@@ -1067,6 +1146,13 @@ def promote(
     )
     if flags and not _restricted_viewer(ctx):
         raise ServiceError(403, "restricted_content", "Promoting restricted content needs restricted access.")
+    # Validated after the restriction check, so the errors reveal nothing about restricted answers.
+    claims = split_claims(av.text or "") or ([av.text] if (av.text or "").strip() else [])
+    if not claims:
+        raise ServiceError(422, "no_statement", "This answer has no statement to promote (choice only).")
+    idx = sentence_index or 1
+    if idx < 1 or idx > len(claims):
+        raise ServiceError(422, "bad_sentence", "That sentence does not exist in this answer.")
     existing = db.execute(
         select(Proposal.display_id)
         .join(ProposalSource, ProposalSource.proposal_id == Proposal.id)
