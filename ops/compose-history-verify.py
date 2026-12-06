@@ -274,6 +274,7 @@ def main() -> None:
         if not a.keep:
             sh("down", "-v", "--remove-orphans", check=False, capture=True)
             sh("down", "-v", "--remove-orphans", check=False, capture=True, project=R, port=RPORT)
+            subprocess.run(["docker", "volume", "rm", "-f", f"{R}_blobs"], capture_output=True)
 
 
 def run(a: argparse.Namespace) -> None:
@@ -419,6 +420,9 @@ def run(a: argparse.Namespace) -> None:
     before = {"counts": db_counts(),
               "proposals": psql("select count(*) from proposals"),
               "documents": psql("select count(*) from documents")}
+    # The restore target must be fresh: a volume mounted by `docker run` carries no compose label, so
+    # `compose down -v` leaves it behind and restore.sh would (rightly) refuse to overwrite it.
+    subprocess.run(["docker", "volume", "rm", "-f", f"{R}_blobs"], capture_output=True)
     sh("up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "postgres", project=R, port=RPORT)
     rout = subprocess.run(["docker", "run", "--rm", "--network", f"{R}_default", "-v", f"{ROOT}/ops:/ops:ro",
                            "-v", f"{R}_blobs:/blobs", "-v", f"{work}/backup:/backup:ro", "-e", f"PG_DSN={dsn}",
