@@ -45,7 +45,7 @@ idempotency_keys, jobs     (infrastructure)
 ### Workspace, people and scopes
 - `workspace`: `name`, `environment ∈ {production, demo}` (immutable), `settings JSONB` (freshness window, recurrence threshold, budgets, approval policy, retention).
 - `answer_restrictions` (M3.1, migration 0006): one row per historical `answer_version_id`.
-  - Columns: `flags text[]` (sticky), `cleared_flags text[]` (cleared by an authorized person), `manual` (null or `restricted`), `restricted bool` (effective), `classifier_version`, `content_digest`, `reason`, `updated_by`, `updated_at`.
+  - Columns: `flags text[]` (sticky), `cleared_flags text[]` (cleared by an authorized person), `manual` (null or `restricted`), `restricted bool` (effective), `classifier_version`, `content_digest`, `reason`, `log jsonb` (append-only marks and clears with reasons), `updated_by`, `updated_at`.
   - A missing row means restricted.
   - Proposals gain `cleared_flags text[]` and `classifier_version`.
 - `people`: `display_name`, `email?`, `slack_user_id?`, `login_enabled bool`, `roles text[]`, `restricted_access bool`, `curation_access bool` (M3.1: explicit grant for historical sources and unverified candidates; no role implies it), `status`. **SMEs don't need a login.**

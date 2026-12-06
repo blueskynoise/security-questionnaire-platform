@@ -259,7 +259,9 @@ Operators and SMEs do not receive historical sources or unverified candidates au
   - `restricted`: the effective value.
 - **A missing row counts as restricted.** Unknown sensitivity never broadens access.
 - An answer is re-classified only when its content or the classifier version changes.
-- Manual marks propagate to the candidates built from the answer.
+- Manual marks propagate to the candidates built from the answer. A mark on a candidate is stored as a manual mark on every one of its source answers. That way it also hides those answers in search, and it survives runs that re-cluster the wording.
+- Related items are redacted when the other side's candidate or any of its source answers is restricted.
+- Every mark and clear is appended, with its reason, to the row's `log`. Only restricted viewers see the log.
 - Clearing is deliberate: it is a separate action with a reason, it is audited (`history.restriction_cleared` / `candidate.restriction_cleared`), and it survives later runs and classifier changes.
 - The lexical classifier only assists. It can make something *more* restricted, never less. A perfect classification is not assumed.
 
