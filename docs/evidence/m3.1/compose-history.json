@@ -1,0 +1,313 @@
+{
+ "steps": {
+  "empty_start": true,
+  "adapter_registration": [
+   "sqp.jobs.tasks.process_historical_document:succeeded:58"
+  ],
+  "layouts_confirmed": 7,
+  "reconciliation": {
+   "counts": {
+    "questionnaires": 50,
+    "questions": 4727,
+    "answers": 4727
+   },
+   "files_by_state": {
+    "expanded": 2,
+    "extracted": 50,
+    "duplicate": 1,
+    "unsupported": 5,
+    "awaiting_mapping": 1
+   },
+   "file_kinds": {
+    "archive": 1,
+    "questionnaire": 40,
+    "duplicate_bytes": 1,
+    "unsupported": 2,
+    "malformed": 3,
+    "hostile_archive": 1
+   },
+   "seconds": 20.2
+  },
+  "duplicates": {
+   "duplicate": 48
+  },
+  "interruption": {
+   "in_progress_at_kill": 1,
+   "counts": {
+    "questionnaires": 150,
+    "questions": 14315,
+    "answers": 14315
+   }
+  },
+  "normalization": {
+   "seconds": 8.1,
+   "run": {
+    "id": "01a24c74-a1de-7a7f-a65f-7620b9e0c0be",
+    "display_id": "NR-0001",
+    "status": "completed",
+    "mode": "deterministic",
+    "engine_version": "deterministic-1",
+    "config": {
+     "mode": "exact"
+    },
+    "input_count": 14315,
+    "stats": {
+     "claims": 17984,
+     "copies": 11,
+     "records": 14315,
+     "clusters": 867,
+     "families": 128,
+     "total_ms": 6630,
+     "attention": 210,
+     "engine_ms": 4470,
+     "proposals": 551,
+     "revisions": 14,
+     "comparisons": 44220,
+     "model_calls": 0,
+     "model_tokens": 0,
+     "unique_claims": 867,
+     "derived_claims": 352,
+     "questionnaires": 150,
+     "skipped_tokens": 0,
+     "claims_by_bucket": {
+      "in_proposal": 16216,
+      "history_only": 178,
+      "needs_attention": 1590
+     },
+     "families_refresh": {
+      "copies": 11,
+      "families": 128,
+      "revisions": 14
+     },
+     "records_excluded": 190,
+     "attention_created": 210,
+     "conflicts_by_kind": {
+      "outdated": 22,
+      "contradiction": 111,
+      "overstatement": 327,
+      "scope_variant": 213,
+      "value_conflict": 49,
+      "stronger_weaker": 373
+     },
+     "proposals_created": 551,
+     "conflicts_recorded": 1095,
+     "conflicts_surfaced": 850,
+     "excluded_by_reason": {
+      "not_applicable": 176,
+      "embedded_instructions": 14
+     },
+     "proposals_by_route": {
+      "recurrence": 551
+     },
+     "singleton_clusters": 136,
+     "records_with_claims": 14125,
+     "carried_over_decisions": 0,
+     "superseded_open_candidates": 0,
+     "decided_candidates_newly_restricted": 0
+    },
+    "error": null,
+    "started_at": "2026-12-06T17:44:01.812685+00:00",
+    "finished_at": "2026-12-06T17:44:08.443617+00:00",
+    "created_at": "2026-12-06T17:44:01.758334+00:00"
+   },
+   "rerun": {
+    "id": "01a24c74-c15b-7358-a107-60ffba9c5c60",
+    "display_id": "NR-0002",
+    "status": "completed",
+    "mode": "deterministic",
+    "engine_version": "deterministic-1",
+    "config": {
+     "mode": "exact"
+    },
+    "input_count": 14315,
+    "stats": {
+     "claims": 17984,
+     "copies": 11,
+     "records": 14315,
+     "clusters": 867,
+     "families": 128,
+     "total_ms": 6792,
+     "attention": 210,
+     "engine_ms": 4398,
+     "proposals": 551,
+     "revisions": 14,
+     "comparisons": 44220,
+     "model_calls": 0,
+     "model_tokens": 0,
+     "unique_claims": 867,
+     "derived_claims": 352,
+     "questionnaires": 150,
+     "skipped_tokens": 0,
+     "claims_by_bucket": {
+      "in_proposal": 16216,
+      "history_only": 178,
+      "needs_attention": 1590
+     },
+     "families_refresh": {
+      "copies": 11,
+      "families": 128,
+      "revisions": 14
+     },
+     "records_excluded": 190,
+     "attention_created": 210,
+     "conflicts_by_kind": {
+      "outdated": 22,
+      "contradiction": 111,
+      "overstatement": 327,
+      "scope_variant": 213,
+      "value_conflict": 49,
+      "stronger_weaker": 373
+     },
+     "proposals_created": 551,
+     "conflicts_recorded": 1095,
+     "conflicts_surfaced": 850,
+     "excluded_by_reason": {
+      "not_applicable": 176,
+      "embedded_instructions": 14
+     },
+     "proposals_by_route": {
+      "recurrence": 551
+     },
+     "singleton_clusters": 136,
+     "records_with_claims": 14125,
+     "carried_over_decisions": 0,
+     "superseded_open_candidates": 761,
+     "decided_candidates_newly_restricted": 0
+    },
+    "error": null,
+    "started_at": "2026-12-06T17:44:09.828842+00:00",
+    "finished_at": "2026-12-06T17:44:16.620995+00:00",
+    "created_at": "2026-12-06T17:44:09.819524+00:00"
+   },
+   "candidate_rows": "1522"
+  },
+  "multi_worker": {
+   "workers": 3,
+   "seconds": 5.4,
+   "documents_with_repeat_jobs": 50
+  },
+  "backup_restore": {
+   "before": {
+    "counts": {
+     "questionnaires": 200,
+     "questions": 18935,
+     "answers": 18935
+    },
+    "proposals": "1522",
+    "documents": "275"
+   },
+   "after": "200|275|1522",
+   "blob_files": "217"
+  },
+  "stress": {
+   "answers_added": 250387,
+   "ingest_seconds": 228.6,
+   "upload_seconds": 33.8,
+   "total": {
+    "questionnaires": 2391,
+    "questions": 269322,
+    "answers": 269322
+   },
+   "normalization_seconds": 108.6,
+   "run": {
+    "id": "01a24c79-587c-7aa2-88b4-1ca433fabef2",
+    "display_id": "NR-0003",
+    "status": "completed",
+    "mode": "deterministic",
+    "engine_version": "deterministic-1",
+    "config": {
+     "mode": "exact"
+    },
+    "input_count": 269322,
+    "stats": {
+     "claims": 337050,
+     "copies": 114,
+     "records": 269322,
+     "clusters": 1064,
+     "families": 2169,
+     "total_ms": 106745,
+     "attention": 190,
+     "engine_ms": 51350,
+     "proposals": 870,
+     "revisions": 114,
+     "comparisons": 2809167,
+     "model_calls": 0,
+     "model_tokens": 0,
+     "unique_claims": 1064,
+     "derived_claims": 6873,
+     "questionnaires": 2391,
+     "skipped_tokens": 0,
+     "claims_by_bucket": {
+      "in_proposal": 310217,
+      "history_only": 5,
+      "needs_attention": 26828
+     },
+     "families_refresh": {
+      "copies": 114,
+      "families": 2169,
+      "revisions": 114
+     },
+     "records_excluded": 3588,
+     "attention_created": 190,
+     "conflicts_by_kind": {
+      "outdated": 47,
+      "contradiction": 354,
+      "overstatement": 601,
+      "scope_variant": 320,
+      "value_conflict": 54,
+      "stronger_weaker": 749
+     },
+     "proposals_created": 870,
+     "conflicts_recorded": 2125,
+     "conflicts_surfaced": 1804,
+     "excluded_by_reason": {
+      "not_applicable": 3387,
+      "embedded_instructions": 201
+     },
+     "proposals_by_route": {
+      "recurrence": 870
+     },
+     "singleton_clusters": 15,
+     "records_with_claims": 265734,
+     "carried_over_decisions": 0,
+     "superseded_open_candidates": 761,
+     "decided_candidates_newly_restricted": 0
+    },
+    "error": null,
+    "started_at": "2026-12-06T17:49:10.662836+00:00",
+    "finished_at": "2026-12-06T17:50:57.408581+00:00",
+    "created_at": "2026-12-06T17:49:10.652556+00:00"
+   }
+  }
+ },
+ "memory_mib": {
+  "ingest:worker": 64.5,
+  "ingest:api": 79.4,
+  "ingest:postgres": 69.9,
+  "interrupt:worker": 78.7,
+  "interrupt:api": 84.9,
+  "interrupt:postgres": 91.8,
+  "normalize:worker": 105.4,
+  "normalize:api": 84.8,
+  "normalize:postgres": 114.6,
+  "multiworker:worker": 155.8,
+  "multiworker:api": 92.3,
+  "multiworker:postgres": 166.7,
+  "multiworker:restore-postgres": 86.8,
+  "multiworker:restore-api": 108.1,
+  "multiworker:restore-worker": 63.2,
+  "stress:restore-worker": 105.6,
+  "stress:restore-api": 84.5,
+  "stress:restore-postgres": 94.8,
+  "stress:worker": 919.3,
+  "stress:api": 139.8,
+  "stress:postgres": 563.2
+ },
+ "environment": {
+  "docker": "29.9.3",
+  "host_cpus": 4,
+  "host_mem_gib": 15.7,
+  "note": "development container (cloud session), not a reference host"
+ },
+ "passed": true
+}
