@@ -172,3 +172,35 @@ They are reported separately, with their own denominators.
    - in total: at most 6,500 calls and **$100** at list price;
    - prompt development uses a stratified sample of at most 300 `dev` pairs per prompt version.
 3. **D sends the two statements only.** The question text is not sent; the engine's claims do not carry it.
+
+### Amendment 2 (2026-12-06, before holdout2 was opened): freeze
+
+**Harness corrections** from the independent review. These are measurement bug fixes, not tuning; A, B and C results were recomputed on dev and regression.
+- Contradiction edges are now judged by **group** majority, as §3 defines. Edges inside one group, and edges with an unmapped endpoint, are counted separately.
+- Per-edge strict precision is reported next to the per-pair figure.
+- Indeterminate edges are counted once (as unresolved), no longer also as relation items.
+- In D, a difference with a named dimension and no excerpt is invalid. Edges for restricted pairs are labelled as rule fallback.
+- The default per-run model cap is 2,000, as Amendment 1 sets.
+- Contradiction-miss cause: pairs with zero shared subject words are discovery failures, not "lexical normalization".
+
+**Frozen as of this amendment:**
+- A, B and C, with C at k = 10 and cosine floor 0.80;
+- D at prompt `d1`, model `claude-opus-5-5`, identical discovery. D gets **no prompt iterations**: any later change makes holdout2 regression material for D.
+
+**holdout2, as delivered by its author.** Self-check passed. Contents unread by the experimenter at the time of this amendment.
+
+| File | SHA-256 |
+|---|---|
+| README.md | 01014a3d4eecffc2dc6c4dedb4ca209320d3e867516a918b1d9bbde60199d3fa |
+| assertions.json | 8f4d54b34d1f7fe74cc00e4c84e8192782d68b7ddd2e5f488cfbb0f3db10135b |
+| build.py | 39ec28550a5066affbda57e2cb85229b4169f8f52e5229c52d246cbf749893fa |
+| content.py | 8bb9244192b2f4570a17ba74709c0a68e2d1459b26c2b3be6ad792c3e245ac1c |
+| corpus.json | da1bacb24513a6d02eaff959485455a2fb6fffe4e2638601bb37d00c1fbdb096 |
+| manifest.json | 441b6a0ef80f7e7b742f6a7394b2479a799e733e712d90ec54493f60911c664e |
+| relations.json | 7be1d7cbb1a0e3d190e2a61b4b405c0d1b0f7bef91ba8774f1922c653d5d82b5 |
+| selfcheck.py | 80cd88ff6a432600f6ad475df7f6d966d343363c95faeee2ef5216df24bc0a65 |
+| slots.py | 7ef71e0a2a8899cd90417e09f3e3a323201fd3671191aaf4578c4133aaf674ab |
+
+**Author-reported counts:**
+- 180 assertions; 40 questionnaires (5 near-copies); 1,893 rows; 2,137 sentences.
+- Relations: contradictory 39, complementary 35, different_scope 28, potential_conflict 25, historical_change 12, stronger 8.

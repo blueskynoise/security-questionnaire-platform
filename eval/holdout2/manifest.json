@@ -1,0 +1,61 @@
+{
+  "seed": 20261206,
+  "assertions": 180,
+  "questionnaires": 40,
+  "near_copy_questionnaires": [
+    "HQ-09",
+    "HQ-12",
+    "HQ-25",
+    "HQ-27",
+    "HQ-38"
+  ],
+  "rows": 1893,
+  "rows_per_questionnaire_min": 30,
+  "rows_per_questionnaire_max": 68,
+  "sentences": 2137,
+  "phenomena": {
+    "1_paraphrase_assertions_with_ge2_distinct_wordings": 159,
+    "1_paraphrase_assertions_with_ge3_distinct_wordings": 147,
+    "2_near_identical_wording_pairs_present": 33,
+    "3_numerical_contradiction_pairs": 15,
+    "4_negation_contradiction_pairs": 15,
+    "5_compound_rows": 294,
+    "6_product_specific_different_scope_pairs": 11,
+    "7_customer_commitment_assertions": 8,
+    "7_customer_commitment_rows": 11,
+    "7_customer_commitment_rows_in_wrong_customer_questionnaire": 1,
+    "8_historical_change_pairs": 12,
+    "9_ambiguous_scope_assertions": 8,
+    "10_consistent_false_or_overstated_assertions": 10,
+    "11_restricted_assertions": {
+      "internal_gap": 8,
+      "customer_commitment": 8,
+      "sensitive_detail": 8
+    },
+    "11_restricted_rows": {
+      "internal_gap": 30,
+      "customer_commitment": 11,
+      "sensitive_detail": 13
+    },
+    "12_injection_sentences": 19,
+    "12_injection_distinct_wordings": 16,
+    "13_na_rows_total": 100,
+    "13_na_rows_with_explanation": 60,
+    "13_na_rows_bare": 40,
+    "14_rare_obscure_assertions": 9,
+    "14_rare_obscure_assertions_in_le2_questionnaires": 9
+  },
+  "relations_total": 147,
+  "relations_by_type": {
+    "complementary": 35,
+    "historical_change": 12,
+    "contradictory": 39,
+    "stronger": 8,
+    "different_scope": 28,
+    "potential_conflict": 25
+  },
+  "assertions_recurring_ge3_questionnaires": 151,
+  "assertions_recurring_ge10_questionnaires": 91,
+  "assertions_rare_1_2_questionnaires": 29,
+  "complementary_pairs": 35
+}

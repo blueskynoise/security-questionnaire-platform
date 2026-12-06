@@ -503,7 +503,8 @@ def _hist_context(db: Session, av_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[
 
 
 def _reflag_decided(db: Session, result: engine.Result) -> int:
-    """Decided candidates are carried over between runs, so their flags must follow what this run (and
+    """Every active candidate not replaced by this run (decided ones, and open promoted, split or merged
+    ones) is carried over, so its flags must follow what this run (and
     the current lexicon) knows about their sources; a decision never freezes a classification (review
     M3.1-R2). Flags are only ever added here."""
     by_record: dict[str, set[str]] = defaultdict(set)
@@ -515,7 +516,7 @@ def _reflag_decided(db: Session, result: engine.Result) -> int:
     rows = db.execute(
         select(Proposal.id, ProposalSource.answer_version_id, ProposalSource.claim_text)
         .join(ProposalSource, ProposalSource.proposal_id == Proposal.id)
-        .where(Proposal.status.notin_(("open", *INACTIVE_STATUSES)))
+        .where(Proposal.status.notin_(INACTIVE_STATUSES))
     ).all()
     add: dict[uuid.UUID, set[str]] = defaultdict(set)
     for pid, av_id, claim in rows:

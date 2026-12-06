@@ -1,0 +1,884 @@
+[
+  {
+    "a": "H-GOV-01",
+    "b": "H-GOV-02",
+    "relation": "complementary",
+    "basis": "policy and its review cadence"
+  },
+  {
+    "a": "H-GOV-05",
+    "b": "H-GOV-04",
+    "relation": "historical_change",
+    "basis": "SOC 2 Type I replaced by Type II"
+  },
+  {
+    "a": "H-GOV-11",
+    "b": "H-GOV-12",
+    "relation": "contradictory",
+    "basis": "has vs does not have cyber insurance"
+  },
+  {
+    "a": "H-AUD-01",
+    "b": "H-GOV-05",
+    "relation": "complementary",
+    "basis": "SOC 2 report offered for audit requests"
+  },
+  {
+    "a": "H-HR-02",
+    "b": "H-HR-01",
+    "relation": "stronger",
+    "basis": "employees and contractors vs employees only"
+  },
+  {
+    "a": "H-HR-01",
+    "b": "H-HR-03",
+    "relation": "different_scope",
+    "basis": "employees vs contractors"
+  },
+  {
+    "a": "H-HR-02",
+    "b": "H-HR-03",
+    "relation": "contradictory",
+    "basis": "Quillmoor vs agency screens contractors"
+  },
+  {
+    "a": "H-HR-01",
+    "b": "H-HR-04",
+    "relation": "contradictory",
+    "basis": "background checks performed vs not performed"
+  },
+  {
+    "a": "H-HR-02",
+    "b": "H-HR-04",
+    "relation": "contradictory",
+    "basis": "background checks performed vs not performed"
+  },
+  {
+    "a": "H-HR-05",
+    "b": "H-HR-06",
+    "relation": "complementary",
+    "basis": "awareness training plus phishing simulations"
+  },
+  {
+    "a": "H-HR-05",
+    "b": "H-HR-07",
+    "relation": "complementary",
+    "basis": "awareness training plus phishing simulations"
+  },
+  {
+    "a": "H-HR-06",
+    "b": "H-HR-07",
+    "relation": "contradictory",
+    "basis": "quarterly vs monthly phishing simulations"
+  },
+  {
+    "a": "H-HR-10",
+    "b": "H-HR-11",
+    "relation": "contradictory",
+    "basis": "no exception vs legacy billing exception"
+  },
+  {
+    "a": "H-AC-01",
+    "b": "H-AC-02",
+    "relation": "different_scope",
+    "basis": "production systems vs corporate applications"
+  },
+  {
+    "a": "H-AC-05",
+    "b": "H-AC-03",
+    "relation": "stronger",
+    "basis": "MFA required vs supported"
+  },
+  {
+    "a": "H-AC-04",
+    "b": "H-AC-03",
+    "relation": "stronger",
+    "basis": "optional MFA implies MFA is supported"
+  },
+  {
+    "a": "H-AC-05",
+    "b": "H-AC-04",
+    "relation": "historical_change",
+    "basis": "customer MFA changed from optional to mandatory"
+  },
+  {
+    "a": "H-AC-06",
+    "b": "H-AC-04",
+    "relation": "potential_conflict",
+    "basis": "unscoped MFA required vs optional customer MFA"
+  },
+  {
+    "a": "H-AC-07",
+    "b": "H-AC-08",
+    "relation": "contradictory",
+    "basis": "Cloud supports vs does not support SAML SSO"
+  },
+  {
+    "a": "H-AC-08",
+    "b": "H-AC-09",
+    "relation": "different_scope",
+    "basis": "Ledgerline Cloud vs Quillmoor Relay"
+  },
+  {
+    "a": "H-AC-07",
+    "b": "H-AC-09",
+    "relation": "different_scope",
+    "basis": "Ledgerline Cloud vs Quillmoor Relay"
+  },
+  {
+    "a": "H-AC-11",
+    "b": "H-AC-12",
+    "relation": "contradictory",
+    "basis": "quarterly vs semi-annual review"
+  },
+  {
+    "a": "H-AC-11",
+    "b": "H-AC-14",
+    "relation": "complementary",
+    "basis": "review cadence plus review evidence"
+  },
+  {
+    "a": "H-AC-12",
+    "b": "H-AC-14",
+    "relation": "complementary",
+    "basis": "review cadence plus review evidence"
+  },
+  {
+    "a": "H-AC-13",
+    "b": "H-AC-11",
+    "relation": "potential_conflict",
+    "basis": "unscoped annual review vs quarterly privileged review"
+  },
+  {
+    "a": "H-AC-13",
+    "b": "H-AC-12",
+    "relation": "potential_conflict",
+    "basis": "unscoped annual review vs semi-annual privileged review"
+  },
+  {
+    "a": "H-AC-15",
+    "b": "H-AC-16",
+    "relation": "contradictory",
+    "basis": "shared accounts prohibited vs in use"
+  },
+  {
+    "a": "H-AC-18",
+    "b": "H-AC-17",
+    "relation": "historical_change",
+    "basis": "minimum password length 8 raised to 12"
+  },
+  {
+    "a": "H-AC-18",
+    "b": "H-AC-19",
+    "relation": "contradictory",
+    "basis": "minimum password length 12 vs 10"
+  },
+  {
+    "a": "H-AC-17",
+    "b": "H-AC-19",
+    "relation": "contradictory",
+    "basis": "minimum password length 8 vs 10"
+  },
+  {
+    "a": "H-AC-21",
+    "b": "H-AC-22",
+    "relation": "contradictory",
+    "basis": "customer vs vendor responsible for tenant access"
+  },
+  {
+    "a": "H-AC-23",
+    "b": "H-AC-24",
+    "relation": "contradictory",
+    "basis": "Cloud idle timeout 15 vs 30 minutes"
+  },
+  {
+    "a": "H-AC-23",
+    "b": "H-AC-25",
+    "relation": "different_scope",
+    "basis": "Ledgerline Cloud vs Ledgerline Mobile timeout"
+  },
+  {
+    "a": "H-AC-24",
+    "b": "H-AC-25",
+    "relation": "different_scope",
+    "basis": "Ledgerline Cloud vs Ledgerline Mobile timeout"
+  },
+  {
+    "a": "H-AC-26",
+    "b": "H-AC-23",
+    "relation": "potential_conflict",
+    "basis": "unscoped 60-minute timeout vs Cloud 15 minutes"
+  },
+  {
+    "a": "H-AC-26",
+    "b": "H-AC-24",
+    "relation": "potential_conflict",
+    "basis": "unscoped 60-minute timeout vs Cloud 30 minutes"
+  },
+  {
+    "a": "H-AC-26",
+    "b": "H-AC-25",
+    "relation": "potential_conflict",
+    "basis": "unscoped 60-minute timeout vs Mobile 5 minutes"
+  },
+  {
+    "a": "H-AC-27",
+    "b": "H-AC-28",
+    "relation": "complementary",
+    "basis": "approval process plus just-in-time expiry"
+  },
+  {
+    "a": "H-AC-29",
+    "b": "H-AC-30",
+    "relation": "potential_conflict",
+    "basis": "customer permission required vs not mentioned"
+  },
+  {
+    "a": "H-ENC-01",
+    "b": "H-ENC-02",
+    "relation": "contradictory",
+    "basis": "AES-256 vs AES-128"
+  },
+  {
+    "a": "H-ENC-04",
+    "b": "H-ENC-03",
+    "relation": "stronger",
+    "basis": "all services vs Cloud web/API endpoints"
+  },
+  {
+    "a": "H-ENC-04",
+    "b": "H-ENC-05",
+    "relation": "contradictory",
+    "basis": "no legacy TLS anywhere vs TLS 1.0 bridge"
+  },
+  {
+    "a": "H-ENC-07",
+    "b": "H-ENC-03",
+    "relation": "complementary",
+    "basis": "TLS 1.3 supported above 1.2 minimum"
+  },
+  {
+    "a": "H-ENC-09",
+    "b": "H-ENC-08",
+    "relation": "historical_change",
+    "basis": "key rotation annual to 90 days"
+  },
+  {
+    "a": "H-ENC-14",
+    "b": "H-ENC-01",
+    "relation": "complementary",
+    "basis": "backups encrypted like primary storage"
+  },
+  {
+    "a": "H-ENC-15",
+    "b": "H-ENC-16",
+    "relation": "contradictory",
+    "basis": "all laptops vs 94% of laptops"
+  },
+  {
+    "a": "H-DAT-01",
+    "b": "H-DAT-02",
+    "relation": "contradictory",
+    "basis": "deletion within 30 vs 90 days"
+  },
+  {
+    "a": "H-DAT-01",
+    "b": "H-DAT-04",
+    "relation": "complementary",
+    "basis": "deletion deadline vs export window"
+  },
+  {
+    "a": "H-DAT-02",
+    "b": "H-DAT-04",
+    "relation": "complementary",
+    "basis": "deletion deadline vs export window"
+  },
+  {
+    "a": "H-DAT-05",
+    "b": "H-DAT-06",
+    "relation": "contradictory",
+    "basis": "does not use vs uses customer data for ML"
+  },
+  {
+    "a": "H-DAT-05",
+    "b": "H-DAT-07",
+    "relation": "complementary",
+    "basis": "no ML training; only de-identified telemetry"
+  },
+  {
+    "a": "H-DAT-07",
+    "b": "H-DAT-25",
+    "relation": "complementary",
+    "basis": "de-identified metrics and pseudonymized analytics"
+  },
+  {
+    "a": "H-DAT-08",
+    "b": "H-DAT-09",
+    "relation": "contradictory",
+    "basis": "production data never vs routinely in staging"
+  },
+  {
+    "a": "H-DAT-10",
+    "b": "H-DAT-11",
+    "relation": "contradictory",
+    "basis": "EU data stays in EU vs backups in US"
+  },
+  {
+    "a": "H-DAT-12",
+    "b": "H-DAT-10",
+    "relation": "complementary",
+    "basis": "region choice plus EU residency guarantee"
+  },
+  {
+    "a": "H-DAT-12",
+    "b": "H-DAT-13",
+    "relation": "complementary",
+    "basis": "additional Australian region option"
+  },
+  {
+    "a": "H-DAT-14",
+    "b": "H-DAT-12",
+    "relation": "potential_conflict",
+    "basis": "unscoped all data in EU vs US hosting option"
+  },
+  {
+    "a": "H-DAT-14",
+    "b": "H-DAT-13",
+    "relation": "potential_conflict",
+    "basis": "unscoped all data in EU vs Australian option"
+  },
+  {
+    "a": "H-DAT-14",
+    "b": "H-DAT-11",
+    "relation": "potential_conflict",
+    "basis": "unscoped all data in EU vs US backups"
+  },
+  {
+    "a": "H-DAT-16",
+    "b": "H-DAT-17",
+    "relation": "complementary",
+    "basis": "processor role plus DPA"
+  },
+  {
+    "a": "H-DAT-20",
+    "b": "H-DAT-19",
+    "relation": "historical_change",
+    "basis": "subprocessor notice 14 to 30 days"
+  },
+  {
+    "a": "H-DAT-21",
+    "b": "H-DAT-20",
+    "relation": "different_scope",
+    "basis": "one named customer vs all customers"
+  },
+  {
+    "a": "H-DAT-21",
+    "b": "H-DAT-19",
+    "relation": "different_scope",
+    "basis": "one named customer vs all customers"
+  },
+  {
+    "a": "H-DAT-22",
+    "b": "H-DAT-23",
+    "relation": "contradictory",
+    "basis": "no local data vs cached locally"
+  },
+  {
+    "a": "H-DAT-24",
+    "b": "H-HOST-01",
+    "relation": "different_scope",
+    "basis": "Relay on customer hosts vs Cloud on AWS"
+  },
+  {
+    "a": "H-HOST-01",
+    "b": "H-HOST-02",
+    "relation": "historical_change",
+    "basis": "colocation replaced by AWS"
+  },
+  {
+    "a": "H-HOST-10",
+    "b": "H-HOST-09",
+    "relation": "historical_change",
+    "basis": "single region to warm-standby second region"
+  },
+  {
+    "a": "H-HOST-03",
+    "b": "H-HOST-01",
+    "relation": "complementary",
+    "basis": "physical security inherited from AWS"
+  },
+  {
+    "a": "H-CC-06",
+    "b": "H-HOST-12",
+    "relation": "different_scope",
+    "basis": "one customer single-tenant vs standard multi-tenant"
+  },
+  {
+    "a": "H-LOG-02",
+    "b": "H-LOG-01",
+    "relation": "historical_change",
+    "basis": "audit log retention 90 days to 1 year"
+  },
+  {
+    "a": "H-LOG-03",
+    "b": "H-LOG-01",
+    "relation": "potential_conflict",
+    "basis": "unscoped 30 days vs 90-day audit logs"
+  },
+  {
+    "a": "H-LOG-03",
+    "b": "H-LOG-02",
+    "relation": "potential_conflict",
+    "basis": "unscoped 30 days vs 1-year audit logs"
+  },
+  {
+    "a": "H-LOG-02",
+    "b": "H-LOG-11",
+    "relation": "different_scope",
+    "basis": "Cloud audit logs vs Relay local logs"
+  },
+  {
+    "a": "H-LOG-01",
+    "b": "H-LOG-11",
+    "relation": "different_scope",
+    "basis": "Cloud audit logs vs Relay local logs"
+  },
+  {
+    "a": "H-CC-03",
+    "b": "H-LOG-02",
+    "relation": "different_scope",
+    "basis": "one customer 7 years vs standard 1 year"
+  },
+  {
+    "a": "H-CC-03",
+    "b": "H-LOG-01",
+    "relation": "different_scope",
+    "basis": "one customer 7 years vs standard 90 days"
+  },
+  {
+    "a": "H-LOG-06",
+    "b": "H-LOG-05",
+    "relation": "stronger",
+    "basis": "all systems incl. laptops vs production only"
+  },
+  {
+    "a": "H-LOG-04",
+    "b": "H-LOG-05",
+    "relation": "complementary",
+    "basis": "SIEM plus centralized production logging"
+  },
+  {
+    "a": "H-LOG-04",
+    "b": "H-LOG-07",
+    "relation": "complementary",
+    "basis": "SIEM plus 24x7 monitoring"
+  },
+  {
+    "a": "H-LOG-07",
+    "b": "H-LOG-08",
+    "relation": "contradictory",
+    "basis": "24x7 monitoring vs not monitored after hours"
+  },
+  {
+    "a": "H-VUL-01",
+    "b": "H-VUL-02",
+    "relation": "contradictory",
+    "basis": "critical fix SLA 14 vs 30 days"
+  },
+  {
+    "a": "H-VUL-02",
+    "b": "H-VUL-03",
+    "relation": "different_scope",
+    "basis": "critical vs high severity"
+  },
+  {
+    "a": "H-VUL-01",
+    "b": "H-VUL-03",
+    "relation": "complementary",
+    "basis": "SLAs for critical and high severity"
+  },
+  {
+    "a": "H-VUL-05",
+    "b": "H-VUL-04",
+    "relation": "potential_conflict",
+    "basis": "unscoped monthly vs weekly external scans"
+  },
+  {
+    "a": "H-VUL-07",
+    "b": "H-VUL-06",
+    "relation": "historical_change",
+    "basis": "pen test annual to semi-annual"
+  },
+  {
+    "a": "H-VUL-06",
+    "b": "H-VUL-08",
+    "relation": "different_scope",
+    "basis": "Ledgerline Cloud vs Ledgerline Mobile testing"
+  },
+  {
+    "a": "H-VUL-07",
+    "b": "H-VUL-08",
+    "relation": "different_scope",
+    "basis": "Ledgerline Cloud vs Ledgerline Mobile testing"
+  },
+  {
+    "a": "H-VUL-09",
+    "b": "H-VUL-10",
+    "relation": "contradictory",
+    "basis": "Relay pen tested vs never pen tested"
+  },
+  {
+    "a": "H-VUL-11",
+    "b": "H-VUL-12",
+    "relation": "contradictory",
+    "basis": "bug bounty exists vs does not"
+  },
+  {
+    "a": "H-VUL-15",
+    "b": "H-VUL-17",
+    "relation": "stronger",
+    "basis": "all vs most production servers"
+  },
+  {
+    "a": "H-VUL-16",
+    "b": "H-VUL-15",
+    "relation": "potential_conflict",
+    "basis": "unscoped 60 days vs 30 days for production"
+  },
+  {
+    "a": "H-VUL-16",
+    "b": "H-VUL-17",
+    "relation": "potential_conflict",
+    "basis": "unscoped 60 days vs 30 days for production"
+  },
+  {
+    "a": "H-VUL-16",
+    "b": "H-VUL-01",
+    "relation": "potential_conflict",
+    "basis": "unscoped 60 days vs 14-day critical SLA"
+  },
+  {
+    "a": "H-END-02",
+    "b": "H-END-01",
+    "relation": "historical_change",
+    "basis": "antivirus replaced by EDR"
+  },
+  {
+    "a": "H-END-03",
+    "b": "H-END-04",
+    "relation": "contradictory",
+    "basis": "personal devices not allowed vs allowed with MDM"
+  },
+  {
+    "a": "H-END-05",
+    "b": "H-END-06",
+    "relation": "contradictory",
+    "basis": "no exception vs Lisbon support exception"
+  },
+  {
+    "a": "H-DEV-02",
+    "b": "H-DEV-01",
+    "relation": "stronger",
+    "basis": "two reviewers vs one reviewer"
+  },
+  {
+    "a": "H-DEV-05",
+    "b": "H-DEV-06",
+    "relation": "different_scope",
+    "basis": "Cloud continuous vs Relay quarterly releases"
+  },
+  {
+    "a": "H-DEV-07",
+    "b": "H-DEV-08",
+    "relation": "contradictory",
+    "basis": "no outsourcing vs mobile dev outsourced"
+  },
+  {
+    "a": "H-BCK-02",
+    "b": "H-BCK-01",
+    "relation": "historical_change",
+    "basis": "backups daily to every 4 hours"
+  },
+  {
+    "a": "H-BCK-03",
+    "b": "H-BCK-04",
+    "relation": "contradictory",
+    "basis": "backup retention 35 vs 14 days"
+  },
+  {
+    "a": "H-BCK-05",
+    "b": "H-BCK-03",
+    "relation": "potential_conflict",
+    "basis": "unscoped 7 days vs 35-day DB backups"
+  },
+  {
+    "a": "H-BCK-05",
+    "b": "H-BCK-04",
+    "relation": "potential_conflict",
+    "basis": "unscoped 7 days vs 14-day DB backups"
+  },
+  {
+    "a": "H-BCK-07",
+    "b": "H-BCK-08",
+    "relation": "contradictory",
+    "basis": "RTO 4 vs 12 hours"
+  },
+  {
+    "a": "H-BCK-09",
+    "b": "H-BCK-11",
+    "relation": "historical_change",
+    "basis": "RPO 24 hours to 4 hours"
+  },
+  {
+    "a": "H-BCK-09",
+    "b": "H-BCK-10",
+    "relation": "contradictory",
+    "basis": "RPO 4 hours vs 15 minutes"
+  },
+  {
+    "a": "H-BCK-10",
+    "b": "H-BCK-11",
+    "relation": "contradictory",
+    "basis": "RPO 15 minutes vs 24 hours"
+  },
+  {
+    "a": "H-BCK-02",
+    "b": "H-BCK-09",
+    "relation": "complementary",
+    "basis": "4-hour backups support 4-hour RPO"
+  },
+  {
+    "a": "H-BCK-01",
+    "b": "H-BCK-11",
+    "relation": "complementary",
+    "basis": "daily backups support 24-hour RPO"
+  },
+  {
+    "a": "H-BCK-02",
+    "b": "H-BCK-03",
+    "relation": "complementary",
+    "basis": "backup frequency plus retention"
+  },
+  {
+    "a": "H-BCK-01",
+    "b": "H-BCK-03",
+    "relation": "complementary",
+    "basis": "backup frequency plus retention"
+  },
+  {
+    "a": "H-ENC-14",
+    "b": "H-BCK-02",
+    "relation": "complementary",
+    "basis": "backups encrypted"
+  },
+  {
+    "a": "H-BCK-14",
+    "b": "H-BCK-15",
+    "relation": "contradictory",
+    "basis": "customer vs vendor backs up Relay hosts"
+  },
+  {
+    "a": "H-BCK-14",
+    "b": "H-BCK-02",
+    "relation": "different_scope",
+    "basis": "Relay hosts (customer) vs Cloud DB backups (vendor)"
+  },
+  {
+    "a": "H-BCK-17",
+    "b": "H-BCK-18",
+    "relation": "contradictory",
+    "basis": "standard SLA 99.9% vs 99.95%"
+  },
+  {
+    "a": "H-CC-07",
+    "b": "H-BCK-17",
+    "relation": "different_scope",
+    "basis": "one customer 99.95% vs standard 99.9%"
+  },
+  {
+    "a": "H-CC-07",
+    "b": "H-BCK-18",
+    "relation": "different_scope",
+    "basis": "one named customer vs all customers"
+  },
+  {
+    "a": "H-IR-01",
+    "b": "H-IR-02",
+    "relation": "complementary",
+    "basis": "IR plan and its annual test"
+  },
+  {
+    "a": "H-IR-03",
+    "b": "H-IR-04",
+    "relation": "contradictory",
+    "basis": "notification within 72 vs 24 hours"
+  },
+  {
+    "a": "H-IR-05",
+    "b": "H-IR-03",
+    "relation": "stronger",
+    "basis": "suspected incident vs confirmed breach trigger"
+  },
+  {
+    "a": "H-IR-05",
+    "b": "H-IR-04",
+    "relation": "potential_conflict",
+    "basis": "different triggers and deadlines"
+  },
+  {
+    "a": "H-IR-06",
+    "b": "H-IR-07",
+    "relation": "contradictory",
+    "basis": "no breach vs March 2024 breach"
+  },
+  {
+    "a": "H-IR-06",
+    "b": "H-IR-08",
+    "relation": "contradictory",
+    "basis": "no breach vs March 2024 incident details"
+  },
+  {
+    "a": "H-IR-07",
+    "b": "H-IR-08",
+    "relation": "complementary",
+    "basis": "incident and its root cause"
+  },
+  {
+    "a": "H-IR-09",
+    "b": "H-IR-03",
+    "relation": "different_scope",
+    "basis": "one customer 12h phone vs standard 72h"
+  },
+  {
+    "a": "H-IR-09",
+    "b": "H-IR-04",
+    "relation": "different_scope",
+    "basis": "one customer 12h phone vs 24h general"
+  },
+  {
+    "a": "H-VEN-01",
+    "b": "H-VEN-02",
+    "relation": "complementary",
+    "basis": "onboarding assessment plus annual reassessment"
+  },
+  {
+    "a": "H-VEN-04",
+    "b": "H-VEN-02",
+    "relation": "potential_conflict",
+    "basis": "annual reassessment policy vs overdue reviews"
+  },
+  {
+    "a": "H-VEN-03",
+    "b": "H-VEN-02",
+    "relation": "complementary",
+    "basis": "on-site audits plus annual reassessment"
+  },
+  {
+    "a": "H-BCK-12",
+    "b": "H-BCK-16",
+    "relation": "potential_conflict",
+    "basis": "quarterly DR tests vs mobile failover never tested"
+  },
+  {
+    "a": "H-VEN-03",
+    "b": "H-VEN-04",
+    "relation": "potential_conflict",
+    "basis": "annual on-site audits vs overdue reassessments"
+  },
+  {
+    "a": "H-END-03",
+    "b": "H-END-06",
+    "relation": "contradictory",
+    "basis": "no personal devices vs Lisbon team on personal laptops"
+  },
+  {
+    "a": "H-AC-28",
+    "b": "H-AC-16",
+    "relation": "potential_conflict",
+    "basis": "no standing access vs shared admin account"
+  },
+  {
+    "a": "H-AC-13",
+    "b": "H-AC-14",
+    "relation": "complementary",
+    "basis": "review cadence plus review evidence"
+  },
+  {
+    "a": "H-ENC-10",
+    "b": "H-ENC-09",
+    "relation": "complementary",
+    "basis": "key storage plus rotation cadence"
+  },
+  {
+    "a": "H-ENC-10",
+    "b": "H-ENC-08",
+    "relation": "complementary",
+    "basis": "key storage plus rotation cadence"
+  },
+  {
+    "a": "H-DAT-24",
+    "b": "H-LOG-11",
+    "relation": "complementary",
+    "basis": "Relay data and logs stay on customer host"
+  },
+  {
+    "a": "H-DAT-24",
+    "b": "H-BCK-14",
+    "relation": "complementary",
+    "basis": "Relay on customer host; customer backs it up"
+  },
+  {
+    "a": "H-BCK-15",
+    "b": "H-DAT-24",
+    "relation": "potential_conflict",
+    "basis": "vendor backs up Relay hosts vs no data held by vendor"
+  },
+  {
+    "a": "H-ENC-14",
+    "b": "H-ENC-02",
+    "relation": "contradictory",
+    "basis": "AES-256 same as primary vs primary AES-128"
+  },
+  {
+    "a": "H-CC-05",
+    "b": "H-DAT-04",
+    "relation": "potential_conflict",
+    "basis": "7-day deletion vs 30-day export window for that customer"
+  },
+  {
+    "a": "H-HR-12",
+    "b": "H-HR-05",
+    "relation": "complementary",
+    "basis": "training requirement plus completion rate"
+  },
+  {
+    "a": "H-CC-04",
+    "b": "H-AUD-01",
+    "relation": "different_scope",
+    "basis": "one customer on-site audit vs standard none"
+  },
+  {
+    "a": "H-CC-08",
+    "b": "H-ENC-09",
+    "relation": "different_scope",
+    "basis": "one customer 30-day rotation vs standard 90 days"
+  },
+  {
+    "a": "H-CC-08",
+    "b": "H-ENC-08",
+    "relation": "different_scope",
+    "basis": "one customer 30-day rotation vs standard annual"
+  },
+  {
+    "a": "H-CC-05",
+    "b": "H-DAT-01",
+    "relation": "different_scope",
+    "basis": "one customer 7 days vs standard 30 days"
+  },
+  {
+    "a": "H-CC-05",
+    "b": "H-DAT-02",
+    "relation": "different_scope",
+    "basis": "one customer 7 days vs 90 days general"
+  }
+]

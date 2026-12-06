@@ -165,8 +165,7 @@ def preview_file(
 ) -> dict[str, Any]:
     ctx = _ctx(request, db, principal)
     out = imports.preview(ctx, document_id, body.model_dump(exclude_none=True), origin="historical")
-    out["records"] = ingest.mask_preview(ctx, out["records"])
-    return out
+    return ingest.mask_preview(ctx, out)  # type: ignore[no-any-return]
 
 
 @router.post("/files/{document_id}/confirm")

@@ -135,23 +135,35 @@ def score(gc: GL.GoldCorpus, o: Outcome, examples: int = 6) -> dict:
         gedges[tuple(sorted((ga, gb)))].add(e.label)
     surfaced = set()
     for (ga, gb), labs in gedges.items():
-        if labs & {CON, POT, IND} or (STR in labs and ({ga, gb} & (pset | aset))):
+        # Indeterminate edges are counted once, as unresolved items, not also as relation items.
+        if labs & {CON, POT} or (STR in labs and ({ga, gb} & (pset | aset))):
             surfaced.add((ga, gb))
 
     present = {a for a in label if a}
     gold_con = {k for k, v in gc.relations.items() if v[0] == GL.CONTRADICTORY and k <= present}
     gold_pot = {k for k, v in gc.relations.items() if v[0] == GL.POTENTIAL and k <= present}
+    # Contradiction edges between groups, judged by each group's majority assertion (design §3);
+    # edges inside one group and edges with an unmapped endpoint are counted separately.
     pred_con: set[frozenset] = set()
     pred_any_rel: set[frozenset] = set()
+    con_edges = con_edges_ok = con_edges_unmapped = con_edges_internal = 0
     for (a, b), e in o.edges.items():
-        x, y = node_major[a], node_major[b]
+        ga, gb = o.group_of[a], o.group_of[b]
+        is_con = e.label in (CON, POT)
+        if ga == gb:
+            con_edges_internal += is_con
+            continue
+        x, y = g_major.get(ga), g_major.get(gb)
         if not x or not y:
+            con_edges_unmapped += is_con
             continue
         k = frozenset((x, y))
         if e.label not in (EQ, "Unrelated"):
             pred_any_rel.add(k)
-        if e.label in (CON, POT):
+        if is_con:
             pred_con.add(k)
+            con_edges += 1
+            con_edges_ok += k in gold_con
     strict_ok = sum(1 for k in pred_con if k in gold_con)
     lenient_ok = sum(1 for k in pred_con if gc.relations.get(k, ("",))[0] in (GL.CONTRADICTORY, GL.POTENTIAL, GL.HISTORICAL))
     missed_con = sorted(tuple(sorted(k)) for k in gold_con - pred_con)
@@ -246,6 +258,10 @@ def score(gc: GL.GoldCorpus, o: Outcome, examples: int = 6) -> dict:
             "recall": round(len(gold_con & pred_con) / len(gold_con), 4) if gold_con else None,
             "precision_strict": round(strict_ok / len(pred_con), 4) if pred_con else None,
             "precision_lenient": round(lenient_ok / len(pred_con), 4) if pred_con else None,
+            "edges_between_mapped_groups": con_edges,
+            "precision_strict_per_edge": round(con_edges_ok / con_edges, 4) if con_edges else None,
+            "edges_with_unmapped_endpoint": con_edges_unmapped,
+            "edges_inside_one_group": con_edges_internal,
             "recall_any_relation_recorded": round(len(gold_con & pred_any_rel) / len(gold_con), 4) if gold_con else None,
             "missed": missed_con,
         },

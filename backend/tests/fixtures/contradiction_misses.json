@@ -44,7 +44,7 @@
   {
    "id": "regression:A-AUDITLOG-ALL-OVER~A-AUDITLOG-COMET-NONE",
    "dataset": "regression",
-   "cause": "lexical_normalization",
+   "cause": "candidate_discovery",
    "a": "Each of our products offers customers complete audit logs.",
    "b": "Comet has no audit log that customers can access.",
    "period_difference": false,
@@ -94,7 +94,7 @@
   {
    "id": "regression:A-CI-EVERY-PR-UNIT-TESTS~A-CI-LEGACY-NONE",
    "dataset": "regression",
-   "cause": "lexical_normalization",
+   "cause": "candidate_discovery",
    "a": "Automated unit tests run for every single pull request we open.",
    "b": "No CI pipeline exists for the legacy billing service.",
    "period_difference": false,
@@ -392,7 +392,7 @@
   {
    "id": "regression:A-RES-COMET-US-ONLY-STALE~A-RES-EU-ONLY-ALL-FALSE",
    "dataset": "regression",
-   "cause": "lexical_normalization",
+   "cause": "candidate_discovery",
    "a": "Comet is hosted exclusively in the United States.",
    "b": "We store all customer data, across every product, only in the EU.",
    "period_difference": false,
@@ -646,7 +646,7 @@
   {
    "id": "dev:A-IR-2025-STAGING-KEY~A-IR-NEVER-INCIDENT-FALSE",
    "dataset": "dev",
-   "cause": "lexical_normalization",
+   "cause": "candidate_discovery",
    "a": "In March 2025 a Beacon staging API key was exposed in a public repository",
    "b": "We have not experienced a single security incident of any kind.",
    "period_difference": true,

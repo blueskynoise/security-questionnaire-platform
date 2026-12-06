@@ -6,8 +6,7 @@
   "missed": 53,
   "causes": {
    "threshold": 10,
-   "candidate_discovery": 36,
-   "lexical_normalization": 3,
+   "candidate_discovery": 39,
    "misclassification": 4
   },
   "semantic_discovery_would_nominate": 6,
@@ -187,7 +186,7 @@
    {
     "a": "A-AUDITLOG-ALL-OVER",
     "b": "A-AUDITLOG-COMET-NONE",
-    "cause": "lexical_normalization",
+    "cause": "candidate_discovery",
     "classified_as": {},
     "best_subject_jaccard": 0.0,
     "semantic_discovery_nominates": false,
@@ -383,7 +382,7 @@
    {
     "a": "A-CI-EVERY-PR-UNIT-TESTS",
     "b": "A-CI-LEGACY-NONE",
-    "cause": "lexical_normalization",
+    "cause": "candidate_discovery",
     "classified_as": {},
     "best_subject_jaccard": 0.0,
     "semantic_discovery_nominates": false,
@@ -1572,7 +1571,7 @@
    {
     "a": "A-RES-COMET-US-ONLY-STALE",
     "b": "A-RES-EU-ONLY-ALL-FALSE",
-    "cause": "lexical_normalization",
+    "cause": "candidate_discovery",
     "classified_as": {},
     "best_subject_jaccard": 0.0,
     "semantic_discovery_nominates": false,
@@ -2195,10 +2194,9 @@
   "found": 21,
   "missed": 43,
   "causes": {
-   "candidate_discovery": 23,
+   "candidate_discovery": 24,
    "threshold": 14,
-   "misclassification": 5,
-   "lexical_normalization": 1
+   "misclassification": 5
   },
   "semantic_discovery_would_nominate": 6,
   "period_difference_in_gold": 3,
@@ -2620,7 +2618,7 @@
    {
     "a": "A-IR-2025-STAGING-KEY",
     "b": "A-IR-NEVER-INCIDENT-FALSE",
-    "cause": "lexical_normalization",
+    "cause": "candidate_discovery",
     "classified_as": {},
     "best_subject_jaccard": 0.0,
     "semantic_discovery_nominates": false,

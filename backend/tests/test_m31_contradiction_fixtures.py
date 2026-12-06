@@ -28,7 +28,9 @@ def _relations(a: str, b: str) -> set[str]:
     ]
     res = engine.run(recs, engine.Config(mode="exact", self_names=("SynthCo",)))
     return {
-        "exception" if x.kind == "overstatement" and x.detail.startswith("A universal statement and an exception") else x.kind
+        "exception"
+        if x.kind == "overstatement" and x.detail.startswith("A universal statement and an exception")
+        else x.kind
         for x in res.conflicts
     }
 
@@ -44,11 +46,18 @@ def test_missed_contradiction_is_related(fx: dict) -> None:
 
 @pytest.mark.parametrize("fx", [f for f in FIX if f["period_difference"]], ids=lambda f: f["id"])
 def test_period_difference_is_not_called_a_contradiction(fx: dict) -> None:
-    assert "contradiction" not in _relations(fx["a"], fx["b"])
+    assert not _relations(fx["a"], fx["b"]) & CONFLICT
 
 
 def test_fixture_inventory() -> None:
     causes = {f["cause"] for f in FIX}
-    assert causes <= {"candidate_discovery", "threshold", "lexical_normalization", "interpretation",
-                      "missing_scope", "misclassification", "other"}
+    assert causes <= {
+        "candidate_discovery",
+        "threshold",
+        "lexical_normalization",
+        "interpretation",
+        "missing_scope",
+        "misclassification",
+        "other",
+    }
     assert len(FIX) >= 49

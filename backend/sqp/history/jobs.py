@@ -29,8 +29,12 @@ TRANSIENT_ATTEMPTS = 4
 def _transient(exc: BaseException) -> bool:
     from psycopg import errors as pg
 
-    orig = getattr(exc, "orig", None)
-    return isinstance(orig, (pg.DeadlockDetected, pg.SerializationFailure, pg.LockNotAvailable))
+    kinds = (pg.DeadlockDetected, pg.SerializationFailure, pg.LockNotAvailable)
+    return isinstance(exc, kinds) or isinstance(getattr(exc, "orig", None), kinds)
+
+
+def _sqlstate(exc: BaseException) -> str:
+    return str(getattr(getattr(exc, "orig", exc), "sqlstate", "") or "")
 
 
 @lru_cache(maxsize=1)
@@ -75,7 +79,13 @@ def run_document_job(
                     )
                     time.sleep(0.2 * attempt + random.random() * 0.3)  # noqa: S311 - jitter, not security
                     continue
-                logger.exception("historical document processing failed", extra={"document_id": document_id})
+                # Type and SQLSTATE only: exception text can quote row values (answer text).
+                logger.error(
+                    "historical document processing failed: %s %s",
+                    error_type,
+                    _sqlstate(exc),
+                    extra={"document_id": document_id},
+                )
                 break
     with make() as db:
         mark_failed(system_ctx(db, cfg, owner), did, error_type)
@@ -96,7 +106,12 @@ def _settle(make: sessionmaker[Session], cfg: Settings, did: uuid.UUID, owner: u
                 db.rollback()
                 if not (_transient(exc) and attempt < TRANSIENT_ATTEMPTS):
                     # The batch status is derived; the next settle (or the report) recomputes it.
-                    logger.exception("batch settle failed", extra={"document_id": str(did)})
+                    logger.error(
+                        "batch settle failed: %s %s",
+                        type(exc).__name__,
+                        _sqlstate(exc),
+                        extra={"document_id": str(did)},
+                    )
                     return
                 time.sleep(0.2 * attempt)
 
@@ -118,8 +133,10 @@ def run_normalization_job(
             return status
         except Exception as exc:
             db.rollback()
-            logger.exception("normalization run failed", extra={"run_id": run_id})
             error_type = type(exc).__name__
+            logger.error(
+                "normalization run failed: %s %s", error_type, _sqlstate(exc), extra={"run_id": run_id}
+            )
     with make() as db:
         mark_run_failed(system_ctx(db, cfg, owner), rid, error_type)
         db.commit()

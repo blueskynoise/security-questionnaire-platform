@@ -195,7 +195,9 @@ class LLMAdjudicator:
         n1, n2 = _norm(s1), _norm(s2)
         for d in out.get("differences", []):
             e1, e2 = _norm(d.get("s1_excerpt", "")), _norm(d.get("s2_excerpt", ""))
-            if (e1 and e1 not in n1) or (e2 and e2 not in n2):
+            named = d.get("dimension") != "none"
+            # A named difference must quote both statements (whitespace and case normalised).
+            if (named and not (e1 or e2)) or (e1 and e1 not in n1) or (e2 and e2 not in n2):
                 with self.lock:
                     self.invalid += 1
                 return Edge(IND, None, "excerpt not found in statement", "invalid_model_output")
@@ -224,7 +226,8 @@ class LLMAdjudicator:
         if _restricted(cl[i].features) or _restricted(cl[j].features):
             with self.lock:
                 self.restricted_never_sent += 1
-            e = self.fallback(i, j)
+            f = self.fallback(i, j)
+            e = Edge(f.label, f.stronger, f.detail, "rule_fallback_restricted")
         else:
             s1, s2 = self._text(i), self._text(j)
             e = self._edge(i, j, self._call(s1, s2), s1, s2)

@@ -6,7 +6,7 @@
    "params": {
     "mode": "exact"
    },
-   "seconds": 2.63,
+   "seconds": 2.55,
    "claims": 10924,
    "claims_mapped": 10656,
    "nodes": 787,
@@ -44,6 +44,10 @@
     "recall": 0.3281,
     "precision_strict": 0.3443,
     "precision_lenient": 0.3443,
+    "edges_between_mapped_groups": 101,
+    "precision_strict_per_edge": 0.3663,
+    "edges_with_unmapped_endpoint": 49,
+    "edges_inside_one_group": 0,
     "recall_any_relation_recorded": 0.4062,
     "missed": [
      [
@@ -383,7 +387,7 @@
    "usage": {},
    "material_false_merge_examples": [],
    "dataset": "dev",
-   "wall_seconds_including_scoring": 2.76,
+   "wall_seconds_including_scoring": 2.64,
    "peak_rss_mib": 44.0
   },
   {
@@ -391,7 +395,7 @@
    "params": {
     "mode": "scope_aware"
    },
-   "seconds": 2.45,
+   "seconds": 2.48,
    "claims": 10924,
    "claims_mapped": 10656,
    "nodes": 736,
@@ -429,6 +433,10 @@
     "recall": 0.3281,
     "precision_strict": 0.35,
     "precision_lenient": 0.35,
+    "edges_between_mapped_groups": 91,
+    "precision_strict_per_edge": 0.3956,
+    "edges_with_unmapped_endpoint": 39,
+    "edges_inside_one_group": 0,
     "recall_any_relation_recorded": 0.4062,
     "missed": [
      [
@@ -637,8 +645,8 @@
     }
    ],
    "dataset": "dev",
-   "wall_seconds_including_scoring": 2.54,
-   "peak_rss_mib": 52.5
+   "wall_seconds_including_scoring": 2.57,
+   "peak_rss_mib": 52.6
   },
   {
    "approach": "C_semantic_rules",
@@ -652,7 +660,7 @@
     "semantic_pairs": 979,
     "nominated_pairs": 1536
    },
-   "seconds": 2.56,
+   "seconds": 2.64,
    "claims": 10924,
    "claims_mapped": 10656,
    "nodes": 787,
@@ -685,11 +693,15 @@
    "contradictions": {
     "gold_pairs_present": 64,
     "gold_potential_pairs_present": 0,
-    "predicted_pairs": 70,
+    "predicted_pairs": 69,
     "found": 22,
     "recall": 0.3438,
-    "precision_strict": 0.3143,
-    "precision_lenient": 0.3143,
+    "precision_strict": 0.3188,
+    "precision_lenient": 0.3188,
+    "edges_between_mapped_groups": 125,
+    "precision_strict_per_edge": 0.36,
+    "edges_with_unmapped_endpoint": 51,
+    "edges_inside_one_group": 0,
     "recall_any_relation_recorded": 0.4219,
     "missed": [
      [
@@ -1056,15 +1068,15 @@
     }
    ],
    "dataset": "dev",
-   "wall_seconds_including_scoring": 2.68,
-   "peak_rss_mib": 62.4
+   "wall_seconds_including_scoring": 2.74,
+   "peak_rss_mib": 62.3
   },
   {
    "approach": "A_exact",
    "params": {
     "mode": "exact"
    },
-   "seconds": 2.14,
+   "seconds": 2.17,
    "claims": 11290,
    "claims_mapped": 11055,
    "nodes": 591,
@@ -1102,6 +1114,10 @@
     "recall": 0.1846,
     "precision_strict": 0.6,
     "precision_lenient": 0.6,
+    "edges_between_mapped_groups": 28,
+    "precision_strict_per_edge": 0.6429,
+    "edges_with_unmapped_endpoint": 29,
+    "edges_inside_one_group": 0,
     "recall_any_relation_recorded": 0.2462,
     "missed": [
      [
@@ -1480,15 +1496,15 @@
    "usage": {},
    "material_false_merge_examples": [],
    "dataset": "regression",
-   "wall_seconds_including_scoring": 2.23,
-   "peak_rss_mib": 70.7
+   "wall_seconds_including_scoring": 2.26,
+   "peak_rss_mib": 70.8
   },
   {
    "approach": "B_scope_aware",
    "params": {
     "mode": "scope_aware"
    },
-   "seconds": 2.09,
+   "seconds": 2.11,
    "claims": 11290,
    "claims_mapped": 11055,
    "nodes": 559,
@@ -1526,6 +1542,10 @@
     "recall": 0.1846,
     "precision_strict": 0.6,
     "precision_lenient": 0.6,
+    "edges_between_mapped_groups": 28,
+    "precision_strict_per_edge": 0.6429,
+    "edges_with_unmapped_endpoint": 27,
+    "edges_inside_one_group": 0,
     "recall_any_relation_recorded": 0.2462,
     "missed": [
      [
@@ -1763,7 +1783,7 @@
    "usage": {},
    "material_false_merge_examples": [],
    "dataset": "regression",
-   "wall_seconds_including_scoring": 2.19,
+   "wall_seconds_including_scoring": 2.2,
    "peak_rss_mib": 70.8
   },
   {
@@ -1778,7 +1798,7 @@
     "semantic_pairs": 492,
     "nominated_pairs": 704
    },
-   "seconds": 2.25,
+   "seconds": 2.28,
    "claims": 11290,
    "claims_mapped": 11055,
    "nodes": 591,
@@ -1816,7 +1836,11 @@
     "recall": 0.1846,
     "precision_strict": 0.5217,
     "precision_lenient": 0.5217,
-    "recall_any_relation_recorded": 0.2615,
+    "edges_between_mapped_groups": 35,
+    "precision_strict_per_edge": 0.5429,
+    "edges_with_unmapped_endpoint": 35,
+    "edges_inside_one_group": 0,
+    "recall_any_relation_recorded": 0.2769,
     "missed": [
      [
       "A-AR-ALL-QUARTERLY",
@@ -2209,7 +2233,7 @@
     }
    ],
    "dataset": "regression",
-   "wall_seconds_including_scoring": 2.36,
+   "wall_seconds_including_scoring": 2.38,
    "peak_rss_mib": 70.9
   }
  ]

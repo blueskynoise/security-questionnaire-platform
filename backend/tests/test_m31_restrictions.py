@@ -69,7 +69,9 @@ def test_source_answers_of_an_unflagged_candidate_are_judged_one_by_one(admin_cl
     assert all(s["answer_redacted"] for s in d["sources"])
 
 
-@pytest.mark.xfail(strict=True, reason="known residual: search total and redacted rows reveal restricted words")
+@pytest.mark.xfail(
+    strict=True, reason="known residual: search total and redacted rows reveal restricted words"
+)
 def test_search_reveals_nothing_about_restricted_words(admin_client: Any, app: Any) -> None:
     c = admin_client
     _ingest(c, {"acme.csv": csv_bytes([("Pen tests?", "No", GAP)])})
@@ -81,7 +83,9 @@ def test_search_reveals_nothing_about_restricted_words(admin_client: Any, app: A
     assert hit["total"] == miss["total"] == 0
 
 
-def test_decided_candidates_take_up_flags_found_by_a_later_run(admin_client: Any, app: Any, monkeypatch: Any) -> None:
+def test_decided_candidates_take_up_flags_found_by_a_later_run(
+    admin_client: Any, app: Any, monkeypatch: Any
+) -> None:
     import sqp.normalization.features as F
 
     c = admin_client
@@ -91,7 +95,8 @@ def test_decided_candidates_take_up_flags_found_by_a_later_run(admin_client: Any
     k = next(p for p in props if p["statement"] == MISS)
     assert k["flags"] == []
     r = c.post(
-        f"/api/history/candidates/{k['id']}/decision", json={"action": "history_only", "revision": k["revision"]}
+        f"/api/history/candidates/{k['id']}/decision",
+        json={"action": "history_only", "revision": k["revision"]},
     )
     assert r.status_code == 200, r.text
     # Simulate the lexicon being fixed to catch this wording.
@@ -103,7 +108,14 @@ def test_decided_candidates_take_up_flags_found_by_a_later_run(admin_client: Any
     s = o.get("/api/history/search?q=legacy billing console").json()["items"]
     _ = ("SEARCH after fix", [(i["redacted"], i["answer"]) for i in s])
     d = o.get(f"/api/history/candidates/{k['id']}").json()
-    _ = ("OLD", d["status"], d["flags"], d["redacted"], d["statement"], [x.get("answer") for x in d["sources"]])
+    _ = (
+        "OLD",
+        d["status"],
+        d["flags"],
+        d["redacted"],
+        d["statement"],
+        [x.get("answer") for x in d["sources"]],
+    )
     allq = o.get("/api/history/candidates?lane=proposals&status=all").json()["items"]
     _ = ("QUEUE all", [(p["display_id"], p["status"], p["statement"]) for p in allq])
     assert d["redacted"] and d["statement"] is None and "possible_gap" in d["flags"]
@@ -135,15 +147,26 @@ def test_waiting_file_preview_masks_restricted_cells_for_importers(admin_client:
     _ = ("WAITING", w.status_code, w.json().get("records"))
     assert GAP not in str(w.json().get("records"))
     assert "[restricted]" in str(w.json().get("records"))
+    assert GAP not in str(w.json())  # nowhere in the response, not only the records
     p = o.post(f"/api/history/files/{f['id']}/preview", json={})
-    assert p.status_code == 200 and GAP not in str(p.json().get("records"))
+    assert p.status_code == 200 and GAP not in str(p.json())
+    # The caller chooses the header row: reading the restricted row as header must not reveal it.
+    h = o.post(f"/api/history/files/{f['id']}/preview", json={"header_row": 2})
+    assert h.status_code == 200, h.text
+    assert GAP not in str(h.json())
     # An administrator still sees the layout content in full.
     assert GAP in str(c.get(f"/api/history/files/{f['id']}").json().get("records"))
 
 
 def test_reviewer_written_statement_is_classified(admin_client: Any, app: Any) -> None:
     c = admin_client
-    _ingest(c, {f"cust{i}.csv": rowsfor(i, [("MFA?", "Yes", "MFA is enforced for all employees.")]) for i in range(3)})
+    _ingest(
+        c,
+        {
+            f"cust{i}.csv": rowsfor(i, [("MFA?", "Yes", "MFA is enforced for all employees.")])
+            for i in range(3)
+        },
+    )
     run_normalization(c)
     k = next(p for p in c.get("/api/history/candidates").json()["items"])
     r = c.post(
@@ -155,3 +178,25 @@ def test_reviewer_written_statement_is_classified(admin_client: Any, app: Any) -
     d = o.get(f"/api/history/candidates/{k['id']}").json()
     _ = ("EDITED", d["redacted"], d["statement"])
     assert d["redacted"] and d["statement"] is None
+
+
+def test_open_promoted_candidates_take_up_flags_found_by_a_later_run(
+    admin_client: Any, app: Any, monkeypatch: Any
+) -> None:
+    """Open candidates that a run does not replace (promoted, split, merged) are re-flagged too."""
+    import sqp.normalization.features as F
+
+    c = admin_client
+    _ingest(c, {"acme.csv": csv_bytes([("SSO?", "", MISS)])})
+    hit = c.get("/api/history/search?q=legacy billing console").json()["items"][0]
+    r = c.post(
+        "/api/history/candidates/promote",
+        json={"answer_version_id": hit["answer_version_id"], "category": "high_risk", "reason": "gap"},
+    )
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    monkeypatch.setattr(F, "_GAP", re.compile(F._GAP.pattern + r"|not been moved to", re.I))
+    run_normalization(c)
+    o = _approver(c, app)
+    d = o.get(f"/api/history/candidates/{pid}").json()
+    assert d["redacted"] and d["statement"] is None and "possible_gap" in d["flags"]

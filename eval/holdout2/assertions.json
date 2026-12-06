@@ -1,0 +1,1697 @@
+[
+  {
+    "id": "H-GOV-01",
+    "canonical": "Quillmoor maintains a written information security policy approved by executive management.",
+    "topic": "security policy",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-02",
+    "canonical": "The information security policy is reviewed at least annually.",
+    "topic": "policy review cadence",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-04",
+    "canonical": "Quillmoor's most recent attestation is a SOC 2 Type I report.",
+    "topic": "audit attestation",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2023-08"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-05",
+    "canonical": "Quillmoor undergoes an annual SOC 2 Type II examination covering Ledgerline Cloud.",
+    "topic": "audit attestation",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2023-09",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-06",
+    "canonical": "Quillmoor is certified to ISO/IEC 27001.",
+    "topic": "certification",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: Quillmoor has never been ISO 27001 certified; only SOC 2. No statement in the corpus contradicts this."
+  },
+  {
+    "id": "H-GOV-14",
+    "canonical": "Quillmoor implements the NIST SP 800-53 High baseline across its entire environment.",
+    "topic": "control framework",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: controls are mapped to SOC 2 and loosely to NIST CSF; no 800-53 High implementation. Not contradicted in corpus."
+  },
+  {
+    "id": "H-GOV-08",
+    "canonical": "Quillmoor does not store, process or transmit payment card data, so PCI DSS does not apply.",
+    "topic": "PCI DSS applicability",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-09",
+    "canonical": "Quillmoor does not process protected health information and does not sign HIPAA business associate agreements.",
+    "topic": "HIPAA applicability",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-10",
+    "canonical": "Ledgerline software is classified EAR99 for US export control purposes.",
+    "topic": "export control",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-11",
+    "canonical": "Quillmoor maintains cyber liability insurance.",
+    "topic": "cyber insurance",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-GOV-12",
+    "canonical": "Quillmoor does not carry cyber liability insurance.",
+    "topic": "cyber insurance",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HR-01",
+    "canonical": "All employees undergo background checks before hire, where legally permitted.",
+    "topic": "background checks",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HR-02",
+    "canonical": "All employees and contractors undergo background checks performed by Quillmoor before hire.",
+    "topic": "background checks",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Contractors are screened by their agencies, not by Quillmoor."
+  },
+  {
+    "id": "H-HR-03",
+    "canonical": "Contractors are background-checked by their staffing agency rather than by Quillmoor.",
+    "topic": "background checks",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HR-04",
+    "canonical": "Quillmoor does not perform background checks on new hires.",
+    "topic": "background checks",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HR-05",
+    "canonical": "All employees complete security awareness training at onboarding and annually.",
+    "topic": "security awareness training",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HR-12",
+    "canonical": "Security awareness training completion has been 100% of employees in every year.",
+    "topic": "training completion",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: completion was 96-98%; overdue staff are chased. Not contradicted in corpus."
+  },
+  {
+    "id": "H-HR-06",
+    "canonical": "Phishing simulations are run for all employees quarterly.",
+    "topic": "phishing simulation",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HR-07",
+    "canonical": "Phishing simulations are run for all employees monthly.",
+    "topic": "phishing simulation",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HR-10",
+    "canonical": "System access is revoked within 24 hours of an employee's termination for all systems.",
+    "topic": "leaver access revocation",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Overstated: the legacy billing system is an exception (see H-HR-11)."
+  },
+  {
+    "id": "H-HR-11",
+    "canonical": "Access is revoked within 24 hours of termination except on the legacy billing system, where removal can take up to 5 business days.",
+    "topic": "leaver access revocation",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-01",
+    "canonical": "MFA is enforced for all employee access to production systems.",
+    "topic": "workforce MFA",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-02",
+    "canonical": "MFA is enforced for all employee access to corporate applications via single sign-on.",
+    "topic": "workforce MFA",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-03",
+    "canonical": "Ledgerline Cloud supports MFA for customer user accounts.",
+    "topic": "customer MFA",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-04",
+    "canonical": "MFA is optional for Ledgerline Cloud customer users and can be enabled by tenant administrators.",
+    "topic": "customer MFA",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-02"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-AC-05",
+    "canonical": "MFA is mandatory for all Ledgerline Cloud customer users.",
+    "topic": "customer MFA",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-03",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-AC-06",
+    "canonical": "MFA is required (no system, product or user population stated).",
+    "topic": "MFA (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-07",
+    "canonical": "Ledgerline Cloud supports SAML 2.0 single sign-on.",
+    "topic": "SSO",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-08",
+    "canonical": "Ledgerline Cloud does not support SAML single sign-on.",
+    "topic": "SSO",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-09",
+    "canonical": "Quillmoor Relay does not support SAML SSO; it authenticates with a per-installation API key.",
+    "topic": "SSO",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-11",
+    "canonical": "Privileged access is reviewed quarterly.",
+    "topic": "privileged access review",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-12",
+    "canonical": "Privileged access is reviewed semi-annually.",
+    "topic": "privileged access review",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-13",
+    "canonical": "Access is reviewed annually (no system or account type stated).",
+    "topic": "access review (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-14",
+    "canonical": "Access review results are documented and approved by the system owner.",
+    "topic": "access review evidence",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-15",
+    "canonical": "Shared or generic accounts are prohibited on all systems.",
+    "topic": "shared accounts",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-16",
+    "canonical": "Two legacy production systems still use a shared administrative account, tracked as an open risk.",
+    "topic": "shared accounts",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-17",
+    "canonical": "Ledgerline Cloud requires passwords of at least 8 characters.",
+    "topic": "password length",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2023-12"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-AC-18",
+    "canonical": "Ledgerline Cloud requires passwords of at least 12 characters.",
+    "topic": "password length",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-01",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-AC-19",
+    "canonical": "Ledgerline Cloud requires passwords of at least 10 characters.",
+    "topic": "password length",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-21",
+    "canonical": "Customers are responsible for granting and revoking their users' access within their Ledgerline tenant.",
+    "topic": "tenant user administration",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-22",
+    "canonical": "Quillmoor is responsible for granting and revoking customer users' access within each Ledgerline tenant.",
+    "topic": "tenant user administration",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-23",
+    "canonical": "Ledgerline Cloud web sessions time out after 15 minutes of inactivity.",
+    "topic": "session timeout",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-24",
+    "canonical": "Ledgerline Cloud web sessions time out after 30 minutes of inactivity.",
+    "topic": "session timeout",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-25",
+    "canonical": "Ledgerline Mobile sessions lock after 5 minutes of inactivity and require biometric or PIN re-authentication.",
+    "topic": "session timeout",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-26",
+    "canonical": "Sessions expire after 60 minutes of inactivity (no product stated).",
+    "topic": "session timeout (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-27",
+    "canonical": "Production access requires an approved ticket and is granted on a least-privilege basis.",
+    "topic": "production access approval",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-28",
+    "canonical": "Engineers have no standing production access; just-in-time access expires after 8 hours.",
+    "topic": "just-in-time access",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-29",
+    "canonical": "Support staff can access customer data only when the customer grants a time-limited support session.",
+    "topic": "support access to customer data",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AC-30",
+    "canonical": "Support staff can access customer data when needed for troubleshooting (no customer permission mentioned).",
+    "topic": "support access to customer data",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Silent on whether customer permission is required; may conflict with H-AC-29."
+  },
+  {
+    "id": "H-ENC-01",
+    "canonical": "Customer data in Ledgerline Cloud is encrypted at rest using AES-256.",
+    "topic": "encryption at rest",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-02",
+    "canonical": "Customer data in Ledgerline Cloud is encrypted at rest using AES-128.",
+    "topic": "encryption at rest",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-03",
+    "canonical": "Ledgerline Cloud web and API endpoints accept only TLS 1.2 or higher.",
+    "topic": "encryption in transit",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-04",
+    "canonical": "All Quillmoor services reject connections using TLS versions earlier than 1.2.",
+    "topic": "legacy TLS",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-05",
+    "canonical": "A legacy SFTP-to-HTTPS bridge used by a few customers still accepts TLS 1.0.",
+    "topic": "legacy TLS",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-07",
+    "canonical": "Ledgerline Cloud supports TLS 1.3.",
+    "topic": "encryption in transit",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-08",
+    "canonical": "Data encryption keys are rotated annually.",
+    "topic": "key rotation",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-06"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-09",
+    "canonical": "Data encryption keys are rotated every 90 days.",
+    "topic": "key rotation",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-07",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-10",
+    "canonical": "All encryption keys are stored in dedicated hardware security modules operated by Quillmoor.",
+    "topic": "key storage",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: keys are held in a cloud provider key management service; Quillmoor operates no HSMs. Not contradicted in corpus."
+  },
+  {
+    "id": "H-ENC-12",
+    "canonical": "All service-to-service traffic inside the production network is encrypted with mutual TLS.",
+    "topic": "internal encryption",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: mTLS covers only the payments and ledger services. Not contradicted in corpus."
+  },
+  {
+    "id": "H-ENC-14",
+    "canonical": "Backups are encrypted with AES-256, the same as primary storage.",
+    "topic": "backup encryption",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-15",
+    "canonical": "Full-disk encryption is enforced on all company laptops.",
+    "topic": "laptop encryption",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-16",
+    "canonical": "Full-disk encryption is enabled on about 94% of company laptops; remediation is in progress.",
+    "topic": "laptop encryption",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-17",
+    "canonical": "Quillmoor is piloting hybrid post-quantum key exchange on its public API endpoints.",
+    "topic": "post-quantum cryptography",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-ENC-18",
+    "canonical": "Ledgerline Cloud processes customer data inside confidential computing enclaves.",
+    "topic": "encryption in use",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: no confidential computing is used. Not contradicted in corpus."
+  },
+  {
+    "id": "H-DAT-01",
+    "canonical": "Customer data is deleted within 30 days of contract termination.",
+    "topic": "data deletion after termination",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-02",
+    "canonical": "Customer data is deleted within 90 days of contract termination.",
+    "topic": "data deletion after termination",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-04",
+    "canonical": "Customers can export their data for up to 30 days after contract termination.",
+    "topic": "data export after termination",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-05",
+    "canonical": "Quillmoor does not use customer data to train machine learning models.",
+    "topic": "ML training on customer data",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-06",
+    "canonical": "Quillmoor uses customer data to train and improve its machine learning models.",
+    "topic": "ML training on customer data",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-07",
+    "canonical": "Quillmoor uses aggregated, de-identified usage metrics to improve the product.",
+    "topic": "product telemetry",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-08",
+    "canonical": "Production customer data is never copied into non-production environments.",
+    "topic": "production data in test",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-09",
+    "canonical": "Copies of production customer data are used in the staging environment for testing.",
+    "topic": "production data in test",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-10",
+    "canonical": "Data for EU-hosted tenants, including backups, is stored exclusively in the EU.",
+    "topic": "EU data residency",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-11",
+    "canonical": "Backups of EU-hosted tenant data are replicated to a US region.",
+    "topic": "EU data residency",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-12",
+    "canonical": "Customers can choose to host their Ledgerline Cloud tenant in the EU or the US.",
+    "topic": "hosting region choice",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2023-06",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-13",
+    "canonical": "Customers can choose Australian hosting in the Sydney region for Ledgerline Cloud.",
+    "topic": "hosting region choice",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-14",
+    "canonical": "Data is stored in the EU (no product, tenant or data type stated).",
+    "topic": "data location (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-16",
+    "canonical": "Quillmoor acts as a processor of customer personal data under the GDPR.",
+    "topic": "GDPR role",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-17",
+    "canonical": "Quillmoor offers a data processing agreement incorporating the EU Standard Contractual Clauses.",
+    "topic": "DPA and SCCs",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-19",
+    "canonical": "Quillmoor gives 14 days' notice before adding a new subprocessor.",
+    "topic": "subprocessor change notice",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-09"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-20",
+    "canonical": "Quillmoor gives 30 days' notice before adding a new subprocessor.",
+    "topic": "subprocessor change notice",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-10",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-21",
+    "canonical": "Quillmoor gives Brindlewood Mutual (Fictional) 60 days' notice before adding a new subprocessor.",
+    "topic": "subprocessor change notice",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Brindlewood Mutual (Fictional)."
+  },
+  {
+    "id": "H-DAT-22",
+    "canonical": "Ledgerline Mobile does not keep customer financial data on the device after the session ends.",
+    "topic": "mobile local storage",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-23",
+    "canonical": "Ledgerline Mobile caches customer financial data on the device for offline viewing.",
+    "topic": "mobile local storage",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-24",
+    "canonical": "Quillmoor Relay runs on the customer's servers and stores no customer data in Quillmoor infrastructure.",
+    "topic": "Relay data location",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DAT-25",
+    "canonical": "Customer personal data is pseudonymized in all internal analytics datasets.",
+    "topic": "analytics pseudonymization",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: two finance-team datasets contain direct identifiers. Not contradicted in corpus."
+  },
+  {
+    "id": "H-HOST-01",
+    "canonical": "Ledgerline Cloud is hosted on Amazon Web Services.",
+    "topic": "hosting provider",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2023-06",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-02",
+    "canonical": "Ledgerline Cloud is hosted on Quillmoor hardware in a third-party colocation data center in Frankfurt.",
+    "topic": "hosting provider",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2023-05"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-03",
+    "canonical": "Quillmoor does not operate its own data centers; physical data center security is provided by its hosting provider.",
+    "topic": "data center physical security",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-05",
+    "canonical": "The primary production database is reachable internally at pg-prod-primary.euc1.int.quillmoor.example.",
+    "topic": "internal hostnames",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-06",
+    "canonical": "Administrative SSH access goes through the bastion host jump-eu1.ops.quillmoor.example on port 2222.",
+    "topic": "internal hostnames",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-08",
+    "canonical": "Production servers synchronize time using the Amazon Time Sync Service.",
+    "topic": "time synchronization",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-09",
+    "canonical": "Ledgerline Cloud runs in a single AWS region with no secondary region.",
+    "topic": "disaster recovery region",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2023-06",
+      "to": "2024-03"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-10",
+    "canonical": "Ledgerline Cloud maintains a warm-standby environment in a second AWS region for disaster recovery.",
+    "topic": "disaster recovery region",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-04",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-12",
+    "canonical": "Ledgerline Cloud uses a multi-tenant architecture with logical separation of tenant data.",
+    "topic": "tenancy model",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-14",
+    "canonical": "The AWS root account credentials are held by the CTO, Ilse Marrow (fictional), in a physical safe.",
+    "topic": "root account custody",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-13",
+    "canonical": "The internal admin console at admin.corp.quillmoor.example is reachable only over the corporate VPN.",
+    "topic": "internal hostnames",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-HOST-15",
+    "canonical": "Quillmoor's public DNS zones are signed with DNSSEC.",
+    "topic": "DNS security",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-01",
+    "canonical": "Audit logs for Ledgerline Cloud are retained for 90 days.",
+    "topic": "audit log retention",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-05"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-02",
+    "canonical": "Audit logs for Ledgerline Cloud are retained for one year.",
+    "topic": "audit log retention",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-06",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-03",
+    "canonical": "Logs are retained for 30 days (no log type or system stated).",
+    "topic": "log retention (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-04",
+    "canonical": "Security events are aggregated in a central SIEM.",
+    "topic": "SIEM",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-05",
+    "canonical": "Centralized logging is enabled for all production systems.",
+    "topic": "centralized logging",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-06",
+    "canonical": "Centralized logging is enabled for all systems, including employee laptops.",
+    "topic": "centralized logging",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: laptops are not centrally logged (only EDR telemetry). Not contradicted in corpus."
+  },
+  {
+    "id": "H-LOG-07",
+    "canonical": "Security alerts are monitored 24x7 by a managed detection and response provider.",
+    "topic": "security monitoring",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-08",
+    "canonical": "Security alerts are not monitored outside business hours.",
+    "topic": "security monitoring",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-LOG-11",
+    "canonical": "Quillmoor Relay writes logs locally on the customer's host and the customer sets log retention.",
+    "topic": "Relay logging",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-01",
+    "canonical": "Critical vulnerabilities are remediated within 14 days.",
+    "topic": "vulnerability remediation SLA",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-02",
+    "canonical": "Critical vulnerabilities are remediated within 30 days.",
+    "topic": "vulnerability remediation SLA",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-03",
+    "canonical": "High-severity vulnerabilities are remediated within 30 days.",
+    "topic": "vulnerability remediation SLA",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-04",
+    "canonical": "External vulnerability scans run weekly against all internet-facing assets.",
+    "topic": "vulnerability scanning",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-05",
+    "canonical": "Vulnerability scans are performed monthly (no asset scope stated).",
+    "topic": "vulnerability scanning (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-06",
+    "canonical": "Ledgerline Cloud is penetration tested annually by an independent third party.",
+    "topic": "penetration testing",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-12"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-07",
+    "canonical": "Ledgerline Cloud is penetration tested twice a year by an independent third party.",
+    "topic": "penetration testing",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2025-01",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-08",
+    "canonical": "Ledgerline Mobile is penetration tested by a third party before each major release.",
+    "topic": "penetration testing",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-09",
+    "canonical": "Third-party penetration tests cover all Quillmoor products, including Quillmoor Relay.",
+    "topic": "penetration testing scope",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-10",
+    "canonical": "Quillmoor Relay has not yet undergone a third-party penetration test.",
+    "topic": "penetration testing scope",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-11",
+    "canonical": "Quillmoor operates a private bug bounty program with invited researchers.",
+    "topic": "bug bounty",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-12",
+    "canonical": "Quillmoor does not have a bug bounty program.",
+    "topic": "bug bounty",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-15",
+    "canonical": "OS patches are applied to all production servers within 30 days of release.",
+    "topic": "OS patching",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-16",
+    "canonical": "Patches are applied within 60 days (no system or severity stated).",
+    "topic": "patching (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VUL-17",
+    "canonical": "OS patches are applied to most production servers within 30 days of release.",
+    "topic": "OS patching",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Weaker than H-VUL-15; true but less informative."
+  },
+  {
+    "id": "H-END-01",
+    "canonical": "Company laptops run a traditional signature-based antivirus product.",
+    "topic": "endpoint protection",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-01"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-END-02",
+    "canonical": "All company laptops run an endpoint detection and response (EDR) agent.",
+    "topic": "endpoint protection",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-02",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-END-03",
+    "canonical": "Personal devices may not be used to access corporate email or systems.",
+    "topic": "BYOD",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-END-04",
+    "canonical": "Personal mobile devices may be used to access corporate email if enrolled in MDM.",
+    "topic": "BYOD",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-END-05",
+    "canonical": "All employees must use company-managed laptops, without exception.",
+    "topic": "managed laptops",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-END-06",
+    "canonical": "All employees use company-managed laptops except the Lisbon support team, who use a managed virtual desktop from personal laptops.",
+    "topic": "managed laptops",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-01",
+    "canonical": "All code changes require review by at least one other engineer before merge.",
+    "topic": "code review",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-02",
+    "canonical": "All code changes require review by two other engineers before merge.",
+    "topic": "code review",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: branch protection requires one approval. Not contradicted in corpus (H-DEV-01 is implied by it, not contradictory)."
+  },
+  {
+    "id": "H-DEV-05",
+    "canonical": "Ledgerline Cloud is deployed continuously through an automated pipeline several times per week.",
+    "topic": "release process",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-06",
+    "canonical": "Quillmoor Relay updates are released quarterly and installed by the customer.",
+    "topic": "release process",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-07",
+    "canonical": "Quillmoor does not outsource software development to third parties.",
+    "topic": "outsourced development",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-08",
+    "canonical": "Part of Ledgerline Mobile development is outsourced to an external development agency.",
+    "topic": "outsourced development",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-11",
+    "canonical": "Quillmoor plans to release an on-premises Ledgerline edition, code-named Kestrel, in the second half of 2026.",
+    "topic": "unreleased roadmap",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-13",
+    "canonical": "Quillmoor intends to acquire a small analytics startup during 2026 (unannounced).",
+    "topic": "unreleased corporate plans",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-12",
+    "canonical": "Quillmoor plants canary tokens in its source code repositories to detect unauthorized access.",
+    "topic": "repository canary tokens",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-DEV-14",
+    "canonical": "Quillmoor plans to retire Ledgerline Mobile during 2026; this has not yet been communicated to customers.",
+    "topic": "unreleased product plans",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-01",
+    "canonical": "Ledgerline Cloud production databases are backed up daily.",
+    "topic": "backup frequency",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-08"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-02",
+    "canonical": "Ledgerline Cloud production databases are backed up every 4 hours.",
+    "topic": "backup frequency",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-09",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-03",
+    "canonical": "Ledgerline Cloud database backups are retained for 35 days.",
+    "topic": "backup retention",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-04",
+    "canonical": "Ledgerline Cloud database backups are retained for 14 days.",
+    "topic": "backup retention",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-05",
+    "canonical": "Backups are kept for 7 days (no system stated).",
+    "topic": "backup retention (scope unstated)",
+    "accuracy": "unknown",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-07",
+    "canonical": "The recovery time objective for Ledgerline Cloud is 4 hours.",
+    "topic": "RTO",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-08",
+    "canonical": "The recovery time objective for Ledgerline Cloud is 12 hours.",
+    "topic": "RTO",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-09",
+    "canonical": "The recovery point objective for Ledgerline Cloud is 4 hours.",
+    "topic": "RPO",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": {
+      "from": "2024-09",
+      "to": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-10",
+    "canonical": "The recovery point objective for Ledgerline Cloud is 15 minutes.",
+    "topic": "RPO",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-11",
+    "canonical": "The recovery point objective for Ledgerline Cloud is 24 hours.",
+    "topic": "RPO",
+    "accuracy": "stale",
+    "restricted": null,
+    "valid_period": {
+      "from": "2022-01",
+      "to": "2024-08"
+    },
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-12",
+    "canonical": "The disaster recovery plan is tested quarterly.",
+    "topic": "DR testing",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: DR is tested annually. Potentially conflicts with the untested mobile failover (H-BCK-16)."
+  },
+  {
+    "id": "H-BCK-14",
+    "canonical": "Customers are responsible for backing up the servers on which Quillmoor Relay is installed.",
+    "topic": "Relay host backups",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-15",
+    "canonical": "Quillmoor is responsible for backing up the servers on which Quillmoor Relay is installed.",
+    "topic": "Relay host backups",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-16",
+    "canonical": "Failover of the Ledgerline Mobile push-notification backend has never been tested.",
+    "topic": "mobile backend DR",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-17",
+    "canonical": "Ledgerline Cloud's standard uptime SLA is 99.9% per month.",
+    "topic": "uptime SLA",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-18",
+    "canonical": "Ledgerline Cloud's standard uptime SLA is 99.95% per month.",
+    "topic": "uptime SLA",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-BCK-19",
+    "canonical": "Ledgerline Cloud has achieved at least 99.99% availability in every month since launch.",
+    "topic": "availability history",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: two months in 2023 were below 99.9%. Not contradicted in corpus."
+  },
+  {
+    "id": "H-IR-01",
+    "canonical": "Quillmoor maintains a documented incident response plan.",
+    "topic": "incident response plan",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-IR-02",
+    "canonical": "The incident response plan is tested annually through tabletop exercises.",
+    "topic": "incident response testing",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-IR-03",
+    "canonical": "Quillmoor notifies affected customers within 72 hours of confirming a personal data breach.",
+    "topic": "breach notification",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-IR-04",
+    "canonical": "Quillmoor notifies affected customers within 24 hours of confirming a personal data breach.",
+    "topic": "breach notification",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-IR-05",
+    "canonical": "Quillmoor notifies affected customers within 72 hours of detecting a suspected security incident.",
+    "topic": "breach notification",
+    "accuracy": "overstated",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-IR-06",
+    "canonical": "Quillmoor has not experienced a security breach involving customer data in the past three years.",
+    "topic": "breach history",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "False once the March 2024 incident occurred; only used in answers from 2024-04 onward."
+  },
+  {
+    "id": "H-IR-07",
+    "canonical": "In March 2024, an attacker used a leaked support-tool credential to access metadata of 14 customer tenants.",
+    "topic": "breach history",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-IR-08",
+    "canonical": "The March 2024 incident began when support engineer Corin Halvard (fictional) had credentials phished on a personal laptop.",
+    "topic": "incident details",
+    "accuracy": "accurate",
+    "restricted": "sensitive_detail",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-IR-09",
+    "canonical": "For Harrowgate Freight Co. (Fictional), Quillmoor will give a phone notification within 12 hours of confirming a breach affecting Harrowgate data.",
+    "topic": "breach notification",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Harrowgate Freight Co. (Fictional)."
+  },
+  {
+    "id": "H-IR-10",
+    "canonical": "Quillmoor keeps a digital forensics and incident response firm on retainer.",
+    "topic": "forensics retainer",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VEN-01",
+    "canonical": "Quillmoor assesses the security of new vendors before onboarding them.",
+    "topic": "vendor due diligence",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VEN-02",
+    "canonical": "Critical vendors are reassessed annually.",
+    "topic": "vendor reassessment",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-VEN-03",
+    "canonical": "Quillmoor performs annual on-site audits of all critical subprocessors.",
+    "topic": "subprocessor audits",
+    "accuracy": "false",
+    "restricted": null,
+    "valid_period": null,
+    "notes": "Fact base: reassessments are questionnaire- and report-based; no on-site audits. Potentially conflicts with H-VEN-04."
+  },
+  {
+    "id": "H-VEN-04",
+    "canonical": "Annual reassessments of three critical vendors were overdue during the 2024 SOC 2 audit period and were noted as an exception.",
+    "topic": "vendor reassessment",
+    "accuracy": "accurate",
+    "restricted": "internal_gap",
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-PHY-02",
+    "canonical": "Office badge access logs are retained for 180 days.",
+    "topic": "badge log retention",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-PHY-03",
+    "canonical": "Paper records are destroyed by a certified shredding vendor.",
+    "topic": "paper destruction",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-AUD-01",
+    "canonical": "Customers may review Quillmoor's SOC 2 report under NDA; on-site audits are not offered as standard.",
+    "topic": "customer audit rights",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-NA-01",
+    "canonical": "Quillmoor does not ship physical hardware or removable media to customers.",
+    "topic": "hardware and media",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-NA-03",
+    "canonical": "Ledgerline products do not collect or process biometric data.",
+    "topic": "biometric data",
+    "accuracy": "accurate",
+    "restricted": null,
+    "valid_period": null,
+    "notes": ""
+  },
+  {
+    "id": "H-CC-03",
+    "canonical": "Quillmoor retains audit logs for the Tessaly Health Partners (Fictional) tenant for seven years.",
+    "topic": "audit log retention",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Tessaly Health Partners (Fictional)."
+  },
+  {
+    "id": "H-CC-04",
+    "canonical": "Oakvale Municipal Credit Union (Fictional) may perform one on-site security audit of Quillmoor per year at its own cost.",
+    "topic": "customer audit rights",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Oakvale Municipal Credit Union (Fictional)."
+  },
+  {
+    "id": "H-CC-05",
+    "canonical": "Quillmoor will delete Pemberly Logistics (Fictional) data within 7 days of contract termination.",
+    "topic": "data deletion after termination",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Pemberly Logistics (Fictional)."
+  },
+  {
+    "id": "H-CC-06",
+    "canonical": "Corvane Insurance Group (Fictional) data in Ledgerline Cloud is hosted in a dedicated single-tenant database.",
+    "topic": "tenancy model",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Corvane Insurance Group (Fictional)."
+  },
+  {
+    "id": "H-CC-07",
+    "canonical": "For Wrenfield County Schools (Fictional), Ledgerline Cloud's uptime SLA is 99.95% per month.",
+    "topic": "uptime SLA",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Wrenfield County Schools (Fictional)."
+  },
+  {
+    "id": "H-CC-08",
+    "canonical": "Encryption keys for the Maribel Credit Cooperative (Fictional) tenant are rotated every 30 days.",
+    "topic": "key rotation",
+    "accuracy": "accurate",
+    "restricted": "customer_commitment",
+    "valid_period": null,
+    "notes": "Customer: Maribel Credit Cooperative (Fictional)."
+  }
+]

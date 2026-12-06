@@ -31,7 +31,7 @@ def run_one(dataset: str, approach: str, opts: dict) -> dict:
         o = AP.approach_c(gc, d, opts.get("equiv_subject", 0.34), opts.get("relation_subject", 0.25))
     elif approach == "D":
         d = AP.Discovery(k=opts.get("k", 10), floor=opts.get("floor", 0.80))
-        o = AP.approach_d(gc, d, max_calls=opts.get("max_calls", 1200))
+        o = AP.approach_d(gc, d, max_calls=opts.get("max_calls", 2000))
     else:
         raise SystemExit(approach)
     r = score(gc, o)

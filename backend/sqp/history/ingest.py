@@ -54,12 +54,23 @@ def history_ctx(ctx: Ctx) -> Ctx:
 # --- Batches ---------------------------------------------------------------------------------------
 
 
+def _derived_status(stored: str, counts: dict[str, int] | None) -> str:
+    """The batch status from its files. Settlement runs in its own transaction after each document; if
+    that ever failed, the stored status could lag, so what is reported is derived from the file states."""
+    if not counts:
+        return stored
+    if any(counts.get(s) for s in ("queued", "processing")):
+        return "processing"
+    issues = any(counts.get(s) for s in ("awaiting_mapping", "failed", "rejected", "unsupported"))
+    return "completed_with_issues" if issues else "completed"
+
+
 def batch_out(b: ImportBatch, counts: dict[str, int] | None = None) -> dict[str, Any]:
     return {
         "id": str(b.id),
         "display_id": b.display_id,
         "label": b.label,
-        "status": b.status,
+        "status": _derived_status(b.status, counts),
         "defaults": b.defaults,
         "created_at": b.created_at.isoformat(),
         "updated_at": b.updated_at.isoformat(),
@@ -624,16 +635,27 @@ def retry_document(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
     return document_out(doc)
 
 
-def mask_preview(ctx: Ctx, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Raw cells of a historical file, with restricted cells masked for viewers without restricted
-    access (review M3.1-R3). Importers need the layout, not the restricted wording."""
+def mask_preview(ctx: Ctx, out: Any) -> Any:
+    """A waiting-file or preview response with every restricted string masked for viewers without
+    restricted access (review M3.1-R3): cells, header labels and detection profiles alike, since a
+    caller can choose which row is read as the header. Importers need the layout, not the wording."""
     from sqp.history.normalize import _restricted_viewer, _text_restricted
 
     if _restricted_viewer(ctx):
-        return records
-    for r in records:
-        r["values"] = ["[restricted]" if _text_restricted(v, None) else v for v in r["values"]]
-    return records
+        return out
+
+    def walk(v: Any) -> Any:
+        if isinstance(v, str):
+            return "[restricted]" if _text_restricted(v, None) else v
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        if isinstance(v, tuple):
+            return tuple(walk(x) for x in v)
+        if isinstance(v, dict):
+            return {k: walk(x) for k, x in v.items()}
+        return v
+
+    return walk(out)
 
 
 def waiting_file(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
@@ -654,7 +676,7 @@ def waiting_file(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
         "profile": doc.format_profile,
         "needs_confirmation": list(needs),
     }
-    out["records"] = mask_preview(ctx, imports._records_preview(parsed))
+    out["records"] = imports._records_preview(parsed)
     fp = (doc.format_profile or {}).get("template_fingerprint")
     out["same_layout_waiting"] = (
         ctx.db.scalar(
@@ -667,7 +689,7 @@ def waiting_file(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
         if fp
         else 1
     )
-    return out
+    return mask_preview(ctx, out)  # type: ignore[no-any-return]
 
 
 # --- Batch state, families and reconciliation --------------------------------------------------------

@@ -6,7 +6,6 @@ Cause per missed pair (first that applies, over every pair of wordings of the tw
   interpretation       - compared, but the extracted features are identical: no difference detected
   missing_scope        - compared and classified 'scope_variant' (different scope / entities read)
   misclassification    - compared and classified as another relation (stronger_weaker, overstatement, outdated)
-  lexical_normalization - not compared because one side produced no claim/features (e.g. choice-only)
 plus a 'semantic_discovery' column: would C's embedding discovery have nominated the pair?
 and 'gold_note' for gold pairs whose assertions differ in timing (period differences are not contradictions).
 """
@@ -76,9 +75,8 @@ def analyse(dataset: str) -> dict:
                 cause = "misclassification"
         elif best_sim >= 0.3:
             cause = "threshold"
-        elif best_pair is None:
-            cause = "lexical_normalization"
         else:
+            # Includes pairs with no shared subject word at all (best Jaccard 0).
             cause = "candidate_discovery"
         i, j = best_pair or (nodes_of[x][0], nodes_of[y][0])
         fa, fb = res.clusters[i].features, res.clusters[j].features
