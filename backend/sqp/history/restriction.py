@@ -24,6 +24,7 @@ from functools import lru_cache
 from typing import Any
 
 from sqlalchemy import Select, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from sqp.models import AnswerRestriction, AnswerVersion, Proposal, ProposalSource, Question, Questionnaire
@@ -114,15 +115,9 @@ def add_flags(
     effective state."""
     changed = 0
     for av_id, new in flags_by_answer.items():
-        row = db.get(AnswerRestriction, av_id)
-        if row is None:
-            row = AnswerRestriction(
-                answer_version_id=av_id, flags=[], cleared_flags=[], restricted=True, updated_at=utcnow()
-            )
-            db.add(row)
-            was = None
-        else:
-            was = row.restricted
+        existing = db.get(AnswerRestriction, av_id)
+        row = existing or _ensure_row(db, av_id)
+        was = row.restricted if existing is not None else None
         merged = set(row.flags) | (set(new) & RESTRICTED_FLAGS)
         if merged != set(row.flags):
             row.flags = sorted(merged)
@@ -135,6 +130,21 @@ def add_flags(
             changed += 1
     db.flush()
     return changed
+
+
+def _ensure_row(db: Session, av_id: uuid.UUID) -> AnswerRestriction:
+    """The answer's row, created if missing. Insert-or-ignore, so a concurrent run and mark cannot
+    collide on the primary key."""
+    row = db.get(AnswerRestriction, av_id)
+    if row is None:
+        db.execute(
+            pg_insert(AnswerRestriction)
+            .values(answer_version_id=av_id, flags=[], cleared_flags=[], restricted=True, updated_at=utcnow())
+            .on_conflict_do_nothing(index_elements=["answer_version_id"])
+        )
+        row = db.get(AnswerRestriction, av_id)
+        assert row is not None
+    return row
 
 
 # --- Reading ------------------------------------------------------------------------------------------
@@ -172,6 +182,7 @@ def state_out(row: AnswerRestriction | None, show_flags: bool) -> dict[str, Any]
         "flags": sorted(row.flags) if show_flags else [],
         "cleared_flags": sorted(row.cleared_flags) if show_flags else [],
         "reason": row.reason if show_flags else None,
+        "log": list(row.log or []) if show_flags else [],
     }
 
 
@@ -185,21 +196,30 @@ def _historical_answer(db: Session, av_id: uuid.UUID) -> AnswerVersion:
     return av
 
 
-def mark_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
-    """Mark a historical answer restricted. Narrows access, so any curator may do it; it propagates to
-    every active candidate that rests on the answer."""
+def _log(row: AnswerRestriction, ctx: Ctx, action: str, reason: str, via: str | None = None) -> None:
+    entry = {
+        "action": action,
+        "reason": reason.strip()[:1000] or None,
+        "by": str(ctx.principal.person_id),
+        "at": utcnow().isoformat(),
+    }
+    if via:
+        entry["via"] = via
+    row.log = [*(row.log or []), entry]  # reassigned: append-only, and change-tracked
+
+
+def _mark(ctx: Ctx, av_id: uuid.UUID, reason: str, via: str | None = None) -> tuple[AnswerRestriction, int]:
     db = ctx.db
-    _historical_answer(db, av_id)
-    row = db.get(AnswerRestriction, av_id, with_for_update=True)
-    if row is None:
-        add_flags(db, {av_id: set()})
-        row = db.get(AnswerRestriction, av_id)
-        assert row is not None
+    _ensure_row(db, av_id)
+    db.flush()
+    row = db.get(AnswerRestriction, av_id, with_for_update=True, populate_existing=True)
+    assert row is not None
     row.manual = "restricted"
     row.reason = reason.strip()[:1000] or None
     row.updated_by = ctx.principal.person_id
     row.updated_at = utcnow()
     row.restricted = True
+    _log(row, ctx, "marked", reason, via)
     touched = 0
     for p in db.scalars(
         select(Proposal)
@@ -211,6 +231,26 @@ def mark_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
             p.flags = sorted(set(p.flags) | {"manual"})
             p.cleared_flags = sorted(set(p.cleared_flags) - {"manual"})
             touched += 1
+    return row, touched
+
+
+def _clear(ctx: Ctx, row: AnswerRestriction, reason: str, via: str | None = None) -> list[str]:
+    cleared = sorted(set(row.flags) | set(row.cleared_flags))
+    row.cleared_flags = cleared
+    row.manual = None
+    row.reason = reason.strip()[:1000]
+    row.updated_by = ctx.principal.person_id
+    row.updated_at = utcnow()
+    row.restricted = _effective(row)
+    _log(row, ctx, "cleared", reason, via)
+    return cleared
+
+
+def mark_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
+    """Mark a historical answer restricted. Narrows access, so any curator may do it; it propagates to
+    every active candidate that rests on the answer, and later runs re-apply it to their successors."""
+    _historical_answer(ctx.db, av_id)
+    row, touched = _mark(ctx, av_id, reason)
     ctx.event(
         "history.restriction_marked",
         "answer_version",
@@ -218,7 +258,11 @@ def mark_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
         category="audit",
         payload={"candidates_restricted": touched},
     )
-    return {"answer_version_id": str(av_id), **state_out(row, True), "candidates_restricted": touched}
+    return {
+        "answer_version_id": str(av_id),
+        **state_out(row, can_see_restricted(ctx)),
+        "candidates_restricted": touched,
+    }
 
 
 def clear_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
@@ -234,13 +278,7 @@ def clear_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
         raise ServiceError(
             409, "not_classified", "This answer has not been classified yet, so there is nothing to clear."
         )
-    cleared = sorted(set(row.flags) | set(row.cleared_flags))
-    row.cleared_flags = cleared
-    row.manual = None
-    row.reason = reason.strip()[:1000]
-    row.updated_by = ctx.principal.person_id
-    row.updated_at = utcnow()
-    row.restricted = _effective(row)
+    cleared = _clear(ctx, row, reason)
     ctx.event(
         "history.restriction_cleared",
         "answer_version",
@@ -251,11 +289,26 @@ def clear_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
     return {"answer_version_id": str(av_id), **state_out(row, True)}
 
 
+def _source_answers(db: Session, proposal_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(
+        db.scalars(
+            select(ProposalSource.answer_version_id)
+            .where(ProposalSource.proposal_id == proposal_id)
+            .distinct()
+        )
+    )
+
+
 def mark_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
+    """Restrict a candidate. The mark is stored on every source answer (manual), so it also hides those
+    answers in search and source views and survives runs that re-cluster the wording."""
     db = ctx.db
     p = db.get(Proposal, proposal_id, with_for_update=True)
     if p is None or p.status in INACTIVE_STATUSES:
         raise not_found("Candidate")
+    answers = _source_answers(db, p.id)
+    for av_id in answers:
+        _mark(ctx, av_id, reason, via=p.display_id)
     p.flags = sorted(set(p.flags) | {"manual"})
     p.cleared_flags = sorted(set(p.cleared_flags) - {"manual"})
     p.revision += 1
@@ -264,18 +317,34 @@ def mark_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, A
         "proposal",
         p.id,
         category="audit",
-        payload={"reason_given": bool(reason.strip())},
+        payload={"reason_given": bool(reason.strip()), "answers_restricted": len(answers)},
     )
-    return {"id": str(p.id), "flags": p.flags, "cleared_flags": p.cleared_flags}
+    return {
+        "id": str(p.id),
+        "flags": p.flags,
+        "cleared_flags": p.cleared_flags,
+        "answers_restricted": len(answers),
+    }
 
 
 def clear_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
+    """Clear a candidate's restriction as incorrect, and with it the restriction of its classified
+    source answers (reason recorded on each). Unclassified sources stay restricted: unknown is not
+    permission."""
     if not reason.strip():
         raise ServiceError(422, "reason_required", "Say why the restriction is incorrect.")
     db = ctx.db
     p = db.get(Proposal, proposal_id, with_for_update=True)
     if p is None or p.status in INACTIVE_STATUSES:
         raise not_found("Candidate")
+    cleared_answers = unclassified = 0
+    for av_id in _source_answers(db, p.id):
+        row = db.get(AnswerRestriction, av_id, with_for_update=True)
+        if row is None or row.classifier_version is None:
+            unclassified += 1
+            continue
+        _clear(ctx, row, reason, via=p.display_id)
+        cleared_answers += 1
     removed = sorted(RESTRICTED_FLAGS & set(p.flags))
     p.flags = sorted(set(p.flags) - RESTRICTED_FLAGS)
     p.cleared_flags = sorted(set(p.cleared_flags) | set(removed))
@@ -285,6 +354,16 @@ def clear_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, 
         "proposal",
         p.id,
         category="audit",
-        payload={"cleared_flags": removed},
+        payload={
+            "cleared_flags": removed,
+            "answers_cleared": cleared_answers,
+            "answers_still_unclassified": unclassified,
+        },
     )
-    return {"id": str(p.id), "flags": p.flags, "cleared_flags": p.cleared_flags}
+    return {
+        "id": str(p.id),
+        "flags": p.flags,
+        "cleared_flags": p.cleared_flags,
+        "answers_cleared": cleared_answers,
+        "answers_still_unclassified": unclassified,
+    }

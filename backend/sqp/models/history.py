@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -259,6 +260,7 @@ class AnswerRestriction(Base):
     classifier_version: Mapped[str | None] = mapped_column(String(40))
     content_digest: Mapped[str | None] = mapped_column(String(64))
     reason: Mapped[str | None] = mapped_column(Text)
+    log: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
     updated_at: Mapped[Timestamp]
 

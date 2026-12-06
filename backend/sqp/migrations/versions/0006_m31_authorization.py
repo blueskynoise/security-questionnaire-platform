@@ -44,6 +44,8 @@ def upgrade() -> None:
         sa.Column("classifier_version", sa.String(length=40), nullable=True),
         sa.Column("content_digest", sa.String(length=64), nullable=True),
         sa.Column("reason", sa.Text(), nullable=True),
+        # Append-only record of marks and clears with their reasons (shown only to restricted viewers).
+        sa.Column("log", postgresql.JSONB(), server_default=sa.text("'[]'::jsonb"), nullable=False),
         sa.Column("updated_by", sa.Uuid(), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint(

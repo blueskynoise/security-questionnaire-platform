@@ -785,7 +785,20 @@ def _related(ctx: Ctx, cluster: Cluster, *, this_redacted: bool = False) -> list
         other_prop = db.scalars(
             select(Proposal).where(Proposal.cluster_id == other_id, Proposal.status.notin_(INACTIVE_STATUSES))
         ).first()
-        redacted = _redact(ctx, list(other.flags))
+        # The other side is restricted if its run-time flags say so, if its candidate is restricted
+        # (manual marks included), or if any of its source answers is restricted in the stored state.
+        redacted = not _restricted_viewer(ctx) and (
+            bool(RESTRICTED_FLAGS & set(other.flags))
+            or bool(other_prop is not None and RESTRICTED_FLAGS & set(other_prop.flags))
+            or bool(
+                restriction.restricted_answer_ids(
+                    db,
+                    db.scalars(
+                        select(ClusterMember.answer_version_id).where(ClusterMember.cluster_id == other_id)
+                    ),
+                )
+            )
+        )
         samples = db.execute(
             select(ClusterMember.claim_text, AnswerVersion.display_id)
             .join(AnswerVersion, AnswerVersion.id == ClusterMember.answer_version_id)
@@ -1308,11 +1321,13 @@ def search_history(
     ids = [r[0] for r in rows]
     cand: dict[uuid.UUID, list[dict[str, str]]] = defaultdict(list)
     if ids:
-        for av_id, disp, status in db.execute(
-            select(ProposalSource.answer_version_id, Proposal.display_id, Proposal.status)
+        for av_id, disp, status, pflags in db.execute(
+            select(ProposalSource.answer_version_id, Proposal.display_id, Proposal.status, Proposal.flags)
             .join(Proposal, Proposal.id == ProposalSource.proposal_id)
             .where(ProposalSource.answer_version_id.in_(ids), Proposal.status.notin_(INACTIVE_STATUSES))
         ):
+            if not can_see and RESTRICTED_FLAGS & set(pflags):
+                continue  # a restricted candidate's existence is not shown to non-restricted viewers
             cand[av_id].append({"display_id": disp, "status": status})
     restricted_ids = restriction.restricted_answer_ids(db, ids) if can_see else set()
     items = []

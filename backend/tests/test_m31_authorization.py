@@ -288,3 +288,93 @@ def test_manual_mark_needs_curation(client: Any, app: Any) -> None:
     # Creating a curator is an explicit, separate step.
     create_curator(client, "cur@example.test", ["approver"])
     assert re.match(r"^[0-9a-f-]{36}$", av)
+
+
+# --- independent review findings (M3.1 completion) -------------------------------------------------
+
+
+def test_related_items_do_not_reveal_a_manually_restricted_other_side(curator_admin: Any, app: Any) -> None:
+    c = curator_admin
+    short, long_ = (
+        "Backups are retained for 35 days.",
+        "Backups are retained for 90 days in encrypted storage.",
+    )
+    _ingest(c, _three([("Retention?", "", short), ("Backup retention period?", "", long_)]))
+    run_normalization(c)
+    o = _person(c, app, "approver@example.test", ["approver"], curation=True)
+    for h in o.get("/api/history/search?q=retained 90 days").json()["items"]:
+        r = o.post(f"/api/history/answers/{h['answer_version_id']}/restriction", json={"reason": "x"})
+        assert r.status_code == 200
+    assert o.get("/api/history/search?q=retained 90 days").json()["total"] == 0
+    k = next(
+        p for p in o.get("/api/history/candidates?status=all").json()["items"] if p["statement"] == short
+    )
+    for _ in range(2):  # before and after another run
+        rel = o.get(f"/api/history/candidates/{k['id']}").json()["related"]
+        assert rel, "the duration conflict should be listed"
+        for r in rel:
+            assert r["other"]["statement"] is None and r["other"]["examples"] == []
+            assert "90" not in r["detail"]
+        run_normalization(c)
+        k = next(
+            p for p in o.get("/api/history/candidates?status=all").json()["items"] if p["statement"] == short
+        )
+
+
+def test_candidate_mark_restricts_its_sources_and_survives_reclustering(curator_admin: Any, app: Any) -> None:
+    c = curator_admin
+    _ingest(c, _three([("Backups?", "", PLAIN)]))
+    run_normalization(c, mode="scope_aware")
+    o = _person(c, app, "approver@example.test", ["approver"], curation=True)
+    k = next(p for p in o.get("/api/history/candidates").json()["items"] if p["statement"] == PLAIN)
+    r = o.post(f"/api/history/candidates/{k['id']}/restriction", json={"reason": "names a customer"})
+    assert r.status_code == 200 and r.json()["answers_restricted"] == 3
+    # The mark is stored on the source answers: they leave search for non-restricted viewers.
+    assert o.get("/api/history/search?q=backups encrypted").json()["total"] == 0
+    # New wording joins the cluster; its key changes. The successor still carries the mark.
+    other = "Backups are encrypted with AES-256 and are kept for 35 days."
+    batch = new_batch(c)
+    for i in range(3):
+        add_file(
+            c,
+            batch,
+            csv_bytes([("Backup policy?", "", other), (f"Q{i}?", "", f"Unrelated {i} words.")]),
+            f"new{i}.csv",
+            customer_name=f"new{i}",
+        )
+    drain(c)
+    confirm_waiting(c, report(c, batch))
+    drain(c)
+    run_normalization(c, mode="scope_aware")
+    open_ = [p for p in o.get("/api/history/candidates?status=all").json()["items"] if p["status"] == "open"]
+    checked = 0
+    for p in open_:
+        d = c.get(f"/api/history/candidates/{p['id']}").json()
+        if any(s.get("answer") == PLAIN for s in d["sources"]):
+            checked += 1
+            assert len(d["sources"]) > 3, "the new wording should have joined the marked wording"
+            assert "manual" in d["flags"]
+            assert o.get(f"/api/history/candidates/{p['id']}").json()["statement"] is None
+    assert checked
+
+
+def test_mark_and_clear_reasons_are_kept_and_shown_only_to_restricted_viewers(
+    curator_admin: Any, app: Any
+) -> None:
+    c = curator_admin
+    _ingest(c, _three([("Pen tests?", "", GAP)]))
+    run_normalization(c)
+    av = c.get("/api/history/search?q=penetration").json()["items"][0]["answer_version_id"]
+    r = c.request("DELETE", f"/api/history/answers/{av}/restriction", json={"reason": "published report"})
+    assert r.status_code == 200
+    o = _person(c, app, "approver@example.test", ["approver"], curation=True)
+    r = o.post(f"/api/history/answers/{av}/restriction", json={"reason": ""})
+    body = r.json()
+    # A non-restricted curator learns nothing about the classification from the response.
+    assert r.status_code == 200 and body["flags"] == [] and body["cleared_flags"] == [] and body["log"] == []
+    log = c.post(f"/api/history/answers/{av}/restriction", json={"reason": "re-marked"}).json()["log"]
+    assert [(e["action"], e["reason"]) for e in log] == [
+        ("cleared", "published report"),
+        ("marked", None),
+        ("marked", "re-marked"),
+    ]

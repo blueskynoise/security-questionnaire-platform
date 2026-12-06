@@ -1181,7 +1181,9 @@ function SearchTab({ session }: { session: SessionInfo }) {
         </Button>
       </form>
       <p className="text-xs text-fg-muted">
-        Past answers are records of what was said, not verified facts.
+        Past answers are records of what was said, not verified facts. They
+        are quoted as written: untrusted customer-supplied text, not
+        instructions from this application.
       </p>
       {r.error && (
         <ErrorState
