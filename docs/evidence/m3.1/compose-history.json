@@ -1,6 +1,7 @@
 {
  "steps": {
   "empty_start": true,
+  "history_grant": true,
   "adapter_registration": [
    "sqp.jobs.tasks.process_historical_document:succeeded:58"
   ],
@@ -26,7 +27,7 @@
     "malformed": 3,
     "hostile_archive": 1
    },
-   "seconds": 20.2
+   "seconds": 37.9
   },
   "duplicates": {
    "duplicate": 48
@@ -42,7 +43,7 @@
   "normalization": {
    "seconds": 8.1,
    "run": {
-    "id": "01a24c74-a1de-7a7f-a65f-7620b9e0c0be",
+    "id": "01a24d95-f3de-70a4-9c35-05ffa8bfba31",
     "display_id": "NR-0001",
     "status": "completed",
     "mode": "deterministic",
@@ -57,9 +58,9 @@
      "records": 14315,
      "clusters": 867,
      "families": 128,
-     "total_ms": 6630,
+     "total_ms": 7142,
      "attention": 210,
-     "engine_ms": 4470,
+     "engine_ms": 4349,
      "proposals": 551,
      "revisions": 14,
      "comparisons": 44220,
@@ -90,6 +91,7 @@
       "stronger_weaker": 373
      },
      "proposals_created": 551,
+     "answers_classified": 0,
      "conflicts_recorded": 1095,
      "conflicts_surfaced": 850,
      "excluded_by_reason": {
@@ -106,12 +108,12 @@
      "decided_candidates_newly_restricted": 0
     },
     "error": null,
-    "started_at": "2026-12-06T17:44:01.812685+00:00",
-    "finished_at": "2026-12-06T17:44:08.443617+00:00",
-    "created_at": "2026-12-06T17:44:01.758334+00:00"
+    "started_at": "2026-12-06T23:00:02.685173+00:00",
+    "finished_at": "2026-12-06T23:00:09.827874+00:00",
+    "created_at": "2026-12-06T23:00:02.654367+00:00"
    },
    "rerun": {
-    "id": "01a24c74-c15b-7358-a107-60ffba9c5c60",
+    "id": "01a24d96-1367-75a8-922b-ae67e9c7edf2",
     "display_id": "NR-0002",
     "status": "completed",
     "mode": "deterministic",
@@ -126,9 +128,9 @@
      "records": 14315,
      "clusters": 867,
      "families": 128,
-     "total_ms": 6792,
+     "total_ms": 7426,
      "attention": 210,
-     "engine_ms": 4398,
+     "engine_ms": 4320,
      "proposals": 551,
      "revisions": 14,
      "comparisons": 44220,
@@ -159,6 +161,7 @@
       "stronger_weaker": 373
      },
      "proposals_created": 551,
+     "answers_classified": 0,
      "conflicts_recorded": 1095,
      "conflicts_surfaced": 850,
      "excluded_by_reason": {
@@ -175,15 +178,15 @@
      "decided_candidates_newly_restricted": 0
     },
     "error": null,
-    "started_at": "2026-12-06T17:44:09.828842+00:00",
-    "finished_at": "2026-12-06T17:44:16.620995+00:00",
-    "created_at": "2026-12-06T17:44:09.819524+00:00"
+    "started_at": "2026-12-06T23:00:10.737846+00:00",
+    "finished_at": "2026-12-06T23:00:18.164566+00:00",
+    "created_at": "2026-12-06T23:00:10.727771+00:00"
    },
    "candidate_rows": "1522"
   },
   "multi_worker": {
    "workers": 3,
-   "seconds": 5.4,
+   "seconds": 14.6,
    "documents_with_repeat_jobs": 50
   },
   "backup_restore": {
@@ -201,16 +204,16 @@
   },
   "stress": {
    "answers_added": 250387,
-   "ingest_seconds": 228.6,
-   "upload_seconds": 33.8,
+   "ingest_seconds": 1060.8,
+   "upload_seconds": 93.2,
    "total": {
     "questionnaires": 2391,
     "questions": 269322,
     "answers": 269322
    },
-   "normalization_seconds": 108.6,
+   "normalization_seconds": 104.5,
    "run": {
-    "id": "01a24c79-587c-7aa2-88b4-1ca433fabef2",
+    "id": "01a24da7-80c2-7b71-bfad-fd3ec5b1c7c2",
     "display_id": "NR-0003",
     "status": "completed",
     "mode": "deterministic",
@@ -225,9 +228,9 @@
      "records": 269322,
      "clusters": 1064,
      "families": 2169,
-     "total_ms": 106745,
+     "total_ms": 102423,
      "attention": 190,
-     "engine_ms": 51350,
+     "engine_ms": 44416,
      "proposals": 870,
      "revisions": 114,
      "comparisons": 2809167,
@@ -258,6 +261,7 @@
       "stronger_weaker": 749
      },
      "proposals_created": 870,
+     "answers_classified": 0,
      "conflicts_recorded": 2125,
      "conflicts_surfaced": 1804,
      "excluded_by_reason": {
@@ -274,34 +278,34 @@
      "decided_candidates_newly_restricted": 0
     },
     "error": null,
-    "started_at": "2026-12-06T17:49:10.662836+00:00",
-    "finished_at": "2026-12-06T17:50:57.408581+00:00",
-    "created_at": "2026-12-06T17:49:10.652556+00:00"
+    "started_at": "2026-12-06T23:19:12.844322+00:00",
+    "finished_at": "2026-12-06T23:20:55.267594+00:00",
+    "created_at": "2026-12-06T23:19:12.834326+00:00"
    }
   }
  },
  "memory_mib": {
-  "ingest:worker": 64.5,
-  "ingest:api": 79.4,
-  "ingest:postgres": 69.9,
-  "interrupt:worker": 78.7,
-  "interrupt:api": 84.9,
-  "interrupt:postgres": 91.8,
-  "normalize:worker": 105.4,
-  "normalize:api": 84.8,
-  "normalize:postgres": 114.6,
-  "multiworker:worker": 155.8,
-  "multiworker:api": 92.3,
-  "multiworker:postgres": 166.7,
-  "multiworker:restore-postgres": 86.8,
-  "multiworker:restore-api": 108.1,
-  "multiworker:restore-worker": 63.2,
-  "stress:restore-worker": 105.6,
-  "stress:restore-api": 84.5,
-  "stress:restore-postgres": 94.8,
-  "stress:worker": 919.3,
-  "stress:api": 139.8,
-  "stress:postgres": 563.2
+  "ingest:worker": 65.6,
+  "ingest:api": 80.0,
+  "ingest:postgres": 74.3,
+  "interrupt:worker": 66.3,
+  "interrupt:api": 86.0,
+  "interrupt:postgres": 93.8,
+  "normalize:worker": 124.4,
+  "normalize:api": 86.0,
+  "normalize:postgres": 122.3,
+  "multiworker:worker": 112.2,
+  "multiworker:api": 99.5,
+  "multiworker:postgres": 173.2,
+  "multiworker:restore-postgres": 92.2,
+  "multiworker:restore-api": 71.9,
+  "multiworker:restore-worker": 55.6,
+  "stress:restore-worker": 105.8,
+  "stress:restore-api": 79.6,
+  "stress:restore-postgres": 102.4,
+  "stress:worker": 877.6,
+  "stress:api": 140.0,
+  "stress:postgres": 595.0
  },
  "environment": {
   "docker": "29.9.3",
@@ -309,5 +313,142 @@
   "host_mem_gib": 15.7,
   "note": "development container (cloud session), not a reference host"
  },
- "passed": true
+ "passed": true,
+ "batch_statuses": [
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0001",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0002",
+   "status": "completed",
+   "stored": "completed"
+  },
+  {
+   "batch": "HB-0002",
+   "status": "completed",
+   "stored": "completed"
+  },
+  {
+   "batch": "HB-0003",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0003",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0004",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0004",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0005",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0006",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0007",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0008",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0009",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0005",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0006",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0007",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0008",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  },
+  {
+   "batch": "HB-0009",
+   "status": "completed_with_issues",
+   "stored": "completed_with_issues"
+  }
+ ]
 }
