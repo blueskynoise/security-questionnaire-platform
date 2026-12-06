@@ -204,3 +204,23 @@ They are reported separately, with their own denominators.
 **Author-reported counts:**
 - 180 assertions; 40 questionnaires (5 near-copies); 1,893 rows; 2,137 sentences.
 - Relations: contradictory 39, complementary 35, different_scope 28, potential_conflict 25, historical_change 12, stronger 8.
+
+### Amendment 3 (2026-12-06, after A, B and C ran on holdout2, before any model call): D accounting only
+
+Status at this amendment: holdout2 has been evaluated **once for A, B and C** (`results-holdout2.json`). D has never run, on any dataset. No model output exists.
+
+Nothing that decides D's answers changes. Prompt `d1`, model `claude-opus-5-5`, adaptive thinking at the model's default effort, the output schema, excerpt validation, discovery (k = 10, floor 0.80, lexical 0.4), the 6-anchor clique rule, label mapping and every threshold stay as frozen in Amendment 2. The A, B and C holdout2 results did not inform any D setting.
+
+Accounting added, as the M3.1 completion brief asks:
+- **Calls by phase.** Every model call, cache hit and capped pair is counted as either a *nominated* pair or a clique *anchor* check. Both phases draw on the **same** per-run cap of 2,000 calls, so anchor checks count against the budget. A pair refused by the cap is Indeterminate, so it never joins a group (fail-safe), and the counts show how much the cap removed.
+- **Refusals and stop reasons.** A model refusal becomes an Indeterminate edge with source `refusal` (before, it would have been the same label with source `invalid_model_output`).
+- **Served model.** The model identifier returned by the API is recorded per call.
+- **Source-separated results.** Every edge carries its source: `model`, `rule_fallback_restricted`, `cap`, `error`, `refusal` or `invalid_model_output`. Contradiction recall and precision are also reported for `model` edges alone.
+- **Cost** is computed from returned token counts at list price ($4 / $20 per million input / output tokens). Provider billing is not visible to the harness.
+
+Known, documented, unchanged:
+- Excerpt checks compare after case and whitespace normalisation, a little looser than "verbatim" in §1.2.
+- The cache key is the ordered statement pair. Pairs are always presented in index order, and direction matters for Stronger / Weaker, so an ordered key is correct.
+- The clique rule checks at most 6 anchors (§1.1). No C group exceeded 6 members on any dataset; D's group sizes are reported.
+- **Spend is a hard stop.** The harness sums the token cost of every cached call and makes no new call once the total reaches $100 at list price; the pairs it then skips are counted (`pairs_over_cap_because_of_total_spend`).
+- **Run order: holdout2, then regression, then dev**, one run each. D has no tuning step, so dev is just another evaluation; running holdout2 first makes sure the budget covers the dataset that is still unseen for D.

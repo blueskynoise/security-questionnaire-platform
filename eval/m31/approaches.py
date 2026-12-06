@@ -165,6 +165,8 @@ def consolidate(
         if e.label == EQ and not restricted[a] and not restricted[b]:
             eq_nb.setdefault(a, []).append(b)
             eq_nb.setdefault(b, []).append(a)
+    if hasattr(adjudicate, "phase"):
+        adjudicate.phase = "anchor"  # accounting: later calls are clique anchor checks
     order = sorted(range(n), key=lambda i: (-clusters[i].occurrences, i))
     rank = {c: r for r, c in enumerate(order)}
     group_of = [-1] * n

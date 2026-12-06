@@ -30,12 +30,22 @@ python3 -m venv /tmp/m31venv && /tmp/m31venv/bin/pip install numpy fastembed ant
 
 D needs `ANTHROPIC_API_KEY` in the environment. Without the key it exits and reports that D was not evaluated. It has no mocked mode.
 
-- Model and prompt are fixed in `llm.py` (`MODEL`, `PROMPT_VERSION = "d1"`). They must not be changed once holdout2 has been evaluated (design §2.1).
-- Budget per corpus run: `--opts '{"max_calls": 2000}'`. In total: 6,500 calls and $100 (design, Amendment 1).
+- Model and prompt are fixed in `llm.py` (`MODEL`, `PROMPT_VERSION = "d1"`). They must not be changed (design, Amendments 2 and 3).
+- Budget per corpus run: 2,000 model calls, shared by nominated pairs and clique anchor checks. Total: $100 at list price, enforced from the cache across runs (`MAX_TOTAL_USD`).
 - Responses are cached in `eval/m31/cache/` and ignored by git, because they quote statements. Re-runs make no repeat calls.
 - Restricted clusters are never sent to the model.
 
+Check the key without printing it (the Models API call is free):
+
 ```bash
+/tmp/m31venv/bin/python -c "import os,anthropic; assert os.environ.get('ANTHROPIC_API_KEY'); print(anthropic.Anthropic().models.retrieve('claude-opus-5-5').id)"
+```
+
+Run order (Amendment 3), one run each:
+
+```bash
+/tmp/m31venv/bin/python eval/m31/run.py --datasets holdout2 --approaches D --out docs/evidence/m3.1/results-d-holdout2.json
+/tmp/m31venv/bin/python eval/m31/run.py --datasets regression --approaches D --out docs/evidence/m3.1/results-d-regression.json
 /tmp/m31venv/bin/python eval/m31/run.py --datasets dev --approaches D --out docs/evidence/m3.1/results-d-dev.json
 ```
 

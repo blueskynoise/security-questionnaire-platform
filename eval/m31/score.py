@@ -164,6 +164,18 @@ def score(gc: GL.GoldCorpus, o: Outcome, examples: int = 6) -> dict:
             pred_con.add(k)
             con_edges += 1
             con_edges_ok += k in gold_con
+    # The same, counting only edges a model adjudicated (D): keeps rule fallbacks for restricted
+    # pairs, cap / error / refusal edges out of the model's own figures.
+    edges_by_source: dict[str, Counter] = defaultdict(Counter)
+    pred_con_model: set[frozenset] = set()
+    for (a, b), e in o.edges.items():
+        edges_by_source[e.source][e.label] += 1
+        if e.source != "model" or e.label not in (CON, POT):
+            continue
+        ga, gb = o.group_of[a], o.group_of[b]
+        x, y = g_major.get(ga), g_major.get(gb)
+        if ga != gb and x and y:
+            pred_con_model.add(frozenset((x, y)))
     strict_ok = sum(1 for k in pred_con if k in gold_con)
     lenient_ok = sum(1 for k in pred_con if gc.relations.get(k, ("",))[0] in (GL.CONTRADICTORY, GL.POTENTIAL, GL.HISTORICAL))
     missed_con = sorted(tuple(sorted(k)) for k in gold_con - pred_con)
@@ -264,7 +276,14 @@ def score(gc: GL.GoldCorpus, o: Outcome, examples: int = 6) -> dict:
             "edges_inside_one_group": con_edges_internal,
             "recall_any_relation_recorded": round(len(gold_con & pred_any_rel) / len(gold_con), 4) if gold_con else None,
             "missed": missed_con,
+            "model_edges_only": {
+                "predicted_pairs": len(pred_con_model),
+                "found": len(gold_con & pred_con_model),
+                "recall": round(len(gold_con & pred_con_model) / len(gold_con), 4) if gold_con else None,
+                "precision_strict": round(len(gold_con & pred_con_model) / len(pred_con_model), 4) if pred_con_model else None,
+            },
         },
+        "edges_by_source": {k: dict(v) for k, v in edges_by_source.items()},
         "discovery": disc,
         "burden": {
             "proposals": len(proposals),

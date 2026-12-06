@@ -23,6 +23,7 @@ MODEL = "claude-opus-5-5"
 PROMPT_VERSION = "d1"
 PRICE_IN, PRICE_OUT = 4.0 / 1e6, 20.0 / 1e6  # USD per token, list price
 CACHE = Path(__file__).resolve().parent / "cache" / "adjudications.jsonl"
+MAX_TOTAL_USD = 100.0  # design Amendment 1: total model spend across all D runs, at list price
 
 RELATIONS = ["Equivalent", "Stronger", "Weaker", "Contradictory", "Different scope", "Complementary", "Unrelated", "Indeterminate"]
 DIMENSIONS = ["numbers", "negation", "quantification", "modality", "timing", "scope", "responsibility",
@@ -101,6 +102,16 @@ class LLMAdjudicator:
         self.tok_in = self.tok_out = self.tok_cache_read = 0
         self.latency = 0.0
         self.restricted_never_sent = 0
+        # Accounting only (no effect on what is sent or how answers are read): which phase asked
+        # for a pair (nominated pairs vs clique anchor checks), refusals, and the model that served.
+        self.phase = "nominated"
+        self.calls_by_phase: dict[str, int] = {}
+        self.capped_by_phase: dict[str, int] = {}
+        self.pairs_by_phase: dict[str, int] = {}
+        self.cache_hits_by_phase: dict[str, int] = {}
+        self.stop_reasons: dict[str, int] = {}
+        self.served_models: dict[str, int] = {}
+        self.refusals = 0
         self.memo: dict[tuple[int, int], Edge] = {}
         CACHE.parent.mkdir(parents=True, exist_ok=True)
         self.cache: dict[str, dict] = {}
@@ -109,6 +120,13 @@ class LLMAdjudicator:
                 if line.strip():
                     d = json.loads(line)
                     self.cache[d["key"]] = d
+        # Spend already made by earlier runs (every call is cached), so the $100 total is enforced
+        # across runs, not per run.
+        self.prior_usd = sum(
+            d.get("usage", {}).get("in", 0) * PRICE_IN + d.get("usage", {}).get("out", 0) * PRICE_OUT
+            for d in self.cache.values()
+        )
+        self.capped_by_spend = 0
 
     def _text(self, i: int) -> str:
         t = self.base.claims[self.base.clusters[i].claims[0]].text
@@ -125,6 +143,15 @@ class LLMAdjudicator:
             "invalid_outputs": self.invalid,
             "errors": self.errors,
             "pairs_over_cap": self.capped,
+            "pairs_requested_by_phase": self.pairs_by_phase,
+            "model_calls_by_phase": self.calls_by_phase,
+            "cache_hits_by_phase": self.cache_hits_by_phase,
+            "pairs_over_cap_by_phase": self.capped_by_phase,
+            "pairs_over_cap_because_of_total_spend": self.capped_by_spend,
+            "spend_before_this_run_usd": round(self.prior_usd, 4),
+            "refusals": self.refusals,
+            "stop_reasons": self.stop_reasons,
+            "served_models": self.served_models,
             "restricted_pairs_not_sent": self.restricted_never_sent,
             "input_tokens": self.tok_in,
             "output_tokens": self.tok_out,
@@ -138,14 +165,21 @@ class LLMAdjudicator:
 
     def _call(self, s1: str, s2: str) -> dict | None:
         key = self._key(s1, s2)
+        ph = self.phase
         with self.lock:
             if key in self.cache:
                 self.cache_hits += 1
+                self.cache_hits_by_phase[ph] = self.cache_hits_by_phase.get(ph, 0) + 1
                 return self.cache[key]
-            if self.calls >= self.max_calls:
+            spent = self.prior_usd + self.tok_in * PRICE_IN + self.tok_out * PRICE_OUT
+            if spent >= MAX_TOTAL_USD:
+                self.capped_by_spend += 1
+            if self.calls >= self.max_calls or spent >= MAX_TOTAL_USD:  # one budget for both phases
                 self.capped += 1
+                self.capped_by_phase[ph] = self.capped_by_phase.get(ph, 0) + 1
                 return None
             self.calls += 1
+            self.calls_by_phase[ph] = self.calls_by_phase.get(ph, 0) + 1
         kwargs = dict(
             model=MODEL,
             max_tokens=4000,
@@ -168,7 +202,8 @@ class LLMAdjudicator:
             out = json.loads(text)
         except json.JSONDecodeError:
             out = {"invalid_json": text[:500]}
-        rec = {"key": key, "s1": s1, "s2": s2, "out": out, "stop": r.stop_reason,
+        rec = {"key": key, "s1": s1, "s2": s2, "out": out, "stop": r.stop_reason, "model": r.model,
+               "stop_details": str(getattr(r, "stop_details", None) or "")[:300],
                "usage": {"in": r.usage.input_tokens, "out": r.usage.output_tokens,
                          "cache_read": getattr(r.usage, "cache_read_input_tokens", 0) or 0}, "latency": round(dt, 2)}
         with self.lock:
@@ -176,6 +211,10 @@ class LLMAdjudicator:
             self.tok_out += r.usage.output_tokens
             self.tok_cache_read += rec["usage"]["cache_read"]
             self.latency += dt
+            self.stop_reasons[str(r.stop_reason)] = self.stop_reasons.get(str(r.stop_reason), 0) + 1
+            self.served_models[str(r.model)] = self.served_models.get(str(r.model), 0) + 1
+            if r.stop_reason == "refusal":
+                self.refusals += 1
             self.cache[key] = rec
             with CACHE.open("a") as f:
                 f.write(json.dumps(rec) + "\n")
@@ -186,6 +225,8 @@ class LLMAdjudicator:
             return Edge(IND, None, "over the model-call cap: not adjudicated", "cap")
         if "out" not in rec:
             return Edge(IND, None, rec.get("error", "error"), "error")
+        if rec.get("stop") == "refusal":
+            return Edge(IND, None, "model declined: " + rec.get("stop_details", ""), "refusal")
         out = rec["out"]
         rel = out.get("relation") if isinstance(out, dict) else None
         if rel not in RELATIONS:
@@ -222,6 +263,8 @@ class LLMAdjudicator:
     def __call__(self, i: int, j: int) -> Edge:
         if (i, j) in self.memo:
             return self.memo[(i, j)]
+        with self.lock:
+            self.pairs_by_phase[self.phase] = self.pairs_by_phase.get(self.phase, 0) + 1
         cl = self.base.clusters
         if _restricted(cl[i].features) or _restricted(cl[j].features):
             with self.lock:
