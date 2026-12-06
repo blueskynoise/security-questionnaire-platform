@@ -473,7 +473,10 @@ def versions(
     principal: Principal = require(Action.QUESTIONNAIRE_READ),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    if db.get(Question, question_id) is None:
+    q = db.get(Question, question_id)
+    qn = db.get(Questionnaire, q.questionnaire_id) if q is not None else None
+    # Historical answers are reviewed through /api/history only (separate permission and redaction).
+    if qn is None or qn.origin != "live":
         raise ApiError(404, "not_found", "Question not found.")
     rows = db.scalars(
         select(AnswerVersion)

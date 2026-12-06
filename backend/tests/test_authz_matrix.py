@@ -56,6 +56,26 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("GET", "/api/questionnaires/{questionnaire_id}/exports"): Action.QUESTIONNAIRE_READ,
     ("GET", "/api/exports/{export_id}/download"): Action.EXPORT,
     ("POST", "/api/exports/{export_id}/reimport-outcome"): Action.EXPORT,
+    # M3
+    ("GET", "/api/history/batches"): Action.HISTORY_READ,
+    ("POST", "/api/history/batches"): Action.HISTORY_IMPORT,
+    ("POST", "/api/history/batches/{batch_id}/files"): Action.HISTORY_IMPORT,
+    ("GET", "/api/history/batches/{batch_id}"): Action.HISTORY_READ,
+    ("GET", "/api/history/files/{document_id}"): Action.HISTORY_IMPORT,
+    ("POST", "/api/history/files/{document_id}/preview"): Action.HISTORY_IMPORT,
+    ("POST", "/api/history/files/{document_id}/confirm"): Action.HISTORY_IMPORT,
+    ("POST", "/api/history/files/{document_id}/retry"): Action.HISTORY_IMPORT,
+    ("GET", "/api/history/runs"): Action.HISTORY_READ,
+    ("POST", "/api/history/runs"): Action.HISTORY_IMPORT,
+    ("GET", "/api/history/coverage"): Action.HISTORY_READ,
+    ("GET", "/api/history/candidates"): Action.HISTORY_READ,
+    ("GET", "/api/history/candidates/{proposal_id}"): Action.HISTORY_READ,
+    ("POST", "/api/history/candidates/{proposal_id}/decision"): Action.CANDIDATE_REVIEW,
+    ("POST", "/api/history/candidates/bulk-decision"): Action.CANDIDATE_REVIEW,
+    ("POST", "/api/history/candidates/{proposal_id}/split"): Action.CANDIDATE_REVIEW,
+    ("POST", "/api/history/candidates/merge"): Action.CANDIDATE_REVIEW,
+    ("POST", "/api/history/candidates/promote"): Action.CANDIDATE_REVIEW,
+    ("GET", "/api/history/search"): Action.HISTORY_READ,
 }
 CATCH_ALL = "/api/{rest:path}"
 

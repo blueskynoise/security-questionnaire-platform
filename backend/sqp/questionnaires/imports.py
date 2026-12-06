@@ -532,16 +532,18 @@ def upload(ctx: Ctx, data: bytes, filename: str | None) -> dict[str, Any]:
     return result
 
 
-def _load_document(ctx: Ctx, document_id: uuid.UUID, *, lock: bool = False) -> Document:
+def _load_document(ctx: Ctx, document_id: uuid.UUID, *, lock: bool = False, origin: str = "live") -> Document:
     doc = ctx.db.get(Document, document_id, with_for_update=lock)
-    if doc is None or doc.origin != "live" or doc.deleted_at is not None:
+    if doc is None or doc.origin != origin or doc.deleted_at is not None:
         raise not_found("Import")
     return doc
 
 
-def preview(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str, Any]:
+def preview(
+    ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any], *, origin: str = "live"
+) -> dict[str, Any]:
     """Re-run detection with the operator's choices; classify with a candidate mapping (live counts)."""
-    doc = _load_document(ctx, document_id)
+    doc = _load_document(ctx, document_id, origin=origin)
     if doc.parse_status not in ("detected", "awaiting_mapping") or doc.adapter is None:
         raise conflict("import_closed", "This import is no longer awaiting confirmation.")
     adapter = get_adapter(doc.adapter)
@@ -584,19 +586,19 @@ def _parse_dt(value: Any) -> datetime | None:
     return parsed
 
 
-def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str, Any]:
-    """Create the questionnaire. With no mapping in the body, a recognized approved mapping is reused."""
-    watch = Stopwatch()
-    db = ctx.db
-    doc = _load_document(ctx, document_id, lock=True)
-    if doc.parse_status not in ("detected", "awaiting_mapping") or doc.adapter is None:
-        raise conflict("import_closed", "This file has already been imported or cannot be imported.")
-    adapter = get_adapter(doc.adapter)
-    profile = _profile_with(doc, body)
-    parsed = _parse(ctx, adapter, doc, profile)
-    proposal = adapter.propose_mapping(parsed, (body.get("mapping") or {}).get("header_row"))
+def resolve_mapping(
+    ctx: Ctx,
+    doc: Document,
+    adapter: FormatAdapter,
+    parsed: ParsedSource,
+    proposal: MappingProposal,
+    body: dict[str, Any],
+) -> tuple[FormatTemplate, TemplateMapping, bool, str | None]:
+    """The approved mapping to extract with: a recognized one when the body has none, otherwise the
+    operator's (a new template, or a new mapping version). Shared by live and historical import."""
     requested = body.get("mapping")
     reason = None
+    db = ctx.db
 
     if requested is None:
         recognized = _recognize(db, adapter, parsed, adapter.propose_mapping(parsed))
@@ -698,6 +700,22 @@ def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str,
             )
             reused = False
 
+    return tpl, mapping_row, reused, reason
+
+
+def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str, Any]:
+    """Create the questionnaire. With no mapping in the body, a recognized approved mapping is reused."""
+    watch = Stopwatch()
+    db = ctx.db
+    doc = _load_document(ctx, document_id, lock=True)
+    if doc.parse_status not in ("detected", "awaiting_mapping") or doc.adapter is None:
+        raise conflict("import_closed", "This file has already been imported or cannot be imported.")
+    adapter = get_adapter(doc.adapter)
+    profile = _profile_with(doc, body)
+    parsed = _parse(ctx, adapter, doc, profile)
+    proposal = adapter.propose_mapping(parsed, (body.get("mapping") or {}).get("header_row"))
+    requested = body.get("mapping")
+    tpl, mapping_row, reused, reason = resolve_mapping(ctx, doc, adapter, parsed, proposal, body)
     mapping = mapping_row.mapping
     extraction = adapter.extract(parsed, mapping)
     title = (body.get("title") or "").strip() or (doc.filename or "Questionnaire").rsplit(".", 1)[0]

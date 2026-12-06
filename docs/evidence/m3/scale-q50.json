@@ -1,0 +1,86 @@
+{
+ "profile": "q50",
+ "measured_on": "single in-process worker, local PostgreSQL 16 (development container)",
+ "files_uploaded": 48,
+ "questionnaires": 50,
+ "answer_rows": 4727,
+ "historical_answers": 4727,
+ "jobs_run": 252,
+ "layout_confirmations": 7,
+ "unmappable_files": [
+  "pricing_sheet.csv"
+ ],
+ "files_by_state": {
+  "expanded": 2,
+  "extracted": 50,
+  "duplicate": 1,
+  "unsupported": 5,
+  "awaiting_mapping": 1
+ },
+ "same_family_pairs_gold": 9,
+ "same_family_pairs_found": 8,
+ "same_family_pairs_correct": 8,
+ "ingest_seconds": 29.62,
+ "timings_seconds": {
+  "upload_all_files": 2.185,
+  "process_jobs_first_pass": 3.242,
+  "confirm_layouts_and_process": 24.192,
+  "reprocess_all_extracted_documents": 0.163,
+  "reimport_all_files": 1.158,
+  "normalization_run": 2.591,
+  "normalization_rerun": 1.97,
+  "queue_first_page": 0.105
+ },
+ "run_stats": {
+  "claims": 5933,
+  "copies": 3,
+  "records": 4727,
+  "clusters": 680,
+  "families": 43,
+  "total_ms": 2514,
+  "attention": 151,
+  "engine_ms": 1242,
+  "proposals": 410,
+  "revisions": 5,
+  "comparisons": 22493,
+  "model_calls": 0,
+  "model_tokens": 0,
+  "unique_claims": 680,
+  "derived_claims": 127,
+  "questionnaires": 50,
+  "skipped_tokens": 0,
+  "records_excluded": 65,
+  "attention_created": 151,
+  "proposals_created": 410,
+  "conflicts_recorded": 580,
+  "conflicts_surfaced": 474,
+  "singleton_clusters": 147,
+  "records_with_claims": 4662,
+  "carried_over_decisions": 0,
+  "superseded_open_candidates": 0
+ },
+ "open_counts": {
+  "proposals": 410,
+  "attention": 151
+ },
+ "coverage": {
+  "answers": 4727,
+  "answers_with_claims": 4662,
+  "answers_excluded": 65,
+  "claims": 5933,
+  "claims_by_state": {
+   "awaiting_review": 5749,
+   "history_only_never_proposed": 184
+  },
+  "excluded_by_reason": {
+   "not_applicable": 62,
+   "embedded_instructions": 3
+  }
+ },
+ "search_ms": {
+  "n": 30,
+  "median": 31.2,
+  "p95": 39.2,
+  "max": 45.9
+ }
+}

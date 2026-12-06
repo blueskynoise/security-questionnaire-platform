@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     import_max_bytes: int = 50 * 1024 * 1024
     import_max_records: int = 200_000
     import_max_field_chars: int = 1_000_000
+    # A historical upload may be an archive of many questionnaires; each entry still obeys the limits above.
+    history_upload_max_bytes: int = 200 * 1024 * 1024
 
 
 @lru_cache

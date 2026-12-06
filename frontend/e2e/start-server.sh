@@ -15,4 +15,8 @@ rm -rf "$SQP_BLOB_PATH" && mkdir -p "$SQP_BLOB_PATH"
 export SQP_FRONTEND_DIST="$(cd "$(dirname "$0")/.." && pwd)/dist"
 cd "$(dirname "$0")/../../backend"
 uv run python -m sqp migrate
-exec uv run uvicorn --factory sqp.app:create_app --host 127.0.0.1 --port "${SQP_E2E_PORT:-8123}"
+# The worker processes historical imports and normalization runs (M3); stopped with the server.
+uv run python -m sqp worker &
+WORKER=$!
+trap 'kill "$WORKER" 2>/dev/null || true' EXIT INT TERM
+uv run uvicorn --factory sqp.app:create_app --host 127.0.0.1 --port "${SQP_E2E_PORT:-8123}"

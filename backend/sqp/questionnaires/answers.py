@@ -126,8 +126,11 @@ def _question(ctx: Ctx, question_id: uuid.UUID, *, lock: bool = True) -> tuple[Q
         if lock
         else ctx.db.get(Questionnaire, qn_id)
     )
+    assert qn is not None
+    if qn.origin != "live":  # historical answers are read-only history, never live work
+        raise not_found("Question")
     q = ctx.db.get(Question, question_id, with_for_update=lock, populate_existing=lock)
-    assert qn is not None and q is not None
+    assert q is not None
     return q, qn
 
 

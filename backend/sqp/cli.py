@@ -210,6 +210,10 @@ def worker_health(max_age_seconds: int = 60) -> int:
 
 def worker() -> int:
     from sqp.jobs.app import app
+    from sqp.wiring import register_adapters
+
+    # The worker is a composition root too: historical imports detect formats in job bodies (M3).
+    register_adapters()
 
     async def run() -> None:
         async with app.open_async():

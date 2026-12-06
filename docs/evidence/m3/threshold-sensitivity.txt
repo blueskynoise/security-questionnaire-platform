@@ -1,0 +1,6 @@
+q100 dev, default exact grouping: proposals and recall of recurring accurate assertions by threshold
+min_occ min_q  proposals attention  covered/targets  recall  dup_proposals_same_assertion
+      2     2        561       174   141/143         0.986   318
+      3     2        481       206   140/143         0.979   280
+      5     3        396       243   134/143         0.9371   227
+      8     4        327       271   129/143         0.9021   179

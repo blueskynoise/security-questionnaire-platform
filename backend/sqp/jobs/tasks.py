@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from procrastinate.jobs import Status
@@ -50,3 +51,20 @@ async def prune_finished_jobs(context, timestamp: int) -> None:  # type: ignore[
 async def prune_auth_records(context, timestamp: int) -> None:  # type: ignore[no-untyped-def]
     for sql in PRUNE_STATEMENTS.values():
         await context.app.connector.execute_query_async(sql)
+
+
+# --- M3: historical ingestion and normalization ------------------------------------------------------
+
+
+@app.task(queue="history")
+async def process_historical_document(document_id: str) -> str:
+    from sqp.history.jobs import run_document_job
+
+    return await asyncio.to_thread(run_document_job, document_id)
+
+
+@app.task(queue="history")
+async def run_normalization(run_id: str) -> str:
+    from sqp.history.jobs import run_normalization_job
+
+    return await asyncio.to_thread(run_normalization_job, run_id)

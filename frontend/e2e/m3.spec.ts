@@ -1,0 +1,200 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// M3 journey at realistic volume: a generated synthetic corpus of 50 past questionnaires (about 4,700
+// answers, seven template layouts, copies, revisions, a duplicate file, a ZIP and unsupported, malformed
+// and hostile files) uploaded through the browser, layouts confirmed once each, a normalization run, and
+// candidate review from the keyboard. axe runs in both themes on every screen.
+test.describe.configure({ mode: "serial" });
+test.skip(process.env.SQP_E2E_ENVIRONMENT === "demo", "production journey; demo runs demo.spec.ts");
+test.setTimeout(240_000);
+
+const ADMIN = { name: "E2E Admin", email: "admin@e2e.test", password: "e2e owner passphrase 1" };
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const SHOTS = process.env.SQP_SCREENSHOTS;
+type AxePage = ConstructorParameters<typeof AxeBuilder>[0]["page"];
+let page: Page;
+let corpus = "";
+
+async function axe(p: Page, label: string) {
+  const results = await new AxeBuilder({ page: p as unknown as AxePage }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const summary = results.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`);
+  expect(summary, `axe violations on ${label}`).toEqual([]);
+}
+
+async function bothThemes(p: Page, label: string, fullPage = true) {
+  for (const theme of ["light", "dark"] as const) {
+    await p.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    await p.waitForTimeout(250);
+    await axe(p, `${label} (${theme})`);
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      await p.screenshot({ path: `${SHOTS}/m3-${label.replace(/\W+/g, "-")}-${theme}.png`, fullPage });
+    }
+  }
+  await p.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
+}
+
+async function settled(p: Page) {
+  await expect(p.getByText(/^Processing \d+ files?…$/)).toHaveCount(0, { timeout: 180_000 });
+}
+
+test.beforeAll(async ({ browser }) => {
+  corpus = mkdtempSync(path.join(tmpdir(), "synthco-q50-"));
+  execFileSync("python3", [path.join(ROOT, "eval/synthco/generator.py"), "--profile", "q50", "--seed", "1", "--out", corpus]);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  page = await context.newPage();
+});
+test.afterAll(async () => {
+  await page.context().close();
+});
+
+test("sign in (or set up a fresh workspace)", async () => {
+  await page.goto("/");
+  const setup = page.getByRole("heading", { name: "Set up your workspace" });
+  const login = page.getByRole("button", { name: "Sign in" });
+  await expect(setup.or(login)).toBeVisible();
+  if (await setup.isVisible()) {
+    await page.getByLabel("Workspace name").fill("E2E Workspace");
+    await page.getByLabel("Your name").fill(ADMIN.name);
+    await page.getByLabel("Your email").fill(ADMIN.email);
+    await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+    await page.getByLabel("Confirm password").fill(ADMIN.password);
+    await page.getByRole("button", { name: "Create workspace" }).click();
+  } else {
+    await page.getByLabel("Email").fill(ADMIN.email);
+    await page.getByLabel("Password").fill(ADMIN.password);
+    await login.click();
+  }
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+});
+
+test("historical imports start empty", async () => {
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Imports" }).click();
+  await expect(page.getByRole("heading", { name: "Historical imports", exact: true })).toBeVisible();
+  await expect(page.getByText("No historical imports yet")).toBeVisible();
+  await bothThemes(page, "imports-empty");
+});
+
+test("upload 50 questionnaires and every other file kind; each file is accounted for", async () => {
+  await page.getByLabel("Name of this import").fill("2024–2026 questionnaires (synthetic)");
+  await page.getByRole("button", { name: "Start an import" }).click();
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]+$/);
+  const files = readdirSync(path.join(corpus, "files")).map((f) => path.join(corpus, "files", f));
+  await page.getByLabel("Choose files to import").setInputFiles(files);
+  await expect(page.getByText(`Uploaded ${files.length} of ${files.length}`)).toBeVisible({ timeout: 120_000 });
+  await settled(page);
+  await expect(page.getByRole("link", { name: "Confirm structure" }).first()).toBeVisible();
+  await bothThemes(page, "batch-waiting-for-structure");
+});
+
+test("each layout is confirmed once; files with the same layout follow", async () => {
+  const batchUrl = page.url();
+  let confirmed = 0;
+  for (let i = 0; i < 10; i++) {
+    const row = page.locator("tbody tr", { has: page.getByRole("link", { name: "Confirm structure" }) }).filter({ hasNotText: "pricing_sheet" }).first();
+    if ((await row.count()) === 0) break;
+    await row.getByRole("link", { name: "Confirm structure" }).click();
+    await expect(page.getByRole("heading", { name: /^Confirm the structure of/ })).toBeVisible();
+    if (confirmed === 0) await bothThemes(page, "history-confirm-structure");
+    await page.getByRole("button", { name: "Confirm structure and import" }).click();
+    await expect(page).toHaveURL(batchUrl);
+    await settled(page);
+    confirmed++;
+  }
+  expect(confirmed).toBeGreaterThan(0);
+  expect(confirmed).toBeLessThanOrEqual(7);
+  // The pricing sheet has no questions: it stays unresolved and the batch says so.
+  await expect(page.getByText("Some files still need you")).toBeVisible();
+  await expect(page.locator("tbody tr", { hasText: "pricing_sheet.csv" })).toContainText("Needs structure");
+  await expect(page.locator("tbody tr", { hasText: "copy_of_" })).toContainText("Duplicate file");
+  await expect(page.locator("tbody tr", { hasText: "legacy_questionnaire.pdf" })).toContainText("Unsupported");
+  await bothThemes(page, "batch-reconciled");
+});
+
+test("history never appears in live work", async () => {
+  const r = await page.request.get("/api/questionnaires");
+  expect(r.ok()).toBeTruthy();
+  const body = await r.json();
+  const items = Array.isArray(body) ? body : body.items;
+  expect(items).toEqual([]);
+});
+
+test("a normalization run proposes candidates and accounts for every statement", async () => {
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Review queue" }).click();
+  await expect(page.getByRole("heading", { name: "Review queue" })).toBeVisible();
+  await expect(page.getByText(/does not verify the statement/)).toBeVisible();
+  await page.getByRole("tab", { name: "Runs and coverage" }).click();
+  await page.getByRole("button", { name: "Run normalization" }).click();
+  await expect(page.getByText("Reconciles: every answer and every statement is counted exactly once.")).toBeVisible({ timeout: 180_000 });
+  await bothThemes(page, "review-runs-and-coverage");
+});
+
+test("review candidates from the keyboard; bulk cannot accept", async () => {
+  await page.getByRole("tab", { name: /^Candidates/ }).click();
+  const list = page.getByRole("list", { name: "Candidates" });
+  await expect(list.locator("li").first()).toBeVisible();
+  await bothThemes(page, "review-candidates", false);
+
+  // Keep the first as history, accept the next, correct the third.
+  const first = await page.locator("article").getAttribute("aria-label");
+  await page.keyboard.press("h");
+  await expect(page.getByText(/: Kept as history$/)).toBeVisible();
+  await expect(page.locator("article")).not.toHaveAttribute("aria-label", first ?? "");
+  await page.keyboard.press("a");
+  await expect(page.getByText(/: Accepted as candidate$/)).toBeVisible();
+  await page.keyboard.press("e");
+  const box = page.getByLabel("Corrected statement");
+  await box.fill(`${await box.inputValue()} (confirm scope before reuse)`);
+  await page.getByRole("button", { name: "Accept corrected statement" }).click();
+  await expect(page.getByText(/: Accepted after correction$/)).toBeVisible();
+
+  // Bulk: only history / defer / reject are offered.
+  await page.keyboard.press("x");
+  await page.keyboard.press("j");
+  await page.keyboard.press("x");
+  const group = page.getByRole("group", { name: "Selected candidates" });
+  await expect(group).toContainText("2 selected");
+  await expect(group.getByRole("button", { name: /accept/i })).toHaveCount(0);
+  await group.getByRole("button", { name: "Merge…" }).click();
+  await expect(page.getByRole("dialog", { name: /Merge 2 candidates/ })).toBeVisible();
+  await bothThemes(page, "review-merge-dialog", false);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await group.getByRole("button", { name: "Defer" }).click();
+  await expect(page.getByText(/^2 decided/)).toBeVisible();
+});
+
+test("attention items need a reason to accept", async () => {
+  await page.getByRole("tab", { name: /^Needs attention/ }).click();
+  await expect(page.getByRole("list", { name: "Items needing attention" }).locator("li").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Accept as candidate/ })).toBeDisabled();
+  await bothThemes(page, "review-attention", false);
+});
+
+test("history search finds the long tail and can promote a rare item", async () => {
+  await page.getByRole("tab", { name: "History search" }).click();
+  await page.getByLabel("Search past questions and answers").fill("badge");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText(/^\d+ results? · \d+ ms$/)).toBeVisible();
+  await bothThemes(page, "review-history-search", false);
+  await page.getByLabel("Show").selectOption("history_only");
+  await page.getByLabel("Search past questions and answers").fill("");
+  await page.getByRole("button", { name: "Search" }).click();
+  const promote = page.getByRole("button", { name: "Make this a candidate…" }).first();
+  await expect(promote).toBeVisible();
+  await promote.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Why").selectOption("high_risk");
+  await dialog.getByLabel("Reason").fill("Asked rarely, but a wrong answer here is costly.");
+  await dialog.getByRole("button", { name: "Create candidate" }).click();
+  await expect(page.getByText(/^C-\d+ created from HIST-\d+$/)).toBeVisible();
+});

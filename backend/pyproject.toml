@@ -48,6 +48,8 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Body", "fastapi.Query", "s
 "tests/**" = ["S105", "S106", "S107", "S108", "S311", "S603", "S608"]
 "spikes/**" = ["S", "B"]
 "tests/fixtures/**" = ["E501"]  # literal fixture rows read better unwrapped
+"sqp/normalization/{features,text}.py" = ["E501"]  # regex lexicons read better unwrapped
+"sqp/migrations/versions/*" = ["E501"]  # generated constraint literals
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -90,3 +92,12 @@ type = "forbidden"
 source_modules = ["sqp.analytics"]
 forbidden_modules = ["sqp.db", "sqp.models", "sqp.api", "sqp.questionnaires", "sqp.formats", "sqlalchemy"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The normalization engine is pure: no database, network, jobs or models"
+type = "forbidden"
+source_modules = ["sqp.normalization"]
+forbidden_modules = [
+  "sqp.db", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs", "sqp.questionnaires", "sqp.formats",
+  "sqp.analytics", "sqp.core", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+]

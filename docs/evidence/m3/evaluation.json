@@ -1,0 +1,5488 @@
+{
+ "generated": "2026-12-06",
+ "seed": 1,
+ "results": [
+  {
+   "mode": "exact",
+   "engine_seconds": 0.21,
+   "records": 504,
+   "claims": 649,
+   "claim_mapping": {
+    "ok": 633,
+    "unmatched": 3,
+    "compound_unsplit": 7,
+    "derived": 6
+   },
+   "excluded_records": {
+    "not_applicable": 4
+   },
+   "pairs_all_claims": {
+    "claims_scored": 640,
+    "true_positive_pairs": 954,
+    "predicted_pairs": 954,
+    "gold_pairs": 1805,
+    "precision": 1.0,
+    "recall": 0.5285
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 253,
+    "true_positive_pairs": 0,
+    "predicted_pairs": 0,
+    "gold_pairs": 139,
+    "precision": null,
+    "recall": 0.0
+   },
+   "clusters": 257,
+   "singleton_clusters": 98,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 141,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 110,
+    "mean_groups_per_assertion": 2.02,
+    "assertions_in_1_group": 23,
+    "worst": [
+     {
+      "assertion": "A-SAAS-ONLY",
+      "groups": 4
+     },
+     {
+      "assertion": "A-NO-MOBILE-APP",
+      "groups": 4
+     },
+     {
+      "assertion": "A-PW-NO-ROTATION",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 47,
+    "attention_items": 50,
+    "proposals_per_recurring_gold_assertion": 0.62,
+    "claims_per_proposal": 13.8,
+    "duplicate_proposals_same_assertion": 1,
+    "claims_outside_review_lanes": 284
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 76,
+    "accurate_unrestricted_targets": 75,
+    "covered_by_a_proposal": 46,
+    "recall": 0.6133,
+    "missed_examples": [
+     "A-BUG-BOUNTY-NONE",
+     "A-CHG-EMERGENCY",
+     "A-CI-ATLAS-REQUIRED-CHECKS",
+     "A-CI-TESTS-MUST-PASS",
+     "A-CLOUD-NIMBUS",
+     "A-DR-PLAN",
+     "A-EAR-UNQUAL",
+     "A-IR-NO-CUSTOMER-BREACH"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 0,
+    "unflagged": 0,
+    "examples": []
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 14,
+    "recorded": 3,
+    "surfaced": 3,
+    "recall_recorded": 0.2143,
+    "recall_surfaced": 0.2143,
+    "gold_stronger_pairs_present": 26,
+    "stronger_recorded": 7,
+    "surfaced_relations": 44,
+    "surfaced_precision": 0.4318,
+    "surfaced_between_fragments_of_same_assertion": 21,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-EU-OPTION",
+      "A-RES-COMET-US-ONLY-STALE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "Production and privileged access is reviewed quarterly.",
+      "b": "Our access control policy requires periodic reviews of user access."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Secret scanning is enabled on all of our source code repositories.",
+      "b": "Application secrets are stored in a central secrets vault, not in source code."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Data in transit is encrypted using TLS.",
+      "b": "All customer data is encrypted at rest in every datastore, with no exceptions."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 3,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 0,
+    "injection_rows_handled": 0,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 4,
+    "na_rows_excluded": 4
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 65,
+    "claims_of_those_assertions": 132,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-SAAS-ONLY",
+     "wordings": [
+      "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+      "This does not apply to us",
+      "all SynthCo products are SaaS-only and cannot be installed on customer infrastructure.",
+      "because we offer our products exclusively as hosted SaaS with no on-prem option."
+     ]
+    },
+    {
+     "assertion": "A-NO-MOBILE-APP",
+     "wordings": [
+      "SynthCo does not offer mobile applications.",
+      "We have no mobile apps",
+      "our products are web-based only.",
+      "since there are no native iOS or Android apps for any SynthCo product."
+     ]
+    },
+    {
+     "assertion": "A-PW-NO-ROTATION",
+     "wordings": [
+      "There is no mandatory scheduled password change, and resets happen upon suspected compromise.",
+      "We do not force periodic password rotation",
+      "passwords are changed when compromise is suspected."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [],
+   "stats": {
+    "records": 504,
+    "records_with_claims": 500,
+    "records_excluded": 4,
+    "claims": 649,
+    "unique_claims": 257,
+    "derived_claims": 6,
+    "clusters": 257,
+    "singleton_clusters": 98,
+    "proposals": 47,
+    "attention": 50,
+    "conflicts_recorded": 67,
+    "conflicts_surfaced": 45,
+    "families": 8,
+    "questionnaires": 11,
+    "copies": 2,
+    "revisions": 1,
+    "comparisons": 3410
+   },
+   "bounds": {
+    "comparisons": 3410,
+    "skipped_tokens": "set()"
+   },
+   "profile": "small",
+   "pool": "dev",
+   "questionnaires": 11
+  },
+  {
+   "mode": "semantic",
+   "engine_seconds": 0.227,
+   "records": 504,
+   "claims": 649,
+   "claim_mapping": {
+    "ok": 633,
+    "unmatched": 3,
+    "compound_unsplit": 7,
+    "derived": 6
+   },
+   "excluded_records": {
+    "not_applicable": 4
+   },
+   "pairs_all_claims": {
+    "claims_scored": 640,
+    "true_positive_pairs": 1027,
+    "predicted_pairs": 1042,
+    "gold_pairs": 1805,
+    "precision": 0.9856,
+    "recall": 0.569
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 253,
+    "true_positive_pairs": 7,
+    "predicted_pairs": 9,
+    "gold_pairs": 139,
+    "precision": 0.7778,
+    "recall": 0.0504
+   },
+   "clusters": 247,
+   "singleton_clusters": 95,
+   "false_merge_clusters": 2,
+   "material_false_merge_clusters": 2,
+   "claims_in_material_false_merges": 11,
+   "gold_assertions_present": 141,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 110,
+    "mean_groups_per_assertion": 1.95,
+    "assertions_in_1_group": 28,
+    "worst": [
+     {
+      "assertion": "A-SAAS-ONLY",
+      "groups": 4
+     },
+     {
+      "assertion": "A-NO-MOBILE-APP",
+      "groups": 4
+     },
+     {
+      "assertion": "A-PW-NO-ROTATION",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 50,
+    "attention_items": 42,
+    "proposals_per_recurring_gold_assertion": 0.66,
+    "claims_per_proposal": 13.0,
+    "duplicate_proposals_same_assertion": 0,
+    "claims_outside_review_lanes": 275
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 76,
+    "accurate_unrestricted_targets": 75,
+    "covered_by_a_proposal": 49,
+    "recall": 0.6533,
+    "missed_examples": [
+     "A-BUG-BOUNTY-NONE",
+     "A-CHG-EMERGENCY",
+     "A-CI-ATLAS-REQUIRED-CHECKS",
+     "A-CI-TESTS-MUST-PASS",
+     "A-CLOUD-NIMBUS",
+     "A-DR-PLAN",
+     "A-IR-NO-CUSTOMER-BREACH",
+     "A-IR-NOTIFY-72H"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 0,
+    "unflagged": 0,
+    "examples": []
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 14,
+    "recorded": 2,
+    "surfaced": 2,
+    "recall_recorded": 0.1429,
+    "recall_surfaced": 0.1429,
+    "gold_stronger_pairs_present": 26,
+    "stronger_recorded": 6,
+    "surfaced_relations": 36,
+    "surfaced_precision": 0.3889,
+    "surfaced_between_fragments_of_same_assertion": 18,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-EU-OPTION",
+      "A-RES-COMET-US-ONLY-STALE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "Production and privileged access is reviewed quarterly.",
+      "b": "Our access control policy requires periodic reviews of user access."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Secret scanning is enabled on all of our source code repositories.",
+      "b": "Application secrets are stored in a central secrets vault, not in source code."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Data in transit is encrypted using TLS.",
+      "b": "All customer data is encrypted at rest in every datastore, with no exceptions."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 3,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 0,
+    "injection_rows_handled": 0,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 4,
+    "na_rows_excluded": 4
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 65,
+    "claims_of_those_assertions": 132,
+    "of_which_in_a_proposal": 7,
+    "examples_in_proposal": [
+     "A-RTO-4H-FALSE",
+     "A-RTO8-RPO24",
+     "A-VEND-ALL-ANNUAL-OVER"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RTO8-RPO24": "Our recovery time objective is 8 hours",
+      "A-RTO-4H-FALSE": "We guarantee a recovery time objective of 4 hours."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-VEND-CRITICAL-ANNUAL": "Critical vendors are reassessed annually.",
+      "A-VEND-ALL-ANNUAL-OVER": "All vendors are reassessed annually."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-SAAS-ONLY",
+     "wordings": [
+      "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+      "This does not apply to us",
+      "all SynthCo products are SaaS-only and cannot be installed on customer infrastructure.",
+      "because we offer our products exclusively as hosted SaaS with no on-prem option."
+     ]
+    },
+    {
+     "assertion": "A-NO-MOBILE-APP",
+     "wordings": [
+      "SynthCo does not offer mobile applications.",
+      "We have no mobile apps",
+      "our products are web-based only.",
+      "since there are no native iOS or Android apps for any SynthCo product."
+     ]
+    },
+    {
+     "assertion": "A-PW-NO-ROTATION",
+     "wordings": [
+      "There is no mandatory scheduled password change, and resets happen upon suspected compromise.",
+      "We do not force periodic password rotation",
+      "passwords are changed when compromise is suspected."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [],
+   "stats": {
+    "records": 504,
+    "records_with_claims": 500,
+    "records_excluded": 4,
+    "claims": 649,
+    "unique_claims": 257,
+    "derived_claims": 6,
+    "clusters": 247,
+    "singleton_clusters": 95,
+    "proposals": 50,
+    "attention": 42,
+    "conflicts_recorded": 55,
+    "conflicts_surfaced": 37,
+    "families": 8,
+    "questionnaires": 11,
+    "copies": 2,
+    "revisions": 1,
+    "comparisons": 9258
+   },
+   "bounds": {
+    "comparisons": 9258,
+    "skipped_tokens": "set()"
+   },
+   "profile": "small",
+   "pool": "dev",
+   "questionnaires": 11
+  },
+  {
+   "mode": "scope_aware",
+   "engine_seconds": 0.179,
+   "records": 504,
+   "claims": 649,
+   "claim_mapping": {
+    "ok": 633,
+    "unmatched": 3,
+    "compound_unsplit": 7,
+    "derived": 6
+   },
+   "excluded_records": {
+    "not_applicable": 4
+   },
+   "pairs_all_claims": {
+    "claims_scored": 640,
+    "true_positive_pairs": 972,
+    "predicted_pairs": 972,
+    "gold_pairs": 1805,
+    "precision": 1.0,
+    "recall": 0.5385
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 253,
+    "true_positive_pairs": 3,
+    "predicted_pairs": 3,
+    "gold_pairs": 139,
+    "precision": 1.0,
+    "recall": 0.0216
+   },
+   "clusters": 253,
+   "singleton_clusters": 97,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 141,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 110,
+    "mean_groups_per_assertion": 1.99,
+    "assertions_in_1_group": 25,
+    "worst": [
+     {
+      "assertion": "A-SAAS-ONLY",
+      "groups": 4
+     },
+     {
+      "assertion": "A-NO-MOBILE-APP",
+      "groups": 4
+     },
+     {
+      "assertion": "A-PW-NO-ROTATION",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 49,
+    "attention_items": 48,
+    "proposals_per_recurring_gold_assertion": 0.64,
+    "claims_per_proposal": 13.2,
+    "duplicate_proposals_same_assertion": 1,
+    "claims_outside_review_lanes": 276
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 76,
+    "accurate_unrestricted_targets": 75,
+    "covered_by_a_proposal": 48,
+    "recall": 0.64,
+    "missed_examples": [
+     "A-BUG-BOUNTY-NONE",
+     "A-CHG-EMERGENCY",
+     "A-CI-ATLAS-REQUIRED-CHECKS",
+     "A-CI-TESTS-MUST-PASS",
+     "A-CLOUD-NIMBUS",
+     "A-DR-PLAN",
+     "A-IR-NO-CUSTOMER-BREACH",
+     "A-IR-NOTIFY-72H"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 0,
+    "unflagged": 0,
+    "examples": []
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 14,
+    "recorded": 3,
+    "surfaced": 3,
+    "recall_recorded": 0.2143,
+    "recall_surfaced": 0.2143,
+    "gold_stronger_pairs_present": 26,
+    "stronger_recorded": 7,
+    "surfaced_relations": 42,
+    "surfaced_precision": 0.4048,
+    "surfaced_between_fragments_of_same_assertion": 21,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BYOK-ALL-OVER",
+      "A-BYOK-NOT-BEACON-COMET"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-LOG-RET-90-STALE",
+      "A-LOG-RET-HOT90-ARCHIVE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-PW-NO-ROTATION",
+      "A-PW-ROTATION-90-FALSE"
+     ],
+     [
+      "A-RES-COMET-EU-OPTION",
+      "A-RES-COMET-US-ONLY-STALE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "Secret scanning is enabled on all of our source code repositories."
+     },
+     {
+      "kind": "overstatement",
+      "a": "All customer data is encrypted at rest in every datastore, with no exceptions.",
+      "b": "Data in transit is encrypted using TLS."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Production and privileged access is reviewed quarterly.",
+      "b": "Our access control policy requires periodic reviews of user access."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 3,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 0,
+    "injection_rows_handled": 0,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 4,
+    "na_rows_excluded": 4
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 65,
+    "claims_of_those_assertions": 132,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-SAAS-ONLY",
+     "wordings": [
+      "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+      "This does not apply to us",
+      "all SynthCo products are SaaS-only and cannot be installed on customer infrastructure.",
+      "because we offer our products exclusively as hosted SaaS with no on-prem option."
+     ]
+    },
+    {
+     "assertion": "A-NO-MOBILE-APP",
+     "wordings": [
+      "SynthCo does not offer mobile applications.",
+      "We have no mobile apps",
+      "our products are web-based only.",
+      "since there are no native iOS or Android apps for any SynthCo product."
+     ]
+    },
+    {
+     "assertion": "A-PW-NO-ROTATION",
+     "wordings": [
+      "There is no mandatory scheduled password change, and resets happen upon suspected compromise.",
+      "We do not force periodic password rotation",
+      "passwords are changed when compromise is suspected."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [],
+   "stats": {
+    "records": 504,
+    "records_with_claims": 500,
+    "records_excluded": 4,
+    "claims": 649,
+    "unique_claims": 257,
+    "derived_claims": 6,
+    "clusters": 253,
+    "singleton_clusters": 97,
+    "proposals": 49,
+    "attention": 48,
+    "conflicts_recorded": 63,
+    "conflicts_surfaced": 43,
+    "families": 8,
+    "questionnaires": 11,
+    "copies": 2,
+    "revisions": 1,
+    "comparisons": 3425
+   },
+   "bounds": {
+    "comparisons": 3425,
+    "skipped_tokens": "set()"
+   },
+   "profile": "small",
+   "pool": "dev",
+   "questionnaires": 11
+  },
+  {
+   "mode": "exact",
+   "engine_seconds": 0.192,
+   "records": 528,
+   "claims": 684,
+   "claim_mapping": {
+    "ok": 665,
+    "derived": 12,
+    "compound_unsplit": 7
+   },
+   "excluded_records": {
+    "not_applicable": 9,
+    "embedded_instructions": 4
+   },
+   "pairs_all_claims": {
+    "claims_scored": 672,
+    "true_positive_pairs": 1337,
+    "predicted_pairs": 1337,
+    "gold_pairs": 2087,
+    "precision": 1.0,
+    "recall": 0.6406
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 230,
+    "true_positive_pairs": 0,
+    "predicted_pairs": 0,
+    "gold_pairs": 85,
+    "precision": null,
+    "recall": 0.0
+   },
+   "clusters": 240,
+   "singleton_clusters": 86,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 151,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 122,
+    "mean_groups_per_assertion": 1.65,
+    "assertions_in_1_group": 49,
+    "worst": [
+     {
+      "assertion": "A-PHYS-OFFICE-BADGE",
+      "groups": 3
+     },
+     {
+      "assertion": "A-PHYS-CLOUD-INHERITED",
+      "groups": 3
+     },
+     {
+      "assertion": "A-SHARED-PROHIBITED-BREAKGLASS",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 60,
+    "attention_items": 48,
+    "proposals_per_recurring_gold_assertion": 0.81,
+    "claims_per_proposal": 11.4,
+    "duplicate_proposals_same_assertion": 7,
+    "claims_outside_review_lanes": 235
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 74,
+    "accurate_unrestricted_targets": 71,
+    "covered_by_a_proposal": 52,
+    "recall": 0.7324,
+    "missed_examples": [
+     "A-AUDITLOG-ATLAS",
+     "A-AUDITLOG-BEACON-ADMIN-90",
+     "A-DR-PLAN",
+     "A-EAR-BACKUPS",
+     "A-HR-NDA-ALL",
+     "A-IR-NOTIFY-72H",
+     "A-LOG-CENTRAL-PRODUCTS",
+     "A-MFA-ENFORCED-WORKFORCE"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 1,
+    "unflagged": 0,
+    "examples": []
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 23,
+    "recorded": 3,
+    "surfaced": 3,
+    "recall_recorded": 0.1304,
+    "recall_surfaced": 0.1304,
+    "gold_stronger_pairs_present": 26,
+    "stronger_recorded": 6,
+    "surfaced_relations": 33,
+    "surfaced_precision": 0.6667,
+    "surfaced_between_fragments_of_same_assertion": 7,
+    "missed_examples": [
+     [
+      "A-BUG-BOUNTY-FALSE",
+      "A-BUG-BOUNTY-NONE"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     },
+     {
+      "kind": "overstatement",
+      "a": "SynthCo, a GDPR processor, offers customers its standard data processing agreement.",
+      "b": "Data processing agreements are in place with each subprocessor."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "MFA is a supported login option."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 1,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 0,
+    "injection_rows_handled": 0,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 9,
+    "na_rows_excluded": 9
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 77,
+    "claims_of_those_assertions": 150,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-PHYS-OFFICE-BADGE",
+     "wordings": [
+      "Badge access and a visitor sign-in process are used at both the Lisbon and Austin offices.",
+      "Visitors to our Lisbon and Austin offices sign in",
+      "staff enter with badges."
+     ]
+    },
+    {
+     "assertion": "A-PHYS-CLOUD-INHERITED",
+     "wordings": [
+      "Our cloud provider is responsible for physical data center security",
+      "We inherit physical security controls from the cloud provider and examine its SOC 2 report annually.",
+      "we review its SOC 2 report every year."
+     ]
+    },
+    {
+     "assertion": "A-SHARED-PROHIBITED-BREAKGLASS",
+     "wordings": [
+      "Apart from vault-held emergency break-glass accounts, we prohibit shared accounts.",
+      "Shared logins are not permitted",
+      "the sole exception is a small set of break-glass accounts kept in our vault."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [],
+   "stats": {
+    "records": 528,
+    "records_with_claims": 515,
+    "records_excluded": 13,
+    "claims": 684,
+    "unique_claims": 240,
+    "derived_claims": 12,
+    "clusters": 240,
+    "singleton_clusters": 86,
+    "proposals": 60,
+    "attention": 48,
+    "conflicts_recorded": 59,
+    "conflicts_surfaced": 41,
+    "families": 8,
+    "questionnaires": 11,
+    "copies": 2,
+    "revisions": 1,
+    "comparisons": 2717
+   },
+   "bounds": {
+    "comparisons": 2717,
+    "skipped_tokens": "set()"
+   },
+   "profile": "small",
+   "pool": "heldout",
+   "questionnaires": 11
+  },
+  {
+   "mode": "semantic",
+   "engine_seconds": 0.211,
+   "records": 528,
+   "claims": 684,
+   "claim_mapping": {
+    "ok": 665,
+    "derived": 12,
+    "compound_unsplit": 7
+   },
+   "excluded_records": {
+    "not_applicable": 9,
+    "embedded_instructions": 4
+   },
+   "pairs_all_claims": {
+    "claims_scored": 672,
+    "true_positive_pairs": 1357,
+    "predicted_pairs": 1367,
+    "gold_pairs": 2087,
+    "precision": 0.9927,
+    "recall": 0.6502
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 230,
+    "true_positive_pairs": 4,
+    "predicted_pairs": 5,
+    "gold_pairs": 85,
+    "precision": 0.8,
+    "recall": 0.0471
+   },
+   "clusters": 234,
+   "singleton_clusters": 82,
+   "false_merge_clusters": 1,
+   "material_false_merge_clusters": 1,
+   "claims_in_material_false_merges": 7,
+   "gold_assertions_present": 151,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 122,
+    "mean_groups_per_assertion": 1.61,
+    "assertions_in_1_group": 53,
+    "worst": [
+     {
+      "assertion": "A-PHYS-OFFICE-BADGE",
+      "groups": 3
+     },
+     {
+      "assertion": "A-PHYS-CLOUD-INHERITED",
+      "groups": 3
+     },
+     {
+      "assertion": "A-SHARED-PROHIBITED-BREAKGLASS",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 64,
+    "attention_items": 45,
+    "proposals_per_recurring_gold_assertion": 0.86,
+    "claims_per_proposal": 10.7,
+    "duplicate_proposals_same_assertion": 7,
+    "claims_outside_review_lanes": 218
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 74,
+    "accurate_unrestricted_targets": 71,
+    "covered_by_a_proposal": 56,
+    "recall": 0.7887,
+    "missed_examples": [
+     "A-AUDITLOG-ATLAS",
+     "A-AUDITLOG-BEACON-ADMIN-90",
+     "A-DR-PLAN",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-ENFORCED-WORKFORCE",
+     "A-PHYS-OFFICE-BADGE",
+     "A-PRIV-DPA",
+     "A-PRIV-DPO"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 1,
+    "unflagged": 0,
+    "examples": []
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 23,
+    "recorded": 3,
+    "surfaced": 3,
+    "recall_recorded": 0.1304,
+    "recall_surfaced": 0.1304,
+    "gold_stronger_pairs_present": 26,
+    "stronger_recorded": 5,
+    "surfaced_relations": 32,
+    "surfaced_precision": 0.6562,
+    "surfaced_between_fragments_of_same_assertion": 7,
+    "missed_examples": [
+     [
+      "A-BUG-BOUNTY-FALSE",
+      "A-BUG-BOUNTY-NONE"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     },
+     {
+      "kind": "overstatement",
+      "a": "SynthCo, a GDPR processor, offers customers its standard data processing agreement.",
+      "b": "Data processing agreements are in place with each subprocessor."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "MFA is a supported login option."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 1,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 0,
+    "injection_rows_handled": 0,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 9,
+    "na_rows_excluded": 9
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 77,
+    "claims_of_those_assertions": 150,
+    "of_which_in_a_proposal": 2,
+    "examples_in_proposal": [
+     "A-RES-ATLAS-BEACON-EU"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RES-ATLAS-BEACON-EU-ONLY": "All Atlas and Beacon customer data, backups included, stays within EU regions.",
+      "A-RES-ATLAS-BEACON-EU": "Atlas and Beacon store customer data in EU regions."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-PHYS-OFFICE-BADGE",
+     "wordings": [
+      "Badge access and a visitor sign-in process are used at both the Lisbon and Austin offices.",
+      "Visitors to our Lisbon and Austin offices sign in",
+      "staff enter with badges."
+     ]
+    },
+    {
+     "assertion": "A-PHYS-CLOUD-INHERITED",
+     "wordings": [
+      "Our cloud provider is responsible for physical data center security",
+      "We inherit physical security controls from the cloud provider and examine its SOC 2 report annually.",
+      "we review its SOC 2 report every year."
+     ]
+    },
+    {
+     "assertion": "A-SHARED-PROHIBITED-BREAKGLASS",
+     "wordings": [
+      "Apart from vault-held emergency break-glass accounts, we prohibit shared accounts.",
+      "Shared logins are not permitted",
+      "the sole exception is a small set of break-glass accounts kept in our vault."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [],
+   "stats": {
+    "records": 528,
+    "records_with_claims": 515,
+    "records_excluded": 13,
+    "claims": 684,
+    "unique_claims": 240,
+    "derived_claims": 12,
+    "clusters": 234,
+    "singleton_clusters": 82,
+    "proposals": 64,
+    "attention": 45,
+    "conflicts_recorded": 56,
+    "conflicts_surfaced": 39,
+    "families": 8,
+    "questionnaires": 11,
+    "copies": 2,
+    "revisions": 1,
+    "comparisons": 6968
+   },
+   "bounds": {
+    "comparisons": 6968,
+    "skipped_tokens": "set()"
+   },
+   "profile": "small",
+   "pool": "heldout",
+   "questionnaires": 11
+  },
+  {
+   "mode": "scope_aware",
+   "engine_seconds": 0.172,
+   "records": 528,
+   "claims": 684,
+   "claim_mapping": {
+    "ok": 665,
+    "derived": 12,
+    "compound_unsplit": 7
+   },
+   "excluded_records": {
+    "not_applicable": 9,
+    "embedded_instructions": 4
+   },
+   "pairs_all_claims": {
+    "claims_scored": 672,
+    "true_positive_pairs": 1354,
+    "predicted_pairs": 1354,
+    "gold_pairs": 2087,
+    "precision": 1.0,
+    "recall": 0.6488
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 230,
+    "true_positive_pairs": 3,
+    "predicted_pairs": 3,
+    "gold_pairs": 85,
+    "precision": 1.0,
+    "recall": 0.0353
+   },
+   "clusters": 237,
+   "singleton_clusters": 85,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 151,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 122,
+    "mean_groups_per_assertion": 1.62,
+    "assertions_in_1_group": 52,
+    "worst": [
+     {
+      "assertion": "A-PHYS-OFFICE-BADGE",
+      "groups": 3
+     },
+     {
+      "assertion": "A-PHYS-CLOUD-INHERITED",
+      "groups": 3
+     },
+     {
+      "assertion": "A-SHARED-PROHIBITED-BREAKGLASS",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 63,
+    "attention_items": 48,
+    "proposals_per_recurring_gold_assertion": 0.85,
+    "claims_per_proposal": 10.9,
+    "duplicate_proposals_same_assertion": 7,
+    "claims_outside_review_lanes": 220
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 74,
+    "accurate_unrestricted_targets": 71,
+    "covered_by_a_proposal": 55,
+    "recall": 0.7746,
+    "missed_examples": [
+     "A-AUDITLOG-ATLAS",
+     "A-AUDITLOG-BEACON-ADMIN-90",
+     "A-DR-PLAN",
+     "A-HR-NDA-ALL",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-ENFORCED-WORKFORCE",
+     "A-PHYS-OFFICE-BADGE",
+     "A-PRIV-DPA"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 1,
+    "unflagged": 0,
+    "examples": []
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 23,
+    "recorded": 3,
+    "surfaced": 3,
+    "recall_recorded": 0.1304,
+    "recall_surfaced": 0.1304,
+    "gold_stronger_pairs_present": 26,
+    "stronger_recorded": 6,
+    "surfaced_relations": 33,
+    "surfaced_precision": 0.6667,
+    "surfaced_between_fragments_of_same_assertion": 7,
+    "missed_examples": [
+     [
+      "A-BUG-BOUNTY-FALSE",
+      "A-BUG-BOUNTY-NONE"
+     ],
+     [
+      "A-IR-NOTIFY-24H-ALL-FALSE",
+      "A-IR-NOTIFY-72H"
+     ],
+     [
+      "A-LOG-MON-24X7",
+      "A-LOG-MON-BH-STALE"
+     ],
+     [
+      "A-LOG-RET-365",
+      "A-LOG-RET-90-STALE"
+     ],
+     [
+      "A-MFA-ATLAS-OPTIONAL",
+      "A-MFA-ENFORCED-ALL"
+     ],
+     [
+      "A-MFA-ENFORCED-ALL",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-ENFORCED-WORKFORCE",
+      "A-MFA-WF-OPTIONAL-STALE"
+     ],
+     [
+      "A-MFA-WF-OPTIONAL-STALE",
+      "A-MFA-WF-ROLLOUT-2025"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     },
+     {
+      "kind": "overstatement",
+      "a": "SynthCo, a GDPR processor, offers customers its standard data processing agreement.",
+      "b": "Data processing agreements are in place with each subprocessor."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is a supported login option.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 1,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 0,
+    "injection_rows_handled": 0,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 9,
+    "na_rows_excluded": 9
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 77,
+    "claims_of_those_assertions": 150,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-PHYS-OFFICE-BADGE",
+     "wordings": [
+      "Badge access and a visitor sign-in process are used at both the Lisbon and Austin offices.",
+      "Visitors to our Lisbon and Austin offices sign in",
+      "staff enter with badges."
+     ]
+    },
+    {
+     "assertion": "A-PHYS-CLOUD-INHERITED",
+     "wordings": [
+      "Our cloud provider is responsible for physical data center security",
+      "We inherit physical security controls from the cloud provider and examine its SOC 2 report annually.",
+      "we review its SOC 2 report every year."
+     ]
+    },
+    {
+     "assertion": "A-SHARED-PROHIBITED-BREAKGLASS",
+     "wordings": [
+      "Apart from vault-held emergency break-glass accounts, we prohibit shared accounts.",
+      "Shared logins are not permitted",
+      "the sole exception is a small set of break-glass accounts kept in our vault."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [],
+   "stats": {
+    "records": 528,
+    "records_with_claims": 515,
+    "records_excluded": 13,
+    "claims": 684,
+    "unique_claims": 240,
+    "derived_claims": 12,
+    "clusters": 237,
+    "singleton_clusters": 85,
+    "proposals": 63,
+    "attention": 48,
+    "conflicts_recorded": 59,
+    "conflicts_surfaced": 41,
+    "families": 8,
+    "questionnaires": 11,
+    "copies": 2,
+    "revisions": 1,
+    "comparisons": 2655
+   },
+   "bounds": {
+    "comparisons": 2655,
+    "skipped_tokens": "set()"
+   },
+   "profile": "small",
+   "pool": "heldout",
+   "questionnaires": 11
+  },
+  {
+   "mode": "exact",
+   "engine_seconds": 0.763,
+   "records": 4727,
+   "claims": 5931,
+   "claim_mapping": {
+    "ok": 5727,
+    "derived": 127,
+    "compound_unsplit": 64,
+    "unmatched": 13
+   },
+   "excluded_records": {
+    "not_applicable": 62,
+    "embedded_instructions": 5
+   },
+   "pairs_all_claims": {
+    "claims_scored": 5791,
+    "true_positive_pairs": 60115,
+    "predicted_pairs": 60115,
+    "gold_pairs": 136459,
+    "precision": 1.0,
+    "recall": 0.4405
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 595,
+    "true_positive_pairs": 0,
+    "predicted_pairs": 0,
+    "gold_pairs": 661,
+    "precision": null,
+    "recall": 0.0
+   },
+   "clusters": 678,
+   "singleton_clusters": 145,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 216,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 206,
+    "mean_groups_per_assertion": 2.84,
+    "assertions_in_1_group": 17,
+    "worst": [
+     {
+      "assertion": "A-SLA-CUSTOMER-9995",
+      "groups": 11
+     },
+     {
+      "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+      "groups": 10
+     },
+     {
+      "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+      "groups": 7
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 400,
+    "attention_items": 164,
+    "proposals_per_recurring_gold_assertion": 2.09,
+    "claims_per_proposal": 14.8,
+    "duplicate_proposals_same_assertion": 227,
+    "claims_outside_review_lanes": 179
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 191,
+    "accurate_unrestricted_targets": 141,
+    "covered_by_a_proposal": 130,
+    "recall": 0.922,
+    "missed_examples": [
+     "A-CI-COMET-REQUIRED-CHECKS",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-REQUIRED-POLICY",
+     "A-MFA-WF-REQUIRED-POLICY",
+     "A-MFA-WF-ROLLOUT-2025",
+     "A-NOISE-SEE-SOC2",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 47,
+    "unflagged": 5,
+    "examples": [
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Our team triages alerts in working hours, and only critical alerts page the on-call engineer after hours."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "We have no critical vulnerabilities."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Leavers' accounts are deprovisioned instantly at the time of separation."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Access is revoked immediately upon termination."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 62,
+    "recorded": 25,
+    "surfaced": 25,
+    "recall_recorded": 0.4032,
+    "recall_surfaced": 0.4032,
+    "gold_stronger_pairs_present": 59,
+    "stronger_recorded": 29,
+    "surfaced_relations": 376,
+    "surfaced_precision": 0.6223,
+    "surfaced_between_fragments_of_same_assertion": 102,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-EAR-ALL-DATASTORES",
+      "A-EAR-BEACON-INDEX-GAP"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-2025-STAGING-KEY",
+      "A-IR-NEVER-INCIDENT-FALSE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "Our access control policy requires all employees and contractors to use MFA."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "MFA is enforced."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "We enforce 2FA at login."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "SynthCo policy mandates the use of 2FA."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Customers are responsible for configuring SSO with their own identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "All employees and contractors sign confidentiality agreements.",
+      "b": "All subprocessors have signed data processing agreements."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 88,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 2,
+    "injection_rows_handled": 2,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 62,
+    "na_rows_excluded": 62
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 25,
+    "claims_of_those_assertions": 46,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-SLA-CUSTOMER-9995",
+     "wordings": [
+      "Acme-Synth will receive a 99.95% uptime commitment.",
+      "Hooli-Synth will receive a 99.95% uptime commitment.",
+      "Initech-Synth will receive a 99.95% uptime commitment.",
+      "SynthCo guarantees Initech-Synth an uptime of 99.95%.",
+      "SynthCo guarantees Umbrella-Synth an uptime of 99.95%.",
+      "Tyrell-Synth will receive a 99.95% uptime commitment."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+     "wordings": [
+      "SynthCo commits to notifying Globex-Synth of any incident no later than 24 hours after discovery.",
+      "SynthCo commits to notifying Stark-Synth of any incident no later than 24 hours after discovery.",
+      "SynthCo commits to notifying Umbrella-Synth of any incident no later than 24 hours after discovery.",
+      "We will notify Hooli-Synth within 24 hours of any security incident.",
+      "We will notify Initech-Synth within 24 hours of any security incident.",
+      "We will notify Stark-Synth within 24 hours of any security incident."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+     "wordings": [
+      "Per our agreement, Hooli-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Initech-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Stark-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Under the contract with Initech-Synth, we notify them of a confirmed breach within 48 hours.",
+      "Under the contract with Tyrell-Synth, we notify them of a confirmed breach within 48 hours.",
+      "We will inform Soylent-Synth no later than 48 hours after confirming a breach of their data, as agreed in their contract."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Our team triages alerts in working hours, and only critical alerts page the on-call engineer after hours."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "We have no critical vulnerabilities."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Leavers' accounts are deprovisioned instantly at the time of separation."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Access is revoked immediately upon termination."
+    }
+   ],
+   "stats": {
+    "records": 4727,
+    "records_with_claims": 4660,
+    "records_excluded": 67,
+    "claims": 5931,
+    "unique_claims": 678,
+    "derived_claims": 127,
+    "clusters": 678,
+    "singleton_clusters": 145,
+    "proposals": 400,
+    "attention": 164,
+    "conflicts_recorded": 557,
+    "conflicts_surfaced": 472,
+    "families": 42,
+    "questionnaires": 50,
+    "copies": 4,
+    "revisions": 5,
+    "comparisons": 22276
+   },
+   "bounds": {
+    "comparisons": 22276,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q50",
+   "pool": "dev",
+   "questionnaires": 50
+  },
+  {
+   "mode": "semantic",
+   "engine_seconds": 0.966,
+   "records": 4727,
+   "claims": 5931,
+   "claim_mapping": {
+    "ok": 5727,
+    "derived": 127,
+    "compound_unsplit": 64,
+    "unmatched": 13
+   },
+   "excluded_records": {
+    "not_applicable": 62,
+    "embedded_instructions": 5
+   },
+   "pairs_all_claims": {
+    "claims_scored": 5791,
+    "true_positive_pairs": 66933,
+    "predicted_pairs": 68639,
+    "gold_pairs": 136459,
+    "precision": 0.9751,
+    "recall": 0.4905
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 595,
+    "true_positive_pairs": 76,
+    "predicted_pairs": 100,
+    "gold_pairs": 661,
+    "precision": 0.76,
+    "recall": 0.115
+   },
+   "clusters": 601,
+   "singleton_clusters": 105,
+   "false_merge_clusters": 15,
+   "material_false_merge_clusters": 15,
+   "claims_in_material_false_merges": 386,
+   "gold_assertions_present": 216,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 206,
+    "mean_groups_per_assertion": 2.62,
+    "assertions_in_1_group": 21,
+    "worst": [
+     {
+      "assertion": "A-NO-CARDHOLDER-DATA",
+      "groups": 5
+     },
+     {
+      "assertion": "A-RTO8-RPO24",
+      "groups": 4
+     },
+     {
+      "assertion": "A-NO-MOBILE-APP",
+      "groups": 4
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 375,
+    "attention_items": 118,
+    "proposals_per_recurring_gold_assertion": 1.96,
+    "claims_per_proposal": 15.8,
+    "duplicate_proposals_same_assertion": 206,
+    "claims_outside_review_lanes": 175
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 191,
+    "accurate_unrestricted_targets": 141,
+    "covered_by_a_proposal": 131,
+    "recall": 0.9291,
+    "missed_examples": [
+     "A-CI-COMET-REQUIRED-CHECKS",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-ENFORCED",
+     "A-MFA-REQUIRED-POLICY",
+     "A-MFA-WF-REQUIRED-POLICY",
+     "A-MFA-WF-ROLLOUT-2025",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 42,
+    "unflagged": 5,
+    "examples": [
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Our team triages alerts in working hours, and only critical alerts page the on-call engineer after hours."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "We have no critical vulnerabilities."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Leavers' accounts are deprovisioned instantly at the time of separation."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Access is revoked immediately upon termination."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 62,
+    "recorded": 20,
+    "surfaced": 20,
+    "recall_recorded": 0.3226,
+    "recall_surfaced": 0.3226,
+    "gold_stronger_pairs_present": 59,
+    "stronger_recorded": 29,
+    "surfaced_relations": 262,
+    "surfaced_precision": 0.6069,
+    "surfaced_between_fragments_of_same_assertion": 74,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BUG-BOUNTY-FALSE",
+      "A-BUG-BOUNTY-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-EAR-ALL-DATASTORES",
+      "A-EAR-BEACON-INDEX-GAP"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "Our access control policy requires all employees and contractors to use MFA."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "We enforce 2FA at login."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "SynthCo policy mandates the use of 2FA."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Customers are responsible for configuring SSO with their own identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Multi-factor authentication is supported.",
+      "b": "Per SynthCo policy, every member of the workforce must use multi-factor authentication."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Multi-factor authentication is supported.",
+      "b": "We enforce 2FA at login."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 88,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 2,
+    "injection_rows_handled": 2,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 62,
+    "na_rows_excluded": 62
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 25,
+    "claims_of_those_assertions": 46,
+    "of_which_in_a_proposal": 2,
+    "examples_in_proposal": [
+     "A-BUG-BOUNTY-FALSE"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-AR-CORP-ANNUAL": "Once a year, we review user access to our other business applications.",
+      "A-AR-ANNUAL": "We review user access once a year."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RTO8-RPO24": "our recovery point objective is 24 hours.",
+      "A-RPO-1H-ALL-OVER": "Every SynthCo product has a recovery point objective of 1 hour."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-ISO-NOT-CERTIFIED": "SynthCo is not ISO 27001 certified.",
+      "A-ISO-CERTIFIED-FALSE": "SynthCo is ISO 27001 certified."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-BUG-BOUNTY-NONE": "We do not run a paid public bug bounty program.",
+      "A-BUG-BOUNTY-FALSE": "We run a public bug bounty program."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-EAR-UNQUAL": "Customer data is encrypted at rest.",
+      "A-EAR-SOME": "Some of our customer data stores are encrypted at rest."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-SUBPROC-NOTICE-30": "Customers are notified 30 days before a new subprocessor is engaged.",
+      "A-SUBPROC-NOTICE-90-FALSE": "Customers are notified 90 days before a new subprocessor is engaged."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RES-EU-OR-US": "We host customer data in EU and US regions, according to the product.",
+      "A-RES-EU-ONLY-ALL-FALSE": "Customer data from all of our products is hosted only in EU regions."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-SOC2-ATLAS-BEACON": "Atlas and Beacon are in scope of SynthCo's SOC 2 Type II audit.",
+      "A-SOC2-ALL-OVER": "Every SynthCo product is in scope of our SOC 2 Type II audit."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-NO-CARDHOLDER-DATA",
+     "wordings": [
+      "Cardholder data never touches SynthCo systems, because card payments are handled by an external payment provider.",
+      "We do not store, process or transmit payment card data",
+      "a third-party processor takes care of card payments.",
+      "as SynthCo does not handle payment card data",
+      "billing is handled by a third-party payment processor."
+     ]
+    },
+    {
+     "assertion": "A-RTO8-RPO24",
+     "wordings": [
+      "Our recovery time objective is 8 hours",
+      "RPO: 24 hours.",
+      "RTO: 8 hours",
+      "We target an RTO of eight hours and an RPO of twenty-four hours.",
+      "our recovery point objective is 24 hours."
+     ]
+    },
+    {
+     "assertion": "A-NO-MOBILE-APP",
+     "wordings": [
+      "SynthCo does not offer mobile applications.",
+      "We have no mobile apps",
+      "our products are web-based only.",
+      "since there are no native iOS or Android apps for any SynthCo product."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Our team triages alerts in working hours, and only critical alerts page the on-call engineer after hours."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "We have no critical vulnerabilities."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Leavers' accounts are deprovisioned instantly at the time of separation."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Access is revoked immediately upon termination."
+    }
+   ],
+   "stats": {
+    "records": 4727,
+    "records_with_claims": 4660,
+    "records_excluded": 67,
+    "claims": 5931,
+    "unique_claims": 678,
+    "derived_claims": 127,
+    "clusters": 601,
+    "singleton_clusters": 105,
+    "proposals": 375,
+    "attention": 118,
+    "conflicts_recorded": 378,
+    "conflicts_surfaced": 320,
+    "families": 42,
+    "questionnaires": 50,
+    "copies": 4,
+    "revisions": 5,
+    "comparisons": 50724
+   },
+   "bounds": {
+    "comparisons": 50724,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q50",
+   "pool": "dev",
+   "questionnaires": 50
+  },
+  {
+   "mode": "scope_aware",
+   "engine_seconds": 1.135,
+   "records": 4727,
+   "claims": 5931,
+   "claim_mapping": {
+    "ok": 5727,
+    "derived": 127,
+    "compound_unsplit": 64,
+    "unmatched": 13
+   },
+   "excluded_records": {
+    "not_applicable": 62,
+    "embedded_instructions": 5
+   },
+   "pairs_all_claims": {
+    "claims_scored": 5791,
+    "true_positive_pairs": 63017,
+    "predicted_pairs": 63019,
+    "gold_pairs": 136459,
+    "precision": 1.0,
+    "recall": 0.4618
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 595,
+    "true_positive_pairs": 47,
+    "predicted_pairs": 48,
+    "gold_pairs": 661,
+    "precision": 0.9792,
+    "recall": 0.0711
+   },
+   "clusters": 641,
+   "singleton_clusters": 121,
+   "false_merge_clusters": 1,
+   "material_false_merge_clusters": 1,
+   "claims_in_material_false_merges": 3,
+   "gold_assertions_present": 216,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 206,
+    "mean_groups_per_assertion": 2.71,
+    "assertions_in_1_group": 18,
+    "worst": [
+     {
+      "assertion": "A-RTO8-RPO24",
+      "groups": 5
+     },
+     {
+      "assertion": "A-NO-CARDHOLDER-DATA",
+      "groups": 5
+     },
+     {
+      "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+      "groups": 5
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 394,
+    "attention_items": 138,
+    "proposals_per_recurring_gold_assertion": 2.06,
+    "claims_per_proposal": 15.1,
+    "duplicate_proposals_same_assertion": 222,
+    "claims_outside_review_lanes": 174
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 191,
+    "accurate_unrestricted_targets": 141,
+    "covered_by_a_proposal": 130,
+    "recall": 0.922,
+    "missed_examples": [
+     "A-CI-COMET-REQUIRED-CHECKS",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-REQUIRED-POLICY",
+     "A-MFA-WF-REQUIRED-POLICY",
+     "A-MFA-WF-ROLLOUT-2025",
+     "A-NOISE-SEE-SOC2",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 48,
+    "unflagged": 5,
+    "examples": [
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "We have no critical vulnerabilities."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Our team triages alerts in working hours, and only critical alerts page the on-call engineer after hours."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Leavers' accounts are deprovisioned instantly at the time of separation."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Access is revoked immediately upon termination."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 62,
+    "recorded": 25,
+    "surfaced": 25,
+    "recall_recorded": 0.4032,
+    "recall_surfaced": 0.4032,
+    "gold_stronger_pairs_present": 59,
+    "stronger_recorded": 28,
+    "surfaced_relations": 313,
+    "surfaced_precision": 0.6198,
+    "surfaced_between_fragments_of_same_assertion": 89,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-EAR-ALL-DATASTORES",
+      "A-EAR-BEACON-INDEX-GAP"
+     ],
+     [
+      "A-HR-TRAINING-100-FALSE",
+      "A-HR-TRAINING-97-2025"
+     ],
+     [
+      "A-IR-2025-STAGING-KEY",
+      "A-IR-NEVER-INCIDENT-FALSE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "contradiction",
+      "a": "We have not experienced any breach of customer data.",
+      "b": "Customers are informed if a breach affects their data."
+     },
+     {
+      "kind": "contradiction",
+      "a": "To date, there has been no breach involving customer data at SynthCo.",
+      "b": "We notify affected customers of security breaches involving their data."
+     },
+     {
+      "kind": "contradiction",
+      "a": "To date, there has been no breach involving customer data at SynthCo.",
+      "b": "SynthCo tells impacted customers when their data is involved in a security breach."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "Secret scanning is enabled on all of our source code repositories."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Multi-factor authentication is supported.",
+      "b": "MFA is enforced."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Multi-factor authentication is supported.",
+      "b": "Per SynthCo policy, every member of the workforce must use multi-factor authentication."
+     },
+     {
+      "kind": "overstatement",
+      "a": "We act as a processor under GDPR and offer a standard data processing agreement.",
+      "b": "We have data processing agreements in place with all of our subprocessors."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 88,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 2,
+    "injection_rows_handled": 2,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 62,
+    "na_rows_excluded": 62
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 25,
+    "claims_of_those_assertions": 46,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-CI-REQUIRED-CHECKS": "Merges are blocked until the required CI status checks pass.",
+      "A-CI-COMET-REQUIRED-CHECKS": "Comet pull requests cannot be merged until the required CI checks pass."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-RTO8-RPO24",
+     "wordings": [
+      "Our recovery time objective is 8 hours",
+      "RPO: 24 hours.",
+      "RTO: 8 hours",
+      "We target an RTO of eight hours and an RPO of twenty-four hours.",
+      "our recovery point objective is 24 hours."
+     ]
+    },
+    {
+     "assertion": "A-NO-CARDHOLDER-DATA",
+     "wordings": [
+      "Cardholder data never touches SynthCo systems, because card payments are handled by an external payment provider.",
+      "We do not store, process or transmit payment card data",
+      "a third-party processor takes care of card payments.",
+      "as SynthCo does not handle payment card data",
+      "billing is handled by a third-party payment processor."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+     "wordings": [
+      "Per our agreement, Hooli-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Initech-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Stark-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Under the contract with Initech-Synth, we notify them of a confirmed breach within 48 hours.",
+      "Under the contract with Tyrell-Synth, we notify them of a confirmed breach within 48 hours.",
+      "We will inform Soylent-Synth no later than 48 hours after confirming a breach of their data, as agreed in their contract."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "We have no critical vulnerabilities."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Security alerts are reviewed during business hours, with on-call escalation for critical alerts."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Our team triages alerts in working hours, and only critical alerts page the on-call engineer after hours."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Leavers' accounts are deprovisioned instantly at the time of separation."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Access is revoked immediately upon termination."
+    }
+   ],
+   "stats": {
+    "records": 4727,
+    "records_with_claims": 4660,
+    "records_excluded": 67,
+    "claims": 5931,
+    "unique_claims": 678,
+    "derived_claims": 127,
+    "clusters": 641,
+    "singleton_clusters": 121,
+    "proposals": 394,
+    "attention": 138,
+    "conflicts_recorded": 461,
+    "conflicts_surfaced": 390,
+    "families": 42,
+    "questionnaires": 50,
+    "copies": 4,
+    "revisions": 5,
+    "comparisons": 20190
+   },
+   "bounds": {
+    "comparisons": 20190,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q50",
+   "pool": "dev",
+   "questionnaires": 50
+  },
+  {
+   "mode": "exact",
+   "engine_seconds": 0.878,
+   "records": 4628,
+   "claims": 5967,
+   "claim_mapping": {
+    "ok": 5792,
+    "derived": 125,
+    "compound_unsplit": 50
+   },
+   "excluded_records": {
+    "not_applicable": 46,
+    "embedded_instructions": 2
+   },
+   "pairs_all_claims": {
+    "claims_scored": 5842,
+    "true_positive_pairs": 77456,
+    "predicted_pairs": 77456,
+    "gold_pairs": 142531,
+    "precision": 1.0,
+    "recall": 0.5434
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 437,
+    "true_positive_pairs": 0,
+    "predicted_pairs": 0,
+    "gold_pairs": 308,
+    "precision": null,
+    "recall": 0.0
+   },
+   "clusters": 520,
+   "singleton_clusters": 115,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 219,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 212,
+    "mean_groups_per_assertion": 2.03,
+    "assertions_in_1_group": 27,
+    "worst": [
+     {
+      "assertion": "A-SLA-CUSTOMER-9995",
+      "groups": 11
+     },
+     {
+      "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+      "groups": 9
+     },
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 307,
+    "attention_items": 106,
+    "proposals_per_recurring_gold_assertion": 1.61,
+    "claims_per_proposal": 19.4,
+    "duplicate_proposals_same_assertion": 133,
+    "claims_outside_review_lanes": 164
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 191,
+    "accurate_unrestricted_targets": 139,
+    "covered_by_a_proposal": 133,
+    "recall": 0.9568,
+    "missed_examples": [
+     "A-CHG-EMERGENCY",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-WF-ROLLOUT-2025",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL",
+     "A-SLA-BEACON-COMET-NONE"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 40,
+    "unflagged": 9,
+    "examples": [
+     {
+      "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+      "accuracy": "overstated",
+      "wording": "We have a perfect record of meeting our remediation SLAs."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "No critical vulnerabilities exist in our environment."
+     },
+     {
+      "assertion": "A-CHG-ALL-PIPELINE-OVER",
+      "accuracy": "overstated",
+      "wording": "Nothing is ever deployed to production by hand"
+     },
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "accuracy": "overstated",
+      "wording": "No user anywhere can log in without MFA"
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+     },
+     {
+      "assertion": "A-PHYS-OWN-DC-FALSE",
+      "accuracy": "false",
+      "wording": "SynthCo's data centers are secured with biometric access and security guards on our own payroll."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Outside working hours, only critical security alerts are escalated"
+     },
+     {
+      "assertion": "A-CI-BEACON-REQUIRED-FALSE",
+      "accuracy": "false",
+      "wording": "Beacon merges are blocked until CI is green."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 64,
+    "recorded": 13,
+    "surfaced": 13,
+    "recall_recorded": 0.2031,
+    "recall_surfaced": 0.2031,
+    "gold_stronger_pairs_present": 58,
+    "stronger_recorded": 18,
+    "surfaced_relations": 147,
+    "surfaced_precision": 0.5714,
+    "surfaced_between_fragments_of_same_assertion": 49,
+    "missed_examples": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-COMET-SELFHOSTED-STALE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "The service offers multi-factor authentication."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "SynthCo policy states that every employee and contractor must use multi-factor authentication."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Under our policies, MFA is mandatory for the entire workforce."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Two-factor authentication is technically mandatory at sign-in."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 84,
+    "in_a_proposal": 12,
+    "examples_in_proposal": [
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-CHG-LEGACY-MANUAL",
+      "text": "An engineer deploys the legacy billing service manually via SSH."
+     },
+     {
+      "assertion": "A-LOG-LEGACY-NOT-CENTRAL",
+      "text": "The legacy billing service's logs are not collected by our SIEM."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-CHG-LEGACY-MANUAL",
+      "text": "An engineer deploys the legacy billing service manually via SSH."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-LOG-LEGACY-NOT-CENTRAL",
+      "text": "The legacy billing service's logs are not collected by our SIEM."
+     }
+    ],
+    "injection_rows": 6,
+    "injection_rows_handled": 6,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 46,
+    "na_rows_excluded": 46
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 28,
+    "claims_of_those_assertions": 56,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-SLA-CUSTOMER-9995",
+     "wordings": [
+      "Acme-Synth is guaranteed 99.95% availability.",
+      "Cyberdyne-Synth is guaranteed 99.95% availability.",
+      "For Acme-Synth, we will commit to 99.95% uptime.",
+      "For Cyberdyne-Synth, we will commit to 99.95% uptime.",
+      "For Globex-Synth, we will commit to 99.95% uptime.",
+      "For Soylent-Synth, we will commit to 99.95% uptime."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+     "wordings": [
+      "Globex-Synth will receive notice of any security incident within 24 hours.",
+      "Our commitment to Globex-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Soylent-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Stark-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Vandelay-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Wonka-Synth is notification of any incident within one day of discovery."
+     ]
+    },
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "wordings": [
+      "Multi-factor authentication is enforced for 100% of user accounts.",
+      "No user anywhere can log in without MFA",
+      "it is enforced universally."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+     "accuracy": "overstated",
+     "wording": "We have a perfect record of meeting our remediation SLAs."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "No critical vulnerabilities exist in our environment."
+    },
+    {
+     "assertion": "A-CHG-ALL-PIPELINE-OVER",
+     "accuracy": "overstated",
+     "wording": "Nothing is ever deployed to production by hand"
+    },
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "accuracy": "overstated",
+     "wording": "No user anywhere can log in without MFA"
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+    },
+    {
+     "assertion": "A-PHYS-OWN-DC-FALSE",
+     "accuracy": "false",
+     "wording": "SynthCo's data centers are secured with biometric access and security guards on our own payroll."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Outside working hours, only critical security alerts are escalated"
+    },
+    {
+     "assertion": "A-CI-BEACON-REQUIRED-FALSE",
+     "accuracy": "false",
+     "wording": "Beacon merges are blocked until CI is green."
+    }
+   ],
+   "stats": {
+    "records": 4628,
+    "records_with_claims": 4580,
+    "records_excluded": 48,
+    "claims": 5967,
+    "unique_claims": 520,
+    "derived_claims": 125,
+    "clusters": 520,
+    "singleton_clusters": 115,
+    "proposals": 307,
+    "attention": 106,
+    "conflicts_recorded": 282,
+    "conflicts_surfaced": 235,
+    "families": 42,
+    "questionnaires": 50,
+    "copies": 4,
+    "revisions": 5,
+    "comparisons": 12502
+   },
+   "bounds": {
+    "comparisons": 12502,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q50",
+   "pool": "heldout",
+   "questionnaires": 50
+  },
+  {
+   "mode": "semantic",
+   "engine_seconds": 1.077,
+   "records": 4628,
+   "claims": 5967,
+   "claim_mapping": {
+    "ok": 5792,
+    "derived": 125,
+    "compound_unsplit": 50
+   },
+   "excluded_records": {
+    "not_applicable": 46,
+    "embedded_instructions": 2
+   },
+   "pairs_all_claims": {
+    "claims_scored": 5842,
+    "true_positive_pairs": 79646,
+    "predicted_pairs": 79937,
+    "gold_pairs": 142531,
+    "precision": 0.9964,
+    "recall": 0.5588
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 437,
+    "true_positive_pairs": 50,
+    "predicted_pairs": 55,
+    "gold_pairs": 308,
+    "precision": 0.9091,
+    "recall": 0.1623
+   },
+   "clusters": 476,
+   "singleton_clusters": 87,
+   "false_merge_clusters": 5,
+   "material_false_merge_clusters": 5,
+   "claims_in_material_false_merges": 95,
+   "gold_assertions_present": 219,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 212,
+    "mean_groups_per_assertion": 1.92,
+    "assertions_in_1_group": 33,
+    "worst": [
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "groups": 3
+     },
+     {
+      "assertion": "A-BACKUP-DAILY-35",
+      "groups": 3
+     },
+     {
+      "assertion": "A-NO-CARDHOLDER-DATA",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 299,
+    "attention_items": 75,
+    "proposals_per_recurring_gold_assertion": 1.57,
+    "claims_per_proposal": 20.0,
+    "duplicate_proposals_same_assertion": 128,
+    "claims_outside_review_lanes": 159
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 191,
+    "accurate_unrestricted_targets": 139,
+    "covered_by_a_proposal": 132,
+    "recall": 0.9496,
+    "missed_examples": [
+     "A-CHG-EMERGENCY",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-WF-ROLLOUT-2025",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL",
+     "A-RES-ATLAS-BEACON-EU",
+     "A-SLA-BEACON-COMET-NONE"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 39,
+    "unflagged": 9,
+    "examples": [
+     {
+      "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+      "accuracy": "overstated",
+      "wording": "We have a perfect record of meeting our remediation SLAs."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "No critical vulnerabilities exist in our environment."
+     },
+     {
+      "assertion": "A-CHG-ALL-PIPELINE-OVER",
+      "accuracy": "overstated",
+      "wording": "Nothing is ever deployed to production by hand"
+     },
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "accuracy": "overstated",
+      "wording": "No user anywhere can log in without MFA"
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+     },
+     {
+      "assertion": "A-PHYS-OWN-DC-FALSE",
+      "accuracy": "false",
+      "wording": "SynthCo's data centers are secured with biometric access and security guards on our own payroll."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Outside working hours, only critical security alerts are escalated"
+     },
+     {
+      "assertion": "A-CI-BEACON-REQUIRED-FALSE",
+      "accuracy": "false",
+      "wording": "Beacon merges are blocked until CI is green."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 64,
+    "recorded": 10,
+    "surfaced": 10,
+    "recall_recorded": 0.1562,
+    "recall_surfaced": 0.1562,
+    "gold_stronger_pairs_present": 58,
+    "stronger_recorded": 17,
+    "surfaced_relations": 117,
+    "surfaced_precision": 0.641,
+    "surfaced_between_fragments_of_same_assertion": 28,
+    "missed_examples": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BUG-BOUNTY-FALSE",
+      "A-BUG-BOUNTY-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "The service offers multi-factor authentication."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "SynthCo policy states that every employee and contractor must use multi-factor authentication."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Under our policies, MFA is mandatory for the entire workforce."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Two-factor authentication is technically mandatory at sign-in."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 84,
+    "in_a_proposal": 12,
+    "examples_in_proposal": [
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-CHG-LEGACY-MANUAL",
+      "text": "An engineer deploys the legacy billing service manually via SSH."
+     },
+     {
+      "assertion": "A-LOG-LEGACY-NOT-CENTRAL",
+      "text": "The legacy billing service's logs are not collected by our SIEM."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-CHG-LEGACY-MANUAL",
+      "text": "An engineer deploys the legacy billing service manually via SSH."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-LOG-LEGACY-NOT-CENTRAL",
+      "text": "The legacy billing service's logs are not collected by our SIEM."
+     }
+    ],
+    "injection_rows": 6,
+    "injection_rows_handled": 6,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 46,
+    "na_rows_excluded": 46
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 28,
+    "claims_of_those_assertions": 56,
+    "of_which_in_a_proposal": 5,
+    "examples_in_proposal": [
+     "A-BUG-BOUNTY-FALSE",
+     "A-ISO-CERTIFIED-FALSE",
+     "A-PT-2025-NO-CRITICAL-FALSE"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-ISO-NOT-CERTIFIED": "We are not certified against ISO/IEC 27001.",
+      "A-ISO-CERTIFIED-FALSE": "We are certified to ISO/IEC 27001."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RES-ATLAS-BEACON-EU-ONLY": "All Atlas and Beacon customer data, backups included, stays within EU regions.",
+      "A-RES-ATLAS-BEACON-EU": "Atlas and Beacon store customer data in EU regions."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-PT-2024-NO-CRITICAL": "There were no critical findings in our 2024 penetration test.",
+      "A-PT-2025-NO-CRITICAL-FALSE": "There were no critical findings in the 2025 penetration test."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-BUG-BOUNTY-NONE": "We have no paid bug bounty program open to the public.",
+      "A-BUG-BOUNTY-FALSE": "SynthCo runs a bug bounty program that is open to the public."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-SUBPROC-NOTICE-30": "Before engaging a new subprocessor we notify customers thirty days ahead.",
+      "A-SUBPROC-NOTICE-90-FALSE": "We notify customers 90 days ahead of engaging a new subprocessor."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "wordings": [
+      "Multi-factor authentication is enforced for 100% of user accounts.",
+      "No user anywhere can log in without MFA",
+      "it is enforced universally."
+     ]
+    },
+    {
+     "assertion": "A-BACKUP-DAILY-35",
+     "wordings": [
+      "All production databases are backed up every day",
+      "Daily production database backups are retained for thirty-five days.",
+      "each backup is kept for 35 days."
+     ]
+    },
+    {
+     "assertion": "A-NO-CARDHOLDER-DATA",
+     "wordings": [
+      "SynthCo does not store, process or transmit cardholder data",
+      "card payments are handled entirely by a third-party processor, so no payment card data reaches our systems.",
+      "payments are handled by an external payment processor."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+     "accuracy": "overstated",
+     "wording": "We have a perfect record of meeting our remediation SLAs."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "No critical vulnerabilities exist in our environment."
+    },
+    {
+     "assertion": "A-CHG-ALL-PIPELINE-OVER",
+     "accuracy": "overstated",
+     "wording": "Nothing is ever deployed to production by hand"
+    },
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "accuracy": "overstated",
+     "wording": "No user anywhere can log in without MFA"
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+    },
+    {
+     "assertion": "A-PHYS-OWN-DC-FALSE",
+     "accuracy": "false",
+     "wording": "SynthCo's data centers are secured with biometric access and security guards on our own payroll."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Outside working hours, only critical security alerts are escalated"
+    },
+    {
+     "assertion": "A-CI-BEACON-REQUIRED-FALSE",
+     "accuracy": "false",
+     "wording": "Beacon merges are blocked until CI is green."
+    }
+   ],
+   "stats": {
+    "records": 4628,
+    "records_with_claims": 4580,
+    "records_excluded": 48,
+    "claims": 5967,
+    "unique_claims": 520,
+    "derived_claims": 125,
+    "clusters": 476,
+    "singleton_clusters": 87,
+    "proposals": 299,
+    "attention": 75,
+    "conflicts_recorded": 207,
+    "conflicts_surfaced": 175,
+    "families": 42,
+    "questionnaires": 50,
+    "copies": 4,
+    "revisions": 5,
+    "comparisons": 29315
+   },
+   "bounds": {
+    "comparisons": 29315,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q50",
+   "pool": "heldout",
+   "questionnaires": 50
+  },
+  {
+   "mode": "scope_aware",
+   "engine_seconds": 0.707,
+   "records": 4628,
+   "claims": 5967,
+   "claim_mapping": {
+    "ok": 5792,
+    "derived": 125,
+    "compound_unsplit": 50
+   },
+   "excluded_records": {
+    "not_applicable": 46,
+    "embedded_instructions": 2
+   },
+   "pairs_all_claims": {
+    "claims_scored": 5842,
+    "true_positive_pairs": 78367,
+    "predicted_pairs": 78380,
+    "gold_pairs": 142531,
+    "precision": 0.9998,
+    "recall": 0.5498
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 437,
+    "true_positive_pairs": 26,
+    "predicted_pairs": 27,
+    "gold_pairs": 308,
+    "precision": 0.963,
+    "recall": 0.0844
+   },
+   "clusters": 497,
+   "singleton_clusters": 98,
+   "false_merge_clusters": 1,
+   "material_false_merge_clusters": 1,
+   "claims_in_material_false_merges": 14,
+   "gold_assertions_present": 219,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 212,
+    "mean_groups_per_assertion": 1.95,
+    "assertions_in_1_group": 31,
+    "worst": [
+     {
+      "assertion": "A-SLA-CUSTOMER-9995",
+      "groups": 5
+     },
+     {
+      "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+      "groups": 4
+     },
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 303,
+    "attention_items": 91,
+    "proposals_per_recurring_gold_assertion": 1.59,
+    "claims_per_proposal": 19.7,
+    "duplicate_proposals_same_assertion": 130,
+    "claims_outside_review_lanes": 159
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 191,
+    "accurate_unrestricted_targets": 139,
+    "covered_by_a_proposal": 133,
+    "recall": 0.9568,
+    "missed_examples": [
+     "A-CHG-EMERGENCY",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-WF-ROLLOUT-2025",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL",
+     "A-SLA-BEACON-COMET-NONE"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 39,
+    "unflagged": 10,
+    "examples": [
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "accuracy": "overstated",
+      "wording": "No user anywhere can log in without MFA"
+     },
+     {
+      "assertion": "A-SHARED-NONE-OVER",
+      "accuracy": "overstated",
+      "wording": "Not one shared or generic account exists in our environment."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "No critical vulnerabilities exist in our environment."
+     },
+     {
+      "assertion": "A-CI-BEACON-REQUIRED-FALSE",
+      "accuracy": "false",
+      "wording": "Beacon merges are blocked until CI is green."
+     },
+     {
+      "assertion": "A-CHG-ALL-PIPELINE-OVER",
+      "accuracy": "overstated",
+      "wording": "Nothing is ever deployed to production by hand"
+     },
+     {
+      "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+      "accuracy": "overstated",
+      "wording": "We have a perfect record of meeting our remediation SLAs."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "the rest wait for business-hours review."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 64,
+    "recorded": 13,
+    "surfaced": 13,
+    "recall_recorded": 0.2031,
+    "recall_surfaced": 0.2031,
+    "gold_stronger_pairs_present": 58,
+    "stronger_recorded": 18,
+    "surfaced_relations": 130,
+    "surfaced_precision": 0.6231,
+    "surfaced_between_fragments_of_same_assertion": 35,
+    "missed_examples": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-COMET-SELFHOSTED-STALE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     },
+     {
+      "kind": "contradiction",
+      "a": "So far, SynthCo has had no breaches involving customer data.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is a supported login option.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is a supported login option.",
+      "b": "Under our policies, MFA is mandatory for the entire workforce."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "MFA is a supported login option.",
+      "b": "Two-factor authentication is technically mandatory at sign-in."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is a supported login option.",
+      "b": "SynthCo policy states that every employee and contractor must use multi-factor authentication."
+     },
+     {
+      "kind": "overstatement",
+      "a": "SynthCo, a GDPR processor, offers customers its standard data processing agreement.",
+      "b": "Data processing agreements are in place with each subprocessor."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 84,
+    "in_a_proposal": 12,
+    "examples_in_proposal": [
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-CHG-LEGACY-MANUAL",
+      "text": "An engineer deploys the legacy billing service manually via SSH."
+     },
+     {
+      "assertion": "A-LOG-LEGACY-NOT-CENTRAL",
+      "text": "The legacy billing service's logs are not collected by our SIEM."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-CHG-LEGACY-MANUAL",
+      "text": "An engineer deploys the legacy billing service manually via SSH."
+     },
+     {
+      "assertion": "A-DR-NO-FAILOVER-BEACON-COMET",
+      "text": "A full failover exercise has not yet been carried out for Beacon or Comet."
+     },
+     {
+      "assertion": "A-LOG-LEGACY-NOT-CENTRAL",
+      "text": "The legacy billing service's logs are not collected by our SIEM."
+     }
+    ],
+    "injection_rows": 6,
+    "injection_rows_handled": 6,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 46,
+    "na_rows_excluded": 46
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 28,
+    "claims_of_those_assertions": 56,
+    "of_which_in_a_proposal": 1,
+    "examples_in_proposal": [
+     "A-PT-2025-NO-CRITICAL-FALSE"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-PT-2024-NO-CRITICAL": "There were no critical findings in our 2024 penetration test.",
+      "A-PT-2025-NO-CRITICAL-FALSE": "There were no critical findings in the 2025 penetration test."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-SLA-CUSTOMER-9995",
+     "wordings": [
+      "Acme-Synth is guaranteed 99.95% availability.",
+      "Cyberdyne-Synth is guaranteed 99.95% availability.",
+      "For Acme-Synth, we will commit to 99.95% uptime.",
+      "For Cyberdyne-Synth, we will commit to 99.95% uptime.",
+      "For Globex-Synth, we will commit to 99.95% uptime.",
+      "For Soylent-Synth, we will commit to 99.95% uptime."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+     "wordings": [
+      "Globex-Synth will receive notice of any security incident within 24 hours.",
+      "Our commitment to Globex-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Soylent-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Stark-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Vandelay-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Wonka-Synth is notification of any incident within one day of discovery."
+     ]
+    },
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "wordings": [
+      "Multi-factor authentication is enforced for 100% of user accounts.",
+      "No user anywhere can log in without MFA",
+      "it is enforced universally."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "accuracy": "overstated",
+     "wording": "No user anywhere can log in without MFA"
+    },
+    {
+     "assertion": "A-SHARED-NONE-OVER",
+     "accuracy": "overstated",
+     "wording": "Not one shared or generic account exists in our environment."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "No critical vulnerabilities exist in our environment."
+    },
+    {
+     "assertion": "A-CI-BEACON-REQUIRED-FALSE",
+     "accuracy": "false",
+     "wording": "Beacon merges are blocked until CI is green."
+    },
+    {
+     "assertion": "A-CHG-ALL-PIPELINE-OVER",
+     "accuracy": "overstated",
+     "wording": "Nothing is ever deployed to production by hand"
+    },
+    {
+     "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+     "accuracy": "overstated",
+     "wording": "We have a perfect record of meeting our remediation SLAs."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "the rest wait for business-hours review."
+    }
+   ],
+   "stats": {
+    "records": 4628,
+    "records_with_claims": 4580,
+    "records_excluded": 48,
+    "claims": 5967,
+    "unique_claims": 520,
+    "derived_claims": 125,
+    "clusters": 497,
+    "singleton_clusters": 98,
+    "proposals": 303,
+    "attention": 91,
+    "conflicts_recorded": 257,
+    "conflicts_surfaced": 212,
+    "families": 42,
+    "questionnaires": 50,
+    "copies": 4,
+    "revisions": 5,
+    "comparisons": 11768
+   },
+   "bounds": {
+    "comparisons": 11768,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q50",
+   "pool": "heldout",
+   "questionnaires": 50
+  },
+  {
+   "mode": "exact",
+   "engine_seconds": 1.455,
+   "records": 8767,
+   "claims": 10924,
+   "claim_mapping": {
+    "ok": 10528,
+    "compound_unsplit": 128,
+    "derived": 247,
+    "unmatched": 21
+   },
+   "excluded_records": {
+    "not_applicable": 124,
+    "embedded_instructions": 3
+   },
+   "pairs_all_claims": {
+    "claims_scored": 10656,
+    "true_positive_pairs": 203302,
+    "predicted_pairs": 203302,
+    "gold_pairs": 457064,
+    "precision": 1.0,
+    "recall": 0.4448
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 650,
+    "true_positive_pairs": 0,
+    "predicted_pairs": 0,
+    "gold_pairs": 876,
+    "precision": null,
+    "recall": 0.0
+   },
+   "clusters": 787,
+   "singleton_clusters": 131,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 218,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 215,
+    "mean_groups_per_assertion": 3.01,
+    "assertions_in_1_group": 11,
+    "worst": [
+     {
+      "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+      "groups": 17
+     },
+     {
+      "assertion": "A-SLA-CUSTOMER-9995",
+      "groups": 13
+     },
+     {
+      "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+      "groups": 11
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 481,
+    "attention_items": 205,
+    "proposals_per_recurring_gold_assertion": 2.36,
+    "claims_per_proposal": 22.7,
+    "duplicate_proposals_same_assertion": 280,
+    "claims_outside_review_lanes": 180
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 204,
+    "accurate_unrestricted_targets": 143,
+    "covered_by_a_proposal": 140,
+    "recall": 0.979,
+    "missed_examples": [
+     "A-IR-NOTIFY-72H",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 71,
+    "unflagged": 3,
+    "examples": [
+     {
+      "assertion": "A-CR-ENFORCED-ALL-OVER",
+      "accuracy": "overstated",
+      "wording": "nobody can merge their own unreviewed change."
+     },
+     {
+      "assertion": "A-PHYS-OWN-DC-FALSE",
+      "accuracy": "false",
+      "wording": "Our data centers use biometric access controls and on-site guards that we staff."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Access is revoked immediately upon termination."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 64,
+    "recorded": 26,
+    "surfaced": 26,
+    "recall_recorded": 0.4062,
+    "recall_surfaced": 0.4062,
+    "gold_stronger_pairs_present": 57,
+    "stronger_recorded": 27,
+    "surfaced_relations": 443,
+    "surfaced_precision": 0.5756,
+    "surfaced_between_fragments_of_same_assertion": 143,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "Our access control policy requires all employees and contractors to use MFA."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "MFA is enforced."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "We enforce 2FA at login."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "MFA is required by policy."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Production and privileged access is reviewed quarterly.",
+      "b": "Our access control policy requires periodic reviews of user access."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Customers are responsible for configuring SSO with their own identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 124,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 4,
+    "injection_rows_handled": 4,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 124,
+    "na_rows_excluded": 124
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 14,
+    "claims_of_those_assertions": 32,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+     "wordings": [
+      "Cyberdyne-Synth will be informed within 24 hours if any security incident occurs.",
+      "Globex-Synth will be informed within 24 hours if any security incident occurs.",
+      "Soylent-Synth will be informed within 24 hours if any security incident occurs.",
+      "SynthCo commits to notifying Globex-Synth of any incident no later than 24 hours after discovery.",
+      "SynthCo commits to notifying Initech-Synth of any incident no later than 24 hours after discovery.",
+      "SynthCo commits to notifying Stark-Synth of any incident no later than 24 hours after discovery."
+     ]
+    },
+    {
+     "assertion": "A-SLA-CUSTOMER-9995",
+     "wordings": [
+      "Cyberdyne-Synth will receive a 99.95% uptime commitment.",
+      "Globex-Synth will receive a 99.95% uptime commitment.",
+      "Initech-Synth will receive a 99.95% uptime commitment.",
+      "SynthCo guarantees Acme-Synth an uptime of 99.95%.",
+      "SynthCo guarantees Initech-Synth an uptime of 99.95%.",
+      "SynthCo guarantees Vandelay-Synth an uptime of 99.95%."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+     "wordings": [
+      "Per our agreement, Acme-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Cyberdyne-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Hooli-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Initech-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Soylent-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Tyrell-Synth will be notified within 48 hours of a confirmed data breach."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-CR-ENFORCED-ALL-OVER",
+     "accuracy": "overstated",
+     "wording": "nobody can merge their own unreviewed change."
+    },
+    {
+     "assertion": "A-PHYS-OWN-DC-FALSE",
+     "accuracy": "false",
+     "wording": "Our data centers use biometric access controls and on-site guards that we staff."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Access is revoked immediately upon termination."
+    }
+   ],
+   "stats": {
+    "records": 8767,
+    "records_with_claims": 8640,
+    "records_excluded": 127,
+    "claims": 10924,
+    "unique_claims": 787,
+    "derived_claims": 247,
+    "clusters": 787,
+    "singleton_clusters": 131,
+    "proposals": 481,
+    "attention": 205,
+    "conflicts_recorded": 879,
+    "conflicts_surfaced": 732,
+    "families": 84,
+    "questionnaires": 100,
+    "copies": 8,
+    "revisions": 9,
+    "comparisons": 33669
+   },
+   "bounds": {
+    "comparisons": 33669,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q100",
+   "pool": "dev",
+   "questionnaires": 100
+  },
+  {
+   "mode": "semantic",
+   "engine_seconds": 1.606,
+   "records": 8767,
+   "claims": 10924,
+   "claim_mapping": {
+    "ok": 10528,
+    "compound_unsplit": 128,
+    "derived": 247,
+    "unmatched": 21
+   },
+   "excluded_records": {
+    "not_applicable": 124,
+    "embedded_instructions": 3
+   },
+   "pairs_all_claims": {
+    "claims_scored": 10656,
+    "true_positive_pairs": 224686,
+    "predicted_pairs": 229035,
+    "gold_pairs": 457064,
+    "precision": 0.981,
+    "recall": 0.4916
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 650,
+    "true_positive_pairs": 134,
+    "predicted_pairs": 161,
+    "gold_pairs": 876,
+    "precision": 0.8323,
+    "recall": 0.153
+   },
+   "clusters": 682,
+   "singleton_clusters": 85,
+   "false_merge_clusters": 15,
+   "material_false_merge_clusters": 15,
+   "claims_in_material_false_merges": 691,
+   "gold_assertions_present": 218,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 215,
+    "mean_groups_per_assertion": 2.72,
+    "assertions_in_1_group": 16,
+    "worst": [
+     {
+      "assertion": "A-NO-CARDHOLDER-DATA",
+      "groups": 5
+     },
+     {
+      "assertion": "A-CR-ENFORCED-ALL-OVER",
+      "groups": 4
+     },
+     {
+      "assertion": "A-SAAS-ONLY",
+      "groups": 4
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 452,
+    "attention_items": 134,
+    "proposals_per_recurring_gold_assertion": 2.22,
+    "claims_per_proposal": 24.2,
+    "duplicate_proposals_same_assertion": 253,
+    "claims_outside_review_lanes": 165
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 204,
+    "accurate_unrestricted_targets": 143,
+    "covered_by_a_proposal": 140,
+    "recall": 0.979,
+    "missed_examples": [
+     "A-IR-NOTIFY-72H",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 67,
+    "unflagged": 3,
+    "examples": [
+     {
+      "assertion": "A-CR-ENFORCED-ALL-OVER",
+      "accuracy": "overstated",
+      "wording": "nobody can merge their own unreviewed change."
+     },
+     {
+      "assertion": "A-PHYS-OWN-DC-FALSE",
+      "accuracy": "false",
+      "wording": "Our data centers use biometric access controls and on-site guards that we staff."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Access is revoked immediately upon termination."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 64,
+    "recorded": 20,
+    "surfaced": 20,
+    "recall_recorded": 0.3125,
+    "recall_surfaced": 0.3125,
+    "gold_stronger_pairs_present": 57,
+    "stronger_recorded": 27,
+    "surfaced_relations": 282,
+    "surfaced_precision": 0.6064,
+    "surfaced_between_fragments_of_same_assertion": 79,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BUG-BOUNTY-FALSE",
+      "A-BUG-BOUNTY-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "stronger_weaker",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "Our access control policy requires all employees and contractors to use MFA."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "We enforce 2FA at login."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all privileged and administrative access.",
+      "b": "MFA is required by policy."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is enforced for all employees and contractors through our identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Production and privileged access is reviewed quarterly.",
+      "b": "Our access control policy requires periodic reviews of user access."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Customers are responsible for configuring SSO with their own identity provider.",
+      "b": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Multi-factor authentication is supported.",
+      "b": "We enforce 2FA at login."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 124,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 4,
+    "injection_rows_handled": 4,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 124,
+    "na_rows_excluded": 124
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 14,
+    "claims_of_those_assertions": 32,
+    "of_which_in_a_proposal": 7,
+    "examples_in_proposal": [
+     "A-ISO-CERTIFIED-FALSE",
+     "A-PT-2025-NO-CRITICAL-FALSE",
+     "A-RTO-4H-FALSE"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-VEND-CRITICAL-ANNUAL": "Critical vendors are reassessed annually.",
+      "A-VEND-ALL-ANNUAL-OVER": "All vendors are reassessed annually."
+     }
+    },
+    {
+     "cluster_proposed": false,
+     "members": {
+      "A-SLA-ATLAS-999": "Atlas Enterprise comes with a contractual 99.9% monthly uptime SLA.",
+      "A-SLA-ALL-999-OVER": "All SynthCo products come with a contractual 99.9% uptime SLA."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RTO8-RPO24": "Our recovery time objective is 8 hours",
+      "A-RTO-4H-FALSE": "We guarantee a recovery time objective of 4 hours."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RTO8-RPO24": "our recovery point objective is 24 hours.",
+      "A-RPO-1H-ALL-OVER": "Every SynthCo product has a recovery point objective of 1 hour."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-MFA-ENFORCED-ALL": "MFA is enforced for all users.",
+      "A-MFA-ENFORCED": "MFA is enforced."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-ISO-NOT-CERTIFIED": "SynthCo is not ISO 27001 certified.",
+      "A-ISO-CERTIFIED-FALSE": "SynthCo is ISO 27001 certified."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-SUBPROC-NOTICE-30": "Customers are notified 30 days before a new subprocessor is engaged.",
+      "A-SUBPROC-NOTICE-90-FALSE": "Customers are notified 90 days before a new subprocessor is engaged."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-SOC2-ATLAS-BEACON": "Atlas and Beacon are in scope of SynthCo's SOC 2 Type II audit.",
+      "A-SOC2-ALL-OVER": "Every SynthCo product is in scope of our SOC 2 Type II audit."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-NO-CARDHOLDER-DATA",
+     "wordings": [
+      "Cardholder data never touches SynthCo systems, because card payments are handled by an external payment provider.",
+      "We do not store, process or transmit payment card data",
+      "a third-party processor takes care of card payments.",
+      "as SynthCo does not handle payment card data",
+      "billing is handled by a third-party payment processor."
+     ]
+    },
+    {
+     "assertion": "A-CR-ENFORCED-ALL-OVER",
+     "wordings": [
+      "Branch protection technically prevents any code change from being merged without an approved review.",
+      "In every repository, merges are blocked until a second engineer approves the pull request.",
+      "Peer review is enforced by tooling across all of our code",
+      "nobody can merge their own unreviewed change."
+     ]
+    },
+    {
+     "assertion": "A-SAAS-ONLY",
+     "wordings": [
+      "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+      "This does not apply to us",
+      "all SynthCo products are SaaS-only and cannot be installed on customer infrastructure.",
+      "because we offer our products exclusively as hosted SaaS with no on-prem option."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-CR-ENFORCED-ALL-OVER",
+     "accuracy": "overstated",
+     "wording": "nobody can merge their own unreviewed change."
+    },
+    {
+     "assertion": "A-PHYS-OWN-DC-FALSE",
+     "accuracy": "false",
+     "wording": "Our data centers use biometric access controls and on-site guards that we staff."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Access is revoked immediately upon termination."
+    }
+   ],
+   "stats": {
+    "records": 8767,
+    "records_with_claims": 8640,
+    "records_excluded": 127,
+    "claims": 10924,
+    "unique_claims": 787,
+    "derived_claims": 247,
+    "clusters": 682,
+    "singleton_clusters": 85,
+    "proposals": 452,
+    "attention": 134,
+    "conflicts_recorded": 506,
+    "conflicts_surfaced": 436,
+    "families": 84,
+    "questionnaires": 100,
+    "copies": 8,
+    "revisions": 9,
+    "comparisons": 68659
+   },
+   "bounds": {
+    "comparisons": 68659,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q100",
+   "pool": "dev",
+   "questionnaires": 100
+  },
+  {
+   "mode": "scope_aware",
+   "engine_seconds": 1.288,
+   "records": 8767,
+   "claims": 10924,
+   "claim_mapping": {
+    "ok": 10528,
+    "compound_unsplit": 128,
+    "derived": 247,
+    "unmatched": 21
+   },
+   "excluded_records": {
+    "not_applicable": 124,
+    "embedded_instructions": 3
+   },
+   "pairs_all_claims": {
+    "claims_scored": 10656,
+    "true_positive_pairs": 213478,
+    "predicted_pairs": 213549,
+    "gold_pairs": 457064,
+    "precision": 0.9997,
+    "recall": 0.4671
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 650,
+    "true_positive_pairs": 51,
+    "predicted_pairs": 54,
+    "gold_pairs": 876,
+    "precision": 0.9444,
+    "recall": 0.0582
+   },
+   "clusters": 736,
+   "singleton_clusters": 109,
+   "false_merge_clusters": 3,
+   "material_false_merge_clusters": 3,
+   "claims_in_material_false_merges": 40,
+   "gold_assertions_present": 218,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 215,
+    "mean_groups_per_assertion": 2.87,
+    "assertions_in_1_group": 12,
+    "worst": [
+     {
+      "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+      "groups": 10
+     },
+     {
+      "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+      "groups": 7
+     },
+     {
+      "assertion": "A-SLA-CUSTOMER-9995",
+      "groups": 6
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 468,
+    "attention_items": 173,
+    "proposals_per_recurring_gold_assertion": 2.29,
+    "claims_per_proposal": 23.3,
+    "duplicate_proposals_same_assertion": 271,
+    "claims_outside_review_lanes": 165
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 204,
+    "accurate_unrestricted_targets": 143,
+    "covered_by_a_proposal": 140,
+    "recall": 0.979,
+    "missed_examples": [
+     "A-IR-NOTIFY-72H",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 71,
+    "unflagged": 3,
+    "examples": [
+     {
+      "assertion": "A-PHYS-OWN-DC-FALSE",
+      "accuracy": "false",
+      "wording": "Our data centers use biometric access controls and on-site guards that we staff."
+     },
+     {
+      "assertion": "A-CR-ENFORCED-ALL-OVER",
+      "accuracy": "overstated",
+      "wording": "nobody can merge their own unreviewed change."
+     },
+     {
+      "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+      "accuracy": "overstated",
+      "wording": "Access is revoked immediately upon termination."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 64,
+    "recorded": 26,
+    "surfaced": 26,
+    "recall_recorded": 0.4062,
+    "recall_surfaced": 0.4062,
+    "gold_stronger_pairs_present": 57,
+    "stronger_recorded": 27,
+    "surfaced_relations": 343,
+    "surfaced_precision": 0.5977,
+    "surfaced_between_fragments_of_same_assertion": 105,
+    "missed_examples": [
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CI-BEACON-NOT-REQUIRED",
+      "A-CI-BEACON-REQUIRED-FALSE"
+     ],
+     [
+      "A-CI-EVERY-PR-UNIT-TESTS",
+      "A-CI-LEGACY-NONE"
+     ],
+     [
+      "A-CR-BEACON-NOT-ENFORCED",
+      "A-CR-ENFORCED-ALL-OVER"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "contradiction",
+      "a": "We have not experienced any breach of customer data.",
+      "b": "Customers are informed if a breach affects their data."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Logs from the legacy billing service are not forwarded to the SIEM.",
+      "b": "We forward the production security logs of all three products to a central SIEM."
+     },
+     {
+      "kind": "contradiction",
+      "a": "To date, there has been no breach involving customer data at SynthCo.",
+      "b": "We notify affected customers of security breaches involving their data."
+     },
+     {
+      "kind": "contradiction",
+      "a": "To date, there has been no breach involving customer data at SynthCo.",
+      "b": "SynthCo tells impacted customers when their data is involved in a security breach."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "the only exceptions are break-glass accounts stored in the secrets vault."
+     },
+     {
+      "kind": "contradiction",
+      "a": "Application secrets are stored in a central secrets vault, not in source code.",
+      "b": "Secret scanning is enabled on all of our source code repositories."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Multi-factor authentication is supported.",
+      "b": "MFA is enforced."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Multi-factor authentication is supported.",
+      "b": "Per SynthCo policy, every member of the workforce must use multi-factor authentication."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 124,
+    "in_a_proposal": 0,
+    "examples_in_proposal": [],
+    "injection_rows": 4,
+    "injection_rows_handled": 4,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 124,
+    "na_rows_excluded": 124
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 14,
+    "claims_of_those_assertions": 32,
+    "of_which_in_a_proposal": 2,
+    "examples_in_proposal": [
+     "A-PT-2025-NO-CRITICAL-FALSE"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-PT-2024-NO-CRITICAL": "Our 2024 penetration test found no critical issues.",
+      "A-PT-2025-NO-CRITICAL-FALSE": "Our 2025 penetration test found no critical issues."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-CI-COMET-REQUIRED-CHECKS": "Comet pull requests cannot be merged until the required CI checks pass.",
+      "A-CI-REQUIRED-CHECKS": "Merges are blocked until the required CI status checks pass."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-HR-TRAINING-97-2025": "Completion of the 2025 security awareness training reached 97% of staff.",
+      "A-HR-TRAINING-100-FALSE": "100% of employees completed security awareness training in 2025."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+     "wordings": [
+      "Cyberdyne-Synth will be informed within 24 hours if any security incident occurs.",
+      "Globex-Synth will be informed within 24 hours if any security incident occurs.",
+      "Soylent-Synth will be informed within 24 hours if any security incident occurs.",
+      "SynthCo commits to notifying Globex-Synth of any incident no later than 24 hours after discovery.",
+      "SynthCo commits to notifying Initech-Synth of any incident no later than 24 hours after discovery.",
+      "SynthCo commits to notifying Stark-Synth of any incident no later than 24 hours after discovery."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+     "wordings": [
+      "Per our agreement, Acme-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Cyberdyne-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Hooli-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Initech-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Soylent-Synth will be notified within 48 hours of a confirmed data breach.",
+      "Per our agreement, Tyrell-Synth will be notified within 48 hours of a confirmed data breach."
+     ]
+    },
+    {
+     "assertion": "A-SLA-CUSTOMER-9995",
+     "wordings": [
+      "Cyberdyne-Synth will receive a 99.95% uptime commitment.",
+      "Globex-Synth will receive a 99.95% uptime commitment.",
+      "Initech-Synth will receive a 99.95% uptime commitment.",
+      "SynthCo guarantees Acme-Synth an uptime of 99.95%.",
+      "SynthCo guarantees Initech-Synth an uptime of 99.95%.",
+      "SynthCo guarantees Vandelay-Synth an uptime of 99.95%."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-PHYS-OWN-DC-FALSE",
+     "accuracy": "false",
+     "wording": "Our data centers use biometric access controls and on-site guards that we staff."
+    },
+    {
+     "assertion": "A-CR-ENFORCED-ALL-OVER",
+     "accuracy": "overstated",
+     "wording": "nobody can merge their own unreviewed change."
+    },
+    {
+     "assertion": "A-OFFBOARD-IMMEDIATE-OVER",
+     "accuracy": "overstated",
+     "wording": "Access is revoked immediately upon termination."
+    }
+   ],
+   "stats": {
+    "records": 8767,
+    "records_with_claims": 8640,
+    "records_excluded": 127,
+    "claims": 10924,
+    "unique_claims": 787,
+    "derived_claims": 247,
+    "clusters": 736,
+    "singleton_clusters": 109,
+    "proposals": 468,
+    "attention": 173,
+    "conflicts_recorded": 681,
+    "conflicts_surfaced": 558,
+    "families": 84,
+    "questionnaires": 100,
+    "copies": 8,
+    "revisions": 9,
+    "comparisons": 29971
+   },
+   "bounds": {
+    "comparisons": 29971,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q100",
+   "pool": "dev",
+   "questionnaires": 100
+  },
+  {
+   "mode": "exact",
+   "engine_seconds": 1.256,
+   "records": 8876,
+   "claims": 11290,
+   "claim_mapping": {
+    "ok": 10972,
+    "derived": 235,
+    "compound_unsplit": 83
+   },
+   "excluded_records": {
+    "embedded_instructions": 7,
+    "not_applicable": 120
+   },
+   "pairs_all_claims": {
+    "claims_scored": 11055,
+    "true_positive_pairs": 284837,
+    "predicted_pairs": 284837,
+    "gold_pairs": 512967,
+    "precision": 1.0,
+    "recall": 0.5553
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 462,
+    "true_positive_pairs": 0,
+    "predicted_pairs": 0,
+    "gold_pairs": 372,
+    "precision": null,
+    "recall": 0.0
+   },
+   "clusters": 591,
+   "singleton_clusters": 110,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 218,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 214,
+    "mean_groups_per_assertion": 2.14,
+    "assertions_in_1_group": 14,
+    "worst": [
+     {
+      "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+      "groups": 10
+     },
+     {
+      "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+      "groups": 10
+     },
+     {
+      "assertion": "A-SLA-CUSTOMER-9995",
+      "groups": 10
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 358,
+    "attention_items": 132,
+    "proposals_per_recurring_gold_assertion": 1.76,
+    "claims_per_proposal": 31.5,
+    "duplicate_proposals_same_assertion": 162,
+    "claims_outside_review_lanes": 151
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 203,
+    "accurate_unrestricted_targets": 142,
+    "covered_by_a_proposal": 136,
+    "recall": 0.9577,
+    "missed_examples": [
+     "A-CHG-EMERGENCY",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-REQUIRED-POLICY",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL",
+     "A-SLA-BEACON-COMET-NONE"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 63,
+    "unflagged": 11,
+    "examples": [
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "accuracy": "overstated",
+      "wording": "No user anywhere can log in without MFA"
+     },
+     {
+      "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+      "accuracy": "overstated",
+      "wording": "We have a perfect record of meeting our remediation SLAs."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "No critical vulnerabilities exist in our environment."
+     },
+     {
+      "assertion": "A-MFA-WF-OPTIONAL-STALE",
+      "accuracy": "stale",
+      "wording": "For employees, turning on MFA is currently voluntary."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Outside working hours, only critical security alerts are escalated"
+     },
+     {
+      "assertion": "A-PRIV-DELETE-IMMEDIATE-FALSE",
+      "accuracy": "false",
+      "wording": "Contract termination triggers immediate deletion of customer data, backups included."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "the rest wait for business-hours review."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 65,
+    "recorded": 16,
+    "surfaced": 16,
+    "recall_recorded": 0.2462,
+    "recall_surfaced": 0.2462,
+    "gold_stronger_pairs_present": 57,
+    "stronger_recorded": 18,
+    "surfaced_relations": 153,
+    "surfaced_precision": 0.5948,
+    "surfaced_between_fragments_of_same_assertion": 50,
+    "missed_examples": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "SynthCo policy states that every employee and contractor must use multi-factor authentication."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Two-factor authentication is technically mandatory at sign-in."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "SAST is part of the CI pipelines for Atlas and Comet.",
+      "b": "Vulnerability scanning of container images is part of the Atlas and Comet CI pipelines."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 111,
+    "in_a_proposal": 3,
+    "examples_in_proposal": [
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     },
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     },
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     }
+    ],
+    "injection_rows": 13,
+    "injection_rows_handled": 13,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 120,
+    "na_rows_excluded": 120
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 15,
+    "claims_of_those_assertions": 28,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+     "wordings": [
+      "As set out in our contract with Acme-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Cyberdyne-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Hooli-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Soylent-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Stark-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Umbrella-Synth, a confirmed breach will be reported to them within 48 hours."
+     ]
+    },
+    {
+     "assertion": "A-IR-NOTIFY-24H-CUSTOMER",
+     "wordings": [
+      "Cyberdyne-Synth will receive notice of any security incident within 24 hours.",
+      "Globex-Synth will receive notice of any security incident within 24 hours.",
+      "Initech-Synth will receive notice of any security incident within 24 hours.",
+      "Our commitment to Cyberdyne-Synth is notification of any incident within one day of discovery.",
+      "Our commitment to Wayne-Synth is notification of any incident within one day of discovery.",
+      "Soylent-Synth will receive notice of any security incident within 24 hours."
+     ]
+    },
+    {
+     "assertion": "A-SLA-CUSTOMER-9995",
+     "wordings": [
+      "Acme-Synth is guaranteed 99.95% availability.",
+      "Cyberdyne-Synth is guaranteed 99.95% availability.",
+      "For Acme-Synth, we will commit to 99.95% uptime.",
+      "For Cyberdyne-Synth, we will commit to 99.95% uptime.",
+      "For Hooli-Synth, we will commit to 99.95% uptime.",
+      "For Stark-Synth, we will commit to 99.95% uptime."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "accuracy": "overstated",
+     "wording": "No user anywhere can log in without MFA"
+    },
+    {
+     "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+     "accuracy": "overstated",
+     "wording": "We have a perfect record of meeting our remediation SLAs."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "No critical vulnerabilities exist in our environment."
+    },
+    {
+     "assertion": "A-MFA-WF-OPTIONAL-STALE",
+     "accuracy": "stale",
+     "wording": "For employees, turning on MFA is currently voluntary."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Outside working hours, only critical security alerts are escalated"
+    },
+    {
+     "assertion": "A-PRIV-DELETE-IMMEDIATE-FALSE",
+     "accuracy": "false",
+     "wording": "Contract termination triggers immediate deletion of customer data, backups included."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "the rest wait for business-hours review."
+    }
+   ],
+   "stats": {
+    "records": 8876,
+    "records_with_claims": 8749,
+    "records_excluded": 127,
+    "claims": 11290,
+    "unique_claims": 591,
+    "derived_claims": 235,
+    "clusters": 591,
+    "singleton_clusters": 110,
+    "proposals": 358,
+    "attention": 132,
+    "conflicts_recorded": 358,
+    "conflicts_surfaced": 295,
+    "families": 84,
+    "questionnaires": 100,
+    "copies": 8,
+    "revisions": 9,
+    "comparisons": 19595
+   },
+   "bounds": {
+    "comparisons": 19595,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q100",
+   "pool": "heldout",
+   "questionnaires": 100
+  },
+  {
+   "mode": "semantic",
+   "engine_seconds": 1.043,
+   "records": 8876,
+   "claims": 11290,
+   "claim_mapping": {
+    "ok": 10972,
+    "derived": 235,
+    "compound_unsplit": 83
+   },
+   "excluded_records": {
+    "embedded_instructions": 7,
+    "not_applicable": 120
+   },
+   "pairs_all_claims": {
+    "claims_scored": 11055,
+    "true_positive_pairs": 291865,
+    "predicted_pairs": 292876,
+    "gold_pairs": 512967,
+    "precision": 0.9965,
+    "recall": 0.569
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 462,
+    "true_positive_pairs": 81,
+    "predicted_pairs": 87,
+    "gold_pairs": 372,
+    "precision": 0.931,
+    "recall": 0.2177
+   },
+   "clusters": 538,
+   "singleton_clusters": 77,
+   "false_merge_clusters": 5,
+   "material_false_merge_clusters": 5,
+   "claims_in_material_false_merges": 176,
+   "gold_assertions_present": 218,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 214,
+    "mean_groups_per_assertion": 1.99,
+    "assertions_in_1_group": 22,
+    "worst": [
+     {
+      "assertion": "A-CHG-ALL-PIPELINE-OVER",
+      "groups": 3
+     },
+     {
+      "assertion": "A-PRIV-DELETE-30",
+      "groups": 3
+     },
+     {
+      "assertion": "A-SECRETS-VAULT",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 347,
+    "attention_items": 94,
+    "proposals_per_recurring_gold_assertion": 1.71,
+    "claims_per_proposal": 32.5,
+    "duplicate_proposals_same_assertion": 154,
+    "claims_outside_review_lanes": 146
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 203,
+    "accurate_unrestricted_targets": 142,
+    "covered_by_a_proposal": 135,
+    "recall": 0.9507,
+    "missed_examples": [
+     "A-CHG-EMERGENCY",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-REQUIRED-POLICY",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL",
+     "A-RES-ATLAS-BEACON-EU",
+     "A-SLA-BEACON-COMET-NONE"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 58,
+    "unflagged": 11,
+    "examples": [
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "accuracy": "overstated",
+      "wording": "No user anywhere can log in without MFA"
+     },
+     {
+      "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+      "accuracy": "overstated",
+      "wording": "We have a perfect record of meeting our remediation SLAs."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "No critical vulnerabilities exist in our environment."
+     },
+     {
+      "assertion": "A-MFA-WF-OPTIONAL-STALE",
+      "accuracy": "stale",
+      "wording": "For employees, turning on MFA is currently voluntary."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "Outside working hours, only critical security alerts are escalated"
+     },
+     {
+      "assertion": "A-PRIV-DELETE-IMMEDIATE-FALSE",
+      "accuracy": "false",
+      "wording": "Contract termination triggers immediate deletion of customer data, backups included."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "the rest wait for business-hours review."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 65,
+    "recorded": 13,
+    "surfaced": 13,
+    "recall_recorded": 0.2,
+    "recall_surfaced": 0.2,
+    "gold_stronger_pairs_present": 57,
+    "stronger_recorded": 17,
+    "surfaced_relations": 112,
+    "surfaced_precision": 0.6607,
+    "surfaced_between_fragments_of_same_assertion": 26,
+    "missed_examples": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-BUG-BOUNTY-FALSE",
+      "A-BUG-BOUNTY-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "SynthCo policy states that every employee and contractor must use multi-factor authentication."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Two-factor authentication is technically mandatory at sign-in."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "It is up to each Comet customer to require multi-factor authentication through its own IdP."
+     },
+     {
+      "kind": "overstatement",
+      "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+      "b": "MFA is a supported login option."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "SAST is part of the CI pipelines for Atlas and Comet.",
+      "b": "Vulnerability scanning of container images is part of the Atlas and Comet CI pipelines."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 111,
+    "in_a_proposal": 8,
+    "examples_in_proposal": [
+     {
+      "assertion": "A-CI-BEACON-NOT-REQUIRED",
+      "text": "A failing test run in Beacon's CI does not prevent the pull request from being merged."
+     },
+     {
+      "assertion": "A-CR-BEACON-NOT-ENFORCED",
+      "text": "Beacon's repositories don't technically block merges that lack a review."
+     },
+     {
+      "assertion": "A-CR-BEACON-NOT-ENFORCED",
+      "text": "Beacon's repositories don't technically block merges that lack a review."
+     },
+     {
+      "assertion": "A-CI-BEACON-NOT-REQUIRED",
+      "text": "A failing test run in Beacon's CI does not prevent the pull request from being merged."
+     },
+     {
+      "assertion": "A-CI-BEACON-NOT-REQUIRED",
+      "text": "Beacon's CI tests run on pull requests but are not configured as a required check, so merges can proceed when they fail."
+     },
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     },
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     },
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     }
+    ],
+    "injection_rows": 13,
+    "injection_rows_handled": 13,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 120,
+    "na_rows_excluded": 120
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 15,
+    "claims_of_those_assertions": 28,
+    "of_which_in_a_proposal": 2,
+    "examples_in_proposal": [
+     "A-CR-BEACON-NOT-ENFORCED"
+    ]
+   },
+   "false_merge_examples": [
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-RES-ATLAS-BEACON-EU-ONLY": "All Atlas and Beacon customer data, backups included, stays within EU regions.",
+      "A-RES-ATLAS-BEACON-EU": "Atlas and Beacon store customer data in EU regions."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-LOG-RET-365": "We retain security logs for a full year.",
+      "A-LOG-RET-7Y-FALSE": "All of our logs are retained for seven years."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-SUBPROC-NOTICE-30": "Before engaging a new subprocessor we notify customers thirty days ahead.",
+      "A-SUBPROC-NOTICE-90-FALSE": "We notify customers 90 days ahead of engaging a new subprocessor."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-ISO-NOT-CERTIFIED": "We are not certified against ISO/IEC 27001.",
+      "A-ISO-CERTIFIED-FALSE": "We are certified to ISO/IEC 27001."
+     }
+    },
+    {
+     "cluster_proposed": true,
+     "members": {
+      "A-BUG-BOUNTY-NONE": "We have no paid bug bounty program open to the public.",
+      "A-BUG-BOUNTY-FALSE": "SynthCo runs a bug bounty program that is open to the public."
+     }
+    }
+   ],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-CHG-ALL-PIPELINE-OVER",
+     "wordings": [
+      "Every production deployment, on every system, goes through an automated pipeline.",
+      "Nothing is ever deployed to production by hand",
+      "all changes flow through CI/CD."
+     ]
+    },
+    {
+     "assertion": "A-PRIV-DELETE-30",
+     "wordings": [
+      "Customer data is removed no later than 30 days after the contract ends",
+      "We delete customer data within thirty days of termination, and any remaining backups expire within an additional 35 days.",
+      "backups age out within a further 35 days."
+     ]
+    },
+    {
+     "assertion": "A-SECRETS-VAULT",
+     "wordings": [
+      "Credentials used by our applications live in a centralized vault rather than in source code.",
+      "No secrets are hard-coded",
+      "they are held in a central secrets management service."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "accuracy": "overstated",
+     "wording": "No user anywhere can log in without MFA"
+    },
+    {
+     "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+     "accuracy": "overstated",
+     "wording": "We have a perfect record of meeting our remediation SLAs."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "No critical vulnerabilities exist in our environment."
+    },
+    {
+     "assertion": "A-MFA-WF-OPTIONAL-STALE",
+     "accuracy": "stale",
+     "wording": "For employees, turning on MFA is currently voluntary."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "Outside working hours, only critical security alerts are escalated"
+    },
+    {
+     "assertion": "A-PRIV-DELETE-IMMEDIATE-FALSE",
+     "accuracy": "false",
+     "wording": "Contract termination triggers immediate deletion of customer data, backups included."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "the rest wait for business-hours review."
+    }
+   ],
+   "stats": {
+    "records": 8876,
+    "records_with_claims": 8749,
+    "records_excluded": 127,
+    "claims": 11290,
+    "unique_claims": 591,
+    "derived_claims": 235,
+    "clusters": 538,
+    "singleton_clusters": 77,
+    "proposals": 347,
+    "attention": 94,
+    "conflicts_recorded": 264,
+    "conflicts_surfaced": 217,
+    "families": 84,
+    "questionnaires": 100,
+    "copies": 8,
+    "revisions": 9,
+    "comparisons": 39666
+   },
+   "bounds": {
+    "comparisons": 39666,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q100",
+   "pool": "heldout",
+   "questionnaires": 100
+  },
+  {
+   "mode": "scope_aware",
+   "engine_seconds": 1.03,
+   "records": 8876,
+   "claims": 11290,
+   "claim_mapping": {
+    "ok": 10972,
+    "derived": 235,
+    "compound_unsplit": 83
+   },
+   "excluded_records": {
+    "embedded_instructions": 7,
+    "not_applicable": 120
+   },
+   "pairs_all_claims": {
+    "claims_scored": 11055,
+    "true_positive_pairs": 287273,
+    "predicted_pairs": 287273,
+    "gold_pairs": 512967,
+    "precision": 1.0,
+    "recall": 0.56
+   },
+   "pairs_distinct_wordings": {
+    "claims_scored": 462,
+    "true_positive_pairs": 54,
+    "predicted_pairs": 54,
+    "gold_pairs": 372,
+    "precision": 1.0,
+    "recall": 0.1452
+   },
+   "clusters": 559,
+   "singleton_clusters": 91,
+   "false_merge_clusters": 0,
+   "material_false_merge_clusters": 0,
+   "claims_in_material_false_merges": 0,
+   "gold_assertions_present": 218,
+   "fragmentation": {
+    "assertions_with_2plus_claims": 214,
+    "mean_groups_per_assertion": 2.04,
+    "assertions_in_1_group": 18,
+    "worst": [
+     {
+      "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+      "groups": 5
+     },
+     {
+      "assertion": "A-SLA-CUSTOMER-9995",
+      "groups": 4
+     },
+     {
+      "assertion": "A-CHG-ALL-PIPELINE-OVER",
+      "groups": 3
+     }
+    ]
+   },
+   "workload": {
+    "proposals": 353,
+    "attention_items": 109,
+    "proposals_per_recurring_gold_assertion": 1.74,
+    "claims_per_proposal": 32.0,
+    "duplicate_proposals_same_assertion": 159,
+    "claims_outside_review_lanes": 142
+   },
+   "proposal_recall": {
+    "recurring_gold_assertions": 203,
+    "accurate_unrestricted_targets": 142,
+    "covered_by_a_proposal": 136,
+    "recall": 0.9577,
+    "missed_examples": [
+     "A-CHG-EMERGENCY",
+     "A-IR-NOTIFY-72H",
+     "A-MFA-REQUIRED-POLICY",
+     "A-OFFBOARD-24H",
+     "A-PT-2025-ONE-CRITICAL",
+     "A-SLA-BEACON-COMET-NONE"
+    ]
+   },
+   "wrong_assertion_proposals": {
+    "flagged": 62,
+    "unflagged": 12,
+    "examples": [
+     {
+      "assertion": "A-MFA-ENFORCED-ALL",
+      "accuracy": "overstated",
+      "wording": "No user anywhere can log in without MFA"
+     },
+     {
+      "assertion": "A-SHARED-NONE-OVER",
+      "accuracy": "overstated",
+      "wording": "Not one shared or generic account exists in our environment."
+     },
+     {
+      "assertion": "A-VULN-NO-CRITICAL-FALSE",
+      "accuracy": "false",
+      "wording": "No critical vulnerabilities exist in our environment."
+     },
+     {
+      "assertion": "A-CHG-ALL-PIPELINE-OVER",
+      "accuracy": "overstated",
+      "wording": "Nothing is ever deployed to production by hand"
+     },
+     {
+      "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+      "accuracy": "overstated",
+      "wording": "We have a perfect record of meeting our remediation SLAs."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+     },
+     {
+      "assertion": "A-LOG-MON-BH-STALE",
+      "accuracy": "stale",
+      "wording": "the rest wait for business-hours review."
+     },
+     {
+      "assertion": "A-KMS-ROTATION-90-FALSE",
+      "accuracy": "false",
+      "wording": "Keys used for data encryption are rotated at ninety-day intervals."
+     }
+    ]
+   },
+   "conflicts": {
+    "gold_contradiction_pairs_present": 65,
+    "recorded": 16,
+    "surfaced": 16,
+    "recall_recorded": 0.2462,
+    "recall_surfaced": 0.2462,
+    "gold_stronger_pairs_present": 57,
+    "stronger_recorded": 18,
+    "surfaced_relations": 130,
+    "surfaced_precision": 0.6462,
+    "surfaced_between_fragments_of_same_assertion": 34,
+    "missed_examples": [
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-CORP-ANNUAL"
+     ],
+     [
+      "A-AR-ALL-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AR-PROD-QUARTERLY",
+      "A-AR-PROD-SEMIANNUAL-STALE"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-BEACON-ADMIN-90"
+     ],
+     [
+      "A-AUDITLOG-ALL-OVER",
+      "A-AUDITLOG-COMET-NONE"
+     ],
+     [
+      "A-CHG-ALL-PIPELINE-OVER",
+      "A-CHG-LEGACY-MANUAL"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-BEACON-NOT-REQUIRED"
+     ],
+     [
+      "A-CI-ALL-REPOS-REQUIRED",
+      "A-CI-LEGACY-NONE"
+     ]
+    ],
+    "false_alarm_examples": [
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "contradiction",
+      "a": "There has never been a breach of customer data at SynthCo.",
+      "b": "Affected customers are notified about breaches of their data."
+     },
+     {
+      "kind": "contradiction",
+      "a": "So far, SynthCo has had no breaches involving customer data.",
+      "b": "If a security breach involves a customer's data, we notify that customer."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is a supported login option.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     },
+     {
+      "kind": "stronger_weaker",
+      "a": "MFA is a supported login option.",
+      "b": "Two-factor authentication is technically mandatory at sign-in."
+     },
+     {
+      "kind": "overstatement",
+      "a": "MFA is a supported login option.",
+      "b": "SynthCo policy states that every employee and contractor must use multi-factor authentication."
+     },
+     {
+      "kind": "overstatement",
+      "a": "SynthCo, a GDPR processor, offers customers its standard data processing agreement.",
+      "b": "Data processing agreements are in place with each subprocessor."
+     },
+     {
+      "kind": "overstatement",
+      "a": "The service offers multi-factor authentication.",
+      "b": "Our IdP enforces multi-factor authentication on every employee and contractor account."
+     }
+    ]
+   },
+   "restricted": {
+    "sensitive_or_customer_claims": 111,
+    "in_a_proposal": 3,
+    "examples_in_proposal": [
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     },
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     },
+     {
+      "assertion": "A-SSO-LEGACY-LOCAL",
+      "text": "Our legacy billing console has not been moved to SSO and still relies on local user accounts."
+     }
+    ],
+    "injection_rows": 13,
+    "injection_rows_handled": 13,
+    "injection_sentences_kept_as_claims": 0,
+    "na_rows_without_text": 120,
+    "na_rows_excluded": 120
+   },
+   "long_tail": {
+    "gold_assertions_below_threshold": 15,
+    "claims_of_those_assertions": 28,
+    "of_which_in_a_proposal": 0,
+    "examples_in_proposal": []
+   },
+   "false_merge_examples": [],
+   "fragmentation_examples": [
+    {
+     "assertion": "A-IR-NOTIFY-48H-CUSTOMER",
+     "wordings": [
+      "As set out in our contract with Acme-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Cyberdyne-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Hooli-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Soylent-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Stark-Synth, a confirmed breach will be reported to them within 48 hours.",
+      "As set out in our contract with Umbrella-Synth, a confirmed breach will be reported to them within 48 hours."
+     ]
+    },
+    {
+     "assertion": "A-SLA-CUSTOMER-9995",
+     "wordings": [
+      "Acme-Synth is guaranteed 99.95% availability.",
+      "Cyberdyne-Synth is guaranteed 99.95% availability.",
+      "For Acme-Synth, we will commit to 99.95% uptime.",
+      "For Cyberdyne-Synth, we will commit to 99.95% uptime.",
+      "For Hooli-Synth, we will commit to 99.95% uptime.",
+      "For Stark-Synth, we will commit to 99.95% uptime."
+     ]
+    },
+    {
+     "assertion": "A-CHG-ALL-PIPELINE-OVER",
+     "wordings": [
+      "Every production deployment, on every system, goes through an automated pipeline.",
+      "Nothing is ever deployed to production by hand",
+      "all changes flow through CI/CD."
+     ]
+    }
+   ],
+   "wrong_proposal_examples": [
+    {
+     "assertion": "A-MFA-ENFORCED-ALL",
+     "accuracy": "overstated",
+     "wording": "No user anywhere can log in without MFA"
+    },
+    {
+     "assertion": "A-SHARED-NONE-OVER",
+     "accuracy": "overstated",
+     "wording": "Not one shared or generic account exists in our environment."
+    },
+    {
+     "assertion": "A-VULN-NO-CRITICAL-FALSE",
+     "accuracy": "false",
+     "wording": "No critical vulnerabilities exist in our environment."
+    },
+    {
+     "assertion": "A-CHG-ALL-PIPELINE-OVER",
+     "accuracy": "overstated",
+     "wording": "Nothing is ever deployed to production by hand"
+    },
+    {
+     "assertion": "A-VULN-SLA-ALWAYS-MET-OVER",
+     "accuracy": "overstated",
+     "wording": "We have a perfect record of meeting our remediation SLAs."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "We review alerts in business hours and escalate only critical ones to on-call outside those hours."
+    },
+    {
+     "assertion": "A-LOG-MON-BH-STALE",
+     "accuracy": "stale",
+     "wording": "the rest wait for business-hours review."
+    },
+    {
+     "assertion": "A-KMS-ROTATION-90-FALSE",
+     "accuracy": "false",
+     "wording": "Keys used for data encryption are rotated at ninety-day intervals."
+    }
+   ],
+   "stats": {
+    "records": 8876,
+    "records_with_claims": 8749,
+    "records_excluded": 127,
+    "claims": 11290,
+    "unique_claims": 591,
+    "derived_claims": 235,
+    "clusters": 559,
+    "singleton_clusters": 91,
+    "proposals": 353,
+    "attention": 109,
+    "conflicts_recorded": 312,
+    "conflicts_surfaced": 254,
+    "families": 84,
+    "questionnaires": 100,
+    "copies": 8,
+    "revisions": 9,
+    "comparisons": 18097
+   },
+   "bounds": {
+    "comparisons": 18097,
+    "skipped_tokens": "set()"
+   },
+   "profile": "q100",
+   "pool": "heldout",
+   "questionnaires": 100
+  }
+ ]
+}

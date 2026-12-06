@@ -1,0 +1,337 @@
+// M3: historical import and candidate review. Types mirror sqp/history (ingest.py, normalize.py).
+import { api } from "./api";
+
+export type IngestState =
+  | "queued"
+  | "processing"
+  | "extracted"
+  | "awaiting_mapping"
+  | "duplicate"
+  | "expanded"
+  | "unsupported"
+  | "failed"
+  | "rejected";
+
+export interface MetaValue {
+  value: string;
+  source: "operator" | "batch_default" | "file_name";
+  precision?: string;
+}
+
+export interface Batch {
+  id: string;
+  display_id: string;
+  label: string;
+  status: "open" | "processing" | "completed" | "completed_with_issues";
+  defaults: Record<string, string>;
+  created_at: string;
+  updated_at: string;
+  file_states: Partial<Record<IngestState, number>>;
+}
+
+export interface HistoryFile {
+  id: string;
+  filename: string | null;
+  entry_name: string | null;
+  parent_document_id: string | null;
+  sha256: string;
+  size_bytes: number;
+  state: IngestState;
+  duplicate_of: string | null;
+  detected_type: string | null;
+  error: { code?: string; message?: string; line?: number } | null;
+  metadata: Record<string, MetaValue>;
+  template_fingerprint: string | null;
+  archive: { entries: number; skipped: { name: string; reason: string }[] } | null;
+  questionnaire: { id: string; display_id: string } | null;
+  records: number;
+  records_by_kind_status: Record<string, number>;
+  questions: number;
+  answers: number;
+  unanswered_questions: number;
+  relations: { kind: "copy" | "revision"; of: string; role: "newer" | "older" }[];
+  created_at: string;
+}
+
+export interface Reconciliation {
+  batch: Batch;
+  summary: {
+    files: number;
+    files_by_state: Partial<Record<IngestState, number>>;
+    archive_entries_skipped: number;
+    records: number;
+    question_records: number;
+    failed_records: number;
+    other_records: number;
+    questions: number;
+    historical_answers: number;
+    unanswered_questions: number;
+    copies_or_revisions: number;
+  };
+  checks: {
+    every_file_has_one_state: boolean;
+    every_record_classified: boolean;
+    extracted_files_have_questionnaires: boolean;
+    questions_match_question_records: boolean;
+    archive_entries_accounted_for: boolean;
+    duplicates_point_to_a_kept_original: boolean;
+    all_hold: boolean;
+    unresolved_files: number;
+  };
+  check_failures: Record<string, string[]>;
+  ingestion_complete: boolean;
+  files: HistoryFile[];
+}
+
+export interface Run {
+  id: string;
+  display_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  mode: string;
+  engine_version: string;
+  config: Record<string, number>;
+  input_count: number;
+  stats: Record<string, unknown>;
+  error: { message: string } | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+}
+
+export interface Representative {
+  claim: string | null;
+  hist_id?: string;
+  questionnaire?: string;
+  customer?: string | null;
+  date?: string | null;
+}
+
+export type CandidateStatus = "open" | "accepted" | "edited_accepted" | "rejected" | "deferred" | "history_only" | "superseded" | "merged";
+
+export interface Candidate {
+  id: string;
+  display_id: string;
+  route: "recurrence" | "explicit" | "live_demand" | "attention";
+  kind: "new_item" | "conflict";
+  status: CandidateStatus;
+  statement: string | null;
+  proposed_statement: string | null;
+  edited_statement: string | null;
+  redacted: boolean;
+  notes: string[];
+  priority: {
+    occurrences?: number;
+    questionnaires?: number;
+    sources?: number;
+    distinct_wordings?: number;
+    newest?: string | null;
+    contradictions?: number;
+    flags?: string[];
+    reasons?: string[];
+  };
+  flags: string[];
+  explicit_reason: string | null;
+  decision_reason: string | null;
+  derived_from: string[];
+  revision: number;
+  decided_at: string | null;
+  representatives: Representative[];
+  standing: string;
+}
+
+export interface Source {
+  claim: string | null;
+  sentence_index: number;
+  representative: boolean;
+  hist_id: string;
+  choice?: string | null;
+  answer?: string;
+  question: string;
+  question_id: string;
+  questionnaire: string;
+  questionnaire_title: string;
+  customer: string | null;
+  date: string | null;
+}
+
+export interface Related {
+  kind: string;
+  detail: string;
+  surfaced: boolean;
+  this_is_stronger: boolean | null;
+  other: {
+    statement: string | null;
+    features: Record<string, unknown>;
+    sources: number;
+    questionnaires: number;
+    candidate: { id: string; display_id: string; status: string } | null;
+    examples: { claim: string; hist_id: string }[];
+  };
+}
+
+export interface CandidateDetail extends Candidate {
+  sources: Source[];
+  source_count: number;
+  questionnaire_count: number;
+  features: { inferred_from_wording: Record<string, unknown>; cues: Record<string, string[]>; basis: string } | null;
+  related: Related[];
+}
+
+export interface Queue {
+  total: number;
+  items: Candidate[];
+  open_counts: { proposals: number; attention: number };
+}
+
+export interface SearchHit {
+  answer_version_id: string;
+  hist_id: string;
+  question: string;
+  choice: string | null;
+  answer: string | null;
+  redacted: boolean;
+  questionnaire: string;
+  questionnaire_title: string;
+  customer: string | null;
+  date: string | null;
+  candidates: { display_id: string; status: string }[];
+}
+
+export interface Coverage {
+  run: Run | null;
+  answers?: number;
+  answers_with_claims?: number;
+  answers_excluded?: number;
+  excluded_by_reason?: Record<string, number>;
+  claims?: number;
+  claims_by_state?: Record<string, number>;
+  reconciles?: boolean;
+  note?: string;
+}
+
+export const HISTORY_KEY = ["history"] as const;
+
+export const STATE_LABELS: Record<IngestState, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }> = {
+  queued: { label: "Queued", tone: "neutral" },
+  processing: { label: "Processing", tone: "info" },
+  extracted: { label: "Imported", tone: "success" },
+  awaiting_mapping: { label: "Needs structure", tone: "warning" },
+  duplicate: { label: "Duplicate file", tone: "neutral" },
+  expanded: { label: "Archive expanded", tone: "neutral" },
+  unsupported: { label: "Unsupported", tone: "warning" },
+  failed: { label: "Failed", tone: "danger" },
+  rejected: { label: "Rejected", tone: "danger" },
+};
+
+export const META_SOURCE: Record<string, string> = {
+  operator: "entered at upload",
+  batch_default: "batch default",
+  file_name: "read from the file name",
+};
+
+export const FLAG_LABELS: Record<string, string> = {
+  universal_claim: "Universal wording",
+  customer_commitment: "Customer commitment",
+  time_specific: "Time-specific",
+  sensitive: "Possibly sensitive",
+  possible_gap: "Possible control gap",
+  embedded_instructions: "Embedded instructions",
+  contradiction: "Contradicted",
+  value_conflict: "Different values",
+  overstatement: "Limited elsewhere",
+};
+
+export const RELATION_LABELS: Record<string, string> = {
+  contradiction: "Contradicts",
+  value_conflict: "Different value",
+  overstatement: "Universal vs limited",
+  stronger_weaker: "Stronger or weaker assertion",
+  outdated: "Different time",
+};
+
+export const ROUTE_LABELS: Record<string, string> = {
+  recurrence: "Recurring",
+  explicit: "Selected by a reviewer",
+  live_demand: "Asked in live work",
+  attention: "Needs attention",
+};
+
+export const STATUS_LABELS: Record<CandidateStatus, string> = {
+  open: "Open",
+  accepted: "Accepted as candidate",
+  edited_accepted: "Accepted after correction",
+  rejected: "Rejected",
+  deferred: "Deferred",
+  history_only: "Kept as history",
+  superseded: "Superseded",
+  merged: "Merged into another candidate",
+};
+
+export const COVERAGE_LABELS: Record<string, string> = {
+  accepted_as_stated: "Accepted as stated",
+  accepted_after_correction: "Accepted after correction",
+  awaiting_review: "Awaiting review",
+  deferred: "Deferred",
+  kept_as_history_or_rejected: "Kept as history or rejected",
+  needs_scope_or_contradiction_review: "Needs scope or contradiction review",
+  history_only_never_proposed: "History only (below threshold)",
+};
+
+export const EXCLUSION_LABELS: Record<string, string> = {
+  not_applicable: "Not applicable",
+  empty: "Empty",
+  boilerplate: "No statement (e.g. “see attached”)",
+  language_unsupported: "Language not supported",
+  embedded_instructions: "Embedded instructions",
+  no_claim: "No statement found",
+};
+
+/** Upload one file as the raw request body (no multipart), as the live import does. */
+export async function uploadHistoryFile(batchId: string, file: File): Promise<HistoryFile> {
+  const headers: Record<string, string> = { "X-SQP-Client": "web", "Content-Type": "application/octet-stream" };
+  const csrf = document.cookie
+    .split("; ")
+    .find((c) => c.startsWith("sqp_csrf="))
+    ?.slice("sqp_csrf=".length);
+  if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf);
+  const res = await fetch(`/api/history/batches/${batchId}/files?filename=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers,
+    credentials: "same-origin",
+    body: file,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error?.message ?? `Upload failed (${res.status})`);
+  return data as HistoryFile;
+}
+
+export const historyApi = {
+  batches: () => api<Batch[]>("/api/history/batches"),
+  batch: (id: string) => api<Reconciliation>(`/api/history/batches/${id}`),
+  createBatch: (body: { label: string; defaults: Record<string, string | null> }) =>
+    api<Batch>("/api/history/batches", { method: "POST", body }),
+  retry: (id: string) => api<HistoryFile>(`/api/history/files/${id}/retry`, { method: "POST" }),
+  runs: () => api<Run[]>("/api/history/runs"),
+  startRun: () => api<Run>("/api/history/runs", { method: "POST", body: {} }),
+  coverage: () => api<Coverage>("/api/history/coverage"),
+  queue: (p: { lane: string; status: string; sort: string; offset?: number }) =>
+    api<Queue>(`/api/history/candidates?lane=${p.lane}&status=${p.status}&sort=${p.sort}&limit=100&offset=${p.offset ?? 0}`),
+  candidate: (id: string) => api<CandidateDetail>(`/api/history/candidates/${id}`),
+  decide: (id: string, body: { action: string; revision: number; statement?: string; reason?: string }) =>
+    api<Candidate>(`/api/history/candidates/${id}/decision`, { method: "POST", body }),
+  bulk: (body: { ids: string[]; action: string; reason?: string }) =>
+    api<{ decided: string[]; skipped: { display_id?: string; reason: string }[] }>("/api/history/candidates/bulk-decision", {
+      method: "POST",
+      body,
+    }),
+  split: (id: string, body: { sources: string[]; revision: number; statement?: string }) =>
+    api<{ original: Candidate; new: Candidate }>(`/api/history/candidates/${id}/split`, { method: "POST", body }),
+  merge: (body: { ids: string[]; statement: string; acknowledge_differences: boolean }) =>
+    api<Candidate>("/api/history/candidates/merge", { method: "POST", body }),
+  promote: (body: { answer_version_id: string; category: string; reason: string; sentence_index?: number }) =>
+    api<Candidate>("/api/history/candidates/promote", { method: "POST", body }),
+  search: (q: string, coverage: string, offset = 0) =>
+    api<{ total: number; items: SearchHit[]; duration_ms: number }>(
+      `/api/history/search?q=${encodeURIComponent(q)}${coverage ? `&coverage=${coverage}` : ""}&limit=50&offset=${offset}`,
+    ),
+};

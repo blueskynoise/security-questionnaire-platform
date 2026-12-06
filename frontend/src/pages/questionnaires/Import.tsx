@@ -82,6 +82,13 @@ function useConfirm(documentId: string) {
   });
 }
 
+function useHistoryConfirm(documentId: string, onDone?: (r: unknown) => void) {
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api<unknown>(`/api/history/files/${documentId}/confirm`, { method: "POST", body }),
+    onSuccess: (r) => onDone?.(r),
+  });
+}
+
 function Counts({ counts, questions, prefilled }: { counts?: Record<string, number>; questions?: number; prefilled?: number }) {
   if (!counts) return null;
   const items: [string, number | undefined][] = [
@@ -295,9 +302,22 @@ function RecordsPreview({ records, headerRow, width }: { records: PreviewRecord[
   );
 }
 
-function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFrom: "proposal" | "template" }) {
+/** Confirm structure. With `history`, the same screen confirms a historical layout: nothing is ever
+ * written back to historical files, so write authorization and live details are not asked for. */
+export function ConfirmStructure({
+  result,
+  startFrom,
+  history,
+}: {
+  result: ImportResult;
+  startFrom: "proposal" | "template";
+  history?: { onDone: (r: unknown) => void };
+}) {
   const id = result.document.id;
-  const confirm = useConfirm(id);
+  const liveConfirm = useConfirm(id);
+  const historyConfirm = useHistoryConfirm(id, history?.onDone);
+  const confirm = history ? historyConfirm : liveConfirm;
+  const base = history ? `/api/history/files/${id}` : `/api/imports/${id}`;
   const initial: Mapping =
     startFrom === "template" && result.template
       ? result.template.mapping
@@ -325,7 +345,7 @@ function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFr
   }, [encoding, delimiter, result.detection]);
 
   const repropose = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api<PreviewResult>(`/api/imports/${id}/preview`, { method: "POST", body }),
+    mutationFn: (body: Record<string, unknown>) => api<PreviewResult>(`${base}/preview`, { method: "POST", body }),
     onSuccess: (r) => {
       setHeader(r.proposal.header);
       setColumns(r.proposal.columns);
@@ -337,7 +357,7 @@ function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFr
   const body = useDebounced({ ...overrides, mapping: { ...mapping, constraints: cleanConstraints(mapping.constraints) } }, 300);
   const preview = useQuery({
     queryKey: ["import-preview", id, body],
-    queryFn: ({ signal }) => api<PreviewResult>(`/api/imports/${id}/preview`, { method: "POST", body, signal }),
+    queryFn: ({ signal }) => api<PreviewResult>(`${base}/preview`, { method: "POST", body, signal }),
     placeholderData: (prev) => prev,
     enabled: mapping.roles.length > 0,
   });
@@ -376,13 +396,14 @@ function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFr
 
   const errors = preview.data?.mapping_errors ?? [];
   const stale = preview.isFetching || JSON.stringify(body.mapping) !== JSON.stringify({ ...mapping, constraints: cleanConstraints(mapping.constraints) });
-  const noWrites = mapping.write_authorized.length === 0;
+  const noWrites = !history && mapping.write_authorized.length === 0;
   const canConfirm = !stale && errors.length === 0 && preview.data?.counts !== undefined && (needs.length === 0 || readOk);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!canConfirm) return;
-    confirm.mutate({ ...overrides, mapping: { ...mapping, constraints: cleanConstraints(mapping.constraints) }, ...detailsBody(details) });
+    const m = { ...mapping, constraints: cleanConstraints(mapping.constraints) };
+    confirm.mutate(history ? { ...overrides, mapping: m } : { ...overrides, mapping: m, ...detailsBody(details) });
   };
 
   return (
@@ -491,7 +512,7 @@ function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFr
                 <th scope="col" className="px-3 py-2 font-medium">Sample values</th>
                 <th scope="col" className="px-3 py-2 font-medium">Used as</th>
                 <th scope="col" className="px-3 py-2 font-medium">Basis</th>
-                <th scope="col" className="px-3 py-2 font-medium">Write answers here</th>
+                {!history && <th scope="col" className="px-3 py-2 font-medium">Write answers here</th>}
               </tr>
             </thead>
             <tbody>
@@ -525,7 +546,7 @@ function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFr
                     <td className="px-3 py-2 text-xs">
                       {basis?.[i] ? <span className="text-fg-muted">{BASIS[basis[i]!] ?? basis[i]}</span> : <Badge tone={conf.tone}>{conf.text}</Badge>}
                     </td>
-                    <td className="px-3 py-2">
+                    {!history && <td className="px-3 py-2">
                       {writable ? (
                         <div className="flex flex-col gap-2">
                           <Checkbox
@@ -541,7 +562,7 @@ function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFr
                       ) : (
                         <span className="text-xs text-fg-muted">Never written</span>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}
@@ -579,12 +600,12 @@ function ConfirmStructure({ result, startFrom }: { result: ImportResult; startFr
         </details>
       </section>
 
-      <DetailsFields value={details} onChange={setDetails} showTemplate={result.state !== "confirm_profile"} />
-      {confirm.error && <ErrorState title="Couldn't create the questionnaire" error={confirm.error} saved="nothing" />}
+      {!history && <DetailsFields value={details} onChange={setDetails} showTemplate={result.state !== "confirm_profile"} />}
+      {confirm.error && <ErrorState title={history ? "Couldn't import this file" : "Couldn't create the questionnaire"} error={confirm.error} saved="nothing" />}
       <div className="flex items-center justify-end gap-3">
         {!canConfirm && <p className="text-xs text-fg-muted">{stale ? "Checking…" : needs.length && !readOk ? "Confirm how the file is read first." : ""}</p>}
         <Button type="submit" variant="primary" loading={confirm.isPending} disabled={!canConfirm}>
-          Confirm structure and create
+          {history ? "Confirm structure and import" : "Confirm structure and create"}
         </Button>
       </div>
     </form>

@@ -8,6 +8,8 @@ import { ChangePasswordPage } from "./pages/ChangePassword";
 import { LoginPage } from "./pages/Login";
 import { OverviewPage } from "./pages/Overview";
 import { NotFoundPage, PlannedPage } from "./pages/Planned";
+import { HistoryBatchPage, HistoryFilePage, HistoryImportsPage } from "./pages/history/Imports";
+import { ReviewPage } from "./pages/history/Review";
 import { ImportPage } from "./pages/questionnaires/Import";
 import { QuestionnairesPage } from "./pages/questionnaires/List";
 import { WorkspacePage } from "./pages/questionnaires/Workspace";
@@ -66,6 +68,10 @@ export function App() {
         <Route path="/questionnaires" element={<QuestionnairesPage session={session} />} />
         <Route path="/questionnaires/import/:documentId" element={<ImportPage session={session} />} />
         <Route path="/questionnaires/:questionnaireId" element={<WorkspacePage session={session} />} />
+        <Route path="/imports" element={<HistoryImportsPage session={session} />} />
+        <Route path="/imports/files/:documentId" element={<HistoryFilePage session={session} />} />
+        <Route path="/imports/:batchId" element={<HistoryBatchPage session={session} />} />
+        <Route path="/review" element={<ReviewPage session={session} />} />
         {planned.map((i) => (
           <Route key={i.to} path={i.to} element={<PlannedPage title={i.label} milestone={i.plannedFor!} />} />
         ))}

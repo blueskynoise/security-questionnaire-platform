@@ -50,8 +50,9 @@ idempotency_keys, jobs     (infrastructure)
 - `scope_entities`: `kind`, `name`, `parent_id?`, `status`, `metadata`. Created progressively, including inline from any screen.
 
 ### Ingestion
-- `import_batches`: `kind ∈ {historical, live}`, `created_by`, `status`, `counts JSONB` (seen, extracted, skipped, failed, needs_mapping, duplicate_files).
-- `documents`: `sha256 UNIQUE`, `filename`, `media_type`, `size_bytes`, `blob_key`, `parent_document_id?` (ZIP entry), `batch_id`, `parse_status`, `parse_error?`, `detected_metadata JSONB` (each value has `{value, source}`).
+- `import_batches` (M3, as built): `display_id` (HB-n), `kind` (historical), `label`, `status ∈ {open, processing, completed, completed_with_issues}`, `defaults JSONB` (operator-entered batch metadata, e.g. a customer for every file), `created_by`. Counts are not stored: the reconciliation report derives them from documents and source records each time, so they cannot drift.
+- `documents`: `sha256` (indexed, **not unique**: the same bytes can arrive in several batches; a later copy is recorded with `ingest_state = duplicate` and `duplicate_of` pointing at the first, so every upload is accounted for), `filename`, `media_type`, `size_bytes`, `blob_key`, `parent_document_id?` (the archive a file came from), `entry_name?` (path inside the archive), `batch_id?`, `parse_status`, `parse_error?`, `detected_metadata JSONB` (each value has `{value, source ∈ {operator, batch_default, file_name}, precision?}`; unknown values are absent, never guessed), `ingest_state ∈ {queued, processing, extracted, awaiting_mapping, duplicate, expanded, unsupported, failed, rejected}` (historical only).
+- `questionnaire_relations` (M3): `older_id`, `newer_id`, `kind ∈ {copy, revision}`, `overlap`; unique per pair. Rebuilt from (question, answer) digests when a batch settles and before each normalization run; this is the "questionnaire families" mechanism below.
 - `documents` also store `format_profile JSONB` (adapter, encoding, BOM, delimiter, quote character, per-record terminator summary, trailing newline) and `template_mapping_id?`. Unsupported files have `parse_status = unsupported_format` and keep their bytes and hash.
 - `source_records`: `document_id`, `ordinal`, `kind ∈ {preamble, header, question, section, blank, instruction, unknown}`, `status ∈ {extracted, failed, needs_mapping, n/a}`, `reason?`, `source_ref JSONB` (**opaque to the core**; CSV: record and field byte spans, quoted flags), `record_fingerprint`, `raw JSONB`, `question_id?`. Unique on `(document_id, ordinal)`. This is the stable mapping between questions and the original source (11 §3.4).
 - `format_templates`: `adapter`, `fingerprint UNIQUE`, `label`, `platform_label?`, `compatibility ∈ {structural, platform_verified}`, `verification_evidence JSONB?`.
@@ -99,15 +100,15 @@ idempotency_keys, jobs     (infrastructure)
   - `trigger ∈ {review_expired, source_conflict, owner_correction, owner_changed, scope_changed, renewed_demand, manual}`
   - `opened_at`, `resolved_at?`, `resolution ∈ {verified, revised, suspended, dismissed}?`, `evidence JSONB`
 
-### Normalization
-- `normalization_runs`: `config JSONB`, `mode ∈ {deterministic, ai_assisted}`, `input_count`, `started_at`, `finished_at`, `engine_version`.
-- `clusters`: `run_id`, `feature_vector JSONB`, `member_count`, `questionnaire_family_count` (after copy and re-import deduplication), `newest_source_date?`, `flags text[]`, `proposed bool`, `attention bool`.
-- `questionnaire_families`: groups historical questionnaires that are copies or re-imports, used for recurrence counting (02 §5 step 2).
-- `cluster_members`: `cluster_id`, `answer_version_id`, `sentence_index`.
-- `proposals`:
-  - `run_id?`, `cluster_id?`, `kind ∈ {new_item, merge_into, conflict, revise_item}`, `route ∈ {recurrence, explicit, live_demand}`, `explicit_reason?`
-  - `proposed_statement`, `target_item_id?`, `status ∈ {open, accepted, edited_accepted, rejected, deferred}`
-  - `decided_by?`, `decided_at?`
+### Normalization (M3, as built)
+- Historical answers are ordinary `answer_versions` with `origin = historical` and display ids `HIST-n`, on questionnaires with `origin = historical`, `status = archived` (never listed in live work). Each keeps its original wording, source record and field location.
+- `normalization_runs`: `display_id` (NR-n), `status ∈ {queued, running, completed, failed}`, `config JSONB` (grouping `mode ∈ {exact, scope_aware}`, thresholds), `mode` (deterministic; no model is called in M3), `engine_version`, `input_count`, `input_fingerprint`, `stats JSONB` (including `model_calls = 0`), `error?`, `requested_by`, timestamps. One run at a time (advisory lock).
+- `clusters`: `run_id`, `ordinal`, `key` (stable hash of member wordings), `feature_vector JSONB` and `cues JSONB` (lexicon inferences, labelled as inferred), `member_count`, `distinct_wordings`, `occurrences`, `questionnaire_family_count` (copies and revisions counted once), `newest/oldest_source_date?`, `flags text[]`, `proposed`, `attention`, `attention_reasons text[]`, `leader_text`.
+- `cluster_members`: `cluster_id`, `answer_version_id`, `sentence_index`, `claim_text`, `derived` (a choice-only answer restated from its question).
+- `cluster_conflicts`: two clusters of one run, `kind ∈ {contradiction, value_conflict, overstatement, stronger_weaker, outdated, scope_variant}`, `detail`, `surfaced`, `stronger?`.
+- `proposals` (shown as candidates, display id C-n): `run_id`, `cluster_id?`, `key` (unique per run), `kind ∈ {new_item, conflict}`, `route ∈ {recurrence, explicit, live_demand, attention}`, `explicit_reason?`, `proposed_statement`, `edited_statement?`, `wording_source_id?`, `notes JSONB` (limitations to confirm), `priority JSONB` (observable counts only), `flags`, `status ∈ {open, accepted, edited_accepted, rejected, deferred, history_only, superseded}`, `decision_reason?`, `derived_from` (split and merge lineage), `decided_by?`, `decided_at?`, `revision` (optimistic concurrency). Decisions carry over to the next run by `key`; open non-explicit proposals of an earlier run become `superseded`.
+- `proposal_sources`: `proposal_id`, `answer_version_id`, `sentence_index`, `claim_text`, `representative`.
+- M3 creates **no knowledge items** (INV-5): accepting a candidate records a decision only. `target_item_id`, `merge_into` and `revise_item` arrive with the knowledge tables in M4. The `live_demand` route exists in the engine but is not fed in M3 (no knowledge corpus to compare live questions against yet).
 
 ### SME collaboration
 - `sme_requests`:

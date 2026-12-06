@@ -58,6 +58,24 @@ class Document(Base):
             ),
             name="parse_status",
         ),
+        CheckConstraint(
+            "ingest_state is null or "
+            + _in(
+                "ingest_state",
+                (
+                    "queued",
+                    "processing",
+                    "extracted",
+                    "awaiting_mapping",
+                    "duplicate",
+                    "expanded",
+                    "unsupported",
+                    "failed",
+                    "rejected",
+                ),
+            ),
+            name="ingest_state",
+        ),
         Index("ix_documents_sha256", "sha256"),
     )
 
@@ -79,6 +97,18 @@ class Document(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
     created_at: Mapped[Timestamp]
     deleted_at: Mapped[OptTimestamp]
+    # M3 historical ingestion. Re-uploads are linked to the first copy, never rejected.
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("import_batches.id"), nullable=True, index=True
+    )
+    parent_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("documents.id"), nullable=True
+    )
+    entry_name: Mapped[str | None] = mapped_column(Text)  # path inside the archive, as written there
+    duplicate_of: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    ingest_state: Mapped[str | None] = mapped_column(String(30))
+    # Each value is {"value": ..., "source": "operator" | "file_name" | "archive_path"}; absent = unknown.
+    detected_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
 
 class FormatTemplate(Base):
@@ -146,6 +176,13 @@ class Questionnaire(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
     created_at: Mapped[Timestamp]
     updated_at: Mapped[Timestamp]
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("import_batches.id"), nullable=True, index=True
+    )
+    # The earliest questionnaire of its copy/revision family (historical only); itself when alone.
+    family_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    # Where each metadata value came from: {"customer_name": "operator", "received_at": "file_name"}.
+    metadata_basis: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
 
 class SourceRecord(Base):

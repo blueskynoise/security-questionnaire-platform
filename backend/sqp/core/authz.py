@@ -36,6 +36,9 @@ class Action(StrEnum):
     ANSWER_APPROVE = "answer.approve"
     EXPORT = "questionnaire.export"
     VALUE_ACKNOWLEDGE = "export.value_acknowledge"
+    HISTORY_READ = "history.read"
+    HISTORY_IMPORT = "history.import"
+    CANDIDATE_REVIEW = "candidate.review"
 
 
 ANY_AUTHENTICATED = frozenset(Role)
@@ -62,6 +65,11 @@ POLICY: dict[Action, frozenset[Role]] = {
     Action.EXPORT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
     # R1: formula-like values and internal-reference overrides need an approver or admin (11 §5.5).
     Action.VALUE_ACKNOWLEDGE: frozenset({Role.ADMIN, Role.APPROVER}),
+    # M3. Reading history and the review queue; restricted content is further limited (see sqp.history).
+    Action.HISTORY_READ: STAFF,
+    Action.HISTORY_IMPORT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # Accepting a candidate is not approval of knowledge (M4) and never authorizes disclosure.
+    Action.CANDIDATE_REVIEW: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
 }
 
 assert set(POLICY) == set(Action), "every action needs an explicit policy"
