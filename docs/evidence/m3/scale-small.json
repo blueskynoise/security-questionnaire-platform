@@ -20,16 +20,16 @@
  "same_family_pairs_gold": 3,
  "same_family_pairs_found": 3,
  "same_family_pairs_correct": 3,
- "ingest_seconds": 2.08,
+ "ingest_seconds": 1.63,
  "timings_seconds": {
-  "upload_all_files": 0.268,
-  "process_jobs_first_pass": 0.278,
-  "confirm_layouts_and_process": 1.537,
-  "reprocess_all_extracted_documents": 0.03,
-  "reimport_all_files": 0.314,
-  "normalization_run": 0.489,
-  "normalization_rerun": 0.47,
-  "queue_first_page": 0.055
+  "upload_all_files": 0.201,
+  "process_jobs_first_pass": 0.271,
+  "confirm_layouts_and_process": 1.161,
+  "reprocess_all_extracted_documents": 0.024,
+  "reimport_all_files": 0.196,
+  "normalization_run": 0.452,
+  "normalization_rerun": 0.414,
+  "queue_first_page": 0.036
  },
  "run_stats": {
   "claims": 649,
@@ -37,9 +37,9 @@
   "records": 504,
   "clusters": 257,
   "families": 8,
-  "total_ms": 444,
+  "total_ms": 418,
   "attention": 50,
-  "engine_ms": 288,
+  "engine_ms": 290,
   "proposals": 47,
   "revisions": 1,
   "comparisons": 3410,
@@ -78,8 +78,8 @@
  },
  "search_ms": {
   "n": 30,
-  "median": 27.0,
-  "p95": 32.4,
-  "max": 38.4
+  "median": 24.0,
+  "p95": 32.6,
+  "max": 47.2
  }
 }

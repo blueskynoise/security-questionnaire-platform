@@ -705,6 +705,11 @@ function RunsTab({ session }: { session: SessionInfo }) {
   const busy = (runs.data ?? []).some((r) => r.status === "queued" || r.status === "running");
   const c = cov.data;
   const latest = runs.data?.find((r) => r.status === "completed");
+  // When a run finishes, the queues and their tab counts change: refresh them.
+  const latestId = latest?.id;
+  useEffect(() => {
+    if (latestId) void qc.invalidateQueries({ queryKey: [...HISTORY_KEY, "queue"] });
+  }, [latestId, qc]);
   const st = (latest?.stats ?? {}) as Record<string, number | Record<string, number>>;
   return (
     <div className="flex flex-col gap-4">

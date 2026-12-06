@@ -139,6 +139,7 @@ test("a normalization run proposes candidates and accounts for every statement",
   await page.getByRole("tab", { name: "Runs and coverage" }).click();
   await page.getByRole("button", { name: "Run normalization" }).click();
   await expect(page.getByText("Reconciles: every answer and every statement is counted exactly once.")).toBeVisible({ timeout: 180_000 });
+  await expect(page.getByRole("tab", { name: /^Candidates \([1-9]\d*\)/ })).toBeVisible();
   await bothThemes(page, "review-runs-and-coverage");
 });
 
@@ -168,10 +169,13 @@ test("review candidates from the keyboard; bulk cannot accept", async () => {
   await page.waitForLoadState("networkidle");
 
   // Bulk: only history / defer / reject are offered.
-  await page.keyboard.press("x");
-  await page.keyboard.press("j");
-  await page.keyboard.press("x");
   const group = page.getByRole("group", { name: "Selected candidates" });
+  await page.keyboard.press("x");
+  await expect(group).toContainText("1 selected");
+  const third = await page.locator("article").getAttribute("aria-label");
+  await page.keyboard.press("j");
+  await expect(page.locator("article")).not.toHaveAttribute("aria-label", third ?? "");
+  await page.keyboard.press("x");
   await expect(group).toContainText("2 selected");
   await expect(group.getByRole("button", { name: /accept/i })).toHaveCount(0);
   await group.getByRole("button", { name: "Merge…" }).click();

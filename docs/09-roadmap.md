@@ -18,7 +18,8 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 | M0 Planning package | Implemented; decisions reconciled with the product owner (10 §3) |
 | M1 Foundation | Tested, with known limitations (`docs/evidence/M1.md`). Reviewed in a separate agent context with no access to the implementation conversation (`docs/evidence/M1-review.md`); material findings fixed with regression tests. Not Independently verified in the D19 sense (that needs the product owner or another reviewer) |
 | M2 Manual questionnaire operations | Tested, with known limitations (`docs/evidence/M2.md`). Code-reviewed in a separate agent context; not Independently verified in the D19 sense. No assessment-platform compatibility is claimed ("Structure preserved" only) |
-| M3–M9 | Planned |
+| M3 Historical ingestion and normalization | Tested on synthetic data only, with known limitations (`docs/evidence/M3.md`); paraphrase grouping is weak. Code-reviewed in a separate agent context; not Independently verified in the D19 sense. No real-world effectiveness is claimed |
+| M4–M9 | Planned |
 | Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
 | Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |
 
