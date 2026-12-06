@@ -8,7 +8,7 @@ import uuid
 import pytest
 
 from sqp.api.deps import route_declarations
-from sqp.core.authz import POLICY, Action, Principal, Role, can
+from sqp.core.authz import GRANTS, POLICY, Action, Principal, Role, can
 from tests.conftest import create_login_person, login, login_ready, new_client
 
 # The reviewed contract. Adding or changing a route without updating this table fails the test.
@@ -76,6 +76,10 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("POST", "/api/history/candidates/merge"): Action.CANDIDATE_REVIEW,
     ("POST", "/api/history/candidates/promote"): Action.CANDIDATE_REVIEW,
     ("GET", "/api/history/search"): Action.HISTORY_READ,
+    ("POST", "/api/history/answers/{answer_version_id}/restriction"): Action.RESTRICTION_MARK,
+    ("DELETE", "/api/history/answers/{answer_version_id}/restriction"): Action.RESTRICTION_CLEAR,
+    ("POST", "/api/history/candidates/{proposal_id}/restriction"): Action.RESTRICTION_MARK,
+    ("DELETE", "/api/history/candidates/{proposal_id}/restriction"): Action.RESTRICTION_CLEAR,
 }
 CATCH_ALL = "/api/{rest:path}"
 
@@ -128,12 +132,59 @@ def test_undeclared_route_fails_startup() -> None:
         verify_route_actions(bare)
 
 
-def can_role(role: Role, action: Action) -> bool:
-    return can(Principal(person_id=uuid.uuid4(), display_name="x", roles=frozenset({role})), action)
+def can_role(role: Role, action: Action, *, curation: bool = False, restricted: bool = False) -> bool:
+    return can(
+        Principal(
+            person_id=uuid.uuid4(),
+            display_name="x",
+            roles=frozenset({role}),
+            curation_access=curation,
+            restricted_access=restricted,
+        ),
+        action,
+    )
 
 
 def _url(path: str) -> str:
     return re.sub(r"\{[a-z_]+_id\}", lambda _: str(uuid.uuid4()), path)
+
+
+HISTORY_ACTIONS = {a for a, g in GRANTS.items() if g}
+
+
+def test_no_role_alone_opens_historical_material() -> None:
+    """Separation of authorization from roles and classification (M3.1 completion): every history and
+    candidate action needs the explicit curation grant; clearing a restriction also needs restricted
+    access. Restricted access alone opens nothing."""
+    assert {Action.HISTORY_READ, Action.HISTORY_IMPORT, Action.CANDIDATE_REVIEW} <= HISTORY_ACTIONS
+    for role in Role:
+        for action in HISTORY_ACTIONS:
+            assert not can_role(role, action), (role, action)
+            assert not can_role(role, action, restricted=True), (role, action)
+    assert not can_role(Role.ADMIN, Action.RESTRICTION_CLEAR, curation=True)
+    assert can_role(Role.ADMIN, Action.RESTRICTION_CLEAR, curation=True, restricted=True)
+    for role in (Role.SME, Role.VIEWER):
+        assert not can_role(role, Action.CANDIDATE_REVIEW, curation=True, restricted=True)
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_role_matrix_with_grants(app, admin_client, role: Role) -> None:  # type: ignore[no-untyped-def]
+    from tests.conftest import grant
+
+    email = f"granted-{role.value}@example.test"
+    pid = create_login_person(admin_client, email, [role.value], password="role matrix password 9")
+    grant(admin_client, pid, curation=True, restricted=True)
+    c = new_client(app)
+    login_ready(c, email, "role matrix password 9")
+    for method, path, action, _ in _routes(app):
+        if action is None or Action(action) not in HISTORY_ACTIONS:
+            continue
+        r = c.request(method, _url(path), json={})
+        allowed = can_role(role, Action(action), curation=True, restricted=True)
+        if allowed:
+            assert r.status_code not in (401, 403), (role, method, path, r.status_code, r.text)
+        else:
+            assert r.status_code == 403, (role, method, path, r.status_code)
 
 
 def test_unauthenticated_requests_are_rejected(app, client) -> None:  # type: ignore[no-untyped-def]

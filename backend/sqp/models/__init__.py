@@ -2,6 +2,7 @@
 
 from sqp.models.events import Event, IdempotencyRecord
 from sqp.models.history import (
+    AnswerRestriction,
     Cluster,
     ClusterConflict,
     ClusterMember,
@@ -34,6 +35,7 @@ __all__ = [
     "ClusterMember",
     "ImportBatch",
     "NormalizationRun",
+    "AnswerRestriction",
     "Proposal",
     "ProposalSource",
     "QuestionnaireRelation",

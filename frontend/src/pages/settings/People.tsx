@@ -61,6 +61,20 @@ export function PeoplePage({ session }: { session: SessionInfo }) {
         cell: ({ row }) => (row.original.login_enabled ? <Badge tone="info">Can sign in</Badge> : <span className="text-fg-muted">No sign-in</span>),
       },
       {
+        header: "Access",
+        id: "access",
+        accessorFn: (p) => `${p.curation_access ? "curation" : ""} ${p.restricted_access ? "restricted" : ""}`,
+        cell: ({ row }) =>
+          row.original.curation_access || row.original.restricted_access ? (
+            <span className="flex flex-wrap gap-1">
+              {row.original.curation_access && <Badge>Curation</Badge>}
+              {row.original.restricted_access && <Badge tone="warning">Restricted</Badge>}
+            </span>
+          ) : (
+            <span className="text-fg-muted">Standard</span>
+          ),
+      },
+      {
         header: "Status",
         accessorKey: "status",
         cell: ({ row }) => (row.original.status === "active" ? <Badge tone="success">Active</Badge> : <Badge>Deactivated</Badge>),
@@ -204,6 +218,8 @@ function EditPersonSheet({ person, onClose, onSaved }: { person: Person; onClose
   const [roles, setRoles] = useState<Role[]>(person.roles);
   const [name, setName] = useState(person.display_name);
   const [loginEnabled, setLoginEnabled] = useState(person.login_enabled);
+  const [curation, setCuration] = useState(person.curation_access);
+  const [restricted, setRestricted] = useState(person.restricted_access);
   const [resetPassword, setResetPassword] = useState("");
   const m = useMutation({
     mutationFn: (patch: Record<string, unknown>) => api<Person>(`/api/people/${person.id}`, { method: "PATCH", body: patch }),
@@ -215,7 +231,13 @@ function EditPersonSheet({ person, onClose, onSaved }: { person: Person; onClose
   const err = m.error instanceof ApiError ? m.error : null;
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const patch: Record<string, unknown> = { display_name: name, roles, login_enabled: loginEnabled };
+    const patch: Record<string, unknown> = {
+      display_name: name,
+      roles,
+      login_enabled: loginEnabled,
+      curation_access: curation,
+      restricted_access: restricted,
+    };
     if (resetPassword) patch.reset_password = resetPassword;
     m.mutate(patch);
   };
@@ -227,6 +249,19 @@ function EditPersonSheet({ person, onClose, onSaved }: { person: Person; onClose
         </Field>
         <RolePicker value={roles} onChange={setRoles} />
         <Checkbox label="Can sign in" checked={loginEnabled} onChange={(e) => setLoginEnabled(e.target.checked)} />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium text-fg">Explicit access (no role grants these)</legend>
+          <Checkbox
+            label="Historical curation: past questionnaires and unverified candidates"
+            checked={curation}
+            onChange={(e) => setCuration(e.target.checked)}
+          />
+          <Checkbox
+            label="Restricted content: sensitive, customer-specific or unclassified material"
+            checked={restricted}
+            onChange={(e) => setRestricted(e.target.checked)}
+          />
+        </fieldset>
         <Field label="Set a temporary password" hint="Signs them out everywhere; they choose a new one at next sign-in.">
           <Input type="password" autoComplete="new-password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} />
         </Field>

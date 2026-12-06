@@ -81,6 +81,7 @@ class SessionService:
             display_name=person.display_name,
             roles=parse_roles(person.roles),
             restricted_access=person.restricted_access,
+            curation_access=person.curation_access,
             session_id=row.id,
             provider=row.provider,
             must_change_password=bool(cred and cred.must_change),

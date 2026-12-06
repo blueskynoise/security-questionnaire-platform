@@ -20,16 +20,16 @@
  "same_family_pairs_gold": 3,
  "same_family_pairs_found": 3,
  "same_family_pairs_correct": 3,
- "ingest_seconds": 1.69,
+ "ingest_seconds": 2.25,
  "timings_seconds": {
-  "upload_all_files": 0.29,
-  "process_jobs_first_pass": 0.228,
-  "confirm_layouts_and_process": 1.17,
-  "reprocess_all_extracted_documents": 0.058,
-  "reimport_all_files": 0.262,
-  "normalization_run": 0.837,
-  "normalization_rerun": 0.349,
-  "queue_first_page": 0.04
+  "upload_all_files": 0.237,
+  "process_jobs_first_pass": 0.241,
+  "confirm_layouts_and_process": 1.775,
+  "reprocess_all_extracted_documents": 0.044,
+  "reimport_all_files": 0.207,
+  "normalization_run": 0.375,
+  "normalization_rerun": 0.373,
+  "queue_first_page": 0.053
  },
  "run_stats": {
   "claims": 649,
@@ -37,9 +37,9 @@
   "records": 504,
   "clusters": 257,
   "families": 8,
-  "total_ms": 795,
+  "total_ms": 341,
   "attention": 50,
-  "engine_ms": 655,
+  "engine_ms": 228,
   "proposals": 47,
   "revisions": 1,
   "comparisons": 3410,
@@ -52,6 +52,7 @@
   "records_excluded": 4,
   "attention_created": 50,
   "proposals_created": 47,
+  "answers_classified": 0,
   "conflicts_recorded": 67,
   "conflicts_surfaced": 45,
   "singleton_clusters": 98,
@@ -79,8 +80,8 @@
  },
  "search_ms": {
   "n": 30,
-  "median": 22.4,
-  "p95": 25.4,
-  "max": 28.4
+  "median": 22.1,
+  "p95": 24.7,
+  "max": 32.8
  }
 }

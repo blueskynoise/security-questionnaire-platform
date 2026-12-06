@@ -67,6 +67,8 @@ export interface Person {
   login_enabled: boolean;
   roles: Role[];
   restricted_access: boolean;
+  /** Explicit grant: historical sources and unverified candidates. No role implies it. */
+  curation_access: boolean;
   status: "active" | "deactivated";
   created_at: string;
 }

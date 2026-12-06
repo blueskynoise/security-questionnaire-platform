@@ -58,6 +58,12 @@ ROWS_C = [
 ]
 
 
+@pytest.fixture
+def admin_client(curator_admin: Any) -> Any:
+    """History needs the explicit curation grant (M3.1 completion); the setup admin gets it here."""
+    return curator_admin
+
+
 def _ingest(c: Any, files: dict[str, bytes], **params: str) -> tuple[str, dict[str, Any]]:
     batch = new_batch(c)
     for name, data in files.items():
@@ -570,7 +576,7 @@ def test_rare_items_can_be_promoted_explicitly_with_a_reason(admin_client: Any, 
 
 
 def test_restricted_content_is_redacted_for_ordinary_reviewers(admin_client: Any, app: Any) -> None:
-    from tests.conftest import create_login_person, login_ready, new_client
+    from tests.conftest import create_curator, login_ready, new_client
 
     c = admin_client
     _corpus(c)
@@ -578,13 +584,14 @@ def test_restricted_content_is_redacted_for_ordinary_reviewers(admin_client: Any
     att = c.get("/api/history/candidates?lane=attention").json()["items"]
     commit = next(i for i in att if "customer_commitment" in i["flags"])
     assert commit["statement"] and not commit["redacted"]  # admin sees it
-    create_login_person(c, "approver@example.test", ["approver"])
+    create_curator(c, "approver@example.test", ["approver"])
     other = new_client(app)
     login_ready(other, "approver@example.test", "a fine long password 1")
     seen = other.get(f"/api/history/candidates/{commit['id']}").json()
     assert seen["redacted"] and seen["statement"] is None and all(s["claim"] is None for s in seen["sources"])
-    found = other.get("/api/history/search?q=notify").json()["items"]
-    assert found and all(i["answer"] is None and i["redacted"] for i in found)
+    # Restricted answers are outside a non-restricted curator's search population altogether.
+    found = other.get("/api/history/search?q=notify").json()
+    assert found["items"] == [] and found["total"] == 0
     # Nothing derived from the wording leaks either: features, cues, conflict details, related examples.
     assert seen["features"] is None
     for rel in seen["related"]:
@@ -604,17 +611,17 @@ def test_restricted_content_is_redacted_for_ordinary_reviewers(admin_client: Any
 
 
 def test_search_hides_restricted_wording_before_any_run(admin_client: Any, app: Any) -> None:
-    from tests.conftest import create_login_person, login_ready, new_client
+    from tests.conftest import create_curator, login_ready, new_client
 
     c = admin_client
     _corpus(c)  # ingested, never normalized
-    create_login_person(c, "approver@example.test", ["approver"])
+    create_curator(c, "approver@example.test", ["approver"])
     other = new_client(app)
     login_ready(other, "approver@example.test", "a fine long password 1")
-    found = other.get("/api/history/search?q=notify").json()["items"]
-    assert found and all(i["answer"] is None and i["redacted"] for i in found)
+    found = other.get("/api/history/search?q=notify").json()
+    assert found["items"] == [] and found["total"] == 0
     hits = c.get("/api/history/search?q=notify").json()["items"]
-    assert any(i["answer"] for i in hits)
+    assert any(i["answer"] and i["restricted"] for i in hits)
     # An admin may promote it; the candidate carries the flag, so it stays hidden from other reviewers,
     # who can neither read it nor sweep it away in bulk.
     r = c.post(
@@ -658,9 +665,9 @@ def test_a_second_run_is_refused_while_one_is_queued(admin_client: Any) -> None:
 
 @pytest.mark.parametrize("role,status", [("viewer", 403), ("approver", 403)])
 def test_only_importers_can_upload(admin_client: Any, app: Any, role: str, status: int) -> None:
-    from tests.conftest import create_login_person, login_ready, new_client
+    from tests.conftest import create_curator, login_ready, new_client
 
-    create_login_person(admin_client, f"{role}@example.test", [role])
+    create_curator(admin_client, f"{role}@example.test", [role])
     other = new_client(app)
     login_ready(other, f"{role}@example.test", "a fine long password 1")
     assert other.post("/api/history/batches", json={"label": "x"}).status_code == status

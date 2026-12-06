@@ -99,7 +99,7 @@ export function PermissionDenied({ what = "this page" }: { what?: string }) {
     <EmptyState
       icon={<Lock size={28} />}
       title="You don't have access"
-      description={`Your role doesn't include access to ${what}. Ask an administrator if you need it.`}
+      description={`Your role or access grants don't include ${what}. Ask an administrator if you need it.`}
     />
   );
 }

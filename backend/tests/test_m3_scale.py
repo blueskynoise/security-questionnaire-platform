@@ -43,6 +43,12 @@ SEARCHES = [
 ]
 
 
+@pytest.fixture
+def admin_client(curator_admin: Any) -> Any:
+    """History needs the explicit curation grant (M3.1 completion); the setup admin gets it here."""
+    return curator_admin
+
+
 def _confirm_layouts(c: Any, batch: str) -> tuple[int, list[str], int]:
     """Confirm one waiting file at a time, as an operator would, re-reading the batch after each (a
     confirmation re-queues files that now match a known layout). Layouts with no question column stay."""

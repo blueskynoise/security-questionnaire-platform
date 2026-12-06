@@ -24,6 +24,7 @@ class PersonOut(BaseModel):
     login_enabled: bool
     roles: list[Role]
     restricted_access: bool
+    curation_access: bool
     status: str
     created_at: datetime
 
@@ -62,6 +63,7 @@ class PersonCreateIn(BaseModel):
     slack_user_id: str | None = Field(default=None, max_length=64)
     roles: list[Role] = Field(default_factory=list)
     restricted_access: bool = False
+    curation_access: bool = False
     login_enabled: bool = False
     initial_password: str | None = Field(default=None, max_length=256)
 
@@ -72,6 +74,7 @@ class PersonUpdateIn(BaseModel):
     slack_user_id: str | None = Field(default=None, max_length=64)
     roles: list[Role] | None = None
     restricted_access: bool | None = None
+    curation_access: bool | None = None
     login_enabled: bool | None = None
     status: Literal["active", "deactivated"] | None = None
     reset_password: str | None = Field(default=None, max_length=256)

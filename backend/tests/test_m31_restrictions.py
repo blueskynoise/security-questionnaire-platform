@@ -1,7 +1,8 @@
 """M3.1 restriction-enforcement regressions (docs/evidence/M3.1.md §7).
 
 Each test reproduces a defect the M3.1 access-restriction audit confirmed, asserting the fixed
-behaviour. The search word oracle is not fixed yet and is a strict xfail.
+behaviour. The search word oracle is closed (restricted material is excluded before matching); see
+test_m31_authorization.py for the response-equivalence check.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from tests.conftest import create_login_person, login_ready, new_client
+from tests.conftest import create_curator, login_ready, new_client
 from tests.m3_helpers import add_file, confirm_waiting, csv_bytes, drain, new_batch, report, run_normalization
 
 GAP = "Penetration testing has never been performed on the billing system."
@@ -24,6 +25,12 @@ FILL = [
     ("Q{i}c", "", "Vendor {i} reviews occur every {i} months for supplier tier {i}."),
     ("Q{i}d", "", "Logs from cluster {i} are shipped to collector {i} hourly."),
 ]
+
+
+@pytest.fixture
+def admin_client(curator_admin: Any) -> Any:
+    """History needs the explicit curation grant (M3.1 completion); the setup admin gets it here."""
+    return curator_admin
 
 
 def rowsfor(i: int, rows: list[tuple[str, str, str]]) -> bytes:
@@ -42,7 +49,7 @@ def _ingest(c: Any, files: dict[str, bytes]) -> str:
 
 
 def _approver(c: Any, app: Any, role: str = "approver") -> Any:
-    create_login_person(c, f"{role}@example.test", [role])
+    create_curator(c, f"{role}@example.test", [role])
     o = new_client(app)
     login_ready(o, f"{role}@example.test", "a fine long password 1")
     return o
@@ -69,18 +76,14 @@ def test_source_answers_of_an_unflagged_candidate_are_judged_one_by_one(admin_cl
     assert all(s["answer_redacted"] for s in d["sources"])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="known residual: search total and redacted rows reveal restricted words"
-)
 def test_search_reveals_nothing_about_restricted_words(admin_client: Any, app: Any) -> None:
     c = admin_client
     _ingest(c, {"acme.csv": csv_bytes([("Pen tests?", "No", GAP)])})
     o = _approver(c, app)
     hit = o.get("/api/history/search?q=billing never performed").json()
     miss = o.get("/api/history/search?q=payroll never performed").json()
-    _ = ("HIT", hit["total"], hit["items"])
-    _ = ("MISS", miss["total"])
     assert hit["total"] == miss["total"] == 0
+    assert hit["items"] == miss["items"] == []
 
 
 def test_decided_candidates_take_up_flags_found_by_a_later_run(

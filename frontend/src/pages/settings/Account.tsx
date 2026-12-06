@@ -16,6 +16,12 @@ export function AccountPage({ session }: { session: SessionInfo }) {
           <dd className="text-fg">{p.email}</dd>
           <dt className="text-fg-muted">Roles</dt>
           <dd className="flex flex-wrap gap-1">{p.roles.length ? p.roles.map((r) => <Badge key={r}>{ROLE_LABELS[r]}</Badge>) : <span className="text-fg-muted">No roles</span>}</dd>
+          <dt className="text-fg-muted">Access</dt>
+          <dd className="flex flex-wrap gap-1">
+            {p.curation_access && <Badge>Historical curation</Badge>}
+            {p.restricted_access && <Badge tone="warning">Restricted content</Badge>}
+            {!p.curation_access && !p.restricted_access && <span className="text-fg-muted">Standard</span>}
+          </dd>
         </dl>
       </section>
       <section aria-labelledby="pw-h">

@@ -78,6 +78,21 @@ test("sign in (or set up a fresh workspace)", async () => {
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
 
+test("historical material is closed until an administrator grants curation explicitly", async () => {
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  if (await nav.getByRole("link", { name: "Imports" }).count()) return; // re-run against a granted workspace
+  await page.goto("/imports");
+  await expect(page.getByText("You don't have access")).toBeVisible();
+  await page.goto("/settings/people");
+  await page.getByRole("button", { name: ADMIN.name }).click();
+  await page.getByLabel(/^Historical curation/).check();
+  await page.getByLabel(/^Restricted content/).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(`${ADMIN.name} updated.`)).toBeVisible();
+  await page.goto("/");
+  await expect(nav.getByRole("link", { name: "Imports" })).toBeVisible();
+});
+
 test("historical imports start empty", async () => {
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Imports" }).click();
   await expect(page.getByRole("heading", { name: "Historical imports", exact: true })).toBeVisible();

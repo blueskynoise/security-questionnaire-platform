@@ -528,6 +528,10 @@ def _extract(
         db.execute(insert(Question), chunk)
     for chunk in _chunks(answer_rows):
         db.execute(insert(AnswerVersion), chunk)
+    # Classified as stored: until then an answer counts as restricted for everyone without access.
+    from sqp.history.restriction import classify_answers
+
+    classify_answers(db, [uuid.UUID(str(r["id"])) for r in answer_rows])
     doc.ingest_state, doc.parse_status = "extracted", "parsed"
     doc.format_profile = {
         **parsed.profile,

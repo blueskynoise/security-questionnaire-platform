@@ -16,7 +16,7 @@ from sqp.api.errors import ApiError
 from sqp.api.routes.questionnaires import ConfirmIn, PreviewIn, _ctx, _done
 from sqp.config import Settings
 from sqp.core.authz import Action, Principal
-from sqp.history import ingest, normalize
+from sqp.history import ingest, normalize, restriction
 from sqp.questionnaires import imports
 
 router = APIRouter(prefix="/api/history", tags=["history"])
@@ -74,6 +74,10 @@ class PromoteIn(_In):
     sentence_index: int | None = Field(default=None, ge=1)
     category: Literal["foundational", "high_risk", "contractual", "commercial", "operator_selected"]
     reason: str = Field(min_length=1, max_length=1000)
+
+
+class RestrictionIn(_In):
+    reason: str = Field(default="", max_length=1000)
 
 
 # ---------------------------------------------------------------- batches
@@ -334,3 +338,54 @@ def search(
     return normalize.search_history(
         _ctx(request, db, principal), q, limit=limit, offset=offset, customer=customer, coverage=coverage
     )
+
+
+# ---------------------------------------------------------------- restriction (M3.1 completion)
+
+
+@router.post("/answers/{answer_version_id}/restriction")
+def mark_answer_restricted(
+    answer_version_id: uuid.UUID,
+    body: RestrictionIn,
+    request: Request,
+    principal: Principal = require(Action.RESTRICTION_MARK),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    out = restriction.mark_answer(_ctx(request, db, principal), answer_version_id, body.reason)
+    return _done(db, out)
+
+
+@router.delete("/answers/{answer_version_id}/restriction")
+def clear_answer_restriction(
+    answer_version_id: uuid.UUID,
+    body: RestrictionIn,
+    request: Request,
+    principal: Principal = require(Action.RESTRICTION_CLEAR),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    out = restriction.clear_answer(_ctx(request, db, principal), answer_version_id, body.reason)
+    return _done(db, out)
+
+
+@router.post("/candidates/{proposal_id}/restriction")
+def mark_candidate_restricted(
+    proposal_id: uuid.UUID,
+    body: RestrictionIn,
+    request: Request,
+    principal: Principal = require(Action.RESTRICTION_MARK),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    out = restriction.mark_candidate(_ctx(request, db, principal), proposal_id, body.reason)
+    return _done(db, out)
+
+
+@router.delete("/candidates/{proposal_id}/restriction")
+def clear_candidate_restriction(
+    proposal_id: uuid.UUID,
+    body: RestrictionIn,
+    request: Request,
+    principal: Principal = require(Action.RESTRICTION_CLEAR),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    out = restriction.clear_candidate(_ctx(request, db, principal), proposal_id, body.reason)
+    return _done(db, out)

@@ -41,6 +41,7 @@ import generator as G  # noqa: E402
 
 P, R = "sqp-hist", "sqp-hist-restore"
 PORT, RPORT = 18300, 18400
+BATCH_STATUSES: list[dict] = []
 ADMIN, PASSWORD = "hist-admin@example.test", "history verify passphrase 1"
 ENV = os.environ | {
     "POSTGRES_PASSWORD": "hist-" + secrets.token_hex(12),
@@ -173,10 +174,26 @@ def settle(api: Api, batch: str, timeout: float = 1800) -> dict:
             # Expanded archives enqueue their members: wait for the queue to be empty too.
             todo = psql("select count(*) from procrastinate_jobs where queue_name='history' and status in ('todo','doing')")
             if todo == "0":
+                assert_batch_status(rep)
                 return rep
         time.sleep(2)
     fail(f"batch {batch} did not settle in {timeout}s")
     return {}
+
+
+def assert_batch_status(rep: dict) -> None:
+    """A settled batch reports a terminal status derived from its files, and the stored status agrees
+    (the stored value is settled in its own transaction after each document, so a lag would show here)."""
+    b = rep["batch"]
+    st = rep["summary"]["files_by_state"]
+    issues = any(st.get(s) for s in ("awaiting_mapping", "failed", "rejected", "unsupported"))
+    want = "completed_with_issues" if issues else "completed"
+    if b["status"] != want:
+        fail(f"batch {b['display_id']} reports {b['status']}, files {st} imply {want}")
+    stored = psql(f"select status from import_batches where id='{b['id']}'")
+    if stored != want:
+        fail(f"batch {b['display_id']} stored status {stored} != derived {want}")
+    BATCH_STATUSES.append({"batch": b["display_id"], "status": want, "stored": stored})
 
 
 def confirm_layouts(api: Api, batch: str) -> int:
@@ -251,6 +268,7 @@ def main() -> None:
     finally:
         SAMPLER.stop.set()
         RESULT["memory_mib"] = SAMPLER.peak
+        RESULT["batch_statuses"] = BATCH_STATUSES
         if a.out:
             a.out.write_text(json.dumps(RESULT, indent=1, default=str))
         if not a.keep:
@@ -270,6 +288,13 @@ def run(a: argparse.Namespace) -> None:
     if psql("select count(*) from questionnaires") != "0":
         fail("workspace not empty at start")
     ok("empty_start", "workspace starts empty; administrator set up")
+    # Historical material is closed to every role until an explicit grant (M3.1 authorization).
+    code, _ = api.call("GET", "/api/history/batches")
+    if code != 403:
+        fail(f"history open to an ungranted administrator: {code}")
+    me = api.must("GET", "/api/auth/session")["person"]["id"]
+    api.must("PATCH", f"/api/people/{me}", {"curation_access": True, "restricted_access": True})
+    ok("history_grant", "history closed (403) until the administrator was granted curation + restricted access")
 
     step(f"Multi-file and ZIP ingestion through the Compose worker ({a.profile})")
     SAMPLER.phase = "ingest"

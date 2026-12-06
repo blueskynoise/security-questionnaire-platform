@@ -228,6 +228,52 @@ Policies are code-level functions such as `can(actor, action, resource)`. They a
 
 Restricted knowledge and restricted historical answers can be read only by `admin` and `compliance` users who have the `restricted_access` grant.
 
+**Explicit grants and restricted information (M3.1).** Roles say what kind of work someone does. They never open the historical corpus on their own. Two explicit grants sit on `people`, are off by default and are set only by an administrator:
+
+- `curation_access`: past questionnaires and unverified candidates.
+- `restricted_access`: restricted content.
+
+Administrators are not exempt: an administrator without `restricted_access` cannot read restricted content. `can()` requires both the role and every grant the action needs (`authz.GRANTS`).
+
+The six permissions are kept apart:
+
+| Permission | Actions (now or planned) | Who |
+|---|---|---|
+| Inspect original historical sources | `history.read`, `history.import` | Role (admin, compliance, approver, viewer; import: admin, compliance) **and** `curation_access` |
+| Curate candidates | `history.candidate_review`, `history.normalize_run`, `history.restriction_mark` | Role (admin, compliance, approver) **and** `curation_access` |
+| Inspect restricted content | Viewing any restricted or unclassified answer or candidate; `history.restriction_clear` | `restricted_access` (clearing also needs admin/compliance and `curation_access`) |
+| Approve factual representations | Approved-knowledge actions (M4) | Approver/compliance roles; separate from curation |
+| Authorize external disclosure | Disclosure workflow (M4/M5) | A separate action. Never implied by any of the above. |
+| Use approved knowledge in responses | Response actions (M5) | Operators. Approved knowledge only, never the raw corpus. |
+
+Operators and SMEs do not receive historical sources or unverified candidates automatically.
+
+**Restriction is stored state, not a classification run at read time.**
+
+- `answer_restrictions` holds one row per historical answer version, with the following fields:
+  - `flags`: sticky; a later classifier can add flags but never remove them.
+  - `cleared_flags`: flags cleared by a person, with the reason recorded.
+  - `manual`: a deliberate restricted mark.
+  - `classifier_version`: a hash of the classifier source.
+  - `content_digest`.
+  - `restricted`: the effective value.
+- **A missing row counts as restricted.** Unknown sensitivity never broadens access.
+- An answer is re-classified only when its content or the classifier version changes.
+- Manual marks propagate to the candidates built from the answer.
+- Clearing is deliberate: it is a separate action with a reason, it is audited (`history.restriction_cleared` / `candidate.restriction_cleared`), and it survives later runs and classifier changes.
+- The lexical classifier only assists. It can make something *more* restricted, never less. A perfect classification is not assumed.
+
+**Search has no oracle.** For a viewer without `restricted_access`, restricted and unclassified answers are removed from the population **before** matching, ranking, counting and pagination. Totals, offsets and ids are therefore identical for a term that occurs only in restricted material and for a term that occurs nowhere (tested in `test_m31_authorization.py`). Nothing is redacted after the search runs.
+
+**Model transmission and disclosure do not depend on sensitivity classification.**
+
+- Whether data may be sent to a hosted model is a separate organizational authorization: provider approval plus the source's access authorization.
+- Whether data may be disclosed externally is a separate authorized workflow.
+- Neither is ever decided by the lexical classifier, and an "unrestricted" classification grants neither.
+- Development and evaluation transmit synthetic data only.
+
+**Embedded instructions** in imported content are untrusted data. They are never executed or followed. Reviewers who may see the source are shown them as quoted, labelled questionnaire text. Detection is a hint, not the defence: no workflow treats imported text as instructions.
+
 Every route declares an `action`. A router-level check fails closed if a route has no declared action, and a test enumerates all routes to prove it.
 
 ## 9. Concurrency and idempotency

@@ -18,6 +18,15 @@ export function hasRole(session: SessionInfo | undefined, ...roles: Role[]): boo
 
 // Mirrors the server policy for navigation only. The server remains the authority (deny by default).
 export const can = {
+  // Historical sources and unverified candidates need an explicit curation grant on top of the role
+  // (M3.1); restricted content needs restricted access, for administrators too.
+  readHistory: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer") && !!s?.person?.curation_access,
+  importHistory: (s?: SessionInfo) => hasRole(s, "admin", "compliance") && !!s?.person?.curation_access,
+  reviewCandidates: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver") && !!s?.person?.curation_access,
+  runNormalization: (s?: SessionInfo) => hasRole(s, "admin", "compliance") && !!s?.person?.curation_access,
+  markRestricted: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver") && !!s?.person?.curation_access,
+  clearRestricted: (s?: SessionInfo) =>
+    hasRole(s, "admin", "compliance") && !!s?.person?.curation_access && !!s?.person?.restricted_access,
   readPeople: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver"),
   managePeople: (s?: SessionInfo) => hasRole(s, "admin"),
   readScopes: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer"),

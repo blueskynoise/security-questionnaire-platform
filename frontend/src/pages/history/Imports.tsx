@@ -20,11 +20,11 @@ import {
   type Reconciliation,
 } from "../../lib/history";
 import type { ImportResult } from "../../lib/questionnaires";
-import { hasRole } from "../../lib/session";
+import { can } from "../../lib/session";
 import { ConfirmStructure } from "../questionnaires/Import";
 
-const canImport = (s?: SessionInfo) => hasRole(s, "admin", "compliance");
-const canRead = (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer");
+const canImport = can.importHistory;
+const canRead = can.readHistory;
 const ACTIVE: IngestState[] = ["queued", "processing"];
 
 function StateBadge({ state }: { state: IngestState }) {

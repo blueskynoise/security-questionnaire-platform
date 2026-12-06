@@ -220,6 +220,10 @@ class Proposal(Base):
     notes: Mapped[list[str]] = mapped_column(JSONB, default=list)
     priority: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     flags: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list)
+    # Restriction flags an authorized person cleared as incorrect; a later run never re-adds these.
+    cleared_flags: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list)
+    # Classifier version whose verdict on the source claims is already in `flags` (skip re-reading).
+    classifier_version: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(20), default="open")
     decision_reason: Mapped[str | None] = mapped_column(Text)
     derived_from: Mapped[list[str]] = mapped_column(JSONB, default=list)  # split/merge parents
@@ -227,6 +231,36 @@ class Proposal(Base):
     decided_at: Mapped[OptTimestamp]
     revision: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[Timestamp]
+
+
+class AnswerRestriction(Base):
+    """Stored, authorization-relevant restriction state of one historical answer (M3.1 completion).
+
+    Search, source views and candidates read this instead of re-running the classifier. An answer with
+    no row has not been classified yet and is treated as restricted: unknown never broadens access.
+    Classifier flags are sticky: a newer classifier that no longer recognizes the wording does not clear
+    them. Only an authorized person clears flags (recorded in `cleared_flags`), and a manual mark
+    restricts whatever the classifier says.
+    """
+
+    __tablename__ = "answer_restrictions"
+    __table_args__ = (
+        CheckConstraint("manual is null or manual = 'restricted'", name="manual"),
+        Index("ix_answer_restrictions_restricted", "restricted"),
+    )
+
+    answer_version_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("answer_versions.id", ondelete="CASCADE"), primary_key=True
+    )
+    flags: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list)
+    cleared_flags: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list)
+    manual: Mapped[str | None] = mapped_column(String(20))
+    restricted: Mapped[bool] = mapped_column(Boolean, default=True)
+    classifier_version: Mapped[str | None] = mapped_column(String(40))
+    content_digest: Mapped[str | None] = mapped_column(String(64))
+    reason: Mapped[str | None] = mapped_column(Text)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
+    updated_at: Mapped[Timestamp]
 
 
 class ProposalSource(Base):
@@ -247,6 +281,7 @@ class ProposalSource(Base):
 
 
 __all__ = [
+    "AnswerRestriction",
     "Cluster",
     "ClusterConflict",
     "ClusterMember",

@@ -210,7 +210,8 @@ export interface SearchHit {
   question: string;
   choice: string | null;
   answer: string | null;
-  redacted: boolean;
+  /** Only people with restricted access ever receive restricted rows; this marks which ones they are. */
+  restricted: boolean;
   questionnaire: string;
   questionnaire_title: string;
   customer: string | null;
@@ -259,7 +260,7 @@ export const FLAG_LABELS: Record<string, string> = {
   time_specific: "Time-specific",
   sensitive: "Possibly sensitive",
   possible_gap: "Possible control gap",
-  embedded_instructions: "Embedded instructions",
+  embedded_instructions: "Embedded instructions (not followed)",
   contradiction: "Contradicted",
   value_conflict: "Different values",
   overstatement: "Limited elsewhere",
@@ -399,6 +400,15 @@ export const historyApi = {
     sentence_index?: number;
   }) =>
     api<Candidate>("/api/history/candidates/promote", { method: "POST", body }),
+  // Restriction is stored state set by people with authority; a classifier never clears it.
+  markAnswerRestricted: (id: string, reason: string) =>
+    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "POST", body: { reason } }),
+  clearAnswerRestriction: (id: string, reason: string) =>
+    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "DELETE", body: { reason } }),
+  markCandidateRestricted: (id: string, reason: string) =>
+    api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "POST", body: { reason } }),
+  clearCandidateRestriction: (id: string, reason: string) =>
+    api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "DELETE", body: { reason } }),
   search: (q: string, coverage: string, offset = 0) =>
     api<{ total: number; items: SearchHit[]; duration_ms: number }>(
       `/api/history/search?q=${encodeURIComponent(q)}${coverage ? `&coverage=${coverage}` : ""}&limit=50&offset=${offset}`,

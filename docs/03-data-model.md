@@ -44,7 +44,11 @@ idempotency_keys, jobs     (infrastructure)
 
 ### Workspace, people and scopes
 - `workspace`: `name`, `environment ∈ {production, demo}` (immutable), `settings JSONB` (freshness window, recurrence threshold, budgets, approval policy, retention).
-- `people`: `display_name`, `email?`, `slack_user_id?`, `login_enabled bool`, `roles text[]`, `restricted_access bool`, `status`. **SMEs don't need a login.**
+- `answer_restrictions` (M3.1, migration 0006): one row per historical `answer_version_id`.
+  - Columns: `flags text[]` (sticky), `cleared_flags text[]` (cleared by an authorized person), `manual` (null or `restricted`), `restricted bool` (effective), `classifier_version`, `content_digest`, `reason`, `updated_by`, `updated_at`.
+  - A missing row means restricted.
+  - Proposals gain `cleared_flags text[]` and `classifier_version`.
+- `people`: `display_name`, `email?`, `slack_user_id?`, `login_enabled bool`, `roles text[]`, `restricted_access bool`, `curation_access bool` (M3.1: explicit grant for historical sources and unverified candidates; no role implies it), `status`. **SMEs don't need a login.**
 - `identity_links`: `person_id`, `provider ∈ {local, oidc:<issuer>}`, `subject` (unique per provider), `email_at_link`, `created_at`. Local credentials live in `local_credentials(person_id, password_hash, password_changed_at, failed_attempts, locked_until?)`.
 - `sessions`: `id` (random, hashed at rest), `person_id`, `created_at`, `last_seen_at`, `expires_at`, `revoked_at?`, `csrf_secret`, `ip_hash?`.
 - `scope_entities`: `kind`, `name`, `parent_id?`, `status`, `metadata`. Created progressively, including inline from any screen.

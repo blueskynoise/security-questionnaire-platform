@@ -23,6 +23,8 @@ class Person(Base):
     login_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     roles: Mapped[list[str]] = mapped_column(ARRAY(String(32)), default=list)
     restricted_access: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Explicit grant to see historical source material and curate candidates (M3.1 completion).
+    curation_access: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active | deactivated
     created_at: Mapped[Timestamp]
     updated_at: Mapped[Timestamp]

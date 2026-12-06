@@ -184,3 +184,39 @@ def login_ready(client: Client, email: str, temporary: str, final: str | None = 
     r = client.post("/api/auth/password", json={"current_password": temporary, "new_password": final})
     assert r.status_code == 204, r.text
     return final
+
+
+def grant(
+    admin: Client, person_id: str | None = None, *, curation: bool = True, restricted: bool = False
+) -> str:
+    """Set a person's explicit grants (default: the signed-in admin). Roles never imply them."""
+    if person_id is None:
+        person_id = str(admin.get("/api/auth/session").json()["person"]["id"])
+    r = admin.patch(
+        f"/api/people/{person_id}", json={"curation_access": curation, "restricted_access": restricted}
+    )
+    assert r.status_code == 200, r.text
+    return person_id
+
+
+def create_curator(
+    admin: Client,
+    email: str,
+    roles: list[str],
+    password: str = "a fine long password 1",
+    *,
+    restricted: bool = False,
+) -> str:
+    """A login person with the curation grant (historical material and candidates)."""
+    pid = create_login_person(admin, email, roles, password)
+    grant(admin, pid, curation=True, restricted=restricted)
+    return pid
+
+
+@pytest.fixture
+def curator_admin(client: Client) -> Client:
+    """The setup admin with the curation and restricted-access grants, as an operator would set up a
+    knowledge curator. Setup itself grants neither."""
+    do_setup(client)
+    grant(client, curation=True, restricted=True)
+    return client

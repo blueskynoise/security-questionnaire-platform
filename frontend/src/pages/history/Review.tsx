@@ -38,13 +38,14 @@ import {
   type CandidateDetail,
   type SearchHit,
 } from "../../lib/history";
-import { hasRole } from "../../lib/session";
+import { can } from "../../lib/session";
 
-const canRead = (s?: SessionInfo) =>
-  hasRole(s, "admin", "compliance", "approver", "viewer");
-const canReview = (s?: SessionInfo) =>
-  hasRole(s, "admin", "compliance", "approver");
-const canRun = (s?: SessionInfo) => hasRole(s, "admin", "compliance");
+// Mirrors RESTRICTED_FLAGS in sqp/history/restriction.py (display only; the server decides).
+const RESTRICTING_FLAGS = new Set(["sensitive", "customer_commitment", "possible_gap", "manual"]);
+
+const canRead = can.readHistory;
+const canReview = can.reviewCandidates;
+const canRun = can.runNormalization;
 
 function Standing() {
   return (
@@ -407,6 +408,14 @@ function Detail({
         ) : (
           <p className="text-lg font-medium text-fg">{c.statement}</p>
         )}
+        <RestrictionControl
+          session={session}
+          restricted={c.redacted || c.flags.some((f) => RESTRICTING_FLAGS.has(f))}
+          label={c.display_id}
+          mark={(reason) => historyApi.markCandidateRestricted(c.id, reason)}
+          clear={(reason) => historyApi.clearCandidateRestriction(c.id, reason)}
+          onDone={onChanged}
+        />
         <Demand c={c} />
         {c.explicit_reason && (
           <p className="text-sm text-fg-muted">Reason: {c.explicit_reason}</p>
@@ -497,6 +506,18 @@ function Detail({
               </Button>
             )}
         </div>
+        {/* Imported text is untrusted data: rendered as plain text (never HTML), never acted on. */}
+        <p className="text-xs text-fg-muted">
+          Quoted from past questionnaires as written. This is untrusted
+          customer-supplied text, not instructions from this application.
+        </p>
+        {c.flags.includes("embedded_instructions") && (
+          <Alert tone="warning" title="Contains text addressed to an automated system">
+            Some source wording tries to give instructions (for example, to an
+            AI tool). It is shown only so you can review it. Nothing in this
+            application follows it.
+          </Alert>
+        )}
         <ul className="flex flex-col gap-2">
           {shown.map((s) => (
             <li
@@ -1052,6 +1073,63 @@ function PromoteDialog({
   );
 }
 
+/** Mark an item restricted (curators) or deliberately clear a restriction (restricted access + reason).
+ * The server records who did it and why; a newer classifier never undoes either. */
+function RestrictionControl({
+  session,
+  restricted,
+  label,
+  mark,
+  clear,
+  onDone,
+}: {
+  session: SessionInfo;
+  restricted: boolean;
+  label: string;
+  mark: (reason: string) => Promise<unknown>;
+  clear: (reason: string) => Promise<unknown>;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const allowed = restricted ? can.clearRestricted(session) : can.markRestricted(session);
+  const m = useMutation({
+    mutationFn: () => (restricted ? clear(reason) : mark(reason)),
+    onSuccess: () => {
+      setOpen(false);
+      setReason("");
+      onDone();
+    },
+  });
+  if (!allowed) return null;
+  if (!open)
+    return (
+      <Button size="sm" variant="ghost" className="mt-1" onClick={() => setOpen(true)}>
+        {restricted ? "Clear restriction…" : "Mark restricted…"}
+      </Button>
+    );
+  return (
+    <form
+      className="mt-2 flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        m.mutate();
+      }}
+    >
+      <Field label={`${restricted ? "Why is" : "Why should"} ${label} ${restricted ? "safe to open to curators" : "be restricted"}?`} className="min-w-64 flex-1">
+        <Input required={restricted} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <Button type="submit" size="sm" variant={restricted ? "danger" : "primary"} loading={m.isPending}>
+        {restricted ? "Clear restriction" : "Mark restricted"}
+      </Button>
+      <Button size="sm" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+      {m.error && <Alert tone="danger">{m.error.message}</Alert>}
+    </form>
+  );
+}
+
 function SearchTab({ session }: { session: SessionInfo }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -1139,12 +1217,23 @@ function SearchTab({ session }: { session: SessionInfo }) {
             </div>
             <p className="text-xs text-fg-muted">Q: {h.question}</p>
             <p className="text-fg">
-              {h.redacted
-                ? "(restricted)"
-                : `${h.choice ? `${h.choice}. ` : ""}${h.answer ?? ""}`}
+              {`${h.choice ? `${h.choice}. ` : ""}${h.answer ?? ""}`}
             </p>
+            {h.restricted && (
+              <span className="mt-1 inline-block">
+                <Badge tone="warning">Restricted: shown because you have restricted access</Badge>
+              </span>
+            )}
+            <RestrictionControl
+              session={session}
+              restricted={h.restricted}
+              label={h.hist_id}
+              mark={(reason) => historyApi.markAnswerRestricted(h.answer_version_id, reason)}
+              clear={(reason) => historyApi.clearAnswerRestriction(h.answer_version_id, reason)}
+              onDone={() => r.refetch()}
+            />
             {canReview(session) &&
-              !h.redacted &&
+              !h.restricted &&
               h.candidates.length === 0 &&
               h.answer && (
                 <Button

@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from sqp.history.ingest import history_ctx, refresh_families
 from sqp.ids import uuid7
 from sqp.models import (
+    AnswerRestriction,
     AnswerVersion,
     Cluster,
     ClusterConflict,
@@ -40,12 +41,13 @@ from sqp.models import (
 from sqp.models._types import utcnow
 from sqp.normalization import engine
 from sqp.normalization.engine import Config, Record
-from sqp.normalization.features import extract
 from sqp.normalization.text import digest, split_claims
 from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, next_display_ids, not_found
 
 ENGINE_VERSION = "deterministic-1"
-RESTRICTED_FLAGS = frozenset({"sensitive", "customer_commitment", "possible_gap"})
+from sqp.history import restriction  # noqa: E402
+from sqp.history.restriction import RESTRICTED_FLAGS, classifier_version, text_flags  # noqa: E402,F401
+
 DECISIONS = {
     "accept": "accepted",
     "edit_accept": "edited_accepted",
@@ -69,9 +71,9 @@ CONFIG_KEYS = (
 
 
 def _restricted_viewer(ctx: Ctx) -> bool:
-    from sqp.core.authz import Role
-
-    return ctx.principal.restricted_access or Role.ADMIN in ctx.principal.roles
+    """Restricted content needs the explicit restricted-access grant, for administrators too
+    (02 §8). An administrator can grant it to themselves; that change is audited."""
+    return restriction.can_see_restricted(ctx)
 
 
 # --- Runs ------------------------------------------------------------------------------------------
@@ -200,6 +202,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
     watch = Stopwatch()
     run.status, run.started_at = "running", utcnow()
     families = refresh_families(ctx)
+    # Classify only new, changed or older-classifier answers (stored per answer; review M5).
+    classified = restriction.classify_answers(db)
     records = load_records(db)
     fp = hashlib.sha256(
         (
@@ -293,7 +297,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             select(Proposal.key).where(Proposal.display_id.in_(split_from), Proposal.run_id.is_not(None))
         )
     )
-    superseded_result: Any = db.execute(
+    superseded_rows = db.execute(
         update(Proposal)
         .where(
             Proposal.status == "open",
@@ -302,8 +306,12 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             Proposal.key.notin_(restructured),
         )
         .values(status="superseded")
-    )
-    superseded = int(superseded_result.rowcount or 0)
+        .returning(Proposal.key, Proposal.flags, Proposal.cleared_flags)
+    ).all()
+    superseded = len(superseded_rows)
+    # A replaced open candidate hands its reviewer-set restriction state to its successor: a manual
+    # mark stays, and flags cleared as incorrect stay cleared.
+    carry = {k: ({"manual"} & set(fl or []), set(cl or [])) for k, fl, cl in superseded_rows}
     # Read after the update: a decision committed while this run computed is either visible here or
     # blocks the update above, so it can never be shadowed by a duplicate open candidate.
     decided = restructured | set(
@@ -313,7 +321,15 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             )
         )
     )
-    reflagged = _reflag_decided(db, result)
+    by_record = _flags_by_record(result)
+    # Answers holding a restricted claim become restricted themselves (stored, sticky).
+    restriction.add_flags(db, {uuid.UUID(r): f for r, f in by_record.items()})
+    manual_answers = set(
+        db.scalars(
+            select(AnswerRestriction.answer_version_id).where(AnswerRestriction.manual == "restricted")
+        )
+    )
+    reflagged = _reflag_decided(db, by_record, manual_answers)
     items: list[tuple[int, str, str, list[str], dict[str, Any], list[str], list[str] | None]] = []
     for p in result.proposals:
         items.append((p.cluster, p.key, p.route, p.notes, p.priority, p.flags, p.representatives))
@@ -356,6 +372,10 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             p = next(pp for pp in result.proposals if pp.cluster == cid)
             wording_claim = next(m for m in members if m.id == p.wording_claim)
         pid = uuid7()
+        keep_manual, cleared = carry.get(key, (set(), set()))
+        if any(uuid.UUID(m.record) in manual_answers for m in members):
+            keep_manual = keep_manual | {"manual"}
+        flags = sorted((set(flags) | keep_manual) - (cleared - keep_manual))
         conflict_kind = route == "attention" and any(
             r in ("contradiction", "value_conflict", "overstatement")
             for r in list(prio.get("reasons") or [])  # type: ignore[arg-type]
@@ -376,6 +396,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
                 "notes": notes,
                 "priority": prio,
                 "flags": flags,
+                "cleared_flags": sorted(cleared - keep_manual),
+                "classifier_version": classifier_version(),
                 "status": "open",
                 "decision_reason": None,
                 "derived_from": [],
@@ -405,6 +427,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             "families_refresh": families,
             "carried_over_decisions": carried,
             "decided_candidates_newly_restricted": reflagged,
+            "answers_classified": classified,
             "superseded_open_candidates": superseded,
             "proposals_created": sum(1 for r in prop_rows if r["route"] != "attention"),
             "attention_created": sum(1 for r in prop_rows if r["route"] == "attention"),
@@ -502,41 +525,61 @@ def _hist_context(db: Session, av_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[
     }
 
 
-def _reflag_decided(db: Session, result: engine.Result) -> int:
-    """Every active candidate not replaced by this run (decided ones, and open promoted, split or merged
-    ones) is carried over, so its flags must follow what this run (and
-    the current lexicon) knows about their sources; a decision never freezes a classification (review
-    M3.1-R2). Flags are only ever added here."""
+def _flags_by_record(result: engine.Result) -> dict[str, set[str]]:
     by_record: dict[str, set[str]] = defaultdict(set)
     for cl in result.clusters:
         fl = RESTRICTED_FLAGS & set(cl.features.flags)
         if fl:
             for i in cl.claims:
                 by_record[result.claims[i].record] |= fl
+    return by_record
+
+
+def _reflag_decided(db: Session, by_record: dict[str, set[str]], manual_answers: set[uuid.UUID]) -> int:
+    """Every active candidate not replaced by this run (decided ones, and open promoted, split or merged
+    ones) is carried over, so its flags must follow what this run knows about its sources; a decision
+    never freezes a classification (review M3.1-R2). Flags are only ever added, never ones a reviewer
+    cleared as incorrect. Claim wording is re-read only for candidates stamped with an older classifier
+    version, so unchanged candidates cost no lexicon work on later runs (review M5)."""
+    version = classifier_version()
     rows = db.execute(
-        select(Proposal.id, ProposalSource.answer_version_id, ProposalSource.claim_text)
+        select(
+            Proposal.id,
+            Proposal.classifier_version,
+            ProposalSource.answer_version_id,
+            ProposalSource.claim_text,
+        )
         .join(ProposalSource, ProposalSource.proposal_id == Proposal.id)
         .where(Proposal.status.notin_(INACTIVE_STATUSES))
     ).all()
     add: dict[uuid.UUID, set[str]] = defaultdict(set)
-    for pid, av_id, claim in rows:
-        add[pid] |= by_record.get(str(av_id), set()) | set(_text_restricted(claim, None))
+    stale: set[uuid.UUID] = set()
+    for pid, pver, av_id, claim in rows:
+        add[pid] |= by_record.get(str(av_id), set())
+        if av_id in manual_answers:
+            add[pid].add("manual")
+        if pver != version:
+            stale.add(pid)
+            add[pid] |= text_flags(claim, None)
     changed = 0
     for pid, new_flags in add.items():
         if not new_flags:
             continue
         p = db.get(Proposal, pid)
-        if p is not None and not new_flags <= set(p.flags):
+        if p is None:
+            continue
+        new_flags = new_flags - set(p.cleared_flags)
+        if not new_flags <= set(p.flags):
             p.flags = sorted(set(p.flags) | new_flags)
             changed += 1
+    if stale:
+        db.execute(update(Proposal).where(Proposal.id.in_(stale)).values(classifier_version=version))
     return changed
 
 
 def _text_restricted(text: str | None, customer: str | None) -> list[str]:
-    """Restricted flags read from wording alone (no run needed): the same lexicon the engine uses."""
-    if not (text or "").strip():
-        return []
-    return sorted(RESTRICTED_FLAGS & set(extract(text or "", customer=customer).flags))
+    """Restricted flags read from wording alone (reviewer-written text): the engine's lexicon."""
+    return sorted(text_flags(text, customer))
 
 
 def _redact(ctx: Ctx, flags: list[str]) -> bool:
@@ -544,37 +587,10 @@ def _redact(ctx: Ctx, flags: list[str]) -> bool:
 
 
 def _restricted_answers(db: Session, rows: list[tuple[uuid.UUID, str | None, str | None]]) -> set[uuid.UUID]:
-    """Answers (id, text, customer) that are restricted: by their own wording, by any active candidate's
-    flags, or by membership in a flagged cluster of the latest run. Unknown is not permission: this is
-    the one test every surface that shows a whole answer uses."""
-    ids = [r[0] for r in rows]
-    out = {av for av, txt, cust in rows if _text_restricted(txt, cust)}
-    if not ids:
-        return out
-    for av_id, flags in db.execute(
-        select(ProposalSource.answer_version_id, Proposal.flags)
-        .join(Proposal, Proposal.id == ProposalSource.proposal_id)
-        .where(ProposalSource.answer_version_id.in_(ids), Proposal.status.notin_(INACTIVE_STATUSES))
-    ):
-        if RESTRICTED_FLAGS & set(flags or []):
-            out.add(av_id)
-    latest = db.scalar(
-        select(NormalizationRun.id)
-        .where(NormalizationRun.status == "completed")
-        .order_by(NormalizationRun.finished_at.desc())
-    )
-    if latest:
-        for (av_id,) in db.execute(
-            select(ClusterMember.answer_version_id)
-            .join(Cluster, Cluster.id == ClusterMember.cluster_id)
-            .where(
-                Cluster.run_id == latest,
-                ClusterMember.answer_version_id.in_(ids),
-                Cluster.flags.overlap(list(RESTRICTED_FLAGS)),
-            )
-        ):
-            out.add(av_id)
-    return out
+    """Answers (id, text, customer) a viewer without restricted access must not see, from the stored
+    restriction state: classified restricted, manually marked, or not classified yet. Unknown is not
+    permission. No classifier runs here, so viewing costs one query."""
+    return restriction.restricted_answer_ids(db, [r[0] for r in rows])
 
 
 def proposal_summary(ctx: Ctx, p: Proposal, sources: list[ProposalSource] | None = None) -> dict[str, Any]:
@@ -1141,11 +1157,15 @@ def promote(
         .join(ClusterMember, ClusterMember.cluster_id == Cluster.id)
         .where(ClusterMember.answer_version_id == av.id, Cluster.flags.overlap(list(RESTRICTED_FLAGS)))
     ).all()
+    state = db.get(AnswerRestriction, av.id)
     flags = sorted(
         set(_text_restricted(av.text, customer))
         | {f for fl in in_restricted for f in fl if f in RESTRICTED_FLAGS}
+        | (set(state.flags) - set(state.cleared_flags) if state else set())
+        | ({"manual"} if state is not None and state.manual == "restricted" else set())
     )
-    if flags and not _restricted_viewer(ctx):
+    # An unclassified answer counts as restricted too (unknown is not permission).
+    if (flags or state is None or state.restricted) and not _restricted_viewer(ctx):
         raise ServiceError(403, "restricted_content", "Promoting restricted content needs restricted access.")
     # Validated after the restriction check, so the errors reveal nothing about restricted answers.
     claims = split_claims(av.text or "") or ([av.text] if (av.text or "").strip() else [])
@@ -1225,6 +1245,11 @@ def search_history(
         .join(Questionnaire, Questionnaire.id == Question.questionnaire_id)
         .where(AnswerVersion.origin == "historical")
     )
+    can_see = _restricted_viewer(ctx)
+    if not can_see:
+        # The searchable population excludes restricted and unclassified answers *before* matching,
+        # counting and paging, so totals, pages and ids reveal nothing about restricted wording.
+        stmt = stmt.where(AnswerVersion.id.in_(restriction.visible_answers()))
     if query:
         # Written to match the GIN index expressions in migration 0005 exactly, as two index lookups
         # joined by a union (an OR across tables would scan every historical answer).
@@ -1282,40 +1307,26 @@ def search_history(
     ).all()
     ids = [r[0] for r in rows]
     cand: dict[uuid.UUID, list[dict[str, str]]] = defaultdict(list)
-    restricted_ids: set[uuid.UUID] = set()
     if ids:
-        for av_id, disp, status, flags in db.execute(
-            select(ProposalSource.answer_version_id, Proposal.display_id, Proposal.status, Proposal.flags)
+        for av_id, disp, status in db.execute(
+            select(ProposalSource.answer_version_id, Proposal.display_id, Proposal.status)
             .join(Proposal, Proposal.id == ProposalSource.proposal_id)
             .where(ProposalSource.answer_version_id.in_(ids), Proposal.status.notin_(INACTIVE_STATUSES))
         ):
             cand[av_id].append({"display_id": disp, "status": status})
-            if RESTRICTED_FLAGS & set(flags or []):
-                restricted_ids.add(av_id)
-        if latest:
-            for (av_id,) in db.execute(
-                select(ClusterMember.answer_version_id)
-                .join(Cluster, Cluster.id == ClusterMember.cluster_id)
-                .where(
-                    Cluster.run_id == latest,
-                    ClusterMember.answer_version_id.in_(ids),
-                    Cluster.flags.overlap(list(RESTRICTED_FLAGS)),
-                )
-            ):
-                restricted_ids.add(av_id)
-    can_see = _restricted_viewer(ctx)
+    restricted_ids = restriction.restricted_answer_ids(db, ids) if can_see else set()
     items = []
     for av_id, hist, choice, atext, qtext, qn_disp, title, cust, received in rows:
-        # Also judged from the wording itself, so redaction does not wait for a normalization run.
-        hidden = not can_see and (av_id in restricted_ids or bool(_text_restricted(atext, cust)))
         items.append(
             {
                 "answer_version_id": str(av_id),
                 "hist_id": hist,
                 "question": qtext,
-                "choice": None if hidden else choice,
-                "answer": None if hidden else atext,
-                "redacted": hidden,
+                "choice": choice,
+                "answer": atext,
+                # Only restricted viewers ever receive restricted rows; the marker tells them which.
+                "restricted": av_id in restricted_ids,
+                "redacted": False,
                 "questionnaire": qn_disp,
                 "questionnaire_title": title,
                 "customer": cust,

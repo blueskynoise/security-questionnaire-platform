@@ -39,6 +39,8 @@ class Action(StrEnum):
     HISTORY_READ = "history.read"
     HISTORY_IMPORT = "history.import"
     CANDIDATE_REVIEW = "candidate.review"
+    RESTRICTION_MARK = "history.restriction_mark"
+    RESTRICTION_CLEAR = "history.restriction_clear"
 
 
 ANY_AUTHENTICATED = frozenset(Role)
@@ -65,14 +67,38 @@ POLICY: dict[Action, frozenset[Role]] = {
     Action.EXPORT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
     # R1: formula-like values and internal-reference overrides need an approver or admin (11 §5.5).
     Action.VALUE_ACKNOWLEDGE: frozenset({Role.ADMIN, Role.APPROVER}),
-    # M3. Reading history and the review queue; restricted content is further limited (see sqp.history).
+    # M3. Historical material and candidates also need the explicit curation grant (GRANTS below):
+    # a role alone never opens the historical corpus (M3.1 completion). Restricted content further
+    # needs the restricted-access grant (see sqp.history.restriction).
     Action.HISTORY_READ: STAFF,
     Action.HISTORY_IMPORT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
     # Accepting a candidate is not approval of knowledge (M4) and never authorizes disclosure.
     Action.CANDIDATE_REVIEW: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    # Marking material restricted only narrows access, so any curator who can review may do it.
+    Action.RESTRICTION_MARK: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    # Clearing a restriction widens access: it needs restricted access as well (GRANTS) and a reason.
+    Action.RESTRICTION_CLEAR: frozenset({Role.ADMIN, Role.COMPLIANCE}),
 }
 
 assert set(POLICY) == set(Action), "every action needs an explicit policy"
+
+
+class Grant(StrEnum):
+    """Per-person grants, set explicitly by an administrator and never implied by a role."""
+
+    CURATION = "curation"  # see historical source material and unverified candidates
+    RESTRICTED = "restricted"  # see content marked or classified as restricted
+
+
+# Actions that need grants in addition to a role. A classifier never grants anything: it can only
+# restrict further.
+GRANTS: dict[Action, frozenset[Grant]] = {
+    Action.HISTORY_READ: frozenset({Grant.CURATION}),
+    Action.HISTORY_IMPORT: frozenset({Grant.CURATION}),
+    Action.CANDIDATE_REVIEW: frozenset({Grant.CURATION}),
+    Action.RESTRICTION_MARK: frozenset({Grant.CURATION}),
+    Action.RESTRICTION_CLEAR: frozenset({Grant.CURATION, Grant.RESTRICTED}),
+}
 
 
 @dataclass(frozen=True)
@@ -81,6 +107,7 @@ class Principal:
     display_name: str
     roles: frozenset[Role]
     restricted_access: bool = False
+    curation_access: bool = False
     session_id: uuid.UUID | None = None
     provider: str = "local"
     must_change_password: bool = False
@@ -95,7 +122,16 @@ def can(principal: Principal | None, action: Action) -> bool:
         return False
     if action in SELF_SERVICE:
         return True
-    return bool(principal.roles & allowed)
+    return bool(principal.roles & allowed) and GRANTS.get(action, frozenset()) <= held_grants(principal)
+
+
+def held_grants(principal: Principal) -> frozenset[Grant]:
+    held = set()
+    if principal.curation_access:
+        held.add(Grant.CURATION)
+    if principal.restricted_access:
+        held.add(Grant.RESTRICTED)
+    return frozenset(held)
 
 
 def parse_roles(values: list[str]) -> frozenset[Role]:
