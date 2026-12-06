@@ -23,9 +23,16 @@ def _url() -> str:
     return str(url)
 
 
+# Expression indexes written as SQL in a migration (full-text search over history, 0005): SQLAlchemy
+# metadata cannot express them faithfully, so autogenerate must neither create nor drop them.
+SQL_MANAGED_INDEXES = frozenset({"ix_answer_versions_history_fts", "ix_questions_fts"})
+
+
 def include_name(name: str | None, type_: str, parent_names: object) -> bool:
     # The job queue schema is owned by procrastinate's shipped SQL, not our metadata.
-    return not (type_ == "table" and name is not None and name.startswith("procrastinate_"))
+    if type_ == "table" and name is not None and name.startswith("procrastinate_"):
+        return False
+    return not (type_ == "index" and name in SQL_MANAGED_INDEXES)
 
 
 def run_migrations_offline() -> None:
