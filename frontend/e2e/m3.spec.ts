@@ -84,7 +84,7 @@ test("historical material is closed until an administrator grants curation expli
   await page.goto("/imports");
   await expect(page.getByText("You don't have access")).toBeVisible();
   await page.goto("/settings/people");
-  await page.getByRole("button", { name: ADMIN.name }).click();
+  await page.getByRole("table").getByRole("button", { name: ADMIN.name }).click();
   await page.getByLabel(/^Historical curation/).check();
   await page.getByLabel(/^Restricted content/).check();
   await page.getByRole("button", { name: "Save changes" }).click();

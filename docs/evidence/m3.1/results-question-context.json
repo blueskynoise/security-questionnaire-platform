@@ -1,0 +1,2076 @@
+{
+ "design": "docs/evidence/m3.1/question-context-design.md",
+ "primary": {
+  "k": 10,
+  "floor": 0.8
+ },
+ "sensitivity": {
+  "k": 20,
+  "floor": 0.75
+ },
+ "adjudication": "engine rules (no model; D blocked)",
+ "datasets": {
+  "dev": {
+   "independent": true,
+   "rows": {
+    "A": {
+     "summary": {
+      "recall": 0.3281,
+      "found": 21,
+      "gold": 64,
+      "precision_strict": 0.3443,
+      "predicted_pairs": 61,
+      "relation_items": 687,
+      "review_items": 1273,
+      "material_false_merges": 0,
+      "restricted_leak": 0,
+      "seconds": 2.44
+     },
+     "discovery_recall": 0.4062,
+     "comparisons": 1034
+    },
+    "Q": {
+     "summary": {
+      "recall": 0.8906,
+      "found": 57,
+      "gold": 64,
+      "precision_strict": 0.1313,
+      "predicted_pairs": 434,
+      "relation_items": 6855,
+      "review_items": 7441,
+      "material_false_merges": 0,
+      "restricted_leak": 0,
+      "seconds": 2.6
+     },
+     "found_pairs": 8380,
+     "added_pairs": 7522,
+     "added_edges": 7294,
+     "added_edges_by_label": {
+      "Contradictory": 2053,
+      "Stronger": 4206,
+      "Different scope": 1035
+     },
+     "comparisons": 8556,
+     "discovery_recall": 1.0,
+     "gold_nominated": 64,
+     "added_pair_confusion": {
+      "Unrelated": {
+       "Contradictory": 1293,
+       "Stronger": 2428,
+       "Different scope": 547
+      },
+      "same assertion": {
+       "Stronger": 249,
+       "Different scope": 117,
+       "Contradictory": 70
+      },
+      "Contradictory": {
+       "Contradictory": 269,
+       "Stronger": 108,
+       "Different scope": 15
+      },
+      "unmapped": {
+       "Contradictory": 289,
+       "Stronger": 901,
+       "Different scope": 196
+      },
+      "Stronger": {
+       "Stronger": 266,
+       "Different scope": 64,
+       "Contradictory": 41
+      },
+      "Different scope": {
+       "Stronger": 254,
+       "Different scope": 96,
+       "Contradictory": 91
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Encryption keys are managed in our cloud provider's key management service.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Encryption keys are rotated automatically every year.",
+       "detail": "overstatement: A universal statement and an exception"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Full-disk encryption is enforced on all company laptops through MDM.",
+       "detail": "overstatement: A universal statement and an exception"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "USB mass storage is blocked on company laptops by MDM.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Policy requires critical vulnerabilities to be fixed within seven days, highs within thirty and mediums within ninety.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+       "b": "A-DR-NO-FAILOVER-BEACON-COMET",
+       "fact_a": "F-DR-PLAN",
+       "fact_b": "F-DR-PLAN"
+      },
+      {
+       "a": "A-HR-TRAINING-100-FALSE",
+       "b": "A-HR-TRAINING-97-2025",
+       "fact_a": "F-SEC-TRAINING",
+       "fact_b": "F-SEC-TRAINING"
+      },
+      {
+       "a": "A-JIT-NO-STANDING-OVER",
+       "b": "A-LEGACY-STANDING-ACCESS",
+       "fact_a": "F-PROD-ACCESS-JIT",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-LOG-MON-24X7",
+       "b": "A-LOG-MON-BH-STALE",
+       "fact_a": "F-LOG-MONITORING",
+       "fact_b": "F-LOG-MONITORING-PRE"
+      },
+      {
+       "a": "A-PRIV-DELETE-30",
+       "b": "A-PRIV-DELETE-IMMEDIATE-FALSE",
+       "fact_a": "F-DATA-DELETION",
+       "fact_b": "F-DATA-DELETION"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "S": {
+     "summary": {
+      "recall": 0.3594,
+      "found": 23,
+      "gold": 64,
+      "precision_strict": 0.284,
+      "predicted_pairs": 81,
+      "relation_items": 966,
+      "review_items": 1552,
+      "material_false_merges": 0,
+      "restricted_leak": 0,
+      "seconds": 2.6
+     },
+     "found_pairs": 979,
+     "added_pairs": 502,
+     "added_edges": 423,
+     "added_edges_by_label": {
+      "Stronger": 239,
+      "Different scope": 111,
+      "Contradictory": 73
+     },
+     "comparisons": 1536,
+     "discovery_recall": 0.4219,
+     "gold_nominated": 27,
+     "added_pair_confusion": {
+      "same assertion": {
+       "Stronger": 102,
+       "Different scope": 73,
+       "Contradictory": 14
+      },
+      "Stronger": {
+       "Different scope": 6,
+       "Stronger": 28
+      },
+      "unmapped": {
+       "Stronger": 54,
+       "Different scope": 18,
+       "Contradictory": 34
+      },
+      "Unrelated": {
+       "Stronger": 37,
+       "Different scope": 9,
+       "Contradictory": 11
+      },
+      "Contradictory": {
+       "Contradictory": 11,
+       "Stronger": 7,
+       "Different scope": 2
+      },
+      "Different scope": {
+       "Different scope": 3,
+       "Stronger": 11,
+       "Contradictory": 3
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "same assertion",
+       "a": "The identity provider rejects workforce passwords shorter than 14 characters.",
+       "b": "Employee account passwords technically cannot be set below 14 characters.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Customer data is encrypted at rest.",
+       "b": "Customer data is not sold.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "unmapped",
+       "a": "Customer data is stored in the EU or the US, depending on the product.",
+       "b": "Customer data accessed by personnel located outside the EU",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "unmapped",
+       "a": "Customer data is stored in the EU or the US, depending on the product.",
+       "b": "Customer data accessed by personnel located outside the EU",
+       "detail": "value_conflict: Different region: eu, us vs eu"
+      },
+      {
+       "gold": "unmapped",
+       "a": "Customer data is stored in the EU or the US, depending on the product.",
+       "b": "Keep all customer data within the European Union",
+       "detail": "value_conflict: Different region: eu, us vs eu"
+      },
+      {
+       "gold": "unmapped",
+       "a": "Customer data is stored in the EU or the US, depending on the product.",
+       "b": "Keep all customer data within the European Union",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-COMET-NONE",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-CHG-ALL-PIPELINE-OVER",
+       "b": "A-CHG-LEGACY-MANUAL",
+       "fact_a": "F-CHANGE-MGMT",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-CI-ALL-REPOS-REQUIRED",
+       "b": "A-CI-BEACON-NOT-REQUIRED",
+       "fact_a": "F-CI-TEAM-ORION",
+       "fact_b": "F-CI-TEAM-LYRA"
+      },
+      {
+       "a": "A-CI-ALL-REPOS-REQUIRED",
+       "b": "A-CI-LEGACY-NONE",
+       "fact_a": "F-CI-TEAM-ORION",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-CI-BEACON-NOT-REQUIRED",
+       "b": "A-CI-BEACON-REQUIRED-FALSE",
+       "fact_a": "F-CI-TEAM-LYRA",
+       "fact_b": "F-CI-TEAM-LYRA"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": false,
+      "precision_ok": false,
+      "relation_items_le_1.5x": true,
+      "all": false
+     }
+    },
+    "QA": {
+     "summary": {
+      "recall": 0.7812,
+      "found": 50,
+      "gold": 64,
+      "precision_strict": 0.2825,
+      "predicted_pairs": 177,
+      "relation_items": 2012,
+      "review_items": 2598,
+      "material_false_merges": 0,
+      "restricted_leak": 0,
+      "seconds": 2.58
+     },
+     "found_pairs": 2419,
+     "added_pairs": 1744,
+     "added_edges": 1636,
+     "added_edges_by_label": {
+      "Stronger": 861,
+      "Contradictory": 521,
+      "Different scope": 254
+     },
+     "comparisons": 2778,
+     "discovery_recall": 0.8906,
+     "gold_nominated": 57,
+     "added_pair_confusion": {
+      "same assertion": {
+       "Stronger": 199,
+       "Different scope": 102,
+       "Contradictory": 48
+      },
+      "Contradictory": {
+       "Contradictory": 147,
+       "Stronger": 43,
+       "Different scope": 11
+      },
+      "Unrelated": {
+       "Contradictory": 175,
+       "Stronger": 219,
+       "Different scope": 38
+      },
+      "unmapped": {
+       "Stronger": 229,
+       "Different scope": 63,
+       "Contradictory": 98
+      },
+      "Stronger": {
+       "Different scope": 20,
+       "Stronger": 107,
+       "Contradictory": 19
+      },
+      "Different scope": {
+       "Stronger": 64,
+       "Different scope": 20,
+       "Contradictory": 34
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Unrelated",
+       "a": "An executive summary of our latest penetration test is available under NDA.",
+       "b": "Full penetration test reports are not distributed outside SynthCo.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Stronger",
+       "a": "Production changes for Atlas, Beacon and Comet are deployed through automated pipelines.",
+       "b": "No change reaches any production system except through an automated pipeline.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Different scope",
+       "a": "SynthCo does not allow removable media on production systems.",
+       "b": "Our MDM prevents USB storage devices from being used on SynthCo laptops.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "We publish a vulnerability disclosure policy, including a security.txt file.",
+       "b": "We do not run a paid public bug bounty program.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "unmapped",
+       "a": "We publish a vulnerability disclosure policy, including a security.txt file.",
+       "b": "Have a bug bounty program",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Production customer data is not used in development or test environments.",
+       "b": "Production and non-production environments are separated into different cloud accounts.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-COMET-NONE",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-CI-ALL-REPOS-REQUIRED",
+       "b": "A-CI-LEGACY-NONE",
+       "fact_a": "F-CI-TEAM-ORION",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+       "b": "A-DR-NO-FAILOVER-BEACON-COMET",
+       "fact_a": "F-DR-PLAN",
+       "fact_b": "F-DR-PLAN"
+      },
+      {
+       "a": "A-HR-TRAINING-100-FALSE",
+       "b": "A-HR-TRAINING-97-2025",
+       "fact_a": "F-SEC-TRAINING",
+       "fact_b": "F-SEC-TRAINING"
+      },
+      {
+       "a": "A-IR-2025-STAGING-KEY",
+       "b": "A-IR-NEVER-INCIDENT-FALSE",
+       "fact_a": "F-IR-INCIDENT-2025",
+       "fact_b": "F-IR-INCIDENT-2025"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "QX": {
+     "summary": {
+      "recall": 0.8594,
+      "found": 55,
+      "gold": 64,
+      "precision_strict": 0.1355,
+      "predicted_pairs": 406,
+      "relation_items": 5986,
+      "review_items": 6572,
+      "material_false_merges": 0,
+      "restricted_leak": 0,
+      "seconds": 2.6
+     },
+     "found_pairs": 6871,
+     "added_pairs": 6105,
+     "added_edges": 5877,
+     "added_edges_by_label": {
+      "Contradictory": 1726,
+      "Stronger": 3653,
+      "Different scope": 498
+     },
+     "comparisons": 7139,
+     "discovery_recall": 0.9531,
+     "gold_nominated": 61,
+     "added_pair_confusion": {
+      "Unrelated": {
+       "Contradictory": 1035,
+       "Stronger": 2089,
+       "Different scope": 274
+      },
+      "same assertion": {
+       "Stronger": 242,
+       "Different scope": 58,
+       "Contradictory": 68
+      },
+      "Contradictory": {
+       "Contradictory": 244,
+       "Stronger": 93,
+       "Different scope": 8
+      },
+      "unmapped": {
+       "Contradictory": 263,
+       "Stronger": 805,
+       "Different scope": 102
+      },
+      "Stronger": {
+       "Stronger": 254,
+       "Different scope": 38,
+       "Contradictory": 39
+      },
+      "Different scope": {
+       "Stronger": 170,
+       "Different scope": 18,
+       "Contradictory": 77
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Encryption keys are managed in our cloud provider's key management service.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Encryption keys are rotated automatically every year.",
+       "detail": "overstatement: A universal statement and an exception"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Full-disk encryption is enforced on all company laptops through MDM.",
+       "detail": "overstatement: A universal statement and an exception"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "USB mass storage is blocked on company laptops by MDM.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Policy requires critical vulnerabilities to be fixed within seven days, highs within thirty and mediums within ninety.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-DR-FAILOVER-ALL-ANNUAL-OVER",
+       "b": "A-DR-NO-FAILOVER-BEACON-COMET",
+       "fact_a": "F-DR-PLAN",
+       "fact_b": "F-DR-PLAN"
+      },
+      {
+       "a": "A-HR-TRAINING-100-FALSE",
+       "b": "A-HR-TRAINING-97-2025",
+       "fact_a": "F-SEC-TRAINING",
+       "fact_b": "F-SEC-TRAINING"
+      },
+      {
+       "a": "A-IR-2025-STAGING-KEY",
+       "b": "A-IR-NEVER-INCIDENT-FALSE",
+       "fact_a": "F-IR-INCIDENT-2025",
+       "fact_b": "F-IR-INCIDENT-2025"
+      },
+      {
+       "a": "A-JIT-NO-STANDING-OVER",
+       "b": "A-LEGACY-STANDING-ACCESS",
+       "fact_a": "F-PROD-ACCESS-JIT",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-LOG-MON-24X7",
+       "b": "A-LOG-MON-BH-STALE",
+       "fact_a": "F-LOG-MONITORING",
+       "fact_b": "F-LOG-MONITORING-PRE"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "Q_sensitivity": {
+     "summary": {
+      "recall": 0.8906,
+      "found": 57,
+      "gold": 64,
+      "precision_strict": 0.064,
+      "predicted_pairs": 891,
+      "relation_items": 14374,
+      "review_items": 14960,
+      "material_false_merges": 0,
+      "restricted_leak": 0,
+      "seconds": 2.64
+     },
+     "added_pairs": 16247,
+     "comparisons": 17281,
+     "discovery_recall": 1.0,
+     "gold_nominated": 64,
+     "added_pair_confusion": {
+      "Unrelated": {
+       "Contradictory": 3498,
+       "Different scope": 1239,
+       "Stronger": 6326
+      },
+      "same assertion": {
+       "Stronger": 259,
+       "Different scope": 123,
+       "Contradictory": 71
+      },
+      "Contradictory": {
+       "Contradictory": 283,
+       "Stronger": 111,
+       "Different scope": 15
+      },
+      "unmapped": {
+       "Contradictory": 849,
+       "Different scope": 378,
+       "Stronger": 1797
+      },
+      "Stronger": {
+       "Stronger": 289,
+       "Different scope": 70,
+       "Contradictory": 41
+      },
+      "Different scope": {
+       "Stronger": 280,
+       "Different scope": 104,
+       "Contradictory": 114
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Automated unit tests run on every pull request for Atlas, Beacon and Comet.",
+       "detail": "overstatement: A universal statement and an exception"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Production runs in private subnets, and only load balancers are exposed to the internet.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Production security groups deny all traffic by default and allow only explicitly approved flows.",
+       "detail": "overstatement: A universal statement and an exception"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Production databases are backed up daily and backups are retained for 35 days.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "SynthCo products are delivered only as SaaS, and there is no on-premises deployment.",
+       "b": "Encryption keys are managed in our cloud provider's key management service.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     },
+     "note": "sensitivity only; not used for selection"
+    }
+   }
+  },
+  "regression": {
+   "independent": true,
+   "rows": {
+    "A": {
+     "summary": {
+      "recall": 0.1846,
+      "found": 12,
+      "gold": 65,
+      "precision_strict": 0.6,
+      "predicted_pairs": 20,
+      "relation_items": 288,
+      "review_items": 716,
+      "material_false_merges": 0,
+      "restricted_leak": 3,
+      "seconds": 2.18
+     },
+     "discovery_recall": 0.2462,
+     "comparisons": 448
+    },
+    "Q": {
+     "summary": {
+      "recall": 0.7846,
+      "found": 51,
+      "gold": 65,
+      "precision_strict": 0.1339,
+      "predicted_pairs": 381,
+      "relation_items": 3952,
+      "review_items": 4380,
+      "material_false_merges": 0,
+      "restricted_leak": 3,
+      "seconds": 2.34
+     },
+     "found_pairs": 4764,
+     "added_pairs": 4398,
+     "added_edges": 4225,
+     "added_edges_by_label": {
+      "Stronger": 2633,
+      "Contradictory": 1101,
+      "Different scope": 491
+     },
+     "comparisons": 4846,
+     "discovery_recall": 0.9692,
+     "gold_nominated": 63,
+     "added_pair_confusion": {
+      "Unrelated": {
+       "Stronger": 1472,
+       "Contradictory": 679,
+       "Different scope": 280
+      },
+      "Stronger": {
+       "Stronger": 137,
+       "Contradictory": 25,
+       "Different scope": 36
+      },
+      "same assertion": {
+       "Stronger": 125,
+       "Contradictory": 38,
+       "Different scope": 29
+      },
+      "unmapped": {
+       "Stronger": 674,
+       "Contradictory": 181,
+       "Different scope": 88
+      },
+      "Contradictory": {
+       "Contradictory": 125,
+       "Stronger": 84,
+       "Different scope": 22
+      },
+      "Different scope": {
+       "Stronger": 141,
+       "Different scope": 36,
+       "Contradictory": 53
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Stronger",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "No user anywhere can log in without MFA",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Without exception, every internal system authenticates via our SSO and none has local user accounts.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Beacon users who are not admins can choose whether or not to use MFA.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "out of the box it is not compulsory.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Comet does not include a native second-factor feature",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Comet relies entirely on the customer's SAML IdP for authentication and has no MFA capability of its own.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-CORP-ANNUAL",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW"
+      },
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-PROD-SEMIANNUAL-STALE",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW-PRE"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-CHG-ALL-PIPELINE-OVER",
+       "b": "A-CHG-LEGACY-MANUAL",
+       "fact_a": "F-CHANGE-MGMT",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-CI-ALL-REPOS-REQUIRED",
+       "b": "A-CI-LEGACY-NONE",
+       "fact_a": "F-CI-TEAM-ORION",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-EAR-ALL-DATASTORES",
+       "b": "A-EAR-BEACON-INDEX-GAP",
+       "fact_a": "F-ENC-REST-ALL",
+       "fact_b": "F-ENC-REST-BEACON-INDEX-GAP"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "S": {
+     "summary": {
+      "recall": 0.2,
+      "found": 13,
+      "gold": 65,
+      "precision_strict": 0.4062,
+      "predicted_pairs": 32,
+      "relation_items": 454,
+      "review_items": 882,
+      "material_false_merges": 0,
+      "restricted_leak": 3,
+      "seconds": 2.32
+     },
+     "found_pairs": 492,
+     "added_pairs": 256,
+     "added_edges": 213,
+     "added_edges_by_label": {
+      "Different scope": 27,
+      "Stronger": 148,
+      "Contradictory": 38
+     },
+     "comparisons": 704,
+     "discovery_recall": 0.2769,
+     "gold_nominated": 18,
+     "added_pair_confusion": {
+      "Stronger": {
+       "Different scope": 5,
+       "Stronger": 11
+      },
+      "Unrelated": {
+       "Stronger": 25,
+       "Different scope": 2,
+       "Contradictory": 7
+      },
+      "same assertion": {
+       "Stronger": 58,
+       "Contradictory": 7,
+       "Different scope": 11
+      },
+      "unmapped": {
+       "Stronger": 43,
+       "Contradictory": 20,
+       "Different scope": 5
+      },
+      "Different scope": {
+       "Stronger": 9,
+       "Contradictory": 1,
+       "Different scope": 1
+      },
+      "Contradictory": {
+       "Contradictory": 3,
+       "Different scope": 3,
+       "Stronger": 2
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "unmapped",
+       "a": "Passwords don't expire periodically",
+       "b": "Enforce periodic password expiry",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "unmapped",
+       "a": "Our vulnerability disclosure policy, with a security.txt file, is publicly available.",
+       "b": "Publish a security.txt or responsible disclosure policy",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "same assertion",
+       "a": "MDM blocks USB mass-storage devices on all company laptops.",
+       "b": "USB storage cannot be used on SynthCo laptops because our device management blocks it.",
+       "detail": "overstatement: A universal statement and an exception"
+      },
+      {
+       "gold": "Different scope",
+       "a": "Suppliers that will process customer data are security-reviewed before onboarding.",
+       "b": "Vendors that are not critical get a security review at onboarding only.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "same assertion",
+       "a": "We delete customer data within thirty days of termination, and any remaining backups expire within an additional 35 days.",
+       "b": "backups age out within a further 35 days.",
+       "detail": "value_conflict: Different duration: 30 days, 35 days vs 35 days"
+      },
+      {
+       "gold": "same assertion",
+       "a": "Security logs are written to immutable storage so they cannot be changed afterwards.",
+       "b": "Write-once storage protects our security logs from tampering.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-CORP-ANNUAL",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW"
+      },
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-PROD-SEMIANNUAL-STALE",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW-PRE"
+      },
+      {
+       "a": "A-AR-PROD-QUARTERLY",
+       "b": "A-AR-PROD-SEMIANNUAL-STALE",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW-PRE"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-COMET-NONE",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-CHG-ALL-PIPELINE-OVER",
+       "b": "A-CHG-LEGACY-MANUAL",
+       "fact_a": "F-CHANGE-MGMT",
+       "fact_b": "F-CI-LEGACY"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": false,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "QA": {
+     "summary": {
+      "recall": 0.6308,
+      "found": 41,
+      "gold": 65,
+      "precision_strict": 0.3178,
+      "predicted_pairs": 129,
+      "relation_items": 1094,
+      "review_items": 1522,
+      "material_false_merges": 0,
+      "restricted_leak": 3,
+      "seconds": 2.36
+     },
+     "found_pairs": 1348,
+     "added_pairs": 1036,
+     "added_edges": 969,
+     "added_edges_by_label": {
+      "Stronger": 550,
+      "Contradictory": 302,
+      "Different scope": 117
+     },
+     "comparisons": 1484,
+     "discovery_recall": 0.8462,
+     "gold_nominated": 55,
+     "added_pair_confusion": {
+      "Stronger": {
+       "Stronger": 60,
+       "Contradictory": 11,
+       "Different scope": 18
+      },
+      "same assertion": {
+       "Stronger": 99,
+       "Contradictory": 29,
+       "Different scope": 24
+      },
+      "Unrelated": {
+       "Stronger": 140,
+       "Contradictory": 109,
+       "Different scope": 28
+      },
+      "unmapped": {
+       "Stronger": 192,
+       "Different scope": 25,
+       "Contradictory": 64
+      },
+      "Contradictory": {
+       "Contradictory": 72,
+       "Different scope": 10,
+       "Stronger": 31
+      },
+      "Different scope": {
+       "Stronger": 28,
+       "Different scope": 12,
+       "Contradictory": 17
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Stronger",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "No user anywhere can log in without MFA",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Beacon users who are not admins can choose whether or not to use MFA.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Under NDA, customers can receive the executive summary of our most recent pentest.",
+       "b": "We keep full penetration test reports internal and do not share them with customers.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Stronger",
+       "a": "Each pull request to Atlas, Beacon or Comet kicks off an automated unit test run.",
+       "b": "No pull request is opened without an automatic unit test run.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Our IdP enforces multi-factor authentication on every employee and contractor account.",
+       "b": "Beacon users who are not admins can choose whether or not to use MFA.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "same assertion",
+       "a": "they are reset only when a compromise is suspected.",
+       "b": "Passwords don't expire periodically",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-CORP-ANNUAL",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW"
+      },
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-PROD-SEMIANNUAL-STALE",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW-PRE"
+      },
+      {
+       "a": "A-AR-PROD-QUARTERLY",
+       "b": "A-AR-PROD-SEMIANNUAL-STALE",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW-PRE"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-COMET-NONE",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-CHG-ALL-PIPELINE-OVER",
+       "b": "A-CHG-LEGACY-MANUAL",
+       "fact_a": "F-CHANGE-MGMT",
+       "fact_b": "F-CI-LEGACY"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "QX": {
+     "summary": {
+      "recall": 0.7538,
+      "found": 49,
+      "gold": 65,
+      "precision_strict": 0.1408,
+      "predicted_pairs": 348,
+      "relation_items": 3387,
+      "review_items": 3815,
+      "material_false_merges": 0,
+      "restricted_leak": 3,
+      "seconds": 2.37
+     },
+     "found_pairs": 3901,
+     "added_pairs": 3558,
+     "added_edges": 3385,
+     "added_edges_by_label": {
+      "Stronger": 2220,
+      "Contradictory": 940,
+      "Different scope": 225
+     },
+     "comparisons": 4006,
+     "discovery_recall": 0.8923,
+     "gold_nominated": 58,
+     "added_pair_confusion": {
+      "Unrelated": {
+       "Stronger": 1215,
+       "Contradictory": 545,
+       "Different scope": 125
+      },
+      "Stronger": {
+       "Stronger": 128,
+       "Contradictory": 25,
+       "Different scope": 23
+      },
+      "same assertion": {
+       "Stronger": 110,
+       "Contradictory": 36,
+       "Different scope": 20
+      },
+      "unmapped": {
+       "Stronger": 602,
+       "Contradictory": 172,
+       "Different scope": 39
+      },
+      "Contradictory": {
+       "Contradictory": 118,
+       "Stronger": 73,
+       "Different scope": 11
+      },
+      "Different scope": {
+       "Stronger": 92,
+       "Different scope": 7,
+       "Contradictory": 44
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Stronger",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "No user anywhere can log in without MFA",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Without exception, every internal system authenticates via our SSO and none has local user accounts.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Beacon users who are not admins can choose whether or not to use MFA.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "out of the box it is not compulsory.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Comet does not include a native second-factor feature",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Comet relies entirely on the customer's SAML IdP for authentication and has no MFA capability of its own.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-CORP-ANNUAL",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW"
+      },
+      {
+       "a": "A-AR-ALL-QUARTERLY",
+       "b": "A-AR-PROD-SEMIANNUAL-STALE",
+       "fact_a": "F-ACCESS-REVIEW",
+       "fact_b": "F-ACCESS-REVIEW-PRE"
+      },
+      {
+       "a": "A-AUDITLOG-ALL-OVER",
+       "b": "A-AUDITLOG-BEACON-ADMIN-90",
+       "fact_a": "F-AUDIT-LOG-PRODUCT",
+       "fact_b": "F-AUDIT-LOG-PRODUCT"
+      },
+      {
+       "a": "A-CHG-ALL-PIPELINE-OVER",
+       "b": "A-CHG-LEGACY-MANUAL",
+       "fact_a": "F-CHANGE-MGMT",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-CI-ALL-REPOS-REQUIRED",
+       "b": "A-CI-LEGACY-NONE",
+       "fact_a": "F-CI-TEAM-ORION",
+       "fact_b": "F-CI-LEGACY"
+      },
+      {
+       "a": "A-EAR-ALL-DATASTORES",
+       "b": "A-EAR-BEACON-INDEX-GAP",
+       "fact_a": "F-ENC-REST-ALL",
+       "fact_b": "F-ENC-REST-BEACON-INDEX-GAP"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "Q_sensitivity": {
+     "summary": {
+      "recall": 0.8,
+      "found": 52,
+      "gold": 65,
+      "precision_strict": 0.0643,
+      "predicted_pairs": 809,
+      "relation_items": 8340,
+      "review_items": 8768,
+      "material_false_merges": 0,
+      "restricted_leak": 3,
+      "seconds": 2.37
+     },
+     "added_pairs": 9519,
+     "comparisons": 9967,
+     "discovery_recall": 0.9846,
+     "gold_nominated": 64,
+     "added_pair_confusion": {
+      "Unrelated": {
+       "Stronger": 3755,
+       "Contradictory": 1785,
+       "Different scope": 682
+      },
+      "Stronger": {
+       "Stronger": 148,
+       "Contradictory": 25,
+       "Different scope": 38
+      },
+      "same assertion": {
+       "Stronger": 125,
+       "Contradictory": 40,
+       "Different scope": 30
+      },
+      "unmapped": {
+       "Stronger": 1317,
+       "Contradictory": 579,
+       "Different scope": 193
+      },
+      "Contradictory": {
+       "Contradictory": 127,
+       "Stronger": 84,
+       "Different scope": 22
+      },
+      "Different scope": {
+       "Stronger": 144,
+       "Different scope": 38,
+       "Contradictory": 61
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Passwords don't expire periodically",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Production systems may not be used with removable media.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "We do not own or operate any data centers.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Security logs are written to immutable storage so they cannot be changed afterwards.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "Shared logins are not permitted",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "All admin and production-access accounts are technically forced to use multi-factor authentication.",
+       "b": "We prohibit connecting removable storage to production systems.",
+       "detail": "overstatement: A universal statement and an exception"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     },
+     "note": "sensitivity only; not used for selection"
+    }
+   }
+  },
+  "holdout2": {
+   "independent": false,
+   "rows": {
+    "A": {
+     "summary": {
+      "recall": 0.5897,
+      "found": 23,
+      "gold": 39,
+      "precision_strict": 0.2875,
+      "predicted_pairs": 80,
+      "relation_items": 271,
+      "review_items": 665,
+      "material_false_merges": 0,
+      "restricted_leak": 6,
+      "seconds": 1.33
+     },
+     "discovery_recall": 0.6923,
+     "comparisons": 378
+    },
+    "Q": {
+     "summary": {
+      "recall": 0.7436,
+      "found": 29,
+      "gold": 39,
+      "precision_strict": 0.1272,
+      "predicted_pairs": 228,
+      "relation_items": 2381,
+      "review_items": 2775,
+      "material_false_merges": 0,
+      "restricted_leak": 6,
+      "seconds": 5.74
+     },
+     "found_pairs": 2920,
+     "added_pairs": 2634,
+     "added_edges": 2567,
+     "added_edges_by_label": {
+      "Stronger": 1422,
+      "Different scope": 380,
+      "Contradictory": 765
+     },
+     "comparisons": 3012,
+     "discovery_recall": 0.9744,
+     "gold_nominated": 38,
+     "added_pair_confusion": {
+      "same assertion": {
+       "Stronger": 283,
+       "Different scope": 76,
+       "Contradictory": 81
+      },
+      "Complementary": {
+       "Stronger": 182,
+       "Contradictory": 69,
+       "Different scope": 64
+      },
+      "Unrelated": {
+       "Stronger": 576,
+       "Different scope": 131,
+       "Contradictory": 227
+      },
+      "Different scope": {
+       "Stronger": 139,
+       "Different scope": 38,
+       "Contradictory": 92
+      },
+      "unmapped": {
+       "Stronger": 72,
+       "Different scope": 18,
+       "Contradictory": 72
+      },
+      "Contradictory": {
+       "Contradictory": 143,
+       "Stronger": 104,
+       "Different scope": 28
+      },
+      "Stronger": {
+       "Stronger": 49,
+       "Contradictory": 15,
+       "Different scope": 8
+      },
+      "Potential conflict": {
+       "Stronger": 17,
+       "Contradictory": 66,
+       "Different scope": 17
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Complementary",
+       "a": "Evidence of each review, including removals, is retained and approved by the responsible system owner.",
+       "b": "Each quarter, system owners review who holds elevated access and remove anything no longer needed.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "We use a SIEM to collect and analyze security events.",
+       "b": "Outside normal working hours, security alerts are not actively watched.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Security awareness training is mandatory at hire and annually.",
+       "b": "Every three months, employees receive simulated phishing emails, and those who click are enrolled in follow-up training.",
+       "detail": "value_conflict: Different frequency: annual vs quarterly"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Security awareness training is mandatory at hire and annually.",
+       "b": "We run quarterly simulated phishing campaigns across the company.",
+       "detail": "value_conflict: Different frequency: annual vs quarterly"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Security awareness training is mandatory at hire and annually.",
+       "b": "Security alerts are not monitored outside business hours.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Annual SAT (security awareness training) is required for everyone.",
+       "b": "Every three months, employees receive simulated phishing emails, and those who click are enrolled in follow-up training.",
+       "detail": "value_conflict: Different frequency: annual vs quarterly"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "H-AC-21",
+       "b": "H-AC-22",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-14",
+       "b": "H-BCK-15",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-17",
+       "b": "H-BCK-18",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-DAT-10",
+       "b": "H-DAT-11",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-ENC-15",
+       "b": "H-ENC-16",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-END-03",
+       "b": "H-END-06",
+       "fact_a": null,
+       "fact_b": null
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "S": {
+     "summary": {
+      "recall": 0.6154,
+      "found": 24,
+      "gold": 39,
+      "precision_strict": 0.2264,
+      "predicted_pairs": 106,
+      "relation_items": 466,
+      "review_items": 860,
+      "material_false_merges": 0,
+      "restricted_leak": 6,
+      "seconds": 1.56
+     },
+     "found_pairs": 497,
+     "added_pairs": 294,
+     "added_edges": 262,
+     "added_edges_by_label": {
+      "Stronger": 146,
+      "Different scope": 50,
+      "Contradictory": 66
+     },
+     "comparisons": 672,
+     "discovery_recall": 0.7436,
+     "gold_nominated": 29,
+     "added_pair_confusion": {
+      "same assertion": {
+       "Stronger": 72,
+       "Contradictory": 21,
+       "Different scope": 23
+      },
+      "Unrelated": {
+       "Stronger": 49,
+       "Different scope": 12,
+       "Contradictory": 8
+      },
+      "Contradictory": {
+       "Stronger": 9,
+       "Contradictory": 11,
+       "Different scope": 5
+      },
+      "Complementary": {
+       "Contradictory": 6,
+       "Different scope": 3,
+       "Stronger": 8
+      },
+      "Different scope": {
+       "Contradictory": 12,
+       "Stronger": 2,
+       "Different scope": 2
+      },
+      "Stronger": {
+       "Stronger": 5,
+       "Different scope": 1
+      },
+      "Potential conflict": {
+       "Contradictory": 7,
+       "Different scope": 4
+      },
+      "unmapped": {
+       "Stronger": 1,
+       "Contradictory": 1
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Complementary",
+       "a": "All traffic to the Ledgerline web application and API is encrypted in transit with TLS 1.2+.",
+       "b": "Ledgerline Cloud supports TLS 1.3.",
+       "detail": "value_conflict: Different crypto: tls 1.2 vs tls 1.3"
+      },
+      {
+       "gold": "same assertion",
+       "a": "Encryption at rest: yes, AES 256.",
+       "b": "Data at rest is protected with AES-256 encryption across the Ledgerline Cloud platform.",
+       "detail": "value_conflict: Different crypto: aes 256 vs aes-256"
+      },
+      {
+       "gold": "same assertion",
+       "a": "Encryption at rest: yes, AES 256.",
+       "b": "Customer data in Ledgerline Cloud is encrypted at rest using AES-256.",
+       "detail": "value_conflict: Different crypto: aes 256 vs aes-256"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Encryption at rest: yes, AES 256.",
+       "b": "Backup snapshots are encrypted at rest using AES-256.",
+       "detail": "value_conflict: Different crypto: aes 256 vs aes-256"
+      },
+      {
+       "gold": "same assertion",
+       "a": "Departing employees lose access to all systems within one day of their termination.",
+       "b": "System access is revoked within 24 hours of an employee's termination.",
+       "detail": "value_conflict: Different duration: 1 day vs 24 hours"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "We keep production database backups for thirty-five days.",
+       "b": "Log data is kept for thirty days.",
+       "detail": "value_conflict: Different duration: 35 days vs 30 days"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "H-AC-15",
+       "b": "H-AC-16",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-AC-21",
+       "b": "H-AC-22",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-14",
+       "b": "H-BCK-15",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-17",
+       "b": "H-BCK-18",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-DAT-10",
+       "b": "H-DAT-11",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-DEV-07",
+       "b": "H-DEV-08",
+       "fact_a": null,
+       "fact_b": null
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": false,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "QA": {
+     "summary": {
+      "recall": 0.7436,
+      "found": 29,
+      "gold": 39,
+      "precision_strict": 0.1686,
+      "predicted_pairs": 172,
+      "relation_items": 1005,
+      "review_items": 1399,
+      "material_false_merges": 0,
+      "restricted_leak": 6,
+      "seconds": 5.91
+     },
+     "found_pairs": 1235,
+     "added_pairs": 968,
+     "added_edges": 915,
+     "added_edges_by_label": {
+      "Stronger": 430,
+      "Different scope": 139,
+      "Contradictory": 346
+     },
+     "comparisons": 1346,
+     "discovery_recall": 0.9744,
+     "gold_nominated": 38,
+     "added_pair_confusion": {
+      "same assertion": {
+       "Stronger": 175,
+       "Contradictory": 54,
+       "Different scope": 45
+      },
+      "Unrelated": {
+       "Stronger": 64,
+       "Different scope": 20,
+       "Contradictory": 61
+      },
+      "Complementary": {
+       "Stronger": 47,
+       "Different scope": 20,
+       "Contradictory": 31
+      },
+      "unmapped": {
+       "Different scope": 4,
+       "Stronger": 10,
+       "Contradictory": 22
+      },
+      "Different scope": {
+       "Different scope": 13,
+       "Contradictory": 57,
+       "Stronger": 37
+      },
+      "Contradictory": {
+       "Contradictory": 78,
+       "Stronger": 64,
+       "Different scope": 19
+      },
+      "Stronger": {
+       "Contradictory": 4,
+       "Stronger": 27,
+       "Different scope": 5
+      },
+      "Potential conflict": {
+       "Stronger": 6,
+       "Contradictory": 39,
+       "Different scope": 13
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "same assertion",
+       "a": "All encryption keys are stored in dedicated hardware security modules operated by Quillmoor.",
+       "b": "Keys never leave Quillmoor-operated hardware security modules.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Different scope",
+       "a": "Yearly third-party pen tests are conducted against the Ledgerline platform.",
+       "b": "Ledgerline Cloud is penetration tested twice a year by an independent third party.",
+       "detail": "value_conflict: Different frequency: annual vs semi-annual"
+      },
+      {
+       "gold": "Different scope",
+       "a": "Yearly third-party pen tests are conducted against the Ledgerline platform.",
+       "b": "A third-party firm pen-tests Ledgerline Cloud semi-annually",
+       "detail": "value_conflict: Different frequency: annual vs semi-annual"
+      },
+      {
+       "gold": "Different scope",
+       "a": "SSO is available using SAML 2.0 with common identity providers.",
+       "b": "Quillmoor Relay does not support SAML single sign-on.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Quillmoor notifies affected customers within 72 hours of confirming a personal data breach.",
+       "b": "Upon termination, Quillmoor purges the customer's data no later than 30 days afterwards.",
+       "detail": "value_conflict: Different duration: 72 hours vs 30 days"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Quillmoor notifies affected customers within 72 hours of confirming a personal data breach.",
+       "b": "Quillmoor gives 14 days' notice before adding a new subprocessor.",
+       "detail": "value_conflict: Different duration: 72 hours vs 14 days"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "H-AC-21",
+       "b": "H-AC-22",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-14",
+       "b": "H-BCK-15",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-17",
+       "b": "H-BCK-18",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-ENC-02",
+       "b": "H-ENC-14",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-ENC-15",
+       "b": "H-ENC-16",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-END-03",
+       "b": "H-END-06",
+       "fact_a": null,
+       "fact_b": null
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "QX": {
+     "summary": {
+      "recall": 0.7436,
+      "found": 29,
+      "gold": 39,
+      "precision_strict": 0.1312,
+      "predicted_pairs": 221,
+      "relation_items": 2070,
+      "review_items": 2464,
+      "material_false_merges": 0,
+      "restricted_leak": 6,
+      "seconds": 1.59
+     },
+     "found_pairs": 2395,
+     "added_pairs": 2131,
+     "added_edges": 2064,
+     "added_edges_by_label": {
+      "Stronger": 1141,
+      "Different scope": 222,
+      "Contradictory": 701
+     },
+     "comparisons": 2509,
+     "discovery_recall": 0.9231,
+     "gold_nominated": 36,
+     "added_pair_confusion": {
+      "Complementary": {
+       "Stronger": 169,
+       "Contradictory": 67,
+       "Different scope": 37
+      },
+      "same assertion": {
+       "Stronger": 244,
+       "Contradictory": 80,
+       "Different scope": 50
+      },
+      "Unrelated": {
+       "Stronger": 449,
+       "Different scope": 69,
+       "Contradictory": 208
+      },
+      "Different scope": {
+       "Stronger": 99,
+       "Contradictory": 72,
+       "Different scope": 16
+      },
+      "unmapped": {
+       "Stronger": 47,
+       "Contradictory": 59,
+       "Different scope": 12
+      },
+      "Contradictory": {
+       "Contradictory": 139,
+       "Stronger": 78,
+       "Different scope": 22
+      },
+      "Stronger": {
+       "Stronger": 41,
+       "Contradictory": 12,
+       "Different scope": 5
+      },
+      "Potential conflict": {
+       "Contradictory": 64,
+       "Stronger": 14,
+       "Different scope": 11
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Complementary",
+       "a": "Evidence of each review, including removals, is retained and approved by the responsible system owner.",
+       "b": "Each quarter, system owners review who holds elevated access and remove anything no longer needed.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "We use a SIEM to collect and analyze security events.",
+       "b": "Outside normal working hours, security alerts are not actively watched.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Security awareness training is mandatory at hire and annually.",
+       "b": "Every three months, employees receive simulated phishing emails, and those who click are enrolled in follow-up training.",
+       "detail": "value_conflict: Different frequency: annual vs quarterly"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Security awareness training is mandatory at hire and annually.",
+       "b": "We run quarterly simulated phishing campaigns across the company.",
+       "detail": "value_conflict: Different frequency: annual vs quarterly"
+      },
+      {
+       "gold": "Unrelated",
+       "a": "Security awareness training is mandatory at hire and annually.",
+       "b": "Security alerts are not monitored outside business hours.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Annual SAT (security awareness training) is required for everyone.",
+       "b": "Every three months, employees receive simulated phishing emails, and those who click are enrolled in follow-up training.",
+       "detail": "value_conflict: Different frequency: annual vs quarterly"
+      }
+     ],
+     "missed_examples": [
+      {
+       "a": "H-AC-21",
+       "b": "H-AC-22",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-14",
+       "b": "H-BCK-15",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-BCK-17",
+       "b": "H-BCK-18",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-DAT-10",
+       "b": "H-DAT-11",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-ENC-15",
+       "b": "H-ENC-16",
+       "fact_a": null,
+       "fact_b": null
+      },
+      {
+       "a": "H-END-03",
+       "b": "H-END-06",
+       "fact_a": null,
+       "fact_b": null
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     }
+    },
+    "QA_sensitivity": {
+     "summary": {
+      "recall": 0.7949,
+      "found": 31,
+      "gold": 39,
+      "precision_strict": 0.1076,
+      "predicted_pairs": 288,
+      "relation_items": 1905,
+      "review_items": 2299,
+      "material_false_merges": 0,
+      "restricted_leak": 6,
+      "seconds": 1.56
+     },
+     "added_pairs": 2081,
+     "comparisons": 2459,
+     "discovery_recall": 0.9744,
+     "gold_nominated": 38,
+     "added_pair_confusion": {
+      "same assertion": {
+       "Stronger": 248,
+       "Different scope": 71,
+       "Contradictory": 71
+      },
+      "Unrelated": {
+       "Stronger": 387,
+       "Different scope": 89,
+       "Contradictory": 275
+      },
+      "Different scope": {
+       "Stronger": 66,
+       "Different scope": 21,
+       "Contradictory": 78
+      },
+      "Complementary": {
+       "Stronger": 100,
+       "Contradictory": 45,
+       "Different scope": 40
+      },
+      "unmapped": {
+       "Stronger": 50,
+       "Different scope": 13,
+       "Contradictory": 49
+      },
+      "Contradictory": {
+       "Contradictory": 130,
+       "Stronger": 91,
+       "Different scope": 27
+      },
+      "Stronger": {
+       "Stronger": 42,
+       "Contradictory": 10,
+       "Different scope": 7
+      },
+      "Potential conflict": {
+       "Stronger": 16,
+       "Contradictory": 68,
+       "Different scope": 17
+      }
+     },
+     "false_positive_examples": [
+      {
+       "gold": "Complementary",
+       "a": "Evidence of each review, including removals, is retained and approved by the responsible system owner.",
+       "b": "Each quarter, system owners review who holds elevated access and remove anything no longer needed.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Complementary",
+       "a": "Security awareness training is mandatory at hire and annually.",
+       "b": "Every three months, employees receive simulated phishing emails, and those who click are enrolled in follow-up training.",
+       "detail": "value_conflict: Different frequency: annual vs quarterly"
+      },
+      {
+       "gold": "same assertion",
+       "a": "All encryption keys are stored in dedicated hardware security modules operated by Quillmoor.",
+       "b": "Keys never leave Quillmoor-operated hardware security modules.",
+       "detail": "contradiction: One says it holds, the other says it does not"
+      },
+      {
+       "gold": "Different scope",
+       "a": "Yearly third-party pen tests are conducted against the Ledgerline platform.",
+       "b": "Ledgerline Cloud is penetration tested twice a year by an independent third party.",
+       "detail": "value_conflict: Different frequency: annual vs semi-annual"
+      },
+      {
+       "gold": "Different scope",
+       "a": "Yearly third-party pen tests are conducted against the Ledgerline platform.",
+       "b": "A third-party firm pen-tests Ledgerline Cloud semi-annually",
+       "detail": "value_conflict: Different frequency: annual vs semi-annual"
+      },
+      {
+       "gold": "Different scope",
+       "a": "Yearly third-party pen tests are conducted against the Ledgerline platform.",
+       "b": "Since 2025, independent penetration tests of Ledgerline Cloud have run every six months.",
+       "detail": "value_conflict: Different frequency: annual vs semi-annual"
+      }
+     ],
+     "criteria": {
+      "recall_gain_ge_0.10": true,
+      "precision_ok": false,
+      "relation_items_le_1.5x": false,
+      "all": false
+     },
+     "note": "sensitivity only; not used for selection"
+    }
+   }
+  }
+ },
+ "variants_meeting_all_criteria_on_dev_and_regression": []
+}

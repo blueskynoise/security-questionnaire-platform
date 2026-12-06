@@ -24,6 +24,11 @@ python3 -m venv /tmp/m31venv && /tmp/m31venv/bin/pip install numpy fastembed ant
 
 # Diagnostic: discovering candidates through answers to similar questions
 /tmp/m31venv/bin/python eval/m31/question_context.py
+
+# Question-context discovery experiment (design and criteria fixed first:
+# docs/evidence/m3.1/question-context-design.md). Holdout2 is reported as informed, not independent.
+/tmp/m31venv/bin/python eval/m31/qctx.py --datasets dev regression holdout2 \
+  --out docs/evidence/m3.1/results-question-context.json
 ```
 
 ## Approach D (model adjudication)
