@@ -1,0 +1,412 @@
+{
+ "run_id": "oob-dev-formal-01",
+ "dataset": "dev",
+ "execution_mode": "oob",
+ "adjudication": {
+  "confusion": {
+   "C": {
+    "Unrelated -> Stronger": 126,
+    "Equivalent -> Stronger": 114,
+    "Equivalent -> Unrelated": 81,
+    "Stronger -> Stronger": 73,
+    "Equivalent -> Different scope": 52,
+    "Equivalent -> Equivalent": 45,
+    "Contradictory -> Contradictory": 37,
+    "Unrelated -> Unrelated": 35,
+    "Unrelated -> Contradictory": 27,
+    "Different scope -> Stronger": 19,
+    "Stronger -> Different scope": 15,
+    "Unrelated -> Equivalent": 15,
+    "Stronger -> Contradictory": 14,
+    "Contradictory -> Stronger": 13,
+    "Stronger -> Unrelated": 12,
+    "Contradictory -> Unrelated": 10,
+    "Equivalent -> Contradictory": 10,
+    "Unrelated -> Different scope": 9,
+    "Different scope -> Contradictory": 9,
+    "Different scope -> Different scope": 7,
+    "Different scope -> Unrelated": 7,
+    "Contradictory -> Different scope": 6,
+    "Different scope -> Equivalent": 1,
+    "Contradictory -> Equivalent": 1
+   },
+   "D": {
+    "Equivalent -> Equivalent": 218,
+    "Stronger -> Stronger": 94,
+    "Unrelated -> Complementary": 88,
+    "Equivalent -> Stronger": 66,
+    "Unrelated -> Stronger": 58,
+    "Contradictory -> Contradictory": 45,
+    "Different scope -> Complementary": 28,
+    "Unrelated -> Different scope": 26,
+    "Unrelated -> Unrelated": 18,
+    "Unrelated -> Potential conflict": 15,
+    "Stronger -> Complementary": 12,
+    "Contradictory -> Potential conflict": 11,
+    "Equivalent -> Complementary": 10,
+    "Different scope -> Different scope": 7,
+    "Contradictory -> Stronger": 7,
+    "Equivalent -> Indeterminate": 6,
+    "Different scope -> Stronger": 5,
+    "Unrelated -> Indeterminate": 4,
+    "Stronger -> Indeterminate": 3,
+    "Contradictory -> Complementary": 3,
+    "Unrelated -> Contradictory": 3,
+    "Different scope -> Indeterminate": 3,
+    "Equivalent -> Different scope": 2,
+    "Stronger -> Equivalent": 2,
+    "Stronger -> Contradictory": 2,
+    "Stronger -> Different scope": 1,
+    "Contradictory -> Different scope": 1
+   }
+  },
+  "per_gold_relation": {
+   "C": {
+    "Contradictory": {
+     "gold_pairs": 67,
+     "labelled_same": 37
+    },
+    "Different scope": {
+     "gold_pairs": 43,
+     "labelled_same": 7
+    },
+    "Equivalent": {
+     "gold_pairs": 302,
+     "labelled_same": 45
+    },
+    "Stronger": {
+     "gold_pairs": 114,
+     "labelled_same": 73
+    },
+    "Unrelated": {
+     "gold_pairs": 212,
+     "labelled_same": 35
+    }
+   },
+   "D": {
+    "Contradictory": {
+     "gold_pairs": 67,
+     "labelled_same": 45
+    },
+    "Different scope": {
+     "gold_pairs": 43,
+     "labelled_same": 7
+    },
+    "Equivalent": {
+     "gold_pairs": 302,
+     "labelled_same": 218
+    },
+    "Stronger": {
+     "gold_pairs": 114,
+     "labelled_same": 94
+    },
+    "Unrelated": {
+     "gold_pairs": 212,
+     "labelled_same": 18
+    }
+   }
+  },
+  "equivalent_judgements": {
+   "C": {
+    "model_or_rule_equivalent": 62,
+    "of_which_gold_not_equivalent": 17
+   },
+   "D": {
+    "model_or_rule_equivalent": 220,
+    "of_which_gold_not_equivalent": 2
+   }
+  },
+  "D_equivalent_but_gold_not": [
+   {
+    "S1": "Customer data is encrypted at rest.",
+    "S2": "There is no customer data store at SynthCo that is not encrypted at rest.",
+    "gold": "Stronger"
+   },
+   {
+    "S1": "Every repository requires passing CI checks before any merge.",
+    "S2": "Merges are blocked until the required CI status checks pass.",
+    "gold": "Stronger"
+   }
+  ],
+  "D_labels_for_gold_equivalent_pairs_it_missed": {
+   "Stronger": 66,
+   "Complementary": 10,
+   "Indeterminate": 6,
+   "Different scope": 2
+  },
+  "D_missed_equivalence_examples": [
+   {
+    "S1": "MFA is enforced for all privileged and administrative access.",
+    "S2": "Every administrator and engineer with production access has to pass a multi-factor challenge, and this is technically enforced.",
+    "D": "Different scope",
+    "detail": "Different scope [scope] Both describe technically enforced MFA but for populations that overlap without being the same: privileged access versus administrators and engineers with production access."
+   },
+   {
+    "S1": "Security awareness training is mandatory for all employees and contractors every year.",
+    "S2": "Everyone in the workforce is required to complete security awareness training annually.",
+    "D": "Stronger",
+    "detail": "Stronger [quantification] S1 explicitly covers contractors, while 'workforce' may or may not include them. Otherwise both state mandatory annual training."
+   },
+   {
+    "S1": "Security awareness training is mandatory for all employees and contractors every year.",
+    "S2": "Annual security awareness training is compulsory for all staff.",
+    "D": "Stronger",
+    "detail": "Stronger [scope] S1 explicitly includes contractors, while \"staff\" may cover only employees. Otherwise both require annual training."
+   },
+   {
+    "S1": "Encryption keys are managed in our cloud provider's key management service.",
+    "S2": "We use the cloud provider's KMS to generate, store and control our encryption keys.",
+    "D": "Stronger",
+    "detail": "Weaker [scope] S2 says the KMS generates, stores and controls the keys, which implies they are managed there. S1 does not say they are generated there."
+   },
+   {
+    "S1": "Production changes for Atlas, Beacon and Comet are deployed through automated pipelines.",
+    "S2": "Atlas, Beacon and Comet releases reach production only via our automated deployment pipelines.",
+    "D": "Stronger",
+    "detail": "Weaker [quantification] S2 says the automated pipelines are the only path to production, while S1 only says changes go through them. S2 therefore implies S1 but not the reverse."
+   },
+   {
+    "S1": "SynthCo does not offer mobile applications.",
+    "S2": "since there are no native iOS or Android apps for any SynthCo product.",
+    "D": "Stronger",
+    "detail": "Stronger [scope] S1 denies any mobile application, while S2 denies only native iOS or Android apps. S1 implies S2."
+   },
+   {
+    "S1": "We publish a vulnerability disclosure policy, including a security.txt file.",
+    "S2": "Security researchers can report issues to us through our published vulnerability disclosure policy.",
+    "D": "Complementary",
+    "detail": "Complementary [scope] Both describe a published vulnerability disclosure policy. S1 adds security.txt and S2 adds the reporting channel for researchers."
+   },
+   {
+    "S1": "Atlas provides customers with exportable audit logs that are retained for one year.",
+    "S2": "In Atlas, customer admins can view and export a year of audit history.",
+    "D": "Stronger",
+    "detail": "Weaker [scope] Both describe one year of exportable audit logs in Atlas. S2 adds that customer admins can view them, so it is slightly more specific."
+   }
+  ],
+  "D_errors_on_gold_contradictory_pairs": [
+   {
+    "S1": "Our recovery time objective is 8 hours",
+    "S2": "Every SynthCo product has a recovery point objective of 1 hour.",
+    "D": "Complementary"
+   },
+   {
+    "S1": "We do not run a paid public bug bounty program.",
+    "S2": "We run a public bug bounty program.",
+    "D": "Complementary"
+   },
+   {
+    "S1": "Security logs are retained for 90 days.",
+    "S2": "Security logs stay searchable in hot storage for 90 days and are archived for a total retention of one year.",
+    "D": "Stronger"
+   },
+   {
+    "S1": "Access to non-production corporate applications is reviewed annually.",
+    "S2": "All user access to every system is reviewed quarterly.",
+    "D": "Stronger"
+   },
+   {
+    "S1": "New subprocessors are announced to customers at least 30 days in advance.",
+    "S2": "Customers are notified 90 days before a new subprocessor is engaged.",
+    "D": "Stronger"
+   },
+   {
+    "S1": "New subprocessors are announced to customers at least 30 days in advance.",
+    "S2": "New subprocessors are communicated to customers three months ahead of time.",
+    "D": "Stronger"
+   },
+   {
+    "S1": "There is currently no paid bug bounty program open to the public.",
+    "S2": "We run a public bug bounty program.",
+    "D": "Complementary"
+   },
+   {
+    "S1": "Every quarter we review who has access to production systems and privileged roles.",
+    "S2": "Semi-annual reviews are conducted for production access.",
+    "D": "Stronger"
+   }
+  ],
+  "D_errors_on_gold_contradictory_pairs_count": 11
+ },
+ "wording_pairs": {
+  "A": {
+   "same_assertion_pairs_merged": 0,
+   "cross_assertion_pairs_merged": 0,
+   "cross_assertion_pairs_material": 0
+  },
+  "B": {
+   "same_assertion_pairs_merged": 51,
+   "cross_assertion_pairs_merged": 3,
+   "cross_assertion_pairs_material": 3
+  },
+  "C": {
+   "same_assertion_pairs_merged": 39,
+   "cross_assertion_pairs_merged": 13,
+   "cross_assertion_pairs_material": 13
+  },
+  "D": {
+   "same_assertion_pairs_merged": 217,
+   "cross_assertion_pairs_merged": 0,
+   "cross_assertion_pairs_material": 0
+  },
+  "D_only_same_assertion_pairs": 185,
+  "B_or_C_but_not_D": 48
+ },
+ "D_only_examples": [
+  {
+   "S1": "Every quarter we review who has access to production systems and privileged roles.",
+   "S2": "Production and privileged access is reviewed quarterly."
+  },
+  {
+   "S1": "Production access is reviewed every six months.",
+   "S2": "Semi-annual reviews are conducted for production access."
+  },
+  {
+   "S1": "Comprehensive audit logging is available to customers in each of our products.",
+   "S2": "All of our products give customers full audit logs of user activity."
+  },
+  {
+   "S1": "Atlas provides customers with exportable audit logs that are retained for one year.",
+   "S2": "Atlas keeps a customer-accessible audit trail for 12 months, and it can be exported."
+  },
+  {
+   "S1": "Customers can review the last 90 days of admin actions in Beacon's audit log.",
+   "S2": "Beacon records administrator actions in an audit log that customers can see for 90 days."
+  },
+  {
+   "S1": "There is no audit log available to customers in Comet today.",
+   "S2": "Customers cannot access audit logs in Comet at this time."
+  },
+  {
+   "S1": "There is no audit log available to customers in Comet today.",
+   "S2": "Comet does not currently offer a customer-facing audit log."
+  },
+  {
+   "S1": "Customers cannot access audit logs in Comet at this time.",
+   "S2": "Comet does not currently offer a customer-facing audit log."
+  }
+ ],
+ "B_or_C_not_D_examples": [
+  {
+   "S1": "SynthCo has no public bug bounty.",
+   "S2": "We do not run a paid public bug bounty program.",
+   "merged_by": [
+    "C"
+   ]
+  },
+  {
+   "S1": "Backups are encrypted.",
+   "S2": "Our backup copies are protected with encryption at rest.",
+   "merged_by": [
+    "C"
+   ]
+  },
+  {
+   "S1": "Soylent-Synth will be informed within 24 hours if any security incident occurs.",
+   "S2": "Cyberdyne-Synth will be informed within 24 hours if any security incident occurs.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Soylent-Synth will be informed within 24 hours if any security incident occurs.",
+   "S2": "Globex-Synth will be informed within 24 hours if any security incident occurs.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Soylent-Synth will be informed within 24 hours if any security incident occurs.",
+   "S2": "Wayne-Synth will be informed within 24 hours if any security incident occurs.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "We will notify Umbrella-Synth within 24 hours of any security incident.",
+   "S2": "We will notify Hooli-Synth within 24 hours of any security incident.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "We will notify Umbrella-Synth within 24 hours of any security incident.",
+   "S2": "We will notify Globex-Synth within 24 hours of any security incident.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "We will notify Umbrella-Synth within 24 hours of any security incident.",
+   "S2": "We will notify Soylent-Synth within 24 hours of any security incident.",
+   "merged_by": [
+    "B"
+   ]
+  }
+ ],
+ "anchor_effect": {
+  "closure_groups_with_2plus_assertions": 2,
+  "closure_material_false_merges": 2,
+  "closure_material_examples": [
+   {
+    "A-EAR-UNQUAL": "Customer data is encrypted at rest.",
+    "A-EAR-ALL-DATASTORES": "All customer data is encrypted at rest in every datastore, with no exceptions."
+   },
+   {
+    "A-CI-ALL-REPOS-REQUIRED": "Every repository requires passing CI checks before any merge.",
+    "A-CI-REQUIRED-CHECKS": "Merges are blocked until the required CI status checks pass."
+   }
+  ],
+  "ambiguous_items": 12,
+  "ambiguous_classified": {
+   "blocked_different_assertion": 5,
+   "blocked_same_assertion": 7
+  },
+  "anchor_requests": 28,
+  "group_sizes_in_clusters": {
+   "1": 426,
+   "2": 101,
+   "3": 47,
+   "4": 2,
+   "5": 2
+  }
+ },
+ "contradictions": {
+  "found_by_D_not_C": [
+   [
+    "A-HR-TRAINING-100-FALSE",
+    "A-HR-TRAINING-97-2025"
+   ],
+   [
+    "A-MFA-WF-OPTIONAL-STALE",
+    "A-MFA-WF-REQUIRED-POLICY"
+   ],
+   [
+    "A-RESTORE-ALL-QUARTERLY-OVER",
+    "A-RESTORE-BEACON-ANNUAL"
+   ],
+   [
+    "A-SSO-CUSTOMER-CONFIG",
+    "A-SSO-SYNTHCO-CONFIGURES-FALSE"
+   ]
+  ],
+  "found_by_C_not_D": [
+   [
+    "A-AR-ALL-QUARTERLY",
+    "A-AR-CORP-ANNUAL"
+   ],
+   [
+    "A-AR-ALL-QUARTERLY",
+    "A-AR-PROD-SEMIANNUAL-STALE"
+   ]
+  ]
+ },
+ "restricted": {
+  "clusters_sent_to_model": 594,
+  "sent_clusters_containing_gold_restricted_claims": 2,
+  "examples": [
+   "Legacy billing deployments are done manually by an engineer over SSH.",
+   "The old billing service is still deployed by hand, with an engineer copying builds to the hosts over SSH."
+  ]
+ }
+}

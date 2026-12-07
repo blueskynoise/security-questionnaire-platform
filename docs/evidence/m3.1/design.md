@@ -317,3 +317,14 @@ result of D was inspected:**
 - The served model is recorded where verifiable; where not, that is stated.
 - Comparison with A, B and C uses the existing metrics and the §5 decision criteria. No new
   thresholds are set after results are seen.
+
+**Execution record (2026-12-07, appended after both formal runs; nothing above is changed):**
+- `oob-regression-formal-01` (561 requests, 2 rounds) and then `oob-dev-formal-01` (1,272 requests,
+  3 rounds) ran to completion under the approved terms: batch size 20, one fresh subagent per batch,
+  coordinator excluded, 0 invalid predictions, no batch re-answered.
+- Both runs' predictions were committed (`15a2f67`) before either dataset was scored. No protocol
+  setting changed during or between the runs. No exploratory pilot or optimisation run was added.
+- The served model was verified from the subagent transcripts: `claude-opus-5-5` on every model request.
+  Effort and thinking remain unverifiable in this mode.
+- Results and the indicative §5 assessment are in `docs/evidence/M3.1-D-oob.md`. API-mode D remains
+  **not evaluated**, and holdout2 remains sealed for D.

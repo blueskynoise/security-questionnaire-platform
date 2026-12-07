@@ -2,6 +2,8 @@
 
 Date: 2026-12-07. Protocol: design.md, Amendment 4 (proposed, not yet approved).
 
+> Later the same day Amendment 4 was approved, and the formal regression and dev runs were made. Their results are in `docs/evidence/M3.1-D-oob.md`. This pilot report is kept as written.
+
 **This is not a D result.** It validates the staged pipeline and out-of-band execution on small dev
 samples and measures what a full run would take. No conclusion about D's quality is drawn here, and
 none should be drawn from the `results.json` files of these runs: in every run more than 78 % of

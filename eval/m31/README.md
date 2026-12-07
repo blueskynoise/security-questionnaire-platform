@@ -88,6 +88,13 @@ for the same answers (tested in `tests/test_dpipe.py`).
 
 Tests (no API, no embeddings): `cd backend && uv run pytest ../eval/m31/tests`.
 
+Evidence from completed runs:
+- `oob_accounting.py <transcript dir> <run_id> --out FILE`: served model and token counts per subagent.
+- `danalysis.py eval/m31/runs/<run> --out FILE` (refuses holdout2): adjudication confusion against
+  C, the wording pairs only D merged, the clique anchor effect, contradiction differences, and
+  requests containing gold-restricted text. The formal out-of-band results are in
+  `docs/evidence/M3.1-D-oob.md`.
+
 ## holdout2
 
 - `eval/holdout2/` is an independently authored, sealed corpus. Its README describes how it was made.
