@@ -11,11 +11,12 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from sqp.api.deps import verify_route_actions
 from sqp.api.errors import ApiError, api_error_handler, error_body, validation_error_handler
-from sqp.api.routes import admin, auth, health, history, people, questionnaires, scopes, setup
+from sqp.api.routes import admin, auth, health, history, people, processing, questionnaires, scopes, setup
 from sqp.auth.sessions import SessionService
 from sqp.config import Settings, get_settings
 from sqp.core.environment import check_environment
 from sqp.db import make_engine, make_sessionmaker
+from sqp.processing.admin import AdminError
 from sqp.questionnaires.common import ServiceError
 from sqp.wiring import register_adapters
 
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
     register_adapters()
     app.add_exception_handler(ApiError, api_error_handler)
     app.add_exception_handler(ServiceError, api_error_handler)
+    app.add_exception_handler(AdminError, api_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     @app.middleware("http")
@@ -72,7 +74,7 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
-    for module in (health, setup, auth, people, scopes, admin, questionnaires, history):
+    for module in (health, setup, auth, people, scopes, admin, questionnaires, history, processing):
         app.include_router(module.router)
 
     @app.api_route(

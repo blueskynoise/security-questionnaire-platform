@@ -13,6 +13,14 @@ from sqp.models.history import (
     QuestionnaireRelation,
 )
 from sqp.models.people import IdentityLink, LocalCredential, LoginAttempt, Person, UserSession
+from sqp.models.processing import (
+    AIDestination,
+    ProcessingDecision,
+    ProcessingHold,
+    ProcessingPolicy,
+    ProcessingRecordAuthorization,
+    ProcessingSourceAuthorization,
+)
 from sqp.models.questionnaires import (
     AnswerApproval,
     AnswerVersion,
@@ -30,6 +38,12 @@ from sqp.models.scopes import ScopeEntity
 from sqp.models.workspace import Workspace
 
 __all__ = [
+    "AIDestination",
+    "ProcessingDecision",
+    "ProcessingHold",
+    "ProcessingPolicy",
+    "ProcessingRecordAuthorization",
+    "ProcessingSourceAuthorization",
     "Cluster",
     "ClusterConflict",
     "ClusterMember",

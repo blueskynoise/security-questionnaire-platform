@@ -25,6 +25,12 @@ TEST_DB = os.environ.get("SQP_TEST_DB", "sqp_test")
 TEST_URL = ADMIN_DSN.rsplit("/", 1)[0].replace("postgresql://", "postgresql+psycopg://", 1) + f"/{TEST_DB}"
 
 APP_TABLES = [
+    "processing_decisions",
+    "processing_holds",
+    "processing_record_authorizations",
+    "processing_source_authorizations",
+    "processing_policies",
+    "ai_destinations",
     "proposal_sources",
     "proposals",
     "cluster_conflicts",
@@ -187,13 +193,19 @@ def login_ready(client: Client, email: str, temporary: str, final: str | None = 
 
 
 def grant(
-    admin: Client, person_id: str | None = None, *, curation: bool = True, restricted: bool = False
+    admin: Client,
+    person_id: str | None = None,
+    *,
+    curation: bool = True,
+    restricted: bool = False,
+    processing: bool = False,
 ) -> str:
     """Set a person's explicit grants (default: the signed-in admin). Roles never imply them."""
     if person_id is None:
         person_id = str(admin.get("/api/auth/session").json()["person"]["id"])
     r = admin.patch(
-        f"/api/people/{person_id}", json={"curation_access": curation, "restricted_access": restricted}
+        f"/api/people/{person_id}",
+        json={"curation_access": curation, "restricted_access": restricted, "processing_access": processing},
     )
     assert r.status_code == 200, r.text
     return person_id

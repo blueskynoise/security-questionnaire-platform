@@ -101,3 +101,22 @@ forbidden_modules = [
   "sqp.db", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs", "sqp.questionnaires", "sqp.formats",
   "sqp.analytics", "sqp.core", "sqlalchemy", "psycopg", "httpx", "procrastinate",
 ]
+
+# D27 (docs/12 §5.5): one path to any AI provider. Only the gateway (and wiring, to register adapters)
+# may import provider adapters, and the eligibility function stays pure.
+[[tool.importlinter.contracts]]
+name = "AI providers are reachable only through the gateway"
+type = "forbidden"
+source_modules = [
+  "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
+  "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.cli", "sqp.app",
+]
+forbidden_modules = ["sqp.ai.providers", "sqp.ai.gateway"]
+
+[[tool.importlinter.contracts]]
+name = "Processing eligibility is pure: no database, network or clock"
+type = "forbidden"
+source_modules = ["sqp.processing.eligibility", "sqp.processing.identifiers"]
+forbidden_modules = [
+  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+]

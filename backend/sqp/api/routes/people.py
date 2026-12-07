@@ -107,6 +107,7 @@ def create_person(
             roles=sorted({r.value for r in body.roles}),
             restricted_access=body.restricted_access,
             curation_access=body.curation_access,
+            processing_access=body.processing_access,
         )
         db.add(person)
         try:
@@ -184,6 +185,9 @@ def update_person(
     if "curation_access" in fields and body.curation_access is not None:
         person.curation_access = body.curation_access
         changed.append("curation_access")
+    if "processing_access" in fields and body.processing_access is not None:
+        person.processing_access = body.processing_access
+        changed.append("processing_access")
     if "login_enabled" in fields and body.login_enabled is not None:
         if body.login_enabled and db.get(LocalCredential, person.id) is None and not body.reset_password:
             raise ApiError(422, "login_requires_credentials", "Set a password to enable sign-in.")

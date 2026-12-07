@@ -138,7 +138,16 @@ idempotency_keys, jobs     (infrastructure)
   - `fingerprint UNIQUE` (rule + subject + window, so a rule re-run cannot duplicate a recommendation)
 - `metric_snapshots`: `metric_id`, `metric_version`, `window`, `value?`, `numerator?`, `denominator?`, `unavailable_reason?`, `input_watermark` (latest event ID included), `computed_at`.
 - `events`: see `06-instrumentation.md` §2.
-- `integrations`: `kind ∈ {ai_provider, embedding_provider, slack}`, `config_encrypted bytea`, `public_config JSONB` (destination, region, retention terms, enabled purposes), `status`, `enabled_by`, `enabled_at`.
+- `integrations`: `kind ∈ {ai_provider, embedding_provider, slack}`, `config_encrypted bytea`, `public_config JSONB` (destination, region, retention terms, no authorization: see below), `status`, `enabled_by`, `enabled_at`.
+
+### External AI processing (D27, as built; `12-data-processing-policy.md`)
+- `ai_destinations`: `name`, `provider`, `model`, `region?`, `retention_terms?`, `credential_ref?` (a reference, never the secret), `status ∈ {enabled, disabled}`, `config_digest` (provider, model, region, retention terms, credential reference). Configuration only: it authorizes nothing.
+- `processing_policies` (append-only versions): `version`, `previous_version?`, `status ∈ {active, pending, rejected, stale}`, `mode ∈ {disabled, explicit_records, authorized_sources}` (no row = `disabled`), `sensitivity ∈ {withhold_flagged, not_applied}`, `identifiers ∈ {pseudonymize, original}`, `dual_approval`, `destinations JSONB` (`{destination_id: {workloads: [...], config_digest}}`), `change ∈ {initial, expansion, restriction, mixed, unchanged}`, `changes JSONB`, `created_by`, `approved_by?`, `created_at`, `effective_at?`, `note?`.
+- `processing_source_authorizations` (append-only; latest row per subject wins): `subject_kind ∈ {import_batch, questionnaire}`, `subject_id`, `status ∈ {authorized, revoked}`, `workloads text[]?` (null = every workload the policy authorizes), `reason?`, `created_by`, `created_at`.
+- `processing_record_authorizations` (append-only; latest wins): `subject_kind ∈ {question, answer_version, questionnaire}`, `subject_id`, `content_digest`, `status ∈ {authorized, revoked}`, `created_by`, `created_at`.
+- `processing_holds` (append-only; latest wins): `subject_kind ∈ {import_batch, questionnaire, question, answer_version, proposal, cluster}`, `subject_id`, `active`, `reason?`, `created_by`, `created_at`.
+- `processing_decisions` (append-only): `workload`, `destination_id?`, `policy_version?`, `outcome ∈ {allowed, denied}`, `reasons text[]`, `items JSONB` (kind, id, digest, reasons; never text), `caller_ref?`, `attempt`, `decided_at`.
+- `people.processing_access`: explicit grant to administer processing policy.
 
 ## 3. Lifecycle state machines
 

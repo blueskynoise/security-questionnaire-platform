@@ -80,6 +80,24 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("DELETE", "/api/history/answers/{answer_version_id}/restriction"): Action.RESTRICTION_CLEAR,
     ("POST", "/api/history/candidates/{proposal_id}/restriction"): Action.RESTRICTION_MARK,
     ("DELETE", "/api/history/candidates/{proposal_id}/restriction"): Action.RESTRICTION_CLEAR,
+    # D27: external processing authorization (docs/12 §6)
+    ("GET", "/api/processing/policy"): Action.PROCESSING_READ,
+    ("POST", "/api/processing/policy"): Action.PROCESSING_MANAGE,
+    ("POST", "/api/processing/policy/{version}/approve"): Action.PROCESSING_MANAGE,
+    ("POST", "/api/processing/policy/{version}/reject"): Action.PROCESSING_RESTRICT,
+    ("POST", "/api/processing/suspend"): Action.PROCESSING_RESTRICT,
+    ("GET", "/api/processing/destinations"): Action.PROCESSING_READ,
+    ("POST", "/api/processing/destinations"): Action.PROCESSING_DESTINATION_MANAGE,
+    ("PUT", "/api/processing/destinations/{destination_id}"): Action.PROCESSING_DESTINATION_MANAGE,
+    ("GET", "/api/processing/sources"): Action.PROCESSING_READ,
+    ("POST", "/api/processing/sources"): Action.PROCESSING_MANAGE,
+    ("POST", "/api/processing/sources/revoke"): Action.PROCESSING_RESTRICT,
+    ("POST", "/api/processing/records"): Action.PROCESSING_MANAGE,
+    ("POST", "/api/processing/records/revoke"): Action.PROCESSING_RESTRICT,
+    ("GET", "/api/processing/holds"): Action.PROCESSING_READ,
+    ("POST", "/api/processing/holds"): Action.PROCESSING_HOLD,
+    ("POST", "/api/processing/holds/release"): Action.PROCESSING_MANAGE,
+    ("GET", "/api/processing/decisions"): Action.PROCESSING_READ,
 }
 CATCH_ALL = "/api/{rest:path}"
 

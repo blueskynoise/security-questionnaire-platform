@@ -69,6 +69,8 @@ export interface Person {
   restricted_access: boolean;
   /** Explicit grant: historical sources and unverified candidates. No role implies it. */
   curation_access: boolean;
+  /** Explicit grant: administer external AI processing policy (D27). No role implies it. */
+  processing_access: boolean;
   status: "active" | "deactivated";
   created_at: string;
 }

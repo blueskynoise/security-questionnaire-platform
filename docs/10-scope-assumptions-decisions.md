@@ -78,6 +78,7 @@ These are configurable product defaults, not established requirements of any par
 | D24 | **Temporary authentication and idempotency records are pruned:** failed-login ledger rows after 1 day, revoked or expired sessions 30 days after they ended, idempotency records after 7 days. **Pruning never touches the events table**, so security audit history (`auth.*`, `authz.denied`, `person.*`, `role.*`, `settings.changed`) is kept under its own audit retention (§3.3). Test: `tests/test_maintenance.py`. Approved after M1 | `core/maintenance.py` |
 | D25 | **Restore fails closed until deletion reconciliation exists.** A restore into a database where `deletion_log` exists stops with exit code 3. Approved after M1. **M9 requirement:** before any retention or deletion job ships, `ops/restore.sh` must replay `deletion_log` entries newer than the backup (blobs, source records, historical answer text, search vectors, caches) in one transaction, verify that no tombstoned content remains, and only then reopen; covered by an automated test that deletes after a backup, restores, and asserts the content stays deleted | `ops/restore.sh`, 09 M9 |
 | D26 | **The append-only event store is compatible with authorized retention and deletion.** Events are protected against UPDATE only; row DELETE is allowed so a retention job can expire them (§3.3). Payloads carry IDs and computed values only (06 §7), and the events table has no foreign keys, so deleting content never requires rewriting events and deleting events never breaks other tables. Enforcing that *only* the retention job may delete (a separate database role, T13) is an M9 item, recorded as a known limitation | 06 §7, T13 |
+| D27 | **External AI processing needs explicit authorization, through one boundary** (2026-12-07). Sensitivity, internal access, processing authorization and customer disclosure are separate. Three processing modes: `disabled` (default), `explicit_records`, `authorized_sources`. No mode lets the absence of a sensitivity flag authorize transmission. A credential authorizes nothing. Every item and every source it derives from must be eligible, re-checked before every attempt. Batch-level source authorization with more restrictive overrides. Known customer identifiers pseudonymized by default, not anonymized. Single-administrator operation by default with optional dual approval. No DLP, policy engine or local classifier | 12 |
 
 ### 3.2 Recommended defaults still awaiting a policy owner
 
@@ -141,7 +142,7 @@ Real organizational questionnaire data must not be introduced until **every** it
 | P3 | TLS everywhere; secure cookie settings verified behind the production proxy | O2 |
 | P4 | Secrets management for `SECRET_KEY` and `ENCRYPTION_KEY`, with rotation | O2 |
 | P5 | Tested backup and restore (including the deletion-log replay) and configured retention | O2 |
-| P6 | Authorized AI destinations recorded per purpose, or AI disabled | O3 |
+| P6 | Processing policy reviewed (mode, destinations, workloads, sources), or processing `disabled` (12) | O3 |
 | P7 | Dependency and container vulnerability scanning; patch process | M9 |
 | P8 | Audit-record retention set, and a review procedure | O6 |
 

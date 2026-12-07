@@ -1,0 +1,524 @@
+"""The processing-authorization boundary (D27, docs/12 §5).
+
+`authorize` is the only constructor of `Permit`. It loads the authorization state for a request,
+evaluates it with the pure `eligibility.evaluate`, writes one append-only `processing_decisions` row
+(identifiers, digests, policy version and reason codes; never text) and commits it, then either returns
+a permit or raises `ProcessingDenied`.
+
+Callers describe *what* to send as content items, never as free text alone:
+
+- `Ref(kind, id)`: a stored record; the boundary loads its text.
+- `Metadata(questionnaire_id, field)`: an allow-listed questionnaire field.
+- `Excerpt(of, text)`: a verbatim span of a stored record (verified).
+- `Derived(text, sources)`: text derived from the listed sources (model output, summaries). It is
+  eligible only if every source is; its provenance is declared by the calling code.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from sqlalchemy import select, tuple_
+from sqlalchemy.orm import Session
+
+from sqp.config import Settings
+from sqp.history.restriction import RESTRICTED_FLAGS
+from sqp.models import (
+    AIDestination,
+    AnswerRestriction,
+    AnswerVersion,
+    Cluster,
+    ClusterMember,
+    ProcessingDecision,
+    ProcessingHold,
+    ProcessingPolicy,
+    ProcessingRecordAuthorization,
+    ProcessingSourceAuthorization,
+    Proposal,
+    ProposalSource,
+    Question,
+    Questionnaire,
+    Workspace,
+)
+from sqp.models._types import utcnow
+from sqp.processing.eligibility import (
+    BaseRecord,
+    Decision,
+    DestinationGrant,
+    DestinationState,
+    Identifiers,
+    ItemDecision,
+    ItemState,
+    Mode,
+    PolicyState,
+    Reason,
+    RecordAuth,
+    Sensitivity,
+    Snapshot,
+    SourceAuth,
+    Subject,
+    Workload,
+    evaluate,
+)
+
+METADATA_FIELDS = ("title", "customer_name", "customer_ref")
+# Lexicon flags that restrict; "manual" is a deliberate human mark and is handled as an access restriction.
+_SENSITIVITY_FLAGS = RESTRICTED_FLAGS - {"manual"}
+
+
+@dataclass(frozen=True)
+class Ref:
+    kind: Literal["question", "answer_version", "proposal", "cluster"]
+    id: uuid.UUID
+
+
+@dataclass(frozen=True)
+class Metadata:
+    questionnaire_id: uuid.UUID
+    field: str
+
+
+@dataclass(frozen=True)
+class Excerpt:
+    of: Ref
+    text: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Derived:
+    text: str = field(repr=False)
+    sources: tuple[Ref | Metadata, ...] = ()
+
+
+Item = Ref | Metadata | Excerpt | Derived
+
+
+class ProcessingDenied(Exception):
+    """Raised when a request is not eligible. Carries identifiers and reason codes only."""
+
+    def __init__(self, decision_id: uuid.UUID, reasons: Sequence[str], items: Sequence[ItemDecision]):
+        self.decision_id = decision_id
+        self.reasons = tuple(reasons)
+        self.items = tuple(items)
+        super().__init__(f"processing denied ({', '.join(self.reasons)}); decision {decision_id}")
+
+
+_ISSUER = object()
+
+
+@dataclass(frozen=True)
+class PermittedItem:
+    kind: str
+    id: str
+    digest: str
+    text: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Permit:
+    """Proof that one request was authorized at one moment. Only `authorize` can construct it."""
+
+    decision_id: uuid.UUID
+    workload: Workload
+    destination_id: str
+    provider: str
+    model: str
+    policy_version: int
+    identifiers: Identifiers
+    items: tuple[PermittedItem, ...]
+    attempt: int
+    known_identifiers: tuple[str, ...] = field(default=(), repr=False)
+    _issuer: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._issuer is not _ISSUER:
+            raise TypeError("a Permit can only be issued by sqp.processing.boundary.authorize")
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def answer_content(av: AnswerVersion) -> str:
+    """The text of an answer version as sent to a model: the choice, then the free text."""
+    parts = [p for p in ((av.choice or "").strip(), (av.text or "").strip()) if p]
+    return "\n".join(parts)
+
+
+def _metadata(qn: Questionnaire) -> dict[str, str | None]:
+    return {f: getattr(qn, f) for f in METADATA_FIELDS}
+
+
+def questionnaire_digest(qn: Questionnaire) -> str:
+    return digest(json.dumps(_metadata(qn), sort_keys=True))
+
+
+def record_digest(db: Session, kind: str, record_id: uuid.UUID) -> str | None:
+    """Current content digest of a record that can carry an explicit record authorization."""
+    if kind == "question":
+        q = db.get(Question, record_id)
+        return digest(q.text) if q else None
+    if kind == "answer_version":
+        av = db.get(AnswerVersion, record_id)
+        return digest(answer_content(av)) if av else None
+    if kind == "questionnaire":
+        qn = db.get(Questionnaire, record_id)
+        return questionnaire_digest(qn) if qn else None
+    return None
+
+
+def _missing(kind: str, record_id: str) -> BaseRecord:
+    return BaseRecord(
+        kind=kind,
+        id=record_id,
+        digest=None,
+        lineage=((kind, record_id),),
+        questionnaire_id=None,
+        batch_id=None,
+    )
+
+
+class _Loader:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+        self._questionnaires: dict[uuid.UUID, Questionnaire | None] = {}
+
+    def _qn(self, qid: uuid.UUID) -> Questionnaire | None:
+        if qid not in self._questionnaires:
+            self._questionnaires[qid] = self.db.get(Questionnaire, qid)
+        return self._questionnaires[qid]
+
+    def _ancestry(self, qn_id: uuid.UUID) -> tuple[tuple[Subject, ...], str | None, str | None]:
+        qn = self._qn(qn_id)
+        if qn is None:
+            return (("questionnaire", str(qn_id)),), str(qn_id), None
+        lineage: list[Subject] = [("questionnaire", str(qn.id))]
+        if qn.batch_id is not None:
+            lineage.append(("import_batch", str(qn.batch_id)))
+        return tuple(lineage), str(qn.id), str(qn.batch_id) if qn.batch_id else None
+
+    def question(self, qid: uuid.UUID) -> tuple[BaseRecord, str | None]:
+        q = self.db.get(Question, qid)
+        if q is None:
+            return _missing("question", str(qid)), None
+        anc, qn_id, batch = self._ancestry(q.questionnaire_id)
+        base = BaseRecord(
+            "question", str(q.id), digest(q.text), (("question", str(q.id)), *anc), qn_id, batch
+        )
+        return base, q.text
+
+    def answer(self, avid: uuid.UUID) -> tuple[BaseRecord, str | None]:
+        av = self.db.get(AnswerVersion, avid)
+        if av is None:
+            return _missing("answer_version", str(avid)), None
+        q = self.db.get(Question, av.question_id)
+        if q is None:  # pragma: no cover - foreign key
+            return _missing("answer_version", str(avid)), None
+        anc, qn_id, batch = self._ancestry(q.questionnaire_id)
+        row = self.db.get(AnswerRestriction, av.id)
+        flags: frozenset[str] | None
+        if row is None:
+            flags, manual = None, False  # not classified
+        else:
+            flags = frozenset((set(row.flags) - set(row.cleared_flags)) & _SENSITIVITY_FLAGS)
+            manual = row.manual == "restricted"
+        text = answer_content(av)
+        lineage = (("answer_version", str(av.id)), ("question", str(q.id)), *anc)
+        return BaseRecord(
+            "answer_version", str(av.id), digest(text), lineage, qn_id, batch, flags, manual
+        ), text
+
+    def questionnaire(self, qn_id: uuid.UUID) -> tuple[BaseRecord, Questionnaire | None]:
+        qn = self._qn(qn_id)
+        if qn is None:
+            return _missing("questionnaire", str(qn_id)), None
+        anc, qid, batch = self._ancestry(qn.id)
+        return BaseRecord("questionnaire", str(qn.id), questionnaire_digest(qn), anc, qid, batch), qn
+
+    def _answers(self, ids: Iterable[uuid.UUID]) -> tuple[BaseRecord, ...]:
+        return tuple(self.answer(a)[0] for a in dict.fromkeys(ids))
+
+    def resolve(self, item: Item) -> tuple[ItemState, str | None]:
+        if isinstance(item, Ref):
+            return self._ref(item)
+        if isinstance(item, Metadata):
+            base, qn = self.questionnaire(item.questionnaire_id)
+            item_id = f"{item.questionnaire_id}:{item.field}"
+            if item.field not in METADATA_FIELDS:
+                return ItemState("metadata", item_id, None, (base,), integrity=Reason.METADATA_FIELD), None
+            value = getattr(qn, item.field) if qn is not None else None
+            return ItemState("metadata", item_id, digest(value) if value else None, (base,)), value
+        if isinstance(item, Excerpt):
+            src, text = self._ref(item.of)
+            ok = bool(item.text.strip()) and text is not None and item.text in text
+            state = ItemState(
+                "excerpt",
+                f"{item.of.kind}:{item.of.id}",
+                digest(item.text),
+                src.bases,
+                src.hold_subjects,
+                None if ok else Reason.EXCERPT_MISMATCH,
+            )
+            return state, item.text
+        if isinstance(item, Derived):
+            bases: list[BaseRecord] = []
+            holds: list[Subject] = []
+            for s in item.sources:
+                st, _ = self.resolve(s)
+                bases.extend(st.bases if st.bases else (_missing(st.kind, st.id),))
+                holds.extend(st.hold_subjects)
+            return ItemState(
+                "derived", digest(item.text), digest(item.text), tuple(bases), tuple(holds)
+            ), item.text
+        raise TypeError(f"unsupported content item: {type(item).__name__}")
+
+    def _ref(self, ref: Ref) -> tuple[ItemState, str | None]:
+        rid = str(ref.id)
+        if ref.kind == "question":
+            base, text = self.question(ref.id)
+            return ItemState("question", rid, base.digest, (base,)), text
+        if ref.kind == "answer_version":
+            base, text = self.answer(ref.id)
+            return ItemState("answer_version", rid, base.digest, (base,)), text
+        if ref.kind == "proposal":
+            p = self.db.get(Proposal, ref.id)
+            if p is None:
+                return ItemState("proposal", rid, None, (_missing("proposal", rid),)), None
+            sources = self.db.scalars(
+                select(ProposalSource.answer_version_id)
+                .where(ProposalSource.proposal_id == p.id)
+                .order_by(ProposalSource.answer_version_id)
+            ).all()
+            text = p.edited_statement or p.proposed_statement
+            holds: tuple[Subject, ...] = (("proposal", rid),)
+            if p.cluster_id is not None:
+                holds += (("cluster", str(p.cluster_id)),)
+            return ItemState("proposal", rid, digest(text), self._answers(sources), holds), text
+        if ref.kind == "cluster":
+            c = self.db.get(Cluster, ref.id)
+            if c is None:
+                return ItemState("cluster", rid, None, (_missing("cluster", rid),)), None
+            members = self.db.scalars(
+                select(ClusterMember.answer_version_id)
+                .where(ClusterMember.cluster_id == c.id)
+                .order_by(ClusterMember.answer_version_id)
+            ).all()
+            return (
+                ItemState("cluster", rid, digest(c.leader_text), self._answers(members), (("cluster", rid),)),
+                c.leader_text,
+            )
+        raise TypeError(f"unsupported reference kind: {ref.kind}")
+
+
+def _latest(db: Session, model: Any, subjects: set[Subject]) -> dict[Subject, Any]:
+    """The latest row per (subject_kind, subject_id) among `subjects` of an append-only table."""
+    keys = []
+    for kind, sid in subjects:
+        try:
+            keys.append((kind, uuid.UUID(sid)))
+        except ValueError:
+            continue
+    if not keys:
+        return {}
+    rows: Sequence[Any] = db.scalars(
+        select(model)
+        .where(tuple_(model.subject_kind, model.subject_id).in_(keys))
+        .order_by(model.created_at, model.id)
+    ).all()
+    out: dict[Subject, Any] = {}
+    for r in rows:  # ascending: later rows overwrite earlier ones
+        out[(r.subject_kind, str(r.subject_id))] = r
+    return out
+
+
+def current_policy(db: Session) -> ProcessingPolicy | None:
+    return db.scalar(
+        select(ProcessingPolicy)
+        .where(ProcessingPolicy.status == "active")
+        .order_by(ProcessingPolicy.version.desc())
+        .limit(1)
+    )
+
+
+def policy_state(row: ProcessingPolicy | None) -> PolicyState | None:
+    if row is None:
+        return None
+    grants = {
+        dest_id: DestinationGrant(frozenset(g.get("workloads", [])), str(g.get("config_digest", "")))
+        for dest_id, g in (row.destinations or {}).items()
+    }
+    return PolicyState(
+        version=row.version,
+        mode=Mode(row.mode),
+        sensitivity=Sensitivity(row.sensitivity),
+        identifiers=Identifiers(row.identifiers),
+        destinations=grants,
+    )
+
+
+def _destination(db: Session, destination_id: str) -> AIDestination | None:
+    try:
+        return db.get(AIDestination, uuid.UUID(destination_id))
+    except ValueError:
+        return None
+
+
+def _environment_ok(db: Session, settings: Settings) -> bool:
+    ws = db.get(Workspace, 1)
+    return ws is not None and ws.environment == settings.environment.value
+
+
+def snapshot(
+    db: Session, settings: Settings, workload: Workload, destination_id: str, items: Sequence[Item]
+) -> tuple[Snapshot, list[str | None], AIDestination | None, ProcessingPolicy | None]:
+    loader = _Loader(db)
+    resolved = [loader.resolve(i) for i in items]
+    states = tuple(s for s, _ in resolved)
+    hold_subjects: set[Subject] = set()
+    source_subjects: set[Subject] = set()
+    record_subjects: set[Subject] = set()
+    for st in states:
+        hold_subjects.update(st.hold_subjects)
+        for b in st.bases:
+            hold_subjects.update(b.lineage)
+            record_subjects.add((b.kind, b.id))
+            if b.questionnaire_id:
+                source_subjects.add(("questionnaire", b.questionnaire_id))
+            if b.batch_id:
+                source_subjects.add(("import_batch", b.batch_id))
+    holds = frozenset(s for s, h in _latest(db, ProcessingHold, hold_subjects).items() if h.active)
+    source_auths = {
+        s: SourceAuth(
+            a.status == "authorized",
+            frozenset(a.workloads) if a.workloads is not None else None,
+        )
+        for s, a in _latest(db, ProcessingSourceAuthorization, source_subjects).items()
+    }
+    record_auths = {
+        s: RecordAuth(a.status == "authorized", a.content_digest)
+        for s, a in _latest(db, ProcessingRecordAuthorization, record_subjects).items()
+    }
+    policy_row = current_policy(db)
+    dest = _destination(db, destination_id)
+    snap = Snapshot(
+        workload=workload.value,
+        destination_id=destination_id,
+        environment_ok=_environment_ok(db, settings),
+        policy=policy_state(policy_row),
+        destination=DestinationState(str(dest.id), dest.status == "enabled", dest.config_digest)
+        if dest
+        else None,
+        items=states,
+        holds=holds,
+        source_auths=source_auths,
+        record_auths=record_auths,
+    )
+    return snap, [t for _, t in resolved], dest, policy_row
+
+
+def known_identifiers(db: Session) -> tuple[str, ...]:
+    rows = db.execute(select(Questionnaire.customer_name, Questionnaire.customer_ref)).all()
+    return tuple(sorted({v for r in rows for v in r if v}))
+
+
+def _log(
+    db: Session,
+    decision: Decision,
+    workload: Workload,
+    destination_id: str,
+    caller_ref: str | None,
+    attempt: int,
+) -> uuid.UUID:
+    try:
+        dest_uuid: uuid.UUID | None = uuid.UUID(destination_id)
+    except ValueError:
+        dest_uuid = None
+    row = ProcessingDecision(
+        workload=workload.value,
+        destination_id=dest_uuid,
+        policy_version=decision.policy_version,
+        outcome="allowed" if decision.allowed else "denied",
+        reasons=[r.value for r in decision.reasons],
+        items=[
+            {"kind": i.kind, "id": i.id, "digest": i.digest, "reasons": [r.value for r in i.reasons]}
+            for i in decision.items
+        ],
+        caller_ref=caller_ref[:200] if caller_ref else None,
+        attempt=attempt,
+        decided_at=utcnow(),
+    )
+    db.add(row)
+    db.flush()
+    return row.id
+
+
+def authorize(
+    db: Session,
+    settings: Settings,
+    *,
+    workload: Workload | str,
+    destination_id: str | uuid.UUID,
+    items: Sequence[Item],
+    caller_ref: str | None = None,
+    attempt: int = 1,
+) -> Permit:
+    """Decide, log and commit. Returns a permit, or raises `ProcessingDenied` after logging the denial."""
+    wl = Workload(workload)  # an unknown workload is a programming error, not a decision
+    dest_id = str(destination_id)
+    snap, texts, dest, policy_row = snapshot(db, settings, wl, dest_id, items)
+    decision = evaluate(snap)
+    decision_id = _log(db, decision, wl, dest_id, caller_ref, attempt)
+    if not decision.allowed:
+        db.commit()
+        raise ProcessingDenied(decision_id, [r.value for r in decision.reasons], decision.items)
+    if dest is None or policy_row is None or snap.policy is None:  # pragma: no cover - evaluate denies
+        raise RuntimeError("inconsistent allowed decision")
+    permitted = []
+    for it, text in zip(decision.items, texts, strict=True):
+        if text is None or it.digest is None or it.digest != digest(text):  # pragma: no cover
+            raise RuntimeError("inconsistent allowed decision")
+        permitted.append(PermittedItem(it.kind, it.id, it.digest, text))
+    identifiers = snap.policy.identifiers
+    permit = Permit(
+        decision_id=decision_id,
+        workload=wl,
+        destination_id=dest_id,
+        provider=dest.provider,
+        model=dest.model,
+        policy_version=policy_row.version,
+        identifiers=identifiers,
+        items=tuple(permitted),
+        attempt=attempt,
+        known_identifiers=known_identifiers(db) if identifiers is Identifiers.PSEUDONYMIZE else (),
+        _issuer=_ISSUER,
+    )
+    db.commit()
+    return permit
+
+
+def filter_eligible(
+    db: Session,
+    settings: Settings,
+    *,
+    workload: Workload | str,
+    destination_id: str | uuid.UUID,
+    items: Sequence[Item],
+) -> list[tuple[Item, ItemDecision]]:
+    """Per-item eligibility, for building an eligible subset (for example the eligible members of a
+    mixed cluster). Not logged and grants nothing: sending still requires `authorize`, which re-checks
+    and logs. Request-level failures make every item ineligible."""
+    wl = Workload(workload)
+    snap, _, _, _ = snapshot(db, settings, wl, str(destination_id), items)
+    decision = evaluate(snap)
+    request_level = [r for r in decision.reasons if r not in (Reason.ITEMS_INELIGIBLE, Reason.NO_ITEMS)]
+    out = []
+    for item, d in zip(items, decision.items, strict=True):
+        if request_level:
+            d = ItemDecision(d.kind, d.id, d.digest, tuple(request_level) + d.reasons)
+        out.append((item, d))
+    return out
