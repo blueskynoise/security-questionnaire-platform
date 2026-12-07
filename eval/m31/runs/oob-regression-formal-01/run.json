@@ -1,0 +1,21 @@
+{
+ "run_id": "oob-regression-formal-01",
+ "dataset": "regression",
+ "mode": "oob",
+ "label": "formal",
+ "created": "2026-12-07T01:12:15+00:00",
+ "approach": "D_semantic_llm[oob]",
+ "prompt_version": "d1",
+ "model_requested": "claude-opus-5-5",
+ "discovery": {
+  "k": 10,
+  "floor": 0.8,
+  "lexical": 0.4,
+  "anchors": 6
+ },
+ "max_calls": 2000,
+ "sample": null,
+ "allow_sealed": false,
+ "prediction_format": "m31-d-prediction/1",
+ "notes": "Formal out-of-band D, regression, full corpus (Amendment 4 approved 2026-12-07). Batch size 20; fresh subagents; coordinator does not adjudicate."
+}

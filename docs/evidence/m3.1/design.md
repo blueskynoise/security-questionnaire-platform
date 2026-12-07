@@ -225,7 +225,7 @@ Known, documented, unchanged:
 - **Spend is a hard stop.** The harness sums the token cost of every cached call and makes no new call once the total reaches $100 at list price; the pairs it then skips are counted (`pairs_over_cap_because_of_total_spend`).
 - **Run order: holdout2, then regression, then dev**, one run each. D has no tuning step, so dev is just another evaluation; running holdout2 first makes sure the budget covers the dataset that is still unseen for D.
 
-### Amendment 4 (2026-12-07, before any D result exists and before D has seen holdout2): execution strategy — PROPOSED, awaiting approval
+### Amendment 4 (2026-12-07, before any D result exists and before D has seen holdout2): execution strategy — APPROVED 2026-12-07
 
 Status at this amendment: D has produced **no** result on any dataset. The API run was blocked
 (`d-run-blocked.md`). A later cost investigation estimated the frozen API configuration at about $50
@@ -301,3 +301,19 @@ modes is claimed. Measuring it would need API-mode answers on a shared sample (b
    also need a decision on where its raw predictions are kept (quoting holdout2 statements in git, or not).
 4. Each formal run is reported with its stability caveat and, if authorized later, a small API-mode
    comparison sample to measure mode agreement.
+
+**Approval (2026-12-07, product owner), before any formal out-of-band run and before any accuracy
+result of D was inspected:**
+- Formal out-of-band D runs on **regression, then dev**, full corpora (no sampling), labelled `formal`.
+- **Batch size 20**, as validated in the pilot.
+- Adjudication by fresh, independently started subagents; the coordinating session never adjudicates.
+- **No separately billed API inference. holdout2 stays sealed** for D.
+- Raw predictions, request manifests, validation results and scoring artifacts for dev and regression
+  are committed (synthetic data only; restricted clusters are never in a request).
+- Identical frozen instructions, grouping and scoring for both datasets; no change based on
+  intermediate accuracy. Where feasible, predictions for both datasets are complete and persisted
+  before either dataset's accuracy is inspected.
+- On interruption, completed predictions are kept and the run resumes from its directory.
+- The served model is recorded where verifiable; where not, that is stated.
+- Comparison with A, B and C uses the existing metrics and the §5 decision criteria. No new
+  thresholds are set after results are seen.
