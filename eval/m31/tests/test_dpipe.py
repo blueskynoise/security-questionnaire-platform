@@ -260,3 +260,16 @@ def test_api_mode_without_key_fails_loudly(gc, tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="not evaluated"):
         D.run_api(run, max_usd=1, api_key_env="M31_TEST_ABSENT_KEY")
 
+
+
+def test_neighbourhood_sample_takes_whole_neighbourhoods(gc, tmp_path):
+    run = D.init_run(tmp_path / "run", "small-dev", "oob", "exploratory", sample=15, seed=2,
+                     discover_fn=lexical, gc=gc, sample_mode="neighbourhood")
+    ctx = D.context(run, gc)
+    assert len(ctx.sample) >= 15 and run.meta["sample"]["mode"] == "neighbourhood"
+    nodes = {i for p in ctx.sample for i in p}
+    eligible = {p for p in ctx.nominated if not (ctx.restricted[p[0]] or ctx.restricted[p[1]])}
+    seeds = [s for s in nodes if all((min(s, x), max(s, x)) in ctx.sample
+                                     for x in nodes if (min(s, x), max(s, x)) in eligible)]
+    assert seeds, "at least one cluster has all its nominated pairs inside the sample"
+    drive_oob(run, tmp_path, ctx)

@@ -214,9 +214,42 @@ def context(run: Run, gc: GL.GoldCorpus | None = None) -> Ctx:
 # --- stage 1: discovery ---------------------------------------------------------------------------
 
 
+def choose_sample(nominated: set[tuple[int, int]], restricted: list[bool], n: int, seed: int,
+                  how: str = "random") -> list[tuple[int, int]]:
+    """Pairs a sampled run adjudicates. Uses only the discovery graph, never labels or earlier results.
+
+    random:        n nominated pairs drawn uniformly.
+    neighbourhood: whole neighbourhoods (a random cluster, its nominated neighbours and every nominated
+                   pair among them) of at most n/3 pairs each, until at least n pairs, so clique anchor
+                   checks are exercised.
+    """
+    eligible = sorted(p for p in nominated if not (restricted[p[0]] or restricted[p[1]]))
+    rng = random.Random(seed)
+    if how == "random":
+        return sorted(rng.sample(eligible, min(n, len(eligible))))
+    if how != "neighbourhood":
+        raise SystemExit(f"unknown sample mode {how}")
+    nb: dict[int, set[int]] = {}
+    for a, b in eligible:
+        nb.setdefault(a, set()).add(b)
+        nb.setdefault(b, set()).add(a)
+    chosen: set[tuple[int, int]] = set()
+    seeds = sorted(nb)
+    rng.shuffle(seeds)
+    for s in seeds:
+        if len(chosen) >= n:
+            break
+        nodes = {s} | nb[s]
+        add = {p for p in eligible if p[0] in nodes and p[1] in nodes} - chosen
+        if len(add) > max(1, n // 3):  # keep the sample small: skip neighbourhoods over a third of n
+            continue
+        chosen |= add
+    return sorted(chosen)
+
+
 def init_run(path: Path, dataset: str, mode: str, label: str, sample: int | None = None, seed: int = 1,
              max_calls: int = 2000, allow_sealed: bool = False, discover_fn=None,
-             gc: GL.GoldCorpus | None = None, notes: str = "") -> Run:
+             gc: GL.GoldCorpus | None = None, notes: str = "", sample_mode: str = "random") -> Run:
     """Create a run: discovery (stage 1) and round-0 requests (stage 2)."""
     if mode not in MODES or label not in LABELS:
         raise SystemExit(f"mode must be one of {MODES}, label one of {LABELS}")
@@ -231,10 +264,7 @@ def init_run(path: Path, dataset: str, mode: str, label: str, sample: int | None
     else:
         nominated, sem = discover_fn(base)
     restricted = [_restricted(c.features) for c in base.clusters]
-    chosen = None
-    if sample is not None:
-        eligible = sorted(p for p in nominated if not (restricted[p[0]] or restricted[p[1]]))
-        chosen = sorted(random.Random(seed).sample(eligible, min(sample, len(eligible))))
+    chosen = None if sample is None else choose_sample(nominated, restricted, sample, seed, sample_mode)
     path.mkdir(parents=True, exist_ok=True)
     if dataset in SEALED:  # same policy as the API cache: sealed statements stay out of git
         (path / ".gitignore").write_text("*\n")
@@ -242,7 +272,8 @@ def init_run(path: Path, dataset: str, mode: str, label: str, sample: int | None
         "run_id": path.name, "dataset": dataset, "mode": mode, "label": label, "created": now(),
         "approach": f"D_semantic_llm[{mode}]", "prompt_version": llm.PROMPT_VERSION, "model_requested": llm.MODEL,
         "discovery": {"k": d.k, "floor": d.floor, "lexical": d.lexical, "anchors": d.anchors},
-        "max_calls": max_calls, "sample": None if sample is None else {"n": sample, "seed": seed},
+        "max_calls": max_calls,
+        "sample": None if sample is None else {"n": sample, "seed": seed, "mode": sample_mode, "pairs": len(chosen)},
         "allow_sealed": allow_sealed, "prediction_format": PRED_FORMAT, "notes": notes,
     }
     (path / "run.json").write_text(json.dumps(meta, indent=1) + "\n")
@@ -616,12 +647,14 @@ def main() -> None:
     p.add_argument("--label", choices=LABELS, required=True)
     p.add_argument("--sample", type=int)
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--sample-mode", choices=("random", "neighbourhood"), default="random")
     p.add_argument("--max-calls", type=int, default=2000)
     p.add_argument("--allow-sealed", action="store_true", help="only after the revised protocol is approved")
     p.add_argument("--notes", default="")
     p = sub.add_parser("export", help="write out-of-band batches for outstanding requests")
     p.add_argument("--run", type=Path, required=True)
     p.add_argument("--batch-size", type=int, default=25)
+    p.add_argument("--seed", type=int, default=1, help="shuffles which pairs share a batch")
     p = sub.add_parser("prompt", help="print the adjudicator text for one batch")
     p.add_argument("batch", type=Path)
     p = sub.add_parser("ingest", help="validate a predictions file and store it unchanged")
@@ -641,10 +674,11 @@ def main() -> None:
         sub.add_parser(name).add_argument("--run", type=Path, required=True)
     a = ap.parse_args()
     if a.cmd == "init":
-        run = init_run(a.run, a.dataset, a.mode, a.label, a.sample, a.seed, a.max_calls, a.allow_sealed, notes=a.notes)
+        run = init_run(a.run, a.dataset, a.mode, a.label, a.sample, a.seed, a.max_calls, a.allow_sealed,
+                       notes=a.notes, sample_mode=a.sample_mode)
         out: object = status(run)
     elif a.cmd == "export":
-        out = [str(x) for x in export(Run(a.run), a.batch_size)]
+        out = [str(x) for x in export(Run(a.run), a.batch_size, a.seed)]
     elif a.cmd == "prompt":
         print(batch_prompt(a.batch))
         return
