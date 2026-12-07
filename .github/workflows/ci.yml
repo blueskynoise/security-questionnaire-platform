@@ -53,6 +53,8 @@ jobs:
         run: |
           python3 ../eval/synthco/check_facts.py
           uv run python ../eval/synthco/evaluate.py --profiles small --pools dev heldout --out "$RUNNER_TEMP/evaluation-small.json"
+      - name: M3.1 approach D staged pipeline (export, validation, grouping parity, restricted handling; no AI service)
+        run: uv run pytest ../eval/m31/tests -p no:cacheprovider
       - name: Job queue spike tests (ADR 0001)
         run: uv run pytest spikes/job_queue
       - name: Migrations match the models

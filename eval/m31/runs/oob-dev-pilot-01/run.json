@@ -1,0 +1,24 @@
+{
+ "run_id": "oob-dev-pilot-01",
+ "dataset": "dev",
+ "mode": "oob",
+ "label": "exploratory",
+ "created": "2026-12-07T00:56:41+00:00",
+ "approach": "D_semantic_llm[oob]",
+ "prompt_version": "d1",
+ "model_requested": "claude-opus-5-5",
+ "discovery": {
+  "k": 10,
+  "floor": 0.8,
+  "lexical": 0.4,
+  "anchors": 6
+ },
+ "max_calls": 2000,
+ "sample": {
+  "n": 40,
+  "seed": 1
+ },
+ "allow_sealed": false,
+ "prediction_format": "m31-d-prediction/1",
+ "notes": "Feasibility pilot (Amendment 4): workflow validation on a 40-pair dev sample. Not a D result."
+}

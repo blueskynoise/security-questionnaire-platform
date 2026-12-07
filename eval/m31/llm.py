@@ -1,6 +1,6 @@
 """Approach D: bounded LLM adjudication of nominated statement pairs (design.md §1.2).
 
-Requires ANTHROPIC_API_KEY. Without it, construction fails: there is no mocked mode, and no
+API mode requires an API key (ANTHROPIC_API_KEY unless another variable is named). Without it, construction fails: there is no mocked mode, and no
 result may be presented as model behaviour unless it came from the API.
 """
 
@@ -86,14 +86,84 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
+API_KEY_ENV = "ANTHROPIC_API_KEY"
+BASE_URL = "https://api.anthropic.com"  # explicit: never inherit ANTHROPIC_BASE_URL from the environment
+
+
+def make_client(api_key_env: str = API_KEY_ENV, base_url: str = BASE_URL, max_retries: int = 6):
+    """Anthropic client with the key read from `api_key_env` and an explicit endpoint.
+
+    Fails when the key is missing: there is no mocked mode (no result may be presented as model
+    behaviour unless it came from the API).
+    """
+    key = os.environ.get(api_key_env)
+    if not key:
+        raise SystemExit(f"approach D (API mode) needs {api_key_env}: not set, so D is not evaluated (no mocked results)")
+    import anthropic
+
+    return anthropic.Anthropic(api_key=key, base_url=base_url, max_retries=max_retries)
+
+
+def request_kwargs(s1: str, s2: str, effort: str | None = None) -> dict:
+    """The Messages API request for one pair under prompt d1 (unchanged since the Amendment 2 freeze)."""
+    return dict(
+        model=MODEL,
+        max_tokens=4000,
+        system=SYSTEM,
+        thinking={"type": "adaptive"},
+        output_config={"format": {"type": "json_schema", "schema": SCHEMA}} | ({"effort": effort} if effort else {}),
+        messages=[{"role": "user", "content": f"<S1>{s1}</S1>\n<S2>{s2}</S2>"}],
+    )
+
+
+def interpret(i: int, j: int, rec: dict | None, s1: str, s2: str) -> Edge:
+    """Map one adjudication record to an Edge. Shared by API and out-of-band modes.
+
+    `rec` is None (over the cap), {"error": ...}, or {"out": <schema object>, "stop": <stop reason>,
+    "stop_details": <str>}. A relation outside the vocabulary or an excerpt that is not a substring of
+    its statement gives source "invalid_model_output".
+    """
+    if rec is None:
+        return Edge(IND, None, "over the model-call cap: not adjudicated", "cap")
+    if "out" not in rec:
+        return Edge(IND, None, rec.get("error", "error"), "error")
+    if rec.get("stop") == "refusal":
+        return Edge(IND, None, "model declined: " + rec.get("stop_details", ""), "refusal")
+    out = rec["out"]
+    rel = out.get("relation") if isinstance(out, dict) else None
+    if rel not in RELATIONS:
+        return Edge(IND, None, "invalid model output", "invalid_model_output")
+    n1, n2 = _norm(s1), _norm(s2)
+    for d in out.get("differences", []):
+        e1, e2 = _norm(d.get("s1_excerpt", "")), _norm(d.get("s2_excerpt", ""))
+        named = d.get("dimension") != "none"
+        # A named difference must quote both statements (whitespace and case normalised).
+        if (named and not (e1 or e2)) or (e1 and e1 not in n1) or (e2 and e2 not in n2):
+            return Edge(IND, None, "excerpt not found in statement", "invalid_model_output")
+    dims = ",".join(d["dimension"] for d in out.get("differences", []) if d.get("dimension") != "none")
+    detail = f"{rel} [{dims}] {out.get('rationale', '')}"[:400]
+    if rel == "Equivalent":
+        if dims:  # a material difference was named: not interchangeable
+            return Edge(IND, None, "Equivalent with named differences: " + detail, "model")
+        return Edge(EQ, None, detail, "model")
+    if rel == "Stronger":
+        return Edge(STR, i, detail, "model")
+    if rel == "Weaker":
+        return Edge(STR, j, detail, "model")
+    if rel == "Contradictory":
+        return Edge(POT if out.get("contradiction_needs_context") else CON, None, detail, "model")
+    if rel == "Different scope":
+        return Edge(SCOPE, None, detail, "model")
+    if rel == "Indeterminate":
+        return Edge(IND, None, detail, "model")
+    return Edge(rel, None, detail, "model")
+
+
 class LLMAdjudicator:
     def __init__(self, base: engine.Result, gc: GoldCorpus, fallback, max_calls: int = 2000,
-                 workers: int = 8, effort: str | None = None):
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            raise SystemExit("approach D needs ANTHROPIC_API_KEY: not set, so D is not evaluated (no mocked results)")
-        import anthropic
-
-        self.client = anthropic.Anthropic(max_retries=6)
+                 workers: int = 8, effort: str | None = None, api_key_env: str = API_KEY_ENV,
+                 base_url: str = BASE_URL):
+        self.client = make_client(api_key_env, base_url)
         self.base, self.fallback, self.max_calls, self.workers = base, fallback, max_calls, workers
         self.effort = effort
         self.mask = [t for t in gc.config.commitment_terms if t]
@@ -180,15 +250,7 @@ class LLMAdjudicator:
                 return None
             self.calls += 1
             self.calls_by_phase[ph] = self.calls_by_phase.get(ph, 0) + 1
-        kwargs = dict(
-            model=MODEL,
-            max_tokens=4000,
-            system=SYSTEM,
-            thinking={"type": "adaptive"},
-            output_config={"format": {"type": "json_schema", "schema": SCHEMA}}
-            | ({"effort": self.effort} if self.effort else {}),
-            messages=[{"role": "user", "content": f"<S1>{s1}</S1>\n<S2>{s2}</S2>"}],
-        )
+        kwargs = request_kwargs(s1, s2, self.effort)
         t0 = time.perf_counter()
         try:
             r = self.client.messages.create(**kwargs)
@@ -221,44 +283,11 @@ class LLMAdjudicator:
         return rec
 
     def _edge(self, i: int, j: int, rec: dict | None, s1: str, s2: str) -> Edge:
-        if rec is None:
-            return Edge(IND, None, "over the model-call cap: not adjudicated", "cap")
-        if "out" not in rec:
-            return Edge(IND, None, rec.get("error", "error"), "error")
-        if rec.get("stop") == "refusal":
-            return Edge(IND, None, "model declined: " + rec.get("stop_details", ""), "refusal")
-        out = rec["out"]
-        rel = out.get("relation") if isinstance(out, dict) else None
-        if rel not in RELATIONS:
+        e = interpret(i, j, rec, s1, s2)
+        if e.source == "invalid_model_output":
             with self.lock:
                 self.invalid += 1
-            return Edge(IND, None, "invalid model output", "invalid_model_output")
-        n1, n2 = _norm(s1), _norm(s2)
-        for d in out.get("differences", []):
-            e1, e2 = _norm(d.get("s1_excerpt", "")), _norm(d.get("s2_excerpt", ""))
-            named = d.get("dimension") != "none"
-            # A named difference must quote both statements (whitespace and case normalised).
-            if (named and not (e1 or e2)) or (e1 and e1 not in n1) or (e2 and e2 not in n2):
-                with self.lock:
-                    self.invalid += 1
-                return Edge(IND, None, "excerpt not found in statement", "invalid_model_output")
-        dims = ",".join(d["dimension"] for d in out.get("differences", []) if d.get("dimension") != "none")
-        detail = f"{rel} [{dims}] {out.get('rationale', '')}"[:400]
-        if rel == "Equivalent":
-            if dims:  # a material difference was named: not interchangeable
-                return Edge(IND, None, "Equivalent with named differences: " + detail, "model")
-            return Edge(EQ, None, detail, "model")
-        if rel == "Stronger":
-            return Edge(STR, i, detail, "model")
-        if rel == "Weaker":
-            return Edge(STR, j, detail, "model")
-        if rel == "Contradictory":
-            return Edge(POT if out.get("contradiction_needs_context") else CON, None, detail, "model")
-        if rel == "Different scope":
-            return Edge(SCOPE, None, detail, "model")
-        if rel == "Indeterminate":
-            return Edge(IND, None, detail, "model")
-        return Edge(rel, None, detail, "model")
+        return e
 
     def __call__(self, i: int, j: int) -> Edge:
         if (i, j) in self.memo:
