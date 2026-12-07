@@ -11,10 +11,12 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     String,
@@ -105,6 +107,8 @@ class ProcessingSourceAuthorization(Base):
     )
 
     id: Mapped[UUIDPk]
+    # Database-assigned order: "latest row wins" never depends on application clocks.
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
     subject_kind: Mapped[str] = mapped_column(String(30))
     subject_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     status: Mapped[str] = mapped_column(String(20))
@@ -126,6 +130,8 @@ class ProcessingRecordAuthorization(Base):
     )
 
     id: Mapped[UUIDPk]
+    # Database-assigned order: "latest row wins" never depends on application clocks.
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
     subject_kind: Mapped[str] = mapped_column(String(30))
     subject_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     content_digest: Mapped[str] = mapped_column(String(64))
@@ -144,6 +150,8 @@ class ProcessingHold(Base):
     )
 
     id: Mapped[UUIDPk]
+    # Database-assigned order: "latest row wins" never depends on application clocks.
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
     subject_kind: Mapped[str] = mapped_column(String(30))
     subject_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     active: Mapped[bool] = mapped_column(Boolean)
@@ -170,6 +178,9 @@ class ProcessingDecision(Base):
     # [{"kind": ..., "id": ..., "digest": ..., "reasons": [...]}]
     items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     caller_ref: Mapped[str | None] = mapped_column(String(200))
+    # The registered prompt the request used, and the digest of its text and schema (docs/12 §5.5).
+    prompt_id: Mapped[str | None] = mapped_column(String(100))
+    prompt_digest: Mapped[str | None] = mapped_column(String(64))
     attempt: Mapped[int] = mapped_column(Integer, default=1)
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

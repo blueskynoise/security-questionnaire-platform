@@ -27,6 +27,7 @@ from sqp.models import (
     AnswerVersion,
     Cluster,
     ImportBatch,
+    Person,
     ProcessingHold,
     ProcessingPolicy,
     ProcessingRecordAuthorization,
@@ -38,8 +39,6 @@ from sqp.models import (
 from sqp.models._types import utcnow
 from sqp.processing.boundary import current_policy, record_digest
 from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
-
-MODE_RANK = {Mode.DISABLED: 0, Mode.EXPLICIT_RECORDS: 1, Mode.AUTHORIZED_SOURCES: 2}
 
 
 class AdminError(Exception):
@@ -60,9 +59,22 @@ class PolicyInput:
 
 
 def config_digest(
-    provider: str, model: str, region: str | None, retention: str | None, cred: str | None
+    provider: str,
+    model: str,
+    region: str | None,
+    retention: str | None,
+    cred: str | None,
+    status: str,
+    revision: str = "",
 ) -> str:
+    """Digest of one configuration revision. The policy pins it, so any change lapses authorization.
+
+    `revision` is a fresh nonce for every saved change: returning to earlier values (re-enabling a
+    disabled destination, restoring a previous model) is a new revision and needs a new, confirmed
+    authorization rather than silently matching an old one."""
     body = {
+        "revision": revision,
+        "status": status,
         "provider": provider,
         "model": model,
         "region": region,
@@ -118,10 +130,11 @@ def classify(old: dict[str, Any], new: dict[str, Any]) -> tuple[list[str], list[
     """(expansions, restrictions) between two policy value sets, as content-free codes."""
     exp: list[str] = []
     res: list[str] = []
-    if MODE_RANK[new["mode"]] > MODE_RANK[old["mode"]]:
-        exp.append(f"mode:{old['mode'].value}->{new['mode'].value}")
-    elif MODE_RANK[new["mode"]] < MODE_RANK[old["mode"]]:
-        res.append(f"mode:{old['mode'].value}->{new['mode'].value}")
+    # Only switching to disabled restricts. Moving between the two active modes changes which records are
+    # eligible (explicit_records revives individual authorizations), so it counts as an expansion.
+    if new["mode"] != old["mode"]:
+        code = f"mode:{old['mode'].value}->{new['mode'].value}"
+        (res if new["mode"] is Mode.DISABLED else exp).append(code)
     if new["sensitivity"] != old["sensitivity"]:
         (exp if new["sensitivity"] is Sensitivity.NOT_APPLIED else res).append(
             f"sensitivity:{new['sensitivity'].value}"
@@ -280,6 +293,14 @@ def approve_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPol
         )
     if row.created_by == actor:
         raise AdminError(403, "second_approver_required", "A different person must approve this change.")
+    approver = db.get(Person, actor)
+    granted = approver.processing_granted_at if approver else None
+    if granted is None or granted >= row.created_at:
+        raise AdminError(
+            403,
+            "approver_grant_too_recent",
+            "The approver's processing grant must predate the proposed change.",
+        )
     row.approved_by = actor
     _activate(db, row, actor)
     return row
@@ -345,7 +366,8 @@ def save_destination(
     credential_ref: str | None,
     status: str,
 ) -> AIDestination:
-    digest = config_digest(provider, model, region, retention_terms, credential_ref)
+    values = (provider, model, region, retention_terms, credential_ref, status)
+    digest = config_digest(*values, revision=uuid.uuid4().hex)
     if destination_id is None:
         dest = AIDestination(
             name=name,
@@ -364,6 +386,9 @@ def save_destination(
         if found is None:
             raise AdminError(404, "destination_not_found", "Destination not found.")
         dest = found
+        old = (dest.provider, dest.model, dest.region, dest.retention_terms, dest.credential_ref, dest.status)
+        if old == values:
+            digest = dest.config_digest  # a rename, or a save without change, keeps the authorization
         dest.name, dest.provider, dest.model, dest.region = name, provider, model, region
         dest.retention_terms, dest.credential_ref, dest.status = retention_terms, credential_ref, status
         dest.config_digest, dest.updated_at = digest, utcnow()

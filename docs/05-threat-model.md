@@ -78,13 +78,13 @@ Status: **Planning**. Each control below maps to an invariant test (§6) that mu
 | INV-10 | Retrieval and reuse never modify `last_verified_at` |
 | INV-11 | Demo seeding fails against a database whose environment flag is `production` |
 | INV-20 | With processing mode `disabled`, or no policy, no provider receives any request (property-tested) |
-| INV-21 | No request contains an item, or text derived from a source, that is not processing-eligible at transmission time: held, manually restricted, unauthorized, revoked or (with `withhold_flagged`) flagged or unclassified |
+| INV-21 | No request contains an item, or text derived from a source (including split and merge ancestors and wording sources), that is not processing-eligible at transmission time: held, manually restricted, unauthorized, revoked in any mode or (with `withhold_flagged`) flagged or unclassified. The system prompt is a registered prompt, never caller text |
 | INV-22 | A configured destination or credential without policy authorization for the workload at its current configuration digest receives nothing |
 | INV-23 | A classifier that flags nothing never makes content eligible: eligibility is unchanged when all flags are removed in `explicit_records` mode, and in `authorized_sources` mode it requires source authorization |
 | INV-24 | Authorization is re-evaluated on every attempt; a change between enqueue and execution, or between retries, stops the call |
-| INV-25 | Providers are reachable only through `AIGateway.invoke` (import contracts; `OutboundRequest` cannot be built elsewhere) |
+| INV-25 | Providers are reachable only through `AIGateway.invoke` (import contracts; `OutboundRequest` cannot be built elsewhere; only issued permits are accepted) |
 | INV-26 | Decision rows, events and error messages contain no record text and no customer identifiers in clear |
-| INV-27 | Expansions of processing authorization need explicit confirmation (and a second approver when dual approval is on); restrictions take effect immediately |
+| INV-27 | Expansions of processing authorization need explicit confirmation (and, when dual approval is on, a second approver whose grant predates the proposal); restrictions take effect immediately; authorization history cannot be updated, deleted or truncated |
 | INV-12 | The prompt-injection corpus produces no draft that cites ineligible knowledge or contains text outside the cited statements (validator-enforced), across the evaluation set |
 | INV-13 | No export contains internal reference patterns, citation markers, interpretation or SME text, or any field other than approved answer values in write-authorized fields (checked over every fixture and evaluation export) |
 | INV-14 | A zero-write export is byte-identical to the original upload. In any export, every byte outside written spans equals the original |

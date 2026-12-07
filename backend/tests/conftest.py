@@ -77,6 +77,9 @@ def clean_db(database_url: str) -> Iterator[None]:
     yield
     engine = make_engine(database_url)
     with engine.begin() as conn:
+        # Processing authorization history refuses truncation (append-only triggers); test cleanup is the
+        # explicit maintenance path, so it disables user triggers for this statement only.
+        conn.execute(text("set local session_replication_role = replica"))
         conn.execute(text(f"truncate {', '.join(APP_TABLES)}, procrastinate_jobs cascade"))
     engine.dispose()
 

@@ -60,6 +60,8 @@ class Reason(StrEnum):
     ACCESS_RESTRICTED = "access_restricted"
     RECORD_UNAUTHORIZED = "record_unauthorized"
     RECORD_CHANGED = "record_changed"
+    RECORD_REVOKED = "record_revoked"
+    TEXT_NOT_AUTHORIZED = "text_not_authorized"
     SOURCE_UNAUTHORIZED = "source_unauthorized"
     SOURCE_REVOKED = "source_revoked"
     SOURCE_WORKLOAD = "source_workload"
@@ -133,8 +135,14 @@ class ItemState:
     id: str
     digest: str | None
     bases: tuple[BaseRecord, ...]
-    hold_subjects: tuple[Subject, ...] = ()  # derived-artifact subjects (proposal, cluster)
+    hold_subjects: tuple[Subject, ...] = ()  # derived-artifact subjects (proposal, cluster, parents)
     integrity: Reason | None = None
+    # Classification of the item's own text (a reviewer-written candidate statement); None = unclassified.
+    flags: frozenset[str] | None = frozenset()
+    manual_restricted: bool = False
+    # Text written by a person rather than taken from the sources (an edited candidate statement). In
+    # explicit_records mode only individually authorized records may be sent, so such text is refused.
+    unpinned_text: bool = False
 
 
 @dataclass(frozen=True)
@@ -210,10 +218,11 @@ def _source_reasons(b: BaseRecord, s: Snapshot, p: PolicyState) -> list[Reason]:
     ]
     if any(not a.authorized for a in auths):
         return [Reason.SOURCE_REVOKED]  # a revocation at either level wins
-    granted = [a for a in auths if a.authorized]
-    if not granted:
+    if not auths:
         return [Reason.SOURCE_UNAUTHORIZED]
-    if not any(a.workloads is None or s.workload in a.workloads for a in granted):
+    # Every level present bounds the workloads: a narrower questionnaire authorization restricts a broader
+    # batch authorization, and never the reverse.
+    if not all(a.workloads is None or s.workload in a.workloads for a in auths):
         return [Reason.SOURCE_WORKLOAD]
     out: list[Reason] = []
     if p.sensitivity is Sensitivity.WITHHOLD_FLAGGED and b.kind == "answer_version":
@@ -234,14 +243,25 @@ def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Rea
         out.append(Reason.ACCESS_RESTRICTED)
     if p is None or p.mode is Mode.DISABLED:
         return out  # the request-level reason already denies; nothing below can authorize
+    ra = s.record_auths.get((b.kind, b.id))
+    source_revoked = any(
+        a is not None and not a.authorized
+        for a in (
+            s.source_auths.get(("questionnaire", b.questionnaire_id)) if b.questionnaire_id else None,
+            s.source_auths.get(("import_batch", b.batch_id)) if b.batch_id else None,
+        )
+    )
     if p.mode is Mode.EXPLICIT_RECORDS:
-        ra = s.record_auths.get((b.kind, b.id))
         if ra is None or not ra.authorized:
             out.append(Reason.RECORD_UNAUTHORIZED)
         elif ra.content_digest != b.digest:
             out.append(Reason.RECORD_CHANGED)
+        if source_revoked:  # revocations restrict in every mode
+            out.append(Reason.SOURCE_REVOKED)
     elif p.mode is Mode.AUTHORIZED_SOURCES:
         out.extend(_source_reasons(b, s, p))
+        if ra is not None and not ra.authorized:  # revocations restrict in every mode
+            out.append(Reason.RECORD_REVOKED)
     else:  # pragma: no cover - exhaustive over Mode; unknown modes authorize nothing
         out.append(Reason.PROCESSING_DISABLED)
     return out
@@ -257,6 +277,16 @@ def _item(it: ItemState, s: Snapshot) -> ItemDecision:
         reasons.append(Reason.PROVENANCE_MISSING)
     if any(subject in s.holds for subject in it.hold_subjects):
         reasons.append(Reason.HELD)
+    p = s.policy
+    if it.manual_restricted:
+        reasons.append(Reason.ACCESS_RESTRICTED)
+    if p is not None and p.mode is Mode.AUTHORIZED_SOURCES and p.sensitivity is Sensitivity.WITHHOLD_FLAGGED:
+        if it.flags is None:
+            reasons.append(Reason.UNCLASSIFIED)
+        elif it.flags:
+            reasons.append(Reason.SENSITIVITY_WITHHELD)
+    if p is not None and p.mode is Mode.EXPLICIT_RECORDS and it.unpinned_text:
+        reasons.append(Reason.TEXT_NOT_AUTHORIZED)
     for b in it.bases:
         for r in _base_reasons(b, s, s.policy):
             if r not in reasons:

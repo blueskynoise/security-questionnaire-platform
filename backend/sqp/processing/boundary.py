@@ -17,8 +17,11 @@ Callers describe *what* to send as content items, never as free text alone:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import re
 import uuid
+import weakref
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -109,6 +112,27 @@ class ProcessingDenied(Exception):
 
 
 _ISSUER = object()
+# Every permit `authorize` issued and that is still alive. Identity-based (Permit has eq=False), so a copy
+# made with dataclasses.replace() is not in it and is refused by the gateway and OutboundRequest.
+_ISSUED: weakref.WeakSet[Permit] = weakref.WeakSet()
+CALLER_REF = re.compile(r"^[A-Za-z0-9:._/-]{1,200}$")
+
+
+@dataclass(frozen=True)
+class Prompt:
+    """A registered, versioned prompt: fixed instructions and output schema written in code.
+
+    Free text never travels outside content items: the gateway accepts only a prompt id from its registry,
+    and the decision log records the id and the digest of the text and schema."""
+
+    id: str
+    workload: Workload
+    text: str = field(repr=False)
+    schema: str | None = None
+
+    @property
+    def digest(self) -> str:
+        return digest(json.dumps({"text": self.text, "schema": self.schema}, sort_keys=True))
 
 
 @dataclass(frozen=True)
@@ -119,7 +143,7 @@ class PermittedItem:
     text: str = field(repr=False)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Permit:
     """Proof that one request was authorized at one moment. Only `authorize` can construct it."""
 
@@ -132,12 +156,17 @@ class Permit:
     identifiers: Identifiers
     items: tuple[PermittedItem, ...]
     attempt: int
+    prompt: Prompt
     known_identifiers: tuple[str, ...] = field(default=(), repr=False)
     _issuer: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self._issuer is not _ISSUER:
             raise TypeError("a Permit can only be issued by sqp.processing.boundary.authorize")
+
+
+def is_issued(permit: object) -> bool:
+    return isinstance(permit, Permit) and permit in _ISSUED
 
 
 def digest(text: str) -> str:
@@ -222,8 +251,8 @@ class _Loader:
         anc, qn_id, batch = self._ancestry(q.questionnaire_id)
         row = self.db.get(AnswerRestriction, av.id)
         flags: frozenset[str] | None
-        if row is None:
-            flags, manual = None, False  # not classified
+        if row is None or row.classifier_version is None:
+            flags, manual = None, row is not None and row.manual == "restricted"  # not classified
         else:
             flags = frozenset((set(row.flags) - set(row.cleared_flags)) & _SENSITIVITY_FLAGS)
             manual = row.manual == "restricted"
@@ -268,14 +297,77 @@ class _Loader:
         if isinstance(item, Derived):
             bases: list[BaseRecord] = []
             holds: list[Subject] = []
+            integrity: Reason | None = None
+            flags: set[str] = set()
+            unclassified = manual = unpinned = False
             for s in item.sources:
                 st, _ = self.resolve(s)
                 bases.extend(st.bases if st.bases else (_missing(st.kind, st.id),))
+                if st.digest is None:  # a source whose own value is missing (an empty metadata field)
+                    bases.append(_missing(st.kind, st.id))
                 holds.extend(st.hold_subjects)
+                integrity = integrity or st.integrity
+                unclassified |= st.flags is None
+                flags |= st.flags or set()
+                manual |= st.manual_restricted
+                unpinned |= st.unpinned_text
             return ItemState(
-                "derived", digest(item.text), digest(item.text), tuple(bases), tuple(holds)
+                "derived",
+                digest(item.text),
+                digest(item.text),
+                tuple(bases),
+                tuple(holds),
+                integrity,
+                None if unclassified else frozenset(flags),
+                manual,
+                unpinned,
             ), item.text
         raise TypeError(f"unsupported content item: {type(item).__name__}")
+
+    def _proposal_lineage(self, root: Proposal) -> tuple[list[uuid.UUID], list[Subject], list[Proposal]]:
+        """Every answer a candidate's text may rest on: its current sources, its wording source, and,
+        transitively, the sources of the candidates it was split or merged from (`derived_from`). Split
+        moves sources out of a candidate without changing its statement, so current sources alone are not
+        enough. Holds on any ancestor candidate or its cluster carry over."""
+        answers: list[uuid.UUID] = []
+        holds: list[Subject] = []
+        seen: set[uuid.UUID] = set()
+        proposals: list[Proposal] = []
+        stack = [root]
+        while stack:
+            p = stack.pop()
+            if p.id in seen:
+                continue
+            seen.add(p.id)
+            proposals.append(p)
+            holds.append(("proposal", str(p.id)))
+            if p.cluster_id is not None:
+                holds.append(("cluster", str(p.cluster_id)))
+            answers.extend(
+                self.db.scalars(
+                    select(ProposalSource.answer_version_id)
+                    .where(ProposalSource.proposal_id == p.id)
+                    .order_by(ProposalSource.answer_version_id)
+                ).all()
+            )
+            if p.wording_source_id is not None:
+                answers.append(p.wording_source_id)
+            for ref in p.derived_from or []:
+                parent = self.db.scalar(select(Proposal).where(Proposal.display_id == str(ref)))
+                if parent is not None:
+                    stack.append(parent)
+                    continue
+                av = self.db.scalar(select(AnswerVersion).where(AnswerVersion.display_id == str(ref)))
+                if av is None:
+                    try:
+                        av = self.db.get(AnswerVersion, uuid.UUID(str(ref)))
+                    except ValueError:
+                        av = None
+                if av is not None:
+                    answers.append(av.id)
+                else:  # an ancestor we cannot resolve: fail closed
+                    answers.append(uuid.uuid5(uuid.NAMESPACE_URL, f"unresolved:{ref}"))
+        return answers, holds, proposals
 
     def _ref(self, ref: Ref) -> tuple[ItemState, str | None]:
         rid = str(ref.id)
@@ -289,16 +381,25 @@ class _Loader:
             p = self.db.get(Proposal, ref.id)
             if p is None:
                 return ItemState("proposal", rid, None, (_missing("proposal", rid),)), None
-            sources = self.db.scalars(
-                select(ProposalSource.answer_version_id)
-                .where(ProposalSource.proposal_id == p.id)
-                .order_by(ProposalSource.answer_version_id)
-            ).all()
+            answers, holds, proposals = self._proposal_lineage(p)
             text = p.edited_statement or p.proposed_statement
-            holds: tuple[Subject, ...] = (("proposal", rid),)
-            if p.cluster_id is not None:
-                holds += (("cluster", str(p.cluster_id)),)
-            return ItemState("proposal", rid, digest(text), self._answers(sources), holds), text
+            flags: set[str] = set()
+            manual = False
+            for q in proposals:  # the candidate's own text, and every parent's, as classified
+                own = set(q.flags) - set(q.cleared_flags)
+                manual |= "manual" in own
+                flags |= own & _SENSITIVITY_FLAGS
+            state = ItemState(
+                "proposal",
+                rid,
+                digest(text),
+                self._answers(answers),
+                tuple(holds),
+                flags=frozenset(flags),
+                manual_restricted=manual,
+                unpinned_text=bool(p.edited_statement),
+            )
+            return state, text
         if ref.kind == "cluster":
             c = self.db.get(Cluster, ref.id)
             if c is None:
@@ -326,9 +427,7 @@ def _latest(db: Session, model: Any, subjects: set[Subject]) -> dict[Subject, An
     if not keys:
         return {}
     rows: Sequence[Any] = db.scalars(
-        select(model)
-        .where(tuple_(model.subject_kind, model.subject_id).in_(keys))
-        .order_by(model.created_at, model.id)
+        select(model).where(tuple_(model.subject_kind, model.subject_id).in_(keys)).order_by(model.seq)
     ).all()
     out: dict[Subject, Any] = {}
     for r in rows:  # ascending: later rows overwrite earlier ones
@@ -426,13 +525,23 @@ def known_identifiers(db: Session) -> tuple[str, ...]:
     return tuple(sorted({v for r in rows for v in r if v}))
 
 
+def log_digest(value: str | None, settings: Settings) -> str | None:
+    """Keyed digest for the decision log, so short values cannot be confirmed by guessing."""
+    if value is None:
+        return None
+    key = hmac.new(settings.encryption_key.get_secret_value().encode(), b"sqp:decision-log:v1", "sha256")
+    return hmac.new(key.digest(), value.encode(), hashlib.sha256).hexdigest()
+
+
 def _log(
     db: Session,
+    settings: Settings,
     decision: Decision,
     workload: Workload,
     destination_id: str,
     caller_ref: str | None,
     attempt: int,
+    prompt: Prompt | None,
 ) -> uuid.UUID:
     try:
         dest_uuid: uuid.UUID | None = uuid.UUID(destination_id)
@@ -445,10 +554,17 @@ def _log(
         outcome="allowed" if decision.allowed else "denied",
         reasons=[r.value for r in decision.reasons],
         items=[
-            {"kind": i.kind, "id": i.id, "digest": i.digest, "reasons": [r.value for r in i.reasons]}
+            {
+                "kind": i.kind,
+                "id": i.id if i.kind != "derived" else log_digest(i.id, settings),
+                "digest": log_digest(i.digest, settings),
+                "reasons": [r.value for r in i.reasons],
+            }
             for i in decision.items
         ],
-        caller_ref=caller_ref[:200] if caller_ref else None,
+        caller_ref=caller_ref,
+        prompt_id=prompt.id if prompt else None,
+        prompt_digest=prompt.digest if prompt else None,
         attempt=attempt,
         decided_at=utcnow(),
     )
@@ -464,15 +580,22 @@ def authorize(
     workload: Workload | str,
     destination_id: str | uuid.UUID,
     items: Sequence[Item],
+    prompt: Prompt,
     caller_ref: str | None = None,
     attempt: int = 1,
 ) -> Permit:
-    """Decide, log and commit. Returns a permit, or raises `ProcessingDenied` after logging the denial."""
+    """Decide, log and commit. Returns a permit, or raises `ProcessingDenied` after logging the denial.
+
+    Uses and commits `db`: call it with a session of its own (the gateway opens one per attempt)."""
     wl = Workload(workload)  # an unknown workload is a programming error, not a decision
+    if prompt.workload is not wl:
+        raise ValueError("the prompt is registered for a different workload")
+    if caller_ref is not None and not CALLER_REF.match(caller_ref):
+        raise ValueError("caller_ref must be a short identifier (letters, digits, ':._/-')")
     dest_id = str(destination_id)
     snap, texts, dest, policy_row = snapshot(db, settings, wl, dest_id, items)
     decision = evaluate(snap)
-    decision_id = _log(db, decision, wl, dest_id, caller_ref, attempt)
+    decision_id = _log(db, settings, decision, wl, dest_id, caller_ref, attempt, prompt)
     if not decision.allowed:
         db.commit()
         raise ProcessingDenied(decision_id, [r.value for r in decision.reasons], decision.items)
@@ -494,10 +617,12 @@ def authorize(
         identifiers=identifiers,
         items=tuple(permitted),
         attempt=attempt,
+        prompt=prompt,
         known_identifiers=known_identifiers(db) if identifiers is Identifiers.PSEUDONYMIZE else (),
         _issuer=_ISSUER,
     )
     db.commit()
+    _ISSUED.add(permit)
     return permit
 
 

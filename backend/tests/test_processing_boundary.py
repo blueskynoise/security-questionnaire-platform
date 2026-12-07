@@ -8,6 +8,7 @@ carries no flags: it must never make anything eligible on its own.
 from __future__ import annotations
 
 import ast
+import dataclasses
 import json
 import uuid
 from dataclasses import dataclass, field
@@ -21,11 +22,12 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from sqp.ai.gateway import AIGateway, ProviderUnavailable
-from sqp.ai.providers.base import OutboundItem, OutboundRequest, ProviderError, ProviderResult
+from sqp.ai.gateway import AIGateway, ProviderUnavailable, UnknownPrompt
+from sqp.ai.providers.base import _GATEWAY_TOKEN, OutboundItem, OutboundRequest, ProviderError, ProviderResult
 from sqp.ai.providers.recording import RecordingProvider
 from sqp.config import Environment
 from sqp.models import (
+    AIDestination,
     AnswerRestriction,
     AnswerVersion,
     Cluster,
@@ -47,9 +49,11 @@ from sqp.processing.boundary import (
     Metadata,
     Permit,
     ProcessingDenied,
+    Prompt,
     Ref,
     authorize,
     filter_eligible,
+    log_digest,
 )
 from sqp.processing.eligibility import (
     BaseRecord,
@@ -71,6 +75,9 @@ from sqp.processing.identifiers import pseudonym
 from tests.conftest import create_login_person, grant, login_ready, make_settings, new_client
 
 N = Workload.NORMALIZATION
+# Registered prompts: fixed text from code, one per workload. Callers can only name one of these.
+PROMPTS = [Prompt(f"test.{wl.value}", wl, "Classify the statements.", "labels-v1") for wl in Workload]
+P = "test.normalization"
 SECRET_TEXT = "Legacy billing deployments are done manually over SSH by one engineer"
 CUSTOMER = "Acme-Synth Corporation"
 
@@ -95,6 +102,7 @@ class World:
             self.app.state.sessionmaker,
             settings_ or self.app.state.settings,
             providers if providers is not None else {"recording": self.rec},
+            prompts=PROMPTS,
             cache=cache,
         )
 
@@ -282,11 +290,12 @@ class World:
             db.commit()
 
     def send(self, dest: str, items: list[Any], **kw: Any) -> Any:
+        workload = kw.pop("workload", N)
         return self.gateway().invoke(
-            workload=kw.pop("workload", N),
+            workload=workload,
             destination_id=dest,
             items=items,
-            system="Classify the statements.",
+            prompt_id=f"test.{Workload(workload).value}",
             **kw,
         )
 
@@ -711,12 +720,12 @@ def test_cache_is_consulted_only_after_authorization(w: World) -> None:
 
     cache = Cache()
     gw = w.gateway(cache=cache)
-    gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], system="x")
-    gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], system="x")
+    gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P)
+    gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P)
     assert len(w.rec.requests) == 1 and cache.gets == 2
     w.hold("answer_version", s["a"])
     with pytest.raises(ProcessingDenied):
-        gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], system="x")
+        gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P)
     assert cache.gets == 2, "a cached result must not be served to an unauthorized call"
 
 
@@ -724,7 +733,7 @@ def test_unregistered_provider_sends_nothing(w: World) -> None:
     dest, s = ready(w)
     with pytest.raises(ProviderUnavailable):
         w.gateway(providers={}).invoke(
-            workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], system="x"
+            workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P
         )
 
 
@@ -801,14 +810,44 @@ def test_permits_and_requests_cannot_be_forged(w: World) -> None:
             identifiers=Identifiers.ORIGINAL,
             items=(),
             attempt=1,
+            prompt=PROMPTS[0],
         )
     dest, s = ready(w)
     with w.db() as db:
         permit = authorize(
-            db, w.app.state.settings, workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])]
+            db,
+            w.app.state.settings,
+            workload=N,
+            destination_id=dest,
+            items=[Ref("answer_version", s["a"])],
+            prompt=PROMPTS[0],
         )
+    with pytest.raises(TypeError):  # no gateway token
+        OutboundRequest(permit, (OutboundItem("answer_version", str(s["a"]), "text"),))
+    # A copy of a genuine permit with other items is not an issued permit.
+    forged = dataclasses.replace(permit, items=())
     with pytest.raises(TypeError):
-        OutboundRequest(permit, "x", (OutboundItem("answer_version", str(s["a"]), "text"),))
+        OutboundRequest(forged, (), _token=_GATEWAY_TOKEN)
+    # The prompt must match the workload; the caller reference is an identifier, not free text.
+    with w.db() as db, pytest.raises(ValueError):
+        authorize(
+            db,
+            w.app.state.settings,
+            workload=Workload.GENERATION,
+            destination_id=dest,
+            items=[Ref("answer_version", s["a"])],
+            prompt=PROMPTS[0],
+        )
+    with w.db() as db, pytest.raises(ValueError):
+        authorize(
+            db,
+            w.app.state.settings,
+            workload=N,
+            destination_id=dest,
+            items=[Ref("answer_version", s["a"])],
+            prompt=PROMPTS[0],
+            caller_ref=SECRET_TEXT,
+        )
 
 
 # --- Logging and error handling -------------------------------------------------------------------------
@@ -849,11 +888,22 @@ def test_decisions_events_and_errors_contain_no_content(w: World) -> None:
 def test_authorization_history_is_append_only(w: World) -> None:
     dest, s = ready(w)
     w.send(dest, [Ref("answer_version", s["a"])])
+    w.hold("answer_version", s["a"])
+    w.authorize_record("answer_version", s["a"])
+    with w.db() as db:  # every guarded table has rows, so row-level triggers have something to refuse
+        for table in ("processing_holds", "processing_record_authorizations", "processing_decisions"):
+            assert db.scalar(text(f"select count(*) from {table}"))
     for sql in (
         "update processing_decisions set outcome = 'denied'",
         "update processing_source_authorizations set status = 'revoked'",
         "update processing_policies set mode = 'authorized_sources'",
         "delete from processing_policies",
+        "delete from processing_decisions",
+        "delete from processing_holds",
+        "delete from processing_record_authorizations",
+        "truncate processing_source_authorizations",
+        "truncate processing_policies",
+        "truncate processing_decisions",
     ):
         with w.db() as db, pytest.raises(DBAPIError):
             db.execute(text(sql))
@@ -867,7 +917,7 @@ def test_environment_mismatch_denies(w: World) -> None:
     demo = make_settings(str(w.app.state.settings.database_url), environment=Environment.DEMO)
     with pytest.raises(ProcessingDenied) as exc:
         w.gateway(settings_=demo).invoke(
-            workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], system="x"
+            workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P
         )
     assert "environment_mismatch" in exc.value.reasons and not w.rec.requests
 
@@ -942,6 +992,12 @@ def test_processing_api_dual_approval_and_grants(app: Any, admin_client: Any) ->
     grant(c, pid, processing=True)
     c2 = new_client(app)
     login_ready(c2, "second@example.test", "another reviewer pass 1")
+    # A grant made after the proposal does not count: the approver cannot be created for the occasion.
+    r = c2.post(f"/api/processing/policy/{pending['version']}/approve")
+    assert r.status_code == 403 and r.json()["error"]["code"] == "approver_grant_too_recent"
+    # The same expansion proposed again, now that the second person already holds the grant, can be approved.
+    pending = c.post("/api/processing/policy", json=expand).json()
+    assert pending["status"] == "pending"
     r = c2.post(f"/api/processing/policy/{pending['version']}/approve")
     assert r.status_code == 200 and r.json()["status"] == "active" and r.json()["approved_by"] == pid
     # Turning dual approval off is an expansion, so it is pending too; a restriction meanwhile makes it stale.
@@ -1020,9 +1076,9 @@ def snapshots(draw: Any) -> Snapshot:
         )
     all_subjects = sorted({x for b in bases for x in b.lineage})
     holds = frozenset(x for x in all_subjects if draw(_rare()))
-    source_auths = {}
+    source_auths: dict[tuple[str, str], SourceAuth] = {}
     for subject in sorted(
-        {("questionnaire", b.questionnaire_id) for b in bases}
+        {("questionnaire", b.questionnaire_id) for b in bases if b.questionnaire_id}
         | {("import_batch", b.batch_id) for b in bases if b.batch_id}
     ):
         if draw(_rare()):
@@ -1097,13 +1153,11 @@ def test_property_allowed_implies_every_authorization(s: Snapshot) -> None:
             ra = s.record_auths[(b.kind, b.id)]
             assert ra.authorized and ra.content_digest == b.digest
         else:
-            auths = [
-                s.source_auths.get(("questionnaire", b.questionnaire_id)),
-                s.source_auths.get(("import_batch", b.batch_id)),
-            ]
-            auths = [a for a in auths if a is not None]
+            keys = [("questionnaire", b.questionnaire_id), ("import_batch", b.batch_id)]
+            auths = [a for k, i in keys if i is not None and (a := s.source_auths.get((k, i))) is not None]
             assert auths and all(a.authorized for a in auths)
-            assert any(a.workloads is None or s.workload in a.workloads for a in auths)
+            # Every level present bounds the workload (a narrower level is never widened by a broader one).
+            assert all(a.workloads is None or s.workload in a.workloads for a in auths)
             if p.sensitivity is Sensitivity.WITHHOLD_FLAGGED and b.kind == "answer_version":
                 assert b.flags == frozenset()
 
@@ -1138,3 +1192,194 @@ def test_property_removing_all_flags_never_authorizes_without_authorization(s: S
     assert not evaluate(no_auth).allowed
     if s.policy is None or s.policy.mode is Mode.DISABLED:
         assert not evaluate(unflagged).allowed
+
+
+# --- Regressions from the independent security review (docs/12 Appendix C) ---------------------------
+
+
+def test_only_registered_prompts_can_be_sent(w: World) -> None:
+    dest, s = ready(w)
+    with pytest.raises(UnknownPrompt):
+        w.gateway().invoke(
+            workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id="free text"
+        )
+    with pytest.raises(TypeError):  # no free-text system prompt parameter exists
+        w.gateway().invoke(  # type: ignore[call-arg]
+            workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], system=SECRET_TEXT
+        )
+    with pytest.raises(ValueError):  # a prompt registered for another workload
+        w.gateway().invoke(
+            workload=N,
+            destination_id=dest,
+            items=[Ref("answer_version", s["a"])],
+            prompt_id="test.generation",
+        )
+    assert not w.rec.requests
+    w.send(dest, [Ref("answer_version", s["a"])])
+    req = w.rec.requests[-1]
+    assert req.system == PROMPTS[0].text and req.permit.prompt.digest == PROMPTS[0].digest
+
+
+def test_split_candidate_keeps_the_provenance_of_its_wording_source(w: World) -> None:
+    dest, s = ready(w)
+    restricted = w.source()  # not authorized
+    p = w.proposal([s["a"]])
+    with w.db() as db:
+        prop = db.get(Proposal, p)
+        assert prop is not None
+        prop.wording_source_id = restricted["a"]  # the statement was worded from a source split away
+        db.commit()
+    assert Reason.SOURCE_UNAUTHORIZED in w.denied(dest, [Ref("proposal", p)])
+
+
+def test_split_or_merged_candidate_inherits_parent_sources_and_holds(w: World) -> None:
+    dest, s = ready(w)
+    other = w.source()
+    w.authorize_source("import_batch", other["batch"])
+    parent = w.proposal([other["a"]])
+    child = w.proposal([s["a"]])
+    with w.db() as db:
+        par, ch = db.get(Proposal, parent), db.get(Proposal, child)
+        assert par is not None and ch is not None
+        ch.derived_from = [par.display_id]
+        db.commit()
+    w.send(dest, [Ref("proposal", child)])
+    w.hold("proposal", parent)
+    assert Reason.HELD in w.denied(dest, [Ref("proposal", child)])
+    w.hold("proposal", parent, active=False)
+    w.revoke_source("import_batch", other["batch"])
+    assert Reason.SOURCE_REVOKED in w.denied(dest, [Ref("proposal", child)])
+    # An ancestor that cannot be resolved fails closed.
+    with w.db() as db:
+        ch = db.get(Proposal, child)
+        assert ch is not None
+        ch.derived_from = ["P-does-not-exist"]
+        db.commit()
+    assert Reason.RECORD_MISSING in w.denied(dest, [Ref("proposal", child)])
+
+
+def test_narrower_questionnaire_authorization_limits_the_batch(w: World) -> None:
+    dest = w.destination()
+    w.policy(Mode.AUTHORIZED_SOURCES, dest, [N.value, Workload.EMBEDDINGS.value])
+    s = w.source()
+    w.authorize_source("import_batch", s["batch"])  # every workload
+    w.authorize_source("questionnaire", s["qn"], [N.value])  # narrower
+    w.send(dest, [Ref("answer_version", s["a"])])
+    assert Reason.SOURCE_WORKLOAD in w.denied(
+        dest, [Ref("answer_version", s["a"])], workload=Workload.EMBEDDINGS
+    )
+
+
+def test_revocations_restrict_in_every_mode(w: World) -> None:
+    dest, s = ready(w, Mode.EXPLICIT_RECORDS)
+    w.authorize_record("answer_version", s["a"])
+    w.send(dest, [Ref("answer_version", s["a"])])
+    w.revoke_source("import_batch", s["batch"])
+    assert Reason.SOURCE_REVOKED in w.denied(dest, [Ref("answer_version", s["a"])])
+
+    dest2, s2 = ready(w)
+    w.send(dest2, [Ref("answer_version", s2["a"])])
+    with w.db() as db:
+        admin.authorize_record(db, w.actor, "answer_version", s2["a"], confirm=True)
+        admin.revoke_record(db, w.actor, "answer_version", s2["a"])
+        db.commit()
+    assert Reason.RECORD_REVOKED in w.denied(dest2, [Ref("answer_version", s2["a"])])
+
+
+def test_any_change_of_processing_mode_is_an_expansion() -> None:
+    def values(mode: Mode) -> dict[str, Any]:
+        return {**admin._values(None), "mode": mode}
+
+    e, src, off = Mode.EXPLICIT_RECORDS, Mode.AUTHORIZED_SOURCES, Mode.DISABLED
+    assert admin.classify(values(e), values(src))[0]
+    assert admin.classify(values(src), values(e))[0]
+    expansions, restrictions = admin.classify(values(src), values(off))
+    assert not expansions and restrictions
+
+
+def test_candidate_flags_and_edited_text_are_respected(w: World) -> None:
+    dest, s = ready(w)
+    p = w.proposal([s["a"]])
+    w.send(dest, [Ref("proposal", p)])
+    with w.db() as db:
+        prop = db.get(Proposal, p)
+        assert prop is not None
+        prop.flags = ["customer_commitment"]
+        db.commit()
+    assert Reason.SENSITIVITY_WITHHELD in w.denied(dest, [Ref("proposal", p)])
+    with w.db() as db:
+        prop = db.get(Proposal, p)
+        assert prop is not None
+        prop.flags = ["manual"]
+        db.commit()
+    assert Reason.ACCESS_RESTRICTED in w.denied(dest, [Ref("proposal", p)])
+
+    dest2, s2 = ready(w, Mode.EXPLICIT_RECORDS)
+    w.authorize_record("answer_version", s2["a"])
+    p2 = w.proposal([s2["a"]])
+    w.send(dest2, [Ref("proposal", p2)])
+    with w.db() as db:
+        prop = db.get(Proposal, p2)
+        assert prop is not None
+        prop.edited_statement = "Reviewer wording that nobody authorized individually."
+        db.commit()
+    assert Reason.TEXT_NOT_AUTHORIZED in w.denied(dest2, [Ref("proposal", p2)])
+
+
+def test_re_enabling_a_destination_needs_reauthorization(w: World) -> None:
+    dest, s = ready(w)
+
+    def save(status: str) -> None:
+        with w.db() as db:
+            d = db.get(AIDestination, uuid.UUID(dest))
+            assert d is not None
+            admin.save_destination(
+                db,
+                w.actor,
+                destination_id=d.id,
+                name=d.name,
+                provider=d.provider,
+                model=d.model,
+                region=d.region,
+                retention_terms=d.retention_terms,
+                credential_ref=d.credential_ref,
+                status=status,
+            )
+            db.commit()
+
+    save("disabled")
+    assert Reason.DESTINATION_DISABLED in w.denied(dest, [Ref("answer_version", s["a"])])
+    save("enabled")
+    assert Reason.DESTINATION_CONFIG_CHANGED in w.denied(dest, [Ref("answer_version", s["a"])])
+
+
+def test_derived_content_cannot_launder_non_allowlisted_metadata(w: World) -> None:
+    dest, s = ready(w)
+    item = Derived("Summary", (Ref("answer_version", s["a"]), Metadata(s["qn"], "nda_in_place")))
+    assert Reason.METADATA_FIELD in w.denied(dest, [item])
+
+
+def test_unclassified_placeholder_row_is_unclassified(w: World) -> None:
+    dest, s = ready(w)
+    a = w.answer(w.question(s["qn"]))
+    with w.db() as db:
+        row = db.scalars(select(AnswerRestriction).where(AnswerRestriction.answer_version_id == a)).one()
+        row.classifier_version = None
+        db.commit()
+    assert Reason.UNCLASSIFIED in w.denied(dest, [Ref("answer_version", a)])
+
+
+def test_decision_log_digests_are_keyed(w: World) -> None:
+    import hashlib
+
+    dest, s = ready(w)
+    w.send(dest, [Ref("answer_version", s["a"])])
+    with w.db() as db:
+        row = db.scalars(select(ProcessingDecision)).one()
+        av = db.get(AnswerVersion, s["a"])
+        assert av is not None
+    logged = row.items[0]["digest"]
+    plain = hashlib.sha256(f"{av.choice}\n{av.text}".encode()).hexdigest()
+    assert logged != plain and len(logged) == 64
+    assert log_digest("x", w.app.state.settings) != hashlib.sha256(b"x").hexdigest()
+    assert row.prompt_id == P and row.prompt_digest == PROMPTS[0].digest

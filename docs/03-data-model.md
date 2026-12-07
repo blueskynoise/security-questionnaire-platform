@@ -143,11 +143,12 @@ idempotency_keys, jobs     (infrastructure)
 ### External AI processing (D27, as built; `12-data-processing-policy.md`)
 - `ai_destinations`: `name`, `provider`, `model`, `region?`, `retention_terms?`, `credential_ref?` (a reference, never the secret), `status ∈ {enabled, disabled}`, `config_digest` (provider, model, region, retention terms, credential reference). Configuration only: it authorizes nothing.
 - `processing_policies` (append-only versions): `version`, `previous_version?`, `status ∈ {active, pending, rejected, stale}`, `mode ∈ {disabled, explicit_records, authorized_sources}` (no row = `disabled`), `sensitivity ∈ {withhold_flagged, not_applied}`, `identifiers ∈ {pseudonymize, original}`, `dual_approval`, `destinations JSONB` (`{destination_id: {workloads: [...], config_digest}}`), `change ∈ {initial, expansion, restriction, mixed, unchanged}`, `changes JSONB`, `created_by`, `approved_by?`, `created_at`, `effective_at?`, `note?`.
-- `processing_source_authorizations` (append-only; latest row per subject wins): `subject_kind ∈ {import_batch, questionnaire}`, `subject_id`, `status ∈ {authorized, revoked}`, `workloads text[]?` (null = every workload the policy authorizes), `reason?`, `created_by`, `created_at`.
-- `processing_record_authorizations` (append-only; latest wins): `subject_kind ∈ {question, answer_version, questionnaire}`, `subject_id`, `content_digest`, `status ∈ {authorized, revoked}`, `created_by`, `created_at`.
-- `processing_holds` (append-only; latest wins): `subject_kind ∈ {import_batch, questionnaire, question, answer_version, proposal, cluster}`, `subject_id`, `active`, `reason?`, `created_by`, `created_at`.
-- `processing_decisions` (append-only): `workload`, `destination_id?`, `policy_version?`, `outcome ∈ {allowed, denied}`, `reasons text[]`, `items JSONB` (kind, id, digest, reasons; never text), `caller_ref?`, `attempt`, `decided_at`.
-- `people.processing_access`: explicit grant to administer processing policy.
+- `processing_source_authorizations` (append-only; latest row per subject wins): `subject_kind ∈ {import_batch, questionnaire}`, `subject_id`, `status ∈ {authorized, revoked}`, `workloads text[]?` (null = every workload the policy authorizes), `reason?`, `created_by`, `created_at`, `seq` (database identity; orders "latest").
+- `processing_record_authorizations` (append-only; latest wins): `subject_kind ∈ {question, answer_version, questionnaire}`, `subject_id`, `content_digest`, `status ∈ {authorized, revoked}`, `created_by`, `created_at`, `seq` (database identity; orders "latest").
+- `processing_holds` (append-only; latest wins): `subject_kind ∈ {import_batch, questionnaire, question, answer_version, proposal, cluster}`, `subject_id`, `active`, `reason?`, `created_by`, `created_at`, `seq` (database identity; orders "latest").
+- `processing_decisions` (append-only): `workload`, `destination_id?`, `policy_version?`, `outcome ∈ {allowed, denied}`, `reasons text[]`, `items JSONB` (kind, id, keyed digest, reasons; never text), `caller_ref?`, `prompt_id?`, `prompt_digest?`, `attempt`, `decided_at`.
+- Every table above refuses UPDATE, DELETE and TRUNCATE by trigger; a `processing_policies` row may change only while `pending`, and only its status and approval fields.
+- `people.processing_access`, `people.processing_granted_at?`: explicit grant to administer processing policy, and when it was last granted (dual approval requires it to predate the proposal).
 
 ## 3. Lifecycle state machines
 

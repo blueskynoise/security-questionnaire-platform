@@ -35,9 +35,13 @@ from sqp.ai.providers.base import (
 from sqp.config import Settings
 from sqp.core.events import record_event
 from sqp.ids import uuid7
-from sqp.processing.boundary import Item, Permit, authorize, digest
+from sqp.processing.boundary import Item, Permit, Prompt, authorize, digest, is_issued
 from sqp.processing.eligibility import Identifiers, Workload
 from sqp.processing.identifiers import Pseudonymizer
+
+
+class UnknownPrompt(Exception):
+    """The prompt id is not registered with the gateway. Nothing was authorized or sent."""
 
 
 class ProviderUnavailable(Exception):
@@ -55,6 +59,7 @@ class AIGateway:
         sessions: sessionmaker[Session],
         settings: Settings,
         providers: Mapping[str, ModelProvider],
+        prompts: Mapping[str, Prompt] | Sequence[Prompt] = (),
         cache: ResponseCache | None = None,
     ) -> None:
         self._sessions = sessions
@@ -62,6 +67,8 @@ class AIGateway:
         self._providers = dict(providers)
         self._cache = cache
         self._key = settings.encryption_key.get_secret_value().encode()
+        values = prompts.values() if isinstance(prompts, Mapping) else prompts
+        self._prompts: dict[str, Prompt] = {p.id: p for p in values}
 
     def invoke(
         self,
@@ -69,11 +76,15 @@ class AIGateway:
         workload: Workload | str,
         destination_id: str | uuid.UUID,
         items: Sequence[Item],
-        system: str,
-        schema: str | None = None,
+        prompt_id: str,
         caller_ref: str | None = None,
         max_attempts: int = 1,
     ) -> ProviderResult:
+        """Send `items` with a registered prompt. There is deliberately no free-text parameter: anything
+        a feature wants the model to read must be an authorized content item."""
+        prompt = self._prompts.get(prompt_id)
+        if prompt is None:
+            raise UnknownPrompt(f"prompt '{prompt_id}' is not registered")
         last: ProviderError | None = None
         for attempt in range(1, max(1, max_attempts) + 1):
             with self._sessions() as db:
@@ -83,14 +94,17 @@ class AIGateway:
                     workload=workload,
                     destination_id=destination_id,
                     items=items,
+                    prompt=prompt,
                     caller_ref=caller_ref,
                     attempt=attempt,
                 )
+            if not is_issued(permit):  # pragma: no cover - authorize only returns issued permits
+                raise RuntimeError("not an issued permit")
             provider = self._providers.get(permit.provider)
             if provider is None:
                 self._event("ai.call.failed", permit, {"error": "provider_unavailable"})
                 raise ProviderUnavailable(f"no adapter registered for provider '{permit.provider}'")
-            request = self._build(permit, system, schema)
+            request = self._build(permit)
             key = self._cache_key(request) if self._cache is not None else None
             if self._cache is not None and key is not None:
                 hit = self._cache.get(key)
@@ -124,7 +138,7 @@ class AIGateway:
             return result
         raise last if last is not None else RuntimeError("no attempt was made")
 
-    def _build(self, permit: Permit, system: str, schema: str | None) -> OutboundRequest:
+    def _build(self, permit: Permit) -> OutboundRequest:
         sanitize = (
             Pseudonymizer(permit.known_identifiers, self._key)
             if permit.identifiers is Identifiers.PSEUDONYMIZE
@@ -135,7 +149,7 @@ class AIGateway:
             if digest(p.text) != p.digest:  # the payload is exactly what was authorized
                 raise RuntimeError("payload does not match the permitted content")
             items.append(OutboundItem(p.kind, p.id, sanitize(p.text) if sanitize else p.text))
-        return OutboundRequest(permit, system, tuple(items), schema, _token=_GATEWAY_TOKEN)
+        return OutboundRequest(permit, tuple(items), _token=_GATEWAY_TOKEN)
 
     @staticmethod
     def _cache_key(request: OutboundRequest) -> str:
@@ -144,8 +158,8 @@ class AIGateway:
             "workload": p.workload.value,
             "destination": p.destination_id,
             "model": p.model,
-            "system": digest(request.system),
-            "schema": request.schema,
+            "prompt": p.prompt.id,
+            "prompt_digest": p.prompt.digest,
             "items": [digest(i.text) for i in request.items],
         }
         return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
@@ -166,6 +180,7 @@ class AIGateway:
                     "model": permit.model,
                     "policy_version": permit.policy_version,
                     "attempt": permit.attempt,
+                    "prompt_id": permit.prompt.id,
                     "item_count": len(permit.items),
                     **extra,
                 },

@@ -5,7 +5,7 @@ eligibility decisions, plus the explicit processing-administration grant on peop
 
 Revision ID: 0007
 Revises: 0006
-Create Date: 2026-12-07 04:25:57.866534
+Create Date: 2026-12-07 05:00:06.349775
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ APPEND_ONLY = (
     "processing_source_authorizations",
     "processing_record_authorizations",
 )
+GUARDED = (*APPEND_ONLY, "processing_policies")
 
 revision = "0007"
 down_revision = "0006"
@@ -39,6 +40,8 @@ def upgrade() -> None:
         sa.Column("reasons", postgresql.ARRAY(sa.String(length=60)), nullable=False),
         sa.Column("items", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("caller_ref", sa.String(length=200), nullable=True),
+        sa.Column("prompt_id", sa.String(length=100), nullable=True),
+        sa.Column("prompt_digest", sa.String(length=64), nullable=True),
         sa.Column("attempt", sa.Integer(), nullable=False),
         sa.Column("decided_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint("outcome in ('allowed', 'denied')", name=op.f("ck_processing_decisions_outcome")),
@@ -71,6 +74,7 @@ def upgrade() -> None:
     op.create_table(
         "processing_holds",
         sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("seq", sa.BigInteger(), sa.Identity(always=True), nullable=False),
         sa.Column("subject_kind", sa.String(length=30), nullable=False),
         sa.Column("subject_id", sa.Uuid(), nullable=False),
         sa.Column("active", sa.Boolean(), nullable=False),
@@ -85,6 +89,7 @@ def upgrade() -> None:
             ["created_by"], ["people.id"], name=op.f("fk_processing_holds_created_by_people")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_processing_holds")),
+        sa.UniqueConstraint("seq", name=op.f("uq_processing_holds_seq")),
     )
     op.create_index(
         "ix_processing_holds_subject",
@@ -141,6 +146,7 @@ def upgrade() -> None:
     op.create_table(
         "processing_record_authorizations",
         sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("seq", sa.BigInteger(), sa.Identity(always=True), nullable=False),
         sa.Column("subject_kind", sa.String(length=30), nullable=False),
         sa.Column("subject_id", sa.Uuid(), nullable=False),
         sa.Column("content_digest", sa.String(length=64), nullable=False),
@@ -158,6 +164,7 @@ def upgrade() -> None:
             ["created_by"], ["people.id"], name=op.f("fk_processing_record_authorizations_created_by_people")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_processing_record_authorizations")),
+        sa.UniqueConstraint("seq", name=op.f("uq_processing_record_authorizations_seq")),
     )
     op.create_index(
         "ix_processing_record_auth_subject",
@@ -168,6 +175,7 @@ def upgrade() -> None:
     op.create_table(
         "processing_source_authorizations",
         sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("seq", sa.BigInteger(), sa.Identity(always=True), nullable=False),
         sa.Column("subject_kind", sa.String(length=30), nullable=False),
         sa.Column("subject_id", sa.Uuid(), nullable=False),
         sa.Column("status", sa.String(length=20), nullable=False),
@@ -186,6 +194,7 @@ def upgrade() -> None:
             ["created_by"], ["people.id"], name=op.f("fk_processing_source_authorizations_created_by_people")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_processing_source_authorizations")),
+        sa.UniqueConstraint("seq", name=op.f("uq_processing_source_authorizations_seq")),
     )
     op.create_index(
         "ix_processing_source_auth_subject",
@@ -197,8 +206,10 @@ def upgrade() -> None:
         "people", sa.Column("processing_access", sa.Boolean(), nullable=False, server_default=sa.false())
     )
     op.alter_column("people", "processing_access", server_default=None)
-    # Authorization history is evidence: rows are never rewritten. Deletion is left to authorized
-    # retention (T14), as for events.
+    op.add_column("people", sa.Column("processing_granted_at", sa.DateTime(timezone=True), nullable=True))
+    # Authorization history is evidence. Deleting a later revocation or hold would revive an earlier
+    # authorization, so rows are never updated or deleted, and the tables cannot be truncated. Authorized
+    # retention (T14) must use a maintenance path that disables these triggers explicitly.
     op.execute(
         """
         create function sqp_processing_append_only() returns trigger language plpgsql as $$
@@ -209,8 +220,13 @@ def upgrade() -> None:
     )
     for table in APPEND_ONLY:
         op.execute(
-            f"create trigger {table}_append_only before update on {table} "
+            f"create trigger {table}_append_only before update or delete on {table} "
             "for each row execute function sqp_processing_append_only()"
+        )
+    for table in GUARDED:
+        op.execute(
+            f"create trigger {table}_no_truncate before truncate on {table} "
+            "for each statement execute function sqp_processing_append_only()"
         )
     # A policy version is never rewritten. Only a pending version may change status (approved, rejected,
     # stale), and only those three columns may change when it does.
@@ -241,9 +257,12 @@ def downgrade() -> None:
     # ### commands auto generated by Alembic - please adjust! ###
     op.execute("drop trigger processing_policies_versions on processing_policies")
     op.execute("drop function sqp_processing_policy_versions()")
+    for table in GUARDED:
+        op.execute(f"drop trigger {table}_no_truncate on {table}")
     for table in APPEND_ONLY:
         op.execute(f"drop trigger {table}_append_only on {table}")
     op.execute("drop function sqp_processing_append_only()")
+    op.drop_column("people", "processing_granted_at")
     op.drop_column("people", "processing_access")
     op.drop_index("ix_processing_source_auth_subject", table_name="processing_source_authorizations")
     op.drop_table("processing_source_authorizations")

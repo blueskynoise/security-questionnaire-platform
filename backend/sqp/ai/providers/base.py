@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from sqp.processing.boundary import Permit
+from sqp.processing.boundary import Permit, is_issued
 
 # Held by `sqp.ai.gateway`. An OutboundRequest built without it (anywhere but the gateway) is refused.
 _GATEWAY_TOKEN = object()
@@ -18,21 +18,29 @@ class OutboundItem:
     text: str = field(repr=False)  # after identifier minimization
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class OutboundRequest:
+    """What a provider adapter receives: the permit's registered prompt and the permitted items only."""
+
     permit: Permit
-    system: str = field(repr=False)  # fixed, versioned instructions from code; never record content
     items: tuple[OutboundItem, ...]
-    schema: str | None = None
     _token: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self._token is not _GATEWAY_TOKEN:
             raise TypeError("OutboundRequest can only be built by sqp.ai.gateway.AIGateway")
-        if not isinstance(self.permit, Permit):
-            raise TypeError("OutboundRequest needs a Permit")
+        if not is_issued(self.permit):  # copies made with dataclasses.replace() are not issued permits
+            raise TypeError("OutboundRequest needs a Permit issued by the processing boundary")
         if [(i.kind, i.id) for i in self.items] != [(p.kind, p.id) for p in self.permit.items]:
             raise ValueError("OutboundRequest items must be exactly the permitted items")
+
+    @property
+    def system(self) -> str:
+        return self.permit.prompt.text
+
+    @property
+    def schema(self) -> str | None:
+        return self.permit.prompt.schema
 
 
 @dataclass(frozen=True)

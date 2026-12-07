@@ -27,6 +27,8 @@ class Person(Base):
     curation_access: Mapped[bool] = mapped_column(Boolean, default=False)
     # Explicit grant to administer external AI processing policy (D27).
     processing_access: Mapped[bool] = mapped_column(Boolean, default=False)
+    # When the processing grant was last given; a dual-approval approver's grant must predate the proposal.
+    processing_granted_at: Mapped[OptTimestamp]
     status: Mapped[str] = mapped_column(String(20), default="active")  # active | deactivated
     created_at: Mapped[Timestamp]
     updated_at: Mapped[Timestamp]
