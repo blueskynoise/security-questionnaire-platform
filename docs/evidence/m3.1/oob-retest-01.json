@@ -1,0 +1,87 @@
+{
+ "a": "oob-dev-pilot-01",
+ "b": "oob-dev-retest-01",
+ "modes": [
+  "oob",
+  "oob"
+ ],
+ "shared_requests": 40,
+ "relation_agreement": 0.925,
+ "edge_label_agreement": 0.9,
+ "equivalent_decision_agreement": 1.0,
+ "confusion_a_vs_b": {
+  "Stronger | Stronger": 12,
+  "Equivalent | Equivalent": 10,
+  "Complementary | Complementary": 6,
+  "Different scope | Different scope": 3,
+  "Contradictory | Contradictory": 2,
+  "Indeterminate | Indeterminate": 2,
+  "Indeterminate | Stronger": 1,
+  "Potential conflict | Potential conflict": 1,
+  "Contradictory | Potential conflict": 1,
+  "Indeterminate | Complementary": 1,
+  "Stronger | Complementary": 1
+ },
+ "disagreements": [
+  {
+   "request_id": "r-00adcd8379045279",
+   "S1": "The identity provider rejects workforce passwords shorter than 14 characters.",
+   "S2": "Employee account passwords technically cannot be set below 14 characters.",
+   "a": [
+    "Indeterminate",
+    "Indeterminate",
+    "model"
+   ],
+   "b": [
+    "Weaker",
+    "Stronger",
+    "model"
+   ]
+  },
+  {
+   "request_id": "r-8430824dd335c3ac",
+   "S1": "MFA is available to employees but is currently optional.",
+   "S2": "MFA enforced for all users, including customers' end users",
+   "a": [
+    "Contradictory",
+    "Contradictory",
+    "model"
+   ],
+   "b": [
+    "Contradictory",
+    "Potential conflict",
+    "model"
+   ]
+  },
+  {
+   "request_id": "r-cd5386f009a52485",
+   "S1": "SynthCo staff are required to sign in to corporate apps through single sign-on with our identity provider.",
+   "S2": "All corporate applications integrated with your identity provider",
+   "a": [
+    "Indeterminate",
+    "Indeterminate",
+    "model"
+   ],
+   "b": [
+    "Complementary",
+    "Complementary",
+    "model"
+   ]
+  },
+  {
+   "request_id": "r-f4cc9e5a562162e3",
+   "S1": "Remote access to EU-hosted customer data by our US support team happens only under a support ticket the customer has approved.",
+   "S2": "Support staff in the US can reach EU-hosted data remotely when a customer has approved access on a support ticket.",
+   "a": [
+    "Stronger",
+    "Stronger",
+    "model"
+   ],
+   "b": [
+    "Complementary",
+    "Complementary",
+    "model"
+   ]
+  }
+ ]
+}

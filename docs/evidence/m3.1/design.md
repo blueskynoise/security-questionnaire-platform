@@ -224,3 +224,80 @@ Known, documented, unchanged:
 - The clique rule checks at most 6 anchors (§1.1). No C group exceeded 6 members on any dataset; D's group sizes are reported.
 - **Spend is a hard stop.** The harness sums the token cost of every cached call and makes no new call once the total reaches $100 at list price; the pairs it then skips are counted (`pairs_over_cap_because_of_total_spend`).
 - **Run order: holdout2, then regression, then dev**, one run each. D has no tuning step, so dev is just another evaluation; running holdout2 first makes sure the budget covers the dataset that is still unseen for D.
+
+### Amendment 4 (2026-12-07, before any D result exists and before D has seen holdout2): execution strategy — PROPOSED, awaiting approval
+
+Status at this amendment: D has produced **no** result on any dataset. The API run was blocked
+(`d-run-blocked.md`). A later cost investigation estimated the frozen API configuration at about $50
+expected and $94 conservative for all three datasets; no separately billed inference is authorized.
+holdout2 has been opened once, for A, B and C only (Amendment 3).
+
+**Research question, unchanged:** does LLM-assisted semantic adjudication materially improve knowledge
+grouping while preserving assertion integrity and reducing human review burden?
+
+**What changes: how D's inference is executed.** D is split into separately executable stages
+(`eval/m31/dpipe.py`): candidate discovery, request preparation, adjudication, prediction ingestion and
+validation, group construction, and scoring. Scoring needs no API connection. Two inference modes share
+one prediction format, the same validation, the same answer interpretation (`llm.interpret`), the same
+6-anchor clique grouping and the same scoring (`score.py`):
+
+1. **API mode (`D_semantic_llm[api]`)** — the frozen design as written: prompt `d1`, `claude-opus-5-5`,
+   adaptive thinking at default effort, output schema enforced by the API, one pair per request, key
+   from a named variable, endpoint fixed to `https://api.anthropic.com`, and a required spending limit
+   per run under the global $100 cap. Kept working and tested with a fake client; not run.
+2. **Out-of-band mode (`D_semantic_llm[oob]`)** — requests are exported in batches (request id, S1, S2,
+   the `d1` text and the schema; nothing else) and answered by the LLM serving a Claude session on the
+   user's subscription, in contexts that have not seen the design, labels or results. Answers are
+   ingested, validated and grouped exactly as in API mode.
+
+**Not changed:** discovery (k = 10, floor 0.80, lexical 0.4), prompt `d1` text, output schema, excerpt
+validation, label mapping, the clique rule, restricted handling (restricted clusters are never put in
+a request in either mode), the 2,000-call cap per run, scoring and the decision criteria (§5).
+
+**Harness changes, behaviour-preserving:** `llm.py`'s answer mapping (`_edge`) moved into the module
+function `interpret`, and request construction into `request_kwargs`. Over 20,000 randomised records
+the new function returns exactly what the frozen method returned, and `SYSTEM`, `SCHEMA`, `MODEL` and
+`PROMPT_VERSION` are unchanged. The client now takes its key variable and endpoint explicitly instead
+of inheriting `ANTHROPIC_BASE_URL`.
+
+**Anchor checks.** Clique anchor checks depend on earlier answers. The `group` stage writes a new round
+of requests for every anchor pair nobody has been asked about, and repeats until nothing is outstanding.
+The final pass uses only ingested answers, so the grouping equals the sequential in-process run's for
+the same answers (tested: `eval/m31/tests/test_dpipe.py`).
+
+**Integrity rules for out-of-band runs:**
+- Batches contain only what adjudication needs: no labels, expected classes, other approaches' output,
+  earlier answers or scores. Pair order is shuffled with a seed.
+- Stable request ids: `r-` plus the first 16 hex characters of sha256(prompt version | S1 \0 S2),
+  the same in both modes.
+- Validation on ingestion covers schema compliance, unknown ids, input-hash mismatches, duplicates and
+  conflicting duplicates; missing answers are reported. Invalid records are not applied, the first
+  valid answer for a request wins, and later ones are counted, never applied.
+- Raw prediction files are stored unchanged and write-once, with sha256 in `raw/MANIFEST.jsonl`. Every
+  later stage re-checks the hashes.
+- Each run records its execution mode, label (`exploratory` or `formal`), prompt version, sample,
+  executor and model as reported, with a flag for whether the model was verified.
+- Runs are resumable: every stage reads state from the run directory.
+
+**Out-of-band is not experimentally identical to API inference** (see `oob-pilot.md`, Limitations):
+the prompt is not in the system position, about 20 pairs share a context, the schema is checked after
+the fact rather than enforced, model, effort and thinking are not verifiable, and the subagent's harness
+context differs. Out-of-band results will be reported as `D_semantic_llm[oob]`, separately from API
+mode, and will not be presented as evidence of production API performance. No equivalence between the
+modes is claimed. Measuring it would need API-mode answers on a shared sample (billed, not authorized).
+
+**Three categories, kept apart:**
+- *API-executed approach D* — none exists. `d-run-blocked.md` stands.
+- *Out-of-band approach D* — none exists yet. Formal runs would be labelled `formal`.
+- *Exploratory feasibility experiments* — `oob-dev-pilot-01`, `oob-dev-pilot-02` and `oob-dev-retest-01`
+  (`oob-pilot.md`), labelled `exploratory`. They are not D results.
+
+**Proposed formal procedure, for review before any formal run:**
+1. Out-of-band D on regression, then dev, in full (no sampling), one run each, labelled `formal`.
+   (Amendment 3's order put holdout2 first only to protect the API budget, which does not apply here.)
+2. Batch size: fixed before the first formal run (20 used in the pilot), with adjudicator isolation
+   chosen from `oob-pilot.md` § Context contamination.
+3. holdout2 stays sealed for D until this amendment is approved. Running out-of-band D on it would
+   also need a decision on where its raw predictions are kept (quoting holdout2 statements in git, or not).
+4. Each formal run is reported with its stability caveat and, if authorized later, a small API-mode
+   comparison sample to measure mode agreement.
