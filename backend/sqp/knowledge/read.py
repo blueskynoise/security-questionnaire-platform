@@ -230,7 +230,7 @@ def list_items(
         if freshness == "never_verified":
             stmt = stmt.where(KnowledgeItem.last_verified_at.is_(None))
         elif freshness == "stale":
-            stmt = stmt.where(or_(KnowledgeItem.last_verified_at.is_(None), due < now))
+            stmt = stmt.where(due < now)  # same states as freshness_out: never verified is its own state
         elif freshness == "due_soon":
             stmt = stmt.where(due >= now, due < now + func.make_interval(0, 0, 0, 30))
         elif freshness == "current":

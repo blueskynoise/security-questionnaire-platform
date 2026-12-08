@@ -1070,7 +1070,12 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const active = params.get("item");
-  const setActive = (id: string | null) =>
+  // The router applies URL changes in a transition, so a key pressed right after j/k could still see the
+  // previous render's item. The ref is updated synchronously and is what the keyboard handler reads.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const setActive = (id: string | null) => {
+    activeRef.current = id;
     setParams(
       (p) => {
         const n = new URLSearchParams(p);
@@ -1080,6 +1085,7 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
       },
       { replace: true },
     );
+  };
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 250);
     return () => clearTimeout(t);
@@ -1097,12 +1103,18 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
   const list = useQuery({ queryKey: [...KNOWLEDGE_KEY, "list", listParams], queryFn: () => knowledgeApi.list(listParams), enabled: knowledgeCan.read(r) });
   const summary = useQuery({ queryKey: [...KNOWLEDGE_KEY, "summary"], queryFn: knowledgeApi.summary, enabled: knowledgeCan.read(r) });
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
+  // The first load keeps a linked item even when the default view doesn't list it (e.g. archived). After
+  // a filter or search change, the active item follows the list so keys act on what is on screen.
+  const filterKey = JSON.stringify(listParams);
+  const lastKey = useRef<string | null>(null);
   useEffect(() => {
-    if (items.length && (!active || (!items.some((i) => i.id === active) && !list.isFetching))) {
-      if (!active) setActive(items[0]!.id);
-    }
+    if (!list.data) return;
+    const changed = lastKey.current !== null && lastKey.current !== filterKey;
+    lastKey.current = filterKey;
+    if (!items.length) return;
+    if (!active || (changed && !items.some((i) => i.id === active))) setActive(items[0]!.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items]);
+  }, [list.data]);
   useEffect(() => {
     setSelected((s) => {
       const visible = new Set(items.map((i) => i.id));
@@ -1128,7 +1140,8 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
         return;
       }
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const i = items.findIndex((x) => x.id === active);
+      const cur = activeRef.current;
+      const i = items.findIndex((x) => x.id === cur);
       if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
         const n = items[Math.min(items.length - 1, i + 1)];
@@ -1137,11 +1150,11 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
         e.preventDefault();
         const n = items[Math.max(0, i - 1)];
         if (n) setActive(n.id);
-      } else if (e.key === "x" && active) {
+      } else if (e.key === "x" && cur) {
         setSelected((s) => {
           const n = new Set(s);
-          if (n.has(active)) n.delete(active);
-          else n.add(active);
+          if (n.has(cur)) n.delete(cur);
+          else n.add(cur);
           return n;
         });
       } else if (e.key === "n" && knowledgeCan.edit(r)) {

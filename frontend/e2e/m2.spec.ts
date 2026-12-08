@@ -106,7 +106,7 @@ test("a new template's structure is proposed, checked and confirmed", async () =
 test("answer and approve from the keyboard", async () => {
   const list = page.getByRole("listbox", { name: "Questions" });
   await list.focus();
-  await expect(page.getByRole("option", { selected: true })).toContainText("KA-0001");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("KA-0001");
   // First question: Enter edits, Esc returns, Ctrl+Enter approves and moves on. The template lists
   // allowed responses, so an explanation alone can't be approved until one is picked.
   await page.keyboard.press("Enter");
@@ -119,7 +119,7 @@ test("answer and approve from the keyboard", async () => {
   await expect(page.getByText("Pick a response to approve.")).toHaveCount(0);
   await page.keyboard.press("Control+Enter");
   await expect(page.getByText("1 of 320 resolved")).toBeVisible();
-  await expect(page.getByRole("option", { selected: true })).toContainText("KA-0002");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("KA-0002");
   // Second: pick "Yes" with 1, explain, approve.
   await page.keyboard.press("Escape");
   await page.keyboard.press("1");
@@ -133,16 +133,16 @@ test("answer and approve from the keyboard", async () => {
   await page.keyboard.press("n");
   await expect(page.getByText("3 of 320 resolved")).toBeVisible();
   // Moving on keeps work: type, leave with j at once, come back.
-  await expect(page.getByRole("option", { selected: true })).toContainText("Not applicable");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Not applicable");
   await page.keyboard.press("j");
   const target = "KA-0004";
-  await expect(page.getByRole("option", { selected: true })).toContainText(target);
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText(target);
   await page.keyboard.press("Enter");
   await page.keyboard.type("Draft kept while moving around.");
   await page.keyboard.press("Escape");
   await page.keyboard.press("j");
   await page.keyboard.press("k");
-  await expect(page.getByRole("option", { selected: true })).toContainText(target);
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText(target);
   await expect(page.getByLabel("Explanation")).toHaveValue("Draft kept while moving around.");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.keyboard.press("?");
@@ -205,7 +205,7 @@ test("bulk approval of selected drafts", async () => {
   }
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.getByRole("button", { name: /^Drafted/ }).click();
-  await expect(page.getByRole("option")).toHaveCount(4);
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option")).toHaveCount(4);
   await page.getByRole("button", { name: /Select 4 awaiting approval/ }).click();
   await bothThemes(page, "workspace-bulk", false);
   await page.getByRole("button", { name: "Approve 4" }).click();
@@ -241,7 +241,7 @@ test("export a working copy into the original template", async () => {
 
 test("every workspace action is reachable from the keyboard alone", async () => {
   await page.goto(`${workspaceUrl}?filter=unresolved`);
-  await expect(page.getByRole("option", { selected: true })).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toBeVisible();
   const kb = page.keyboard;
   const tabTo = async (name: RegExp) => {
     for (let i = 0; i < 60; i++) {
@@ -257,7 +257,7 @@ test("every workspace action is reachable from the keyboard alone", async () => 
   await kb.press("Escape");
   await expect(page.getByRole("listbox", { name: "Questions" })).toBeFocused();
   // Draft two answers and select both with x, then approve the selection with Shift+A.
-  const first = (await page.getByRole("option", { selected: true }).textContent())!.slice(0, 7);
+  const first = (await page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true }).textContent())!.slice(0, 7);
   await kb.press("1");
   await kb.press("Enter");
   await kb.type("Keyboard-only answer one.");
@@ -276,12 +276,12 @@ test("every workspace action is reachable from the keyboard alone", async () => 
   // Restricted with t, reopened with r; versions with v; copy with c.
   await page.getByRole("listbox", { name: "Questions" }).focus();
   await kb.press("j");
-  await expect(page.getByRole("option", { selected: true })).toContainText("Open");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Open");
   expect(first).toMatch(/^KA-/);
   await kb.press("t");
-  await expect(page.getByRole("option", { selected: true })).toContainText("Restricted");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Restricted");
   await kb.press("r");
-  await expect(page.getByRole("option", { selected: true })).toContainText("Open");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Open");
   await kb.press("v");
   await expect(page.getByRole("button", { name: "Versions" }).first()).toHaveAttribute("aria-pressed", "true");
   await kb.press("v");
@@ -295,7 +295,7 @@ test("every workspace action is reachable from the keyboard alone", async () => 
   await tabTo(/^Add$/);
   await kb.press("Enter");
   await expect(page.getByRole("dialog", { name: "Add a question" })).toHaveCount(0);
-  await expect(page.getByRole("option", { selected: true })).toContainText("who owns the vendor risk register");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("who owns the vendor risk register");
   await page.getByRole("listbox", { name: "Questions" }).focus();
   await tabTo(/^Export$/);
   await kb.press("Enter");
@@ -331,20 +331,20 @@ test("a 2,405-question template stays responsive", async () => {
   await page.getByRole("button", { name: "Confirm structure and create" }).click();
   const t0 = Date.now();
   await expect(page.getByText("0 of 2405 resolved")).toBeVisible();
-  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option").first()).toBeVisible();
   const loadMs = Date.now() - t0;
-  expect(await page.getByRole("option").count()).toBeLessThan(60); // virtualized: only rows near the viewport
+  expect(await page.getByRole("listbox", { name: "Questions" }).getByRole("option").count()).toBeLessThan(60); // virtualized: only rows near the viewport
   const list = page.getByRole("listbox", { name: "Questions" });
   await list.focus();
   const t1 = Date.now();
   for (let i = 0; i < 50; i++) await page.keyboard.press("j");
-  await expect(page.getByRole("option", { selected: true })).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toBeVisible();
   const navMs = Date.now() - t1;
   const t2 = Date.now();
   await page.getByLabel("Search questions").fill("encryption");
-  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option").first()).toBeVisible();
   const searchMs = Date.now() - t2;
-  expect(await page.getByRole("option").count()).toBeLessThan(60);
+  expect(await page.getByRole("listbox", { name: "Questions" }).getByRole("option").count()).toBeLessThan(60);
   if (SHOTS) writeFileSync(`${SHOTS}/m2-performance.json`, JSON.stringify({ questions: 2405, loadMs, navigate50Ms: navMs, searchMs }, null, 2));
   console.log(`2,405 questions: workspace ${loadMs} ms, 50 × j ${navMs} ms, search ${searchMs} ms`);
   expect(loadMs).toBeLessThan(5000);
@@ -363,7 +363,7 @@ test("leaving with an unsaved edit is protected", async () => {
   expect((await saved).status()).toBe(200);
   await page.goto(workspaceUrl);
   await page.getByLabel("Search questions").fill("Typed just before leaving.");
-  await expect(page.getByRole("option")).toHaveCount(1);
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option")).toHaveCount(1);
 
   // Closing the tab with an unsaved edit asks first.
   const other = await page.context().newPage();

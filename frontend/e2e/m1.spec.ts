@@ -67,9 +67,9 @@ test("fresh workspace overview is empty, with the readiness notice", async () =>
 });
 
 test("planned areas say so honestly", async () => {
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Corpus/ }).click();
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Integrations/ }).click();
   await expect(page.getByText("Not built yet")).toBeVisible();
-  await expect(page.getByText(/planned for milestone M4/)).toBeVisible();
+  await expect(page.getByText(/planned for milestone M5/)).toBeVisible();
 });
 
 test("command palette opens with Ctrl+K and navigates", async () => {
