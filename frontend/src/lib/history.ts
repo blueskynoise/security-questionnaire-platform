@@ -42,6 +42,8 @@ export interface HistoryFile {
   error: { code?: string; message?: string; line?: number } | null;
   metadata: Record<string, MetaValue>;
   template_fingerprint: string | null;
+  /** "automatic": read with a confident detected structure, without an operator confirmation. */
+  structure_source?: "automatic" | null;
   archive: {
     entries: number;
     skipped: { name: string; reason: string }[];

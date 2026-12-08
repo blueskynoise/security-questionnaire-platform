@@ -631,8 +631,18 @@ def resolve_mapping(
         found = db.scalars(
             select(FormatTemplate).where(FormatTemplate.fingerprint == fp).with_for_update()
         ).first()
-        similar = _similar(db, adapter.kind, header) if found is None else None
-        reason = "material_change" if similar else ("new_template" if found is None else "low_confidence")
+        # A template only history has read (automatic drafts, never approved) is still new to people.
+        known = found is not None and (
+            db.scalars(
+                select(TemplateMapping.id).where(
+                    TemplateMapping.template_id == found.id,
+                    TemplateMapping.status.in_(("approved", "superseded")),
+                )
+            ).first()
+            is not None
+        )
+        similar = _similar(db, adapter.kind, header) if not known else None
+        reason = "material_change" if similar else ("low_confidence" if known else "new_template")
         if found is None:
             candidate = FormatTemplate(
                 adapter=adapter.kind,
@@ -701,6 +711,99 @@ def resolve_mapping(
             reused = False
 
     return tpl, mapping_row, reused, reason
+
+
+def _template_for(
+    db: Session, adapter: FormatAdapter, parsed: ParsedSource, header_row: int, label: str
+) -> FormatTemplate:
+    fp, header = adapter.fingerprint(parsed, header_row)
+    found = db.scalars(
+        select(FormatTemplate).where(FormatTemplate.fingerprint == fp).with_for_update()
+    ).first()
+    if found is not None:
+        return found
+    candidate = FormatTemplate(
+        adapter=adapter.kind, fingerprint=fp, label=label[:300], header_row=header_row, header=list(header)
+    )
+    try:
+        with db.begin_nested():
+            db.add(candidate)
+            db.flush()
+        return candidate
+    except IntegrityError:
+        return db.scalars(
+            select(FormatTemplate).where(FormatTemplate.fingerprint == fp).with_for_update()
+        ).one()
+
+
+def automatic_mapping(
+    ctx: Ctx, doc: Document, adapter: FormatAdapter, parsed: ParsedSource, proposal: MappingProposal
+) -> TemplateMapping | None:
+    """A machine-proposed mapping for reading a historical file without an operator, or None when the
+    proposal is not safe to apply alone.
+
+    Stored as a `draft`: only approved mappings are ever recognized, so a live import of the same layout
+    still asks a person before anything is written back to a customer file. Files of one layout share
+    one draft."""
+    if not proposal.confident:
+        return None
+    mapping_in = _normalize_mapping(_proposal_mapping(proposal))
+    try:
+        extraction = adapter.extract(parsed, mapping_in)
+    except MappingInvalid:
+        return None
+    if not extraction.questions:
+        return None
+    db = ctx.db
+    tpl = _template_for(
+        db, adapter, parsed, mapping_in["header_row"], doc.entry_name or doc.filename or "Template"
+    )
+    for existing in db.scalars(
+        select(TemplateMapping).where(
+            TemplateMapping.template_id == tpl.id, TemplateMapping.status == "draft"
+        )
+    ):
+        if _same_mapping(existing.mapping, mapping_in):
+            return existing
+    for _attempt in range(3):  # concurrent workers on one new layout race on (template, version)
+        version = (
+            db.scalars(
+                select(TemplateMapping.version)
+                .where(TemplateMapping.template_id == tpl.id)
+                .order_by(TemplateMapping.version.desc())
+            ).first()
+            or 0
+        ) + 1
+        row = TemplateMapping(
+            template_id=tpl.id,
+            version=version,
+            mapping=mapping_in,
+            status="draft",
+            proposal_stats={"roles": len(mapping_in["roles"]), "corrected": 0, "automatic": True},
+        )
+        try:
+            with db.begin_nested():
+                db.add(row)
+                db.flush()
+        except IntegrityError:
+            same = db.scalars(
+                select(TemplateMapping).where(
+                    TemplateMapping.template_id == tpl.id, TemplateMapping.status == "draft"
+                )
+            ).all()
+            match = next((m for m in same if _same_mapping(m.mapping, mapping_in)), None)
+            if match is not None:
+                return match
+            continue
+        ctx.event(
+            "mapping.auto_applied",
+            "template_mapping",
+            row.id,
+            key=f"mapping.auto_applied:{row.id}",
+            payload={"template_id": str(tpl.id), "version": version, "document_id": str(doc.id)},
+        )
+        return row
+    return None
 
 
 def confirm(ctx: Ctx, document_id: uuid.UUID, body: dict[str, Any]) -> dict[str, Any]:

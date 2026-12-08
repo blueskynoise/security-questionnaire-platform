@@ -205,6 +205,7 @@ function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile
           <span>
             {f.answers} answer{f.answers === 1 ? "" : "s"} · {f.questions} question{f.questions === 1 ? "" : "s"}
             {f.unanswered_questions > 0 && ` (${f.unanswered_questions} unanswered)`}
+            {f.structure_source === "automatic" && <div className="text-xs">Columns recognized automatically</div>}
           </span>
         )}
         {f.state === "duplicate" && <span>Same bytes as {dupOf ? fileLabel(dupOf) : "an earlier upload"}; counted once</span>}
@@ -220,7 +221,7 @@ function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile
             {f.error.line ? ` (line ${f.error.line})` : ""}
           </span>
         )}
-        {f.state === "awaiting_mapping" && <span>Confirm this layout once; files with the same columns follow.</span>}
+        {f.state === "awaiting_mapping" && <span>Columns not recognized with confidence. Confirm this layout once; files with the same columns follow.</span>}
         {f.relations
           .filter((r) => r.role === "newer")
           .map((r) => (
@@ -427,7 +428,7 @@ export function HistoryFilePage({ session }: { session: SessionInfo }) {
       {data && (data.proposal || data.template) && (
         <>
           <Alert tone="info" title="Historical import">
-            Say which columns hold the question, the response and the explanation. Nothing is ever written back to historical files.
+            Say which column holds the question and which hold the answer: a short choice (Yes / No / N/A), a written explanation, or both. Nothing is ever written back to historical files.
             {data.same_layout_waiting && data.same_layout_waiting > 1
               ? ` ${data.same_layout_waiting - 1} other waiting file${data.same_layout_waiting > 2 ? "s have" : " has"} the same columns and will be imported with this structure.`
               : ""}

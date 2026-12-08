@@ -208,23 +208,56 @@ def test_dates_keep_their_observed_precision_and_impossible_dates_are_refused(
     assert received["initech_2024-11-05"][0].date().isoformat() == "2024-11-05"
 
 
-def test_one_confirmation_per_layout_then_reuse(admin_client: Any) -> None:
+def test_confident_layouts_are_read_without_a_confirmation(admin_client: Any, db: Any) -> None:
     c = admin_client
     batch = new_batch(c)
     for i in range(4):
         add_file(c, batch, csv_bytes(ROWS_A[i:] + ROWS_B[: i + 1]), f"f{i}.csv")
     drain(c)
     rep = report(c, batch)
+    assert rep["summary"]["files_by_state"] == {"extracted": 4}
+    assert rep["batch"]["status"] == "completed"
+    assert {f["structure_source"] for f in rep["files"]} == {"automatic"}
+    # One machine-proposed mapping for the layout, kept as a draft: it is never recognized as approved,
+    # so a live import of this layout still asks a person before writing back to a file.
+    statuses = db.execute(text("select status from template_mappings")).scalars().all()
+    assert statuses == ["draft"]
+    live = c.post(
+        "/api/imports?filename=live.csv",
+        content=csv_bytes(ROWS_C),
+        headers={"content-type": "application/octet-stream"},
+    )
+    assert live.status_code == 201, live.text
+    assert live.json()["state"] == "new_template"
+
+
+def test_one_confirmation_per_uncertain_layout_then_reuse(admin_client: Any) -> None:
+    c = admin_client
+    # Unknown headers: the proposal is not confident, so the operator confirms the layout once.
+    header = ["Seq", "Item", "Pick", "Narrative"]
+    batch = new_batch(c)
+    for i in range(4):
+        add_file(c, batch, csv_bytes(ROWS_A[i:] + ROWS_B[: i + 1], header=header), f"f{i}.csv")
+    drain(c)
+    rep = report(c, batch)
     assert rep["summary"]["files_by_state"] == {"awaiting_mapping": 4}
     assert not rep["ingestion_complete"]  # parsing finished, ingestion did not
-    assert len(confirm_waiting(c, rep)) == 1
+    f = rep["files"][0]
+    mapping = {
+        "header_row": 0,
+        "roles": ["question_id", "question_text", "response", "explanation"],
+        "write_authorized": [],
+        "constraints": {},
+    }
+    r = c.post(f"/api/history/files/{f['id']}/confirm", json={"mapping": mapping})
+    assert r.status_code == 200, r.text
     drain(c)
     rep = report(c, batch)
     assert rep["summary"]["files_by_state"] == {"extracted": 4}
     assert rep["batch"]["status"] == "completed"
     # A later batch with the same layout needs no confirmation at all.
     b2 = new_batch(c)
-    add_file(c, b2, csv_bytes(ROWS_C), "later.csv")
+    add_file(c, b2, csv_bytes(ROWS_C, header=header), "later.csv")
     drain(c)
     assert report(c, b2)["summary"]["files_by_state"] == {"extracted": 1}
 

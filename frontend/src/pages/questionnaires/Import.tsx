@@ -12,6 +12,7 @@ import {
   DELIMITERS,
   ENCODINGS,
   NEED_LABELS,
+  ROLE_HELP,
   ROLE_OPTIONS,
   WRITABLE_ROLES,
   formatBytes,
@@ -548,6 +549,7 @@ export function ConfirmStructure({
                           </option>
                         ))}
                       </Select>
+                      <p className="mt-1 w-60 text-xs text-fg-muted">{ROLE_HELP[role]}</p>
                     </td>
                     <td className="px-3 py-2 text-xs">
                       {basis?.[i] ? <span className="text-fg-muted">{BASIS[basis[i]!] ?? basis[i]}</span> : <Badge tone={conf.tone}>{conf.text}</Badge>}

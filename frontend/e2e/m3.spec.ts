@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 // M3 journey at realistic volume: a generated synthetic corpus of 50 past questionnaires (about 4,700
 // answers, seven template layouts, copies, revisions, a duplicate file, a ZIP and unsupported, malformed
-// and hostile files) uploaded through the browser, layouts confirmed once each, a normalization run, and
+// and hostile files) uploaded through the browser, recognizable layouts imported without confirmation, a normalization run, and
 // candidate review from the keyboard. axe runs in both themes on every screen.
 test.describe.configure({ mode: "serial" });
 test.skip(process.env.SQP_E2E_ENVIRONMENT === "demo", "production journey; demo runs demo.spec.ts");
@@ -112,22 +112,19 @@ test("upload 50 questionnaires and every other file kind; each file is accounted
   await bothThemes(page, "batch-waiting-for-structure");
 });
 
-test("each layout is confirmed once; files with the same layout follow", async () => {
+test("recognizable layouts import without a confirmation; only the pricing sheet waits", async () => {
   const batchUrl = page.url();
-  let confirmed = 0;
-  for (let i = 0; i < 10; i++) {
-    const row = page.locator("tbody tr", { has: page.getByRole("link", { name: "Confirm structure" }) }).filter({ hasNotText: "pricing_sheet" }).first();
-    if ((await row.count()) === 0) break;
-    await row.getByRole("link", { name: "Confirm structure" }).click();
-    await expect(page.getByRole("heading", { name: /^Confirm the structure of/ })).toBeVisible();
-    if (confirmed === 0) await bothThemes(page, "history-confirm-structure");
-    await page.getByRole("button", { name: "Confirm structure and import" }).click();
-    await expect(page).toHaveURL(batchUrl);
-    await settled(page);
-    confirmed++;
-  }
-  expect(confirmed).toBeGreaterThan(0);
-  expect(confirmed).toBeLessThanOrEqual(7);
+  // Every questionnaire layout is recognized with confidence: the only file asking for a structure is the
+  // pricing sheet, which has no question column.
+  const waiting = page.locator("tbody tr", { has: page.getByRole("link", { name: "Confirm structure" }) });
+  await expect(waiting).toHaveCount(1);
+  await expect(waiting).toContainText("pricing_sheet.csv");
+  await expect(page.getByText("Columns recognized automatically").first()).toBeVisible();
+  await waiting.getByRole("link", { name: "Confirm structure" }).click();
+  await expect(page.getByRole("heading", { name: /^Confirm the structure of/ })).toBeVisible();
+  await bothThemes(page, "history-confirm-structure");
+  await page.goto(batchUrl);
+  await settled(page);
   // The pricing sheet has no questions: it stays unresolved and the batch says so.
   const note = page.getByRole("note").filter({ hasText: "Ingestion is not complete yet" });
   await expect(note).toContainText("1 file is still queued, processing or waiting for a structure confirmation");

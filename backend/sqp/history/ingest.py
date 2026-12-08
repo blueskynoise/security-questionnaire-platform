@@ -261,6 +261,8 @@ def document_out(d: Document) -> dict[str, Any]:
         "metadata": d.detected_metadata,
         "template_fingerprint": (d.format_profile or {}).get("template_fingerprint"),
         "archive": (d.format_profile or {}).get("archive"),
+        # "automatic": read with a confident machine-proposed structure, no operator confirmation.
+        "structure_source": (d.format_profile or {}).get("structure_source"),
         "created_at": d.created_at.isoformat(),
     }
 
@@ -395,6 +397,23 @@ def _extract_or_wait(ctx: Ctx, doc: Document, batch: ImportBatch | None, data: b
     if recognized is not None and not imports._pending(detection.needs_confirmation, recognized[1]):
         _extract(ctx, doc, adapter, parsed, recognized[1], reused=True)
         return
+    # No approved layout yet. History is read-only, so a confident proposal is applied without an operator,
+    # unless the file needs a reading confirmation (e.g. its encoding) or resembles an approved layout whose
+    # mapping a person chose deliberately.
+    if (
+        recognized is None
+        and not detection.needs_confirmation
+        and imports._similar(ctx.db, adapter.kind, proposal.header) is None
+    ):
+        auto = imports.automatic_mapping(ctx, doc, adapter, parsed, proposal)
+        if auto is not None:
+            doc.format_profile = {
+                **(doc.format_profile or {}),
+                "template_fingerprint": proposal.fingerprint,
+                "structure_source": "automatic",
+            }
+            _extract(ctx, doc, adapter, parsed, auto, reused=False)
+            return
     # Waits for one structure confirmation per template family; files of the same layout share it.
     doc.ingest_state, doc.parse_status = "awaiting_mapping", "awaiting_mapping"
     doc.format_profile = {
@@ -533,9 +552,11 @@ def _extract(
 
     classify_answers(db, [uuid.UUID(str(r["id"])) for r in answer_rows])
     doc.ingest_state, doc.parse_status = "extracted", "parsed"
+    prior = doc.format_profile or {}
     doc.format_profile = {
         **parsed.profile,
-        "template_fingerprint": (doc.format_profile or {}).get("template_fingerprint"),
+        "template_fingerprint": prior.get("template_fingerprint"),
+        **({"structure_source": prior["structure_source"]} if prior.get("structure_source") else {}),
     }
     doc.template_mapping_id = mapping_row.id
     statuses = Counter(r["status"] for r in record_rows)

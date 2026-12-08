@@ -120,8 +120,8 @@ def test_generated_corpus_end_to_end(admin_client: Any, db: Any, profile: str) -
     assert states.get("duplicate") == 1  # the byte-identical re-upload
     assert unmappable == ["pricing_sheet.csv"]
     assert rep["ingestion_complete"] is False  # an unresolved file keeps the batch honest
-    # One confirmation per dialect at most (7 dialects in the generator).
-    assert confirmations <= len(G.DIALECTS)
+    # Every generated dialect has a recognizable layout: none needs an operator to confirm it.
+    assert confirmations == 0
 
     # Copies and revisions: compare questionnaire families (who is grouped with whom) with the manifest.
     gen_of: dict[str, str] = {}

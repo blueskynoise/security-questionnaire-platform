@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from sqp.core.format_port import MappingProposal, SourceInput
+
 from .corpus import read
-from .helpers import ADAPTER, load
+from .helpers import ADAPTER, LIMITS, load
 
 
 def test_header_row_found_below_preamble() -> None:
@@ -60,3 +62,42 @@ def test_fingerprint_changes_with_any_header_change() -> None:
     c = ADAPTER.fingerprint(load(read("corpus", "semicolon.csv")).parsed, 0)[0]
     assert a == b  # encoding/BOM is not part of the template identity
     assert a != c  # the delimiter is
+
+
+def _proposal(text: str) -> MappingProposal:
+    src = SourceInput(text.encode(), "t.csv")
+    return ADAPTER.propose_mapping(ADAPTER.parse(src, ADAPTER.detect(src, LIMITS).profile, LIMITS))
+
+
+def test_a_lone_answer_column_of_sentences_is_proposed_as_the_explanation() -> None:
+    p = _proposal(
+        "#,Question,Answer\r\n"
+        "1,Do you encrypt data at rest?,Yes. All customer data is encrypted with AES-256 managed in KMS.\r\n"
+        "2,Do you run penetration tests?,Yes. An external firm tests the platform every year.\r\n"
+        "3,Is MFA enforced?,Yes. MFA is enforced for every employee through our identity provider.\r\n"
+    )
+    assert [c.role for c in p.columns] == ["question_id", "question_text", "explanation"]
+    assert p.confident
+
+
+def test_a_lone_answer_column_of_picks_stays_the_response() -> None:
+    p = _proposal("#,Question,Answer\r\n1,Encrypted at rest?,Yes\r\n2,Pen tested?,No\r\n3,MFA?,Yes\r\n")
+    assert p.columns[2].role == "response"
+
+
+def test_an_answer_column_with_an_unknown_header_is_recognized_from_its_values() -> None:
+    p = _proposal(
+        "Seq,Question,Vendor pick\r\n"
+        "1,Do you encrypt data at rest for every customer?,Yes\r\n"
+        "2,Do you run annual penetration tests on the platform?,No\r\n"
+        "3,Is multi-factor authentication enforced for all staff?,N/A\r\n"
+    )
+    assert p.header_row == 0
+    assert [c.role for c in p.columns][1:] == ["question_text", "response"]
+
+
+def test_a_sheet_with_no_questions_is_never_confident() -> None:
+    p = _proposal(
+        "SKU,Description,Unit price,Currency\r\nA-100,Atlas seat,12.00,EUR\r\nB-200,Beacon seat,9.00,EUR\r\n"
+    )
+    assert not p.confident

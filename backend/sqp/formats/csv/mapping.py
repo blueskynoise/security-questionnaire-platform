@@ -63,6 +63,18 @@ _WORD_RE = re.compile(r"[a-z#]+")
 ANNOTATION_RE = re.compile(r"^(?P<label>.*?)\s*[(\[](?P<opts>[^()\[\]]+)[)\]]\s*$")
 ALLOWED_SEPARATORS = ("|", ";", "/", ",")
 TRUTHY = frozenset({"yes", "y", "true", "required", "mandatory", "1", "x", "r", "m"})
+# Short answers a questionnaire offers as choices. Used only to recognize a column from its values when its
+# header says nothing; never as a constraint.
+CHOICE_WORDS = frozenset(
+    {
+        "yes", "no", "y", "n", "n/a", "na", "not applicable", "partial", "partially", "true", "false",
+        "compliant", "non-compliant", "not compliant", "planned", "in progress", "implemented",
+        "not implemented", "unknown", "tbd",
+    }
+)  # fmt: skip
+# Confidence given to a role read from a column's values rather than its header (just above the threshold:
+# values agree strongly, but the operator never named the column).
+VALUE_CONFIDENCE = 0.7
 
 
 def _norm(label: str) -> str:
@@ -181,6 +193,15 @@ def _column_values(records: list[Record], header_row: int, index: int) -> list[s
     return out
 
 
+def _is_narrative(values: list[str]) -> bool:
+    """Sentences rather than short picks: long on average and rarely repeated."""
+    vals = [v.strip() for v in values if v.strip()]
+    if len(vals) < 3:
+        return False
+    avg = sum(len(v) for v in vals) / len(vals)
+    return avg >= 40 and len(set(vals)) / len(vals) >= 0.5
+
+
 def propose(records: list[Record], delimiter: str, header_row: int | None = None) -> MappingProposal:
     reasons: list[str] = []
     if header_row is None:
@@ -215,7 +236,32 @@ def propose(records: list[Record], delimiter: str, header_row: int | None = None
     if not any(r == "question_text" for r, _ in roles) and lengths:
         cand = max(range(width), key=lambda i: lengths[i])
         if roles[cand][0] == "vendor_metadata" and lengths[cand] >= 20:
-            roles[cand] = ("question_text", 0.45)
+            # Longest text alone is a weak signal; text that reads as questions is a strong one.
+            vals = [v for v in _column_values(records, header_row, cand) if v.strip()]
+            asks = sum(1 for v in vals if v.rstrip().endswith("?"))
+            conf = VALUE_CONFIDENCE if vals and asks / len(vals) >= 0.5 else 0.45
+            roles[cand] = ("question_text", conf)
+    if not any(r == "response" for r, _ in roles):
+        # A header we do not know, holding only Yes/No/N/A-style values, is the response column.
+        for i, (role, _) in enumerate(roles):
+            if role != "vendor_metadata":
+                continue
+            vals = [
+                v.strip().lower().rstrip(".") for v in _column_values(records, header_row, i) if v.strip()
+            ]
+            if len(vals) >= 3 and sum(1 for v in vals if v in CHOICE_WORDS) / len(vals) >= 0.8:
+                roles[i] = ("response", VALUE_CONFIDENCE)
+                break
+    resp_i = next((i for i, (r, _) in enumerate(roles) if r == "response"), None)
+    if (
+        resp_i is not None
+        and not any(r in ("explanation", "allowed_values") for r, _ in roles)
+        and parse_annotation(labels[resp_i]) is None
+        and _is_narrative(_column_values(records, header_row, resp_i))
+    ):
+        # The only answer column holds sentences, not picks from a list: it is the explanation. Extraction
+        # treats a lone unconstrained response as free text anyway; this makes the proposal say so.
+        roles[resp_i] = ("explanation", roles[resp_i][1])
     for role in ("response", "explanation", "question_id", "section"):
         idx = [i for i, (r, _) in enumerate(roles) if r == role]
         if len(idx) > 1:

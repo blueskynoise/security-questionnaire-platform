@@ -13,18 +13,31 @@ export type Role =
   | "vendor_metadata"
   | "ignored";
 
-export const ROLE_OPTIONS: { value: Role; label: string }[] = [
-  { value: "question_text", label: "Question text" },
-  { value: "question_id", label: "Question ID" },
-  { value: "section", label: "Section" },
-  { value: "response", label: "Response (answer)" },
-  { value: "explanation", label: "Explanation (answer)" },
-  { value: "allowed_values", label: "Allowed values" },
-  { value: "required", label: "Required flag" },
-  { value: "guidance", label: "Guidance" },
-  { value: "vendor_metadata", label: "Customer metadata" },
-  { value: "ignored", label: "Ignore" },
+// `label` names the role in the column picker; `help` says in one line what the column must hold. The two
+// answer roles differ by shape: a response is a short pick from a fixed list (stored as the answer's choice),
+// an explanation is free text (stored as the narrative). A file with a single free-text answer column maps it
+// as the explanation.
+export const ROLE_OPTIONS: { value: Role; label: string; help: string }[] = [
+  { value: "question_text", label: "Question text", help: "The question being asked." },
+  { value: "question_id", label: "Question ID", help: "A number or reference such as 1.2 or AC-01." },
+  { value: "section", label: "Section", help: "A heading that groups questions, such as Access control." },
+  {
+    value: "response",
+    label: "Answer: short choice (Yes / No / N/A)",
+    help: "A pick from a fixed list, such as Yes, No, Partial or N/A. Not sentences.",
+  },
+  {
+    value: "explanation",
+    label: "Answer: explanation (free text)",
+    help: "The written answer or supporting detail, in sentences. Use this when there is only one answer column.",
+  },
+  { value: "allowed_values", label: "Allowed choices (per row)", help: "The list of choices each question accepts." },
+  { value: "required", label: "Required flag", help: "Marks whether a question must be answered." },
+  { value: "guidance", label: "Guidance for the answerer", help: "Instructions or hints shown with the question." },
+  { value: "vendor_metadata", label: "Other information (kept)", help: "Kept with the question but not used as an answer." },
+  { value: "ignored", label: "Ignore", help: "Not read." },
 ];
+export const ROLE_HELP: Record<Role, string> = Object.fromEntries(ROLE_OPTIONS.map((o) => [o.value, o.help])) as Record<Role, string>;
 export const WRITABLE_ROLES: Role[] = ["response", "explanation"];
 
 export interface ColumnConstraint {
