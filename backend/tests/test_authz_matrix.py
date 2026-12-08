@@ -126,6 +126,21 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("POST", "/api/knowledge/grants"): Action.KNOWLEDGE_APPROVE,
     ("POST", "/api/knowledge/grants/{grant_id}/revoke"): Action.KNOWLEDGE_SUSPEND,
     ("POST", "/api/knowledge/bulk"): Action.KNOWLEDGE_READ,
+    # M5: AI-assisted generation (docs/14)
+    ("GET", "/api/processing/ai-status"): Action.PROCESSING_READ,
+    ("GET", "/api/processing/usage"): Action.PROCESSING_READ,
+    ("POST", "/api/processing/records/bulk-knowledge"): Action.PROCESSING_MANAGE,
+    ("POST", "/api/processing/sources/bulk"): Action.PROCESSING_MANAGE,
+    ("GET", "/api/generation/status/{questionnaire_id}"): Action.QUESTIONNAIRE_READ,
+    ("POST", "/api/generation/runs"): Action.AI_GENERATE,
+    ("GET", "/api/generation/runs/{run_id}"): Action.QUESTIONNAIRE_READ,
+    ("POST", "/api/generation/runs/{run_id}/cancel"): Action.AI_GENERATE,
+    ("GET", "/api/generation/questionnaires/{questionnaire_id}/results"): Action.QUESTIONNAIRE_READ,
+    ("POST", "/api/generation/results/{result_id}/apply"): Action.AI_GENERATE,
+    ("POST", "/api/generation/results/{result_id}/dismiss"): Action.AI_GENERATE,
+    ("GET", "/api/generation/metrics"): Action.QUESTIONNAIRE_READ,
+    ("GET", "/api/scenarios"): Action.SETTINGS_READ,
+    ("GET", "/api/scenarios/files/{name}"): Action.SETTINGS_READ,
 }
 CATCH_ALL = "/api/{rest:path}"
 

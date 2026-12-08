@@ -14,12 +14,14 @@ from sqp.api.errors import ApiError, api_error_handler, error_body, validation_e
 from sqp.api.routes import (
     admin,
     auth,
+    generation,
     health,
     history,
     knowledge,
     people,
     processing,
     questionnaires,
+    scenarios,
     scopes,
     setup,
 )
@@ -96,6 +98,8 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
         history,
         processing,
         knowledge,
+        generation,
+        scenarios,
     ):
         app.include_router(module.router)
 

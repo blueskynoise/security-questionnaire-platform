@@ -182,6 +182,7 @@ def _new_version(
     choice: str | None,
     text: str,
     origin: str = "manual",
+    carry: bool = True,
 ) -> AnswerVersion:
     number = (
         ctx.db.scalar(select(func.max(AnswerVersion.version)).where(AnswerVersion.question_id == q.id)) or 0
@@ -197,7 +198,8 @@ def _new_version(
     )
     ctx.db.add(v)
     ctx.db.flush()
-    citations.carry(ctx.db, parent, v)
+    if carry:
+        citations.carry(ctx.db, parent, v)
     return v
 
 
@@ -229,7 +231,9 @@ def save_answer(
             "validation": validate_values(q, choice, text),
             "saved": False,
         }
-    v = _new_version(ctx, q, current, choice, text)
+    # Editing a generated draft keeps that lineage visible (and measurable: unedited vs edited drafts).
+    edited_ai = current is not None and current.origin in ("ai_draft", "ai_draft_edited")
+    v = _new_version(ctx, q, current, choice, text, origin="ai_draft_edited" if edited_ai else "manual")
     q.current_answer_version_id = v.id
     q.status = "drafted"
     _touch(q)
@@ -673,3 +677,74 @@ def add_question(ctx: Ctx, questionnaire_id: uuid.UUID, body: dict[str, Any]) ->
         payload={"is_follow_up": q.is_follow_up},
     )
     return q
+
+
+def save_generated(
+    ctx: Ctx,
+    question_id: uuid.UUID,
+    base_version_id: uuid.UUID | None,
+    choice: str | None,
+    text: str,
+    revision_ids: list[uuid.UUID],
+    *,
+    run_id: uuid.UUID,
+) -> dict[str, Any]:
+    """Store a generated draft as a new answer version (origin `ai_draft`), citing the statements it was
+    generated from. Same concurrency rule as a manual save: it applies only on top of `base_version_id`,
+    so it can never silently replace an answer someone wrote or changed meanwhile. It is never approved
+    here. Earlier citations are not carried: the draft cites exactly what it was generated from, after
+    rechecking those statements are still eligible for this questionnaire."""
+    from sqp.knowledge import retrieval
+    from sqp.knowledge.eligibility import Eligibility
+    from sqp.models import AnswerCitation
+
+    q, qn = _question(ctx, question_id)
+    _require_open(qn)
+    if q.current_answer_version_id != base_version_id:
+        raise _stale(ctx, q, "The answer changed after this draft was generated. Review it before replacing.")
+    if q.status in RESOLVED_STATUSES:
+        raise conflict("question_resolved", "Reopen the question to edit it.", {"status": q.status})
+    if not text.strip() or len(text) > MAX_TEXT:
+        raise ServiceError(422, "invalid_text", "The generated answer is empty or too long.")
+    checked = retrieval.recheck(ctx.db, ctx.principal, qn.id, revision_ids) if revision_ids else {}
+    refused = [str(k) for k, v in checked.items() if isinstance(v, Eligibility)]
+    if refused:
+        raise conflict(
+            "knowledge_ineligible",
+            "Some statements this draft relies on are no longer eligible for this questionnaire.",
+            {"revisions": refused},
+        )
+    if not checked:
+        raise conflict("uncited", "A generated draft must cite the knowledge it relies on.")
+    choice = normalize_choice(q, choice)
+    current = _current(ctx, q)
+    v = _new_version(ctx, q, current, choice, text, origin="ai_draft", carry=False)
+    for st in checked.values():
+        assert not isinstance(st, Eligibility)
+        ctx.db.add(
+            AnswerCitation(
+                answer_version_id=v.id, knowledge_item_id=st.item_id, knowledge_revision_id=st.revision_id
+            )
+        )
+    ctx.db.flush()
+    q.current_answer_version_id = v.id
+    q.status = "drafted"
+    _touch(q)
+    ctx.event(
+        "answer.version_created",
+        "question",
+        q.id,
+        key=f"answer.version_created:{v.id}",
+        correlation_id=qn.id,
+        payload={
+            "answer_version_id": str(v.id),
+            "version": v.version,
+            "origin": v.origin,
+            "parent_version_id": str(current.id) if current else None,
+            "parent_origin": current.origin if current else None,
+            "citation_ids": [str(r) for r in checked],
+            "generation_run_id": str(run_id),
+            "text_length": len(text),
+        },
+    )
+    return {"question": question_out(q, v), "validation": validate_values(q, choice, text), "saved": True}

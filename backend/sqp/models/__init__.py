@@ -1,5 +1,7 @@
 """ORM models. Later milestones add their own modules; nothing here depends on file formats."""
 
+from sqp.models.ai import AIUsage, GenerationResult, GenerationRun
+from sqp.models.blobs import StoredBlob
 from sqp.models.events import Event, IdempotencyRecord
 from sqp.models.history import (
     AnswerRestriction,
@@ -91,4 +93,8 @@ __all__ = [
     "ScopeEntity",
     "UserSession",
     "Workspace",
+    "AIUsage",
+    "GenerationResult",
+    "GenerationRun",
+    "StoredBlob",
 ]

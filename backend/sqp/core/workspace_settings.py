@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -27,6 +29,21 @@ class ApprovalSettings(BaseModel):
     require_separate_approvers_for_disclosure: list[str] = Field(default_factory=list)
 
 
+class AISettings(BaseModel):
+    """Spending and usage limits for real AI providers (M5). Defaults allow no spending: an administrator
+    sets a limit before any paid request can be made. The deployment's ceiling
+    (`SQP_AI_SPEND_CEILING_USD`) caps whatever is configured here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    monthly_limit_usd: float = Field(0.0, ge=0, le=10_000)
+    daily_limit_usd: float | None = Field(None, ge=0, le=10_000)
+    max_requests_per_day: int = Field(300, ge=0, le=100_000)
+    max_output_tokens: int = Field(2000, ge=256, le=16_000)
+    effort: Literal["low", "medium", "high"] = "low"
+    max_questions_per_run: int = Field(200, ge=1, le=2000)
+
+
 class WorkspaceSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -39,3 +56,4 @@ class WorkspaceSettings(BaseModel):
     export_internal_markers: list[str] = Field(default_factory=list, max_length=50)
     approvals: ApprovalSettings = Field(default_factory=ApprovalSettings)
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
+    ai: AISettings = Field(default_factory=AISettings)

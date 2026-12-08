@@ -25,6 +25,10 @@ TEST_DB = os.environ.get("SQP_TEST_DB", "sqp_test")
 TEST_URL = ADMIN_DSN.rsplit("/", 1)[0].replace("postgresql://", "postgresql+psycopg://", 1) + f"/{TEST_DB}"
 
 APP_TABLES = [
+    "generation_results",
+    "generation_runs",
+    "ai_usage",
+    "blobs",
     "answer_citations",
     "disclosure_grants",
     "reverification_flags",
@@ -95,11 +99,15 @@ def clean_db(database_url: str) -> Iterator[None]:
 BLOB_ROOT = os.environ.get("SQP_TEST_BLOB_PATH", "/tmp/sqp-test-blobs")  # noqa: S108 (test-only path)
 
 
+SETUP_TOKEN = "test-setup-token-0123456789abcdef"
+
+
 def make_settings(
     database_url: str, environment: Environment = Environment.PRODUCTION, **kw: Any
 ) -> Settings:
     kw.setdefault("cookie_secure", False)
     kw.setdefault("blob_path", BLOB_ROOT)
+    kw.setdefault("setup_token", SETUP_TOKEN)
     return Settings(
         environment=environment,
         database_url=database_url,
@@ -129,6 +137,8 @@ class Client(TestClient):
         headers = dict(kwargs.pop("headers", None) or {})
         if method.upper() not in {"GET", "HEAD", "OPTIONS"}:
             headers.setdefault("x-sqp-client", "web")
+            if "/api/setup" in str(url):
+                headers.setdefault("x-sqp-setup-token", SETUP_TOKEN)
             csrf = self.cookies.get("sqp_csrf")
             if csrf:
                 headers.setdefault("x-csrf-token", csrf)

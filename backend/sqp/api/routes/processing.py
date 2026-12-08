@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -366,3 +366,121 @@ def list_decisions(
         }
         for d in db.scalars(q)
     ]
+
+
+# --- M5: provider status, bulk authorization ---------------------------------------------------------
+
+
+class BulkKnowledgeIn(_In):
+    confirm: bool = False
+
+
+class BulkSourcesIn(_In):
+    subject_kind: Literal["import_batch", "questionnaire"]
+    workloads: list[str] | None = None
+    confirm: bool = False
+
+
+@router.get("/ai-status")
+def ai_status(
+    request: Request, principal: Principal = require(Action.PROCESSING_READ), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """Provider configuration and readiness. A configured credential is reported as a boolean only; its
+    value, length or any part of it is never returned."""
+    from sqp.ai import budget, pricing
+    from sqp.ai.readiness import readiness
+    from sqp.processing import credentials
+    from sqp.processing.eligibility import Workload
+
+    settings = request.app.state.settings
+    policy = current_policy(db)
+    out = []
+    for d in db.scalars(select(AIDestination).order_by(AIDestination.created_at)):
+        grant: dict[str, Any] = ((policy.destinations or {}).get(str(d.id)) if policy else None) or {}
+        out.append(
+            {
+                "id": str(d.id),
+                "name": d.name,
+                "provider": d.provider,
+                "model": d.model,
+                "status": d.status,
+                "credential_ref": d.credential_ref,
+                "credential_configured": credentials.configured(d.credential_ref),
+                "authorized_workloads": list(grant.get("workloads", []))
+                if grant and str(grant.get("config_digest")) == d.config_digest
+                else [],
+                "authorization_lapsed": bool(grant) and str(grant.get("config_digest")) != d.config_digest,
+                "price_known": pricing.price(d.model) is not None,
+                "generation_blocking": readiness(db, settings, d, Workload.GENERATION),
+            }
+        )
+    return {
+        "destinations": out,
+        "policy": {"version": policy.version, "mode": policy.mode} if policy else None,
+        "usage": budget.summary(db, settings).as_dict(),
+        "stale_reservations": budget.stale_reservations(db),
+        "settings": budget.ai_settings(db).model_dump(),
+        "selectable_models": list(pricing.SELECTABLE_MODELS)
+        + (["deterministic-v1"] if settings.ai_deterministic_provider else []),
+        "providers": ["anthropic"] + (["deterministic"] if settings.ai_deterministic_provider else []),
+        "credential_refs": ["env:ANTHROPIC_API_KEY", "env:SQP_AI_KEY_<NAME>"],
+        "prices": {
+            m: {"input_per_mtok": p.input_per_mtok, "output_per_mtok": p.output_per_mtok}
+            for m, p in pricing.PRICES.items()
+            if m in pricing.SELECTABLE_MODELS
+        },
+    }
+
+
+@router.get("/usage")
+def usage_ledger(
+    principal: Principal = require(Action.PROCESSING_READ),
+    db: Session = Depends(get_db),
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[dict[str, Any]]:
+    from sqp.models import AIUsage
+
+    rows = db.scalars(select(AIUsage).order_by(AIUsage.created_at.desc()).limit(limit))
+    return [
+        {
+            "id": str(r.id),
+            "created_at": r.created_at,
+            "workload": r.workload,
+            "provider": r.provider,
+            "model": r.model,
+            "status": r.status,
+            "cost_basis": r.cost_basis,
+            "estimated_usd": round(r.cost_micros / 1_000_000, 6),
+            "reserved_usd": round(r.reserved_micros / 1_000_000, 6),
+            "input_tokens": r.input_tokens,
+            "output_tokens": r.output_tokens,
+            "usage_reported": r.usage_reported,
+            "error_code": r.error_code,
+            "duration_ms": r.duration_ms,
+            "decision_id": str(r.decision_id),
+        }
+        for r in rows
+    ]
+
+
+@router.post("/records/bulk-knowledge", status_code=201)
+def authorize_knowledge_bulk(
+    body: BulkKnowledgeIn,
+    principal: Principal = require(Action.PROCESSING_MANAGE),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return _ok(db, admin.authorize_approved_knowledge(db, principal.person_id, confirm=body.confirm))
+
+
+@router.post("/sources/bulk", status_code=201)
+def authorize_sources_bulk(
+    body: BulkSourcesIn,
+    principal: Principal = require(Action.PROCESSING_MANAGE),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return _ok(
+        db,
+        admin.authorize_all_sources(
+            db, principal.person_id, body.subject_kind, body.workloads, confirm=body.confirm
+        ),
+    )

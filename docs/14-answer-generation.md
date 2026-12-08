@@ -1,0 +1,131 @@
+# 14 — AI-assisted answer generation (M5)
+
+Status: implemented for the M5 human acceptance checkpoint. No paid inference has been run by the
+project; the Anthropic adapter is exercised only with a fake client in tests. Real inference starts only
+when the operator configures a key, authorizes the provider, sets a spending limit and starts a run.
+
+## 1. What it does
+
+In the questionnaire workspace, a compliance user or administrator chooses **Draft with AI** for one
+question, the selected questions or every unresolved question. A background job (queue `generation`):
+
+1. re-reads the requester's current access for every question (losing access stops the run);
+2. retrieves **governed** knowledge for the question through `knowledge.retrieval` only: approved,
+   current, disclosure-eligible statements for this questionnaire's customer, NDA and scope. At most 8
+   are offered; ineligible matches are counted and explained but never sent;
+3. if nothing eligible matches, records **Not enough knowledge** without calling a model;
+4. otherwise asks the D27 boundary (`authorize()`) for a permit covering the question and each statement.
+   Processing authorization is separate from relevance, sufficiency, approval and disclosure: a
+   statement may be eligible to answer with but not authorized to send to a provider (holds, restricted
+   records, revoked sources, unauthorized workloads, suspension). Denied items are withheld, and the
+   denial is recorded;
+5. reserves the worst-case cost in the usage ledger (§4) and calls the provider through
+   `AIGateway.invoke` with the registered prompt `generation.answer.v1`. The prompt text is fixed in code;
+   question and statements travel only as content items, as JSON data, with customer identifiers
+   pseudonymized;
+6. validates the structured output (§3), restores pseudonyms and re-checks every cited statement just
+   before saving;
+7. saves an **AI draft** answer version, with citations, when the question has no current answer.
+   Otherwise the draft is stored as a **suggestion** beside the existing answer, which is never replaced
+   silently. A person applies or dismisses it.
+
+Nothing is approved, exported or submitted automatically. Approval goes through the normal flow, which
+re-checks citations. Editing an AI draft produces origin `ai_draft_edited`, so metrics can distinguish
+unedited approvals from edited ones.
+
+## 2. Outcomes (per question, per run)
+
+| Outcome | Meaning |
+|---|---|
+| `drafted` | AI draft saved as the current answer (status Drafted) |
+| `suggested` | an answer already existed; the draft is offered beside it |
+| `insufficient` | no eligible knowledge, or the model said the knowledge does not answer (status, explanation and missing information recorded) |
+| `not_authorized` | the processing policy withheld the question or every usable statement |
+| `refused` | the provider declined (stop reason `refusal`) |
+| `failed` | provider error after bounded retries, or output that failed validation |
+| `budget` | not attempted: a spending or request limit stopped the run |
+| `cancelled` / `skipped` | cancelled by a person, or the question was resolved or the questionnaire closed meanwhile |
+
+A run stops early on budget exhaustion, a missing or rejected credential, an unavailable provider, three
+consecutive failures, or the requester losing access. The stop reason is shown in plain words.
+
+## 3. Validation flags (deterministic, not model judgments)
+
+`unknown_citation` (cited an id it was not given; removed), `uncited`, `empty_answer`,
+`unsupported_number` (a number absent from the cited statements), `stronger_assertion` (always, all,
+guaranteed…), `new_commitment` (will, commit, agree…), `long_answer` (over the template limit),
+`partial_support`, `false_premise`, `unrecognized_customer_reference`. An answer that cites nothing it
+was given (`uncited`) or has no text (`empty_answer`) is downgraded to *Not enough knowledge* and not
+saved. The other flags never block saving a draft; they are shown as "Check before approving".
+
+## 4. Cost and usage safeguards
+
+- The workspace monthly limit defaults to **$0**, so no paid request is possible until an administrator
+  sets one. The deployment ceiling `SQP_AI_SPEND_CEILING_USD` (default $25) caps any configured limit.
+  Optional daily limit, requests-per-day limit (300), max output tokens (2,000), effort (`low`), and max
+  questions per run (200).
+- Before each request the gateway takes a Postgres advisory lock, checks the limits and **reserves** the
+  worst-case cost (prompt characters at 2.5 characters per token, plus max output tokens, at list price).
+  Concurrent runs or workers serialize on the lock, so they cannot exceed a limit together.
+- After the call the reservation is settled with provider-reported tokens. If usage is not reported
+  (timeout, crash, malformed response) the reserved maximum **stays counted**. Unknown usage is never
+  recorded as zero. A request the provider rejected before processing (4xx) is recorded as not billed.
+- Retries are bounded (`SQP_AI_MAX_ATTEMPTS`, default 2, timeout 90 s); the SDK's own retries are
+  disabled so every attempt is reserved and recorded.
+- List prices used for estimates (USD per million tokens): Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku
+  5.5 $0.10 / $0.50. Estimates are labelled as such; the provider's billing is authoritative.
+
+## 5. Credentials
+
+A destination names a credential **reference**, `env:ANTHROPIC_API_KEY` or `env:SQP_AI_KEY_<NAME>`, never
+a value. The key exists only in the server environment. The API reports only `credential_configured:
+true|false`. The key is never sent to the browser, written to logs, events, decisions or errors, or
+included in diagnostic responses. Changing a destination's model or credential reference changes its
+configuration digest, which lapses its authorization until a new policy version authorizes it again. A
+configured credential therefore never means an authorized provider.
+
+## 6. Admin interface (Settings → AI processing)
+
+Requires the admin or compliance role **and** the processing grant. It covers:
+
+- policy mode and versions, with approve and reject for dual approval, history, and explicit confirmation
+  of every expansion;
+- suspend all processing (immediate);
+- providers and models, with credential configured or not, authorization state and plain blocking
+  reasons;
+- bulk authorization of live questionnaires, historical batches and approved knowledge;
+- holds (place and release);
+- spending and usage limits with month and day estimates, unknown-usage counts and stale reservations;
+- recent authorization decisions with denial reasons;
+- the provider request ledger.
+
+## 7. Instrumentation
+
+`GET /api/generation/metrics[?questionnaire_id=]` returns two groups:
+
+- **observed** counts of stored records: runs; outcomes; insufficient reasons; failures; validation
+  flags; retrieval coverage; distinct statements cited; requests by status; reported tokens; requests
+  with unknown usage; estimated cost; machine-measured request time; AI draft and edited versions;
+  approvals by answer origin; manual resolutions; unresolved questions; authorization denials;
+- **derived** ratios of those counts.
+
+No model-inferred judgment is mixed in, and there is no human time tracking. Events carry ids, counts
+and codes, never question, knowledge or answer text.
+
+## 8. Manual workflow without AI
+
+With no provider, a disabled policy or a $0 limit, the workspace behaves exactly as in M2–M4. **Draft with
+AI** explains why it is unavailable and says manual answering continues.
+
+## 9. Known limitations
+
+- Retrieval is lexical (word overlap). Paraphrases with no shared vocabulary may find nothing and yield
+  *Not enough knowledge*.
+- One active run per questionnaire. Runs are sequential per question (no parallel requests within a
+  run).
+- The deterministic provider (`SQP_AI_DETERMINISTIC_PROVIDER=true`) is a rule-based stand-in for tests
+  and offline demos, and is labelled as such. It is not AI and should not be used to judge answer
+  quality.
+- Validation flags are heuristics. They can miss problems and can flag acceptable answers.
+- Cost estimates use list prices and conservative token estimates. Prompt caching and batch discounts
+  are not used.

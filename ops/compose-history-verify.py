@@ -48,6 +48,7 @@ ENV = os.environ | {
     "SQP_SECRET_KEY": secrets.token_hex(32),
     "SQP_ENCRYPTION_KEY": secrets.token_hex(32),
     "SQP_COOKIE_SECURE": "false",
+    "SQP_SETUP_TOKEN": secrets.token_hex(16),
 }
 RESULT: dict = {"steps": {}, "memory_mib": {}}
 
@@ -89,6 +90,7 @@ class Api:
 
     def call(self, method: str, path: str, body: object = None, raw: bytes | None = None) -> tuple[int, object]:
         headers = {"x-sqp-client": "web"}
+        headers["x-sqp-setup-token"] = ENV["SQP_SETUP_TOKEN"]
         csrf = next((c.value for c in self.jar if c.name == "sqp_csrf"), None)
         if csrf:
             headers["x-csrf-token"] = csrf

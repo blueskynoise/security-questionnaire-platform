@@ -186,7 +186,7 @@ export interface AnswerVersion {
   version: number;
   choice: string | null;
   text: string;
-  origin: "manual" | "prefilled" | "knowledge_insert";
+  origin: "manual" | "prefilled" | "knowledge_insert" | "ai_draft" | "ai_draft_edited";
   author_id: string | null;
   parent_version_id: string | null;
   created_at: string | null;

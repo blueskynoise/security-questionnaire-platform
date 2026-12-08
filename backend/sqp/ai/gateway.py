@@ -20,7 +20,7 @@ import hashlib
 import json
 import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -49,6 +49,30 @@ class ProviderUnavailable(Exception):
     """No adapter is registered for the destination's provider. Nothing was sent."""
 
 
+class UsageGuard(Protocol):
+    def reserve(
+        self, permit: Permit, prompt_chars: int, max_output_tokens: int, run_id: uuid.UUID | None
+    ) -> Any: ...
+    def settle(
+        self,
+        reservation: Any,
+        *,
+        input_tokens: int | None,
+        output_tokens: int | None,
+        duration_ms: int,
+        billed: bool | None = True,
+        error_code: str | None = None,
+    ) -> None: ...
+
+
+class Cancelled(Exception):
+    """The caller cancelled before the next attempt. Nothing more was sent."""
+
+
+# Providers that charge money. They are never called without a usage guard.
+PAID_PROVIDERS = frozenset({"anthropic"})
+
+
 class ResponseCache(Protocol):
     def get(self, key: str) -> ProviderResult | None: ...
     def put(self, key: str, result: ProviderResult) -> None: ...
@@ -62,11 +86,13 @@ class AIGateway:
         providers: Mapping[str, ModelProvider],
         prompts: Mapping[str, Prompt] | Sequence[Prompt] = (),
         cache: ResponseCache | None = None,
+        usage: UsageGuard | None = None,
     ) -> None:
         self._sessions = sessions
         self._settings = settings
         self._providers = dict(providers)
         self._cache = cache
+        self._usage = usage
         self._key = settings.encryption_key.get_secret_value().encode()
         values = prompts.values() if isinstance(prompts, Mapping) else prompts
         self._prompts: dict[str, Prompt] = {p.id: p for p in values}
@@ -80,6 +106,10 @@ class AIGateway:
         prompt_id: str,
         caller_ref: str | None = None,
         max_attempts: int = 1,
+        max_output_tokens: int = 2000,
+        effort: str = "low",
+        run_id: uuid.UUID | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ) -> ProviderResult:
         """Send `items` with a registered prompt. There is deliberately no free-text parameter: anything
         a feature wants the model to read must be an authorized content item."""
@@ -88,6 +118,8 @@ class AIGateway:
             raise UnknownPrompt(f"prompt '{prompt_id}' is not registered")
         last: ProviderError | None = None
         for attempt in range(1, max(1, max_attempts) + 1):
+            if cancelled is not None and cancelled():
+                raise Cancelled()
             with self._sessions() as db:
                 permit = authorize(
                     db,
@@ -105,7 +137,7 @@ class AIGateway:
             if provider is None:
                 self._event("ai.call.failed", permit, {"error": "provider_unavailable"})
                 raise ProviderUnavailable(f"no adapter registered for provider '{permit.provider}'")
-            request = self._build(permit)
+            request = self._build(permit, max_output_tokens, effort)
             key = self._cache_key(request) if self._cache is not None else None
             if self._cache is not None and key is not None:
                 hit = self._cache.get(key)
@@ -114,26 +146,64 @@ class AIGateway:
                     # A cached output takes the provenance of the request now authorized, never of the
                     # request that first produced it.
                     return dataclasses.replace(hit, provenance=tuple(items))
+            reservation = None
+            if self._usage is not None:
+                try:
+                    reservation = self._usage.reserve(permit, request.size_chars, max_output_tokens, run_id)
+                except Exception as exc:
+                    self._event("ai.call.blocked", permit, {"code": getattr(exc, "code", type(exc).__name__)})
+                    raise
+            elif permit.provider in PAID_PROVIDERS:
+                self._event("ai.call.blocked", permit, {"code": "no_usage_guard"})
+                raise ProviderUnavailable("a paid provider needs the usage ledger")
             started = time.monotonic()
             try:
                 result = provider.complete(request)
             except ProviderError as exc:
                 last = exc
+                elapsed = int((time.monotonic() - started) * 1000)
+                if self._usage is not None:
+                    self._usage.settle(
+                        reservation,
+                        input_tokens=exc.input_tokens,
+                        output_tokens=exc.output_tokens,
+                        duration_ms=elapsed,
+                        billed=exc.billed,
+                        error_code=exc.code[:60],
+                    )
                 self._event(
                     "ai.call.failed",
                     permit,
-                    {"error": type(exc).__name__, "code": exc.code[:60], "retryable": exc.retryable},
+                    {
+                        "error": type(exc).__name__,
+                        "code": exc.code[:60],
+                        "retryable": exc.retryable,
+                        "latency_ms": elapsed,
+                        "input_tokens": exc.input_tokens,
+                        "output_tokens": exc.output_tokens,
+                        "usage_reported": exc.input_tokens is not None,
+                    },
                 )
                 if not exc.retryable:
                     raise
                 continue
+            elapsed = int((time.monotonic() - started) * 1000)
+            if self._usage is not None:
+                self._usage.settle(
+                    reservation,
+                    input_tokens=result.input_tokens,
+                    output_tokens=result.output_tokens,
+                    duration_ms=elapsed,
+                )
             self._event(
                 "ai.call.completed",
                 permit,
                 {
-                    "latency_ms": int((time.monotonic() - started) * 1000),
+                    "latency_ms": elapsed,
                     "input_tokens": result.input_tokens,
                     "output_tokens": result.output_tokens,
+                    "usage_reported": result.input_tokens is not None and result.output_tokens is not None,
+                    "stop_reason": (result.stop_reason or "")[:30] or None,
                 },
             )
             result = dataclasses.replace(result, provenance=tuple(items))
@@ -142,7 +212,7 @@ class AIGateway:
             return result
         raise last if last is not None else RuntimeError("no attempt was made")
 
-    def _build(self, permit: Permit) -> OutboundRequest:
+    def _build(self, permit: Permit, max_output_tokens: int = 2000, effort: str = "low") -> OutboundRequest:
         sanitize = (
             Pseudonymizer(permit.known_identifiers, self._key)
             if permit.identifiers is Identifiers.PSEUDONYMIZE
@@ -153,7 +223,9 @@ class AIGateway:
             if digest(p.text) != p.digest:  # the payload is exactly what was authorized
                 raise RuntimeError("payload does not match the permitted content")
             items.append(OutboundItem(p.kind, p.id, sanitize(p.text) if sanitize else p.text))
-        return OutboundRequest(permit, tuple(items), _token=_GATEWAY_TOKEN)
+        return OutboundRequest(
+            permit, tuple(items), _token=_GATEWAY_TOKEN, max_output_tokens=max_output_tokens, effort=effort
+        )
 
     @staticmethod
     def _cache_key(request: OutboundRequest) -> str:

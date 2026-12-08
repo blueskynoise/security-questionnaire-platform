@@ -56,7 +56,7 @@ export const NAV: NavGroup[] = [
   {
     label: "System",
     items: [
-      { label: "Integrations", to: "/integrations", icon: Plug, plannedFor: "M5", visible: (s) => hasRole(s, "admin") },
+      { label: "AI processing", to: "/settings/ai", icon: Plug, visible: (s) => hasRole(s, "admin", "compliance") && !!s?.person?.processing_access },
       { label: "Settings", to: "/settings", icon: Settings },
     ],
   },

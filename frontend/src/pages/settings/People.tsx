@@ -63,11 +63,12 @@ export function PeoplePage({ session }: { session: SessionInfo }) {
       {
         header: "Access",
         id: "access",
-        accessorFn: (p) => `${p.curation_access ? "curation" : ""} ${p.restricted_access ? "restricted" : ""}`,
+        accessorFn: (p) => `${p.curation_access ? "curation" : ""} ${p.restricted_access ? "restricted" : ""} ${p.processing_access ? "processing" : ""}`,
         cell: ({ row }) =>
-          row.original.curation_access || row.original.restricted_access ? (
+          row.original.curation_access || row.original.restricted_access || row.original.processing_access ? (
             <span className="flex flex-wrap gap-1">
               {row.original.curation_access && <Badge>Curation</Badge>}
+              {row.original.processing_access && <Badge tone="info">AI processing</Badge>}
               {row.original.restricted_access && <Badge tone="warning">Restricted</Badge>}
             </span>
           ) : (
@@ -220,6 +221,7 @@ function EditPersonSheet({ person, onClose, onSaved }: { person: Person; onClose
   const [loginEnabled, setLoginEnabled] = useState(person.login_enabled);
   const [curation, setCuration] = useState(person.curation_access);
   const [restricted, setRestricted] = useState(person.restricted_access);
+  const [processing, setProcessing] = useState(person.processing_access);
   const [resetPassword, setResetPassword] = useState("");
   const m = useMutation({
     mutationFn: (patch: Record<string, unknown>) => api<Person>(`/api/people/${person.id}`, { method: "PATCH", body: patch }),
@@ -237,6 +239,7 @@ function EditPersonSheet({ person, onClose, onSaved }: { person: Person; onClose
       login_enabled: loginEnabled,
       curation_access: curation,
       restricted_access: restricted,
+      processing_access: processing,
     };
     if (resetPassword) patch.reset_password = resetPassword;
     m.mutate(patch);
@@ -260,6 +263,11 @@ function EditPersonSheet({ person, onClose, onSaved }: { person: Person; onClose
             label="Restricted content: sensitive, customer-specific or unclassified material"
             checked={restricted}
             onChange={(e) => setRestricted(e.target.checked)}
+          />
+          <Checkbox
+            label="AI processing: administer which providers and data external AI may use"
+            checked={processing}
+            onChange={(e) => setProcessing(e.target.checked)}
           />
         </fieldset>
         <Field label="Set a temporary password" hint="Signs them out everywhere; they choose a new one at next sign-in.">

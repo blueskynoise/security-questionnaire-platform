@@ -597,3 +597,94 @@ def set_hold(
     db.flush()
     _audit(db, "processing.hold_set" if active else "processing.hold_released", kind, subject_id, actor, {})
     return row
+
+
+# --- Bulk authorization (M5) ----------------------------------------------------------------------------
+
+
+def _latest_status(db: Session, model: type, kind: str, subject_id: uuid.UUID) -> Any:
+    return db.scalar(
+        select(model)
+        .where(model.subject_kind == kind, model.subject_id == subject_id)  # type: ignore[attr-defined]
+        .order_by(model.created_at.desc())  # type: ignore[attr-defined]
+        .limit(1)
+    )
+
+
+def knowledge_lineage_revisions(db: Session, item: KnowledgeItem, seen: set[uuid.UUID]) -> list[uuid.UUID]:
+    """The revisions the boundary will require authorized when `item`'s approved revision is sent: its
+    own, plus the latest revision of every item folded into it (recursively)."""
+    from sqp.models import KnowledgeSource
+
+    if item.id in seen:
+        return []
+    seen.add(item.id)
+    out = [item.approved_revision_id or item.latest_revision_id]
+    for src in db.scalars(
+        select(KnowledgeSource).where(
+            KnowledgeSource.item_id == item.id, KnowledgeSource.source_type == "knowledge_item"
+        )
+    ):
+        folded = db.get(KnowledgeItem, src.source_id) if src.source_id else None
+        if folded is not None and folded.latest_revision_id is not None:
+            out.append(folded.latest_revision_id)
+            out.extend(r for r in knowledge_lineage_revisions(db, folded, seen)[1:])
+    return [r for r in out if r is not None]
+
+
+def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool) -> dict[str, int]:
+    """Authorize, for external processing, the approved revision of every currently approved knowledge
+    item (and the statements folded into it). Each authorization is pinned to the statement's digest, so
+    a later revision needs authorizing again. Holds and the policy still apply."""
+    items = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.status == "approved")))
+    wanted: list[uuid.UUID] = []
+    for it in items:
+        wanted.extend(knowledge_lineage_revisions(db, it, set()))
+    wanted = list(dict.fromkeys(wanted))
+    todo = []
+    for rid in wanted:
+        current = record_digest(db, "knowledge_revision", rid)
+        latest = _latest_status(db, ProcessingRecordAuthorization, "knowledge_revision", rid)
+        if latest is not None and latest.status == "authorized" and latest.content_digest == current:
+            continue
+        if latest is not None and latest.status == "revoked":
+            continue  # a deliberate revocation is never undone by a bulk action
+        todo.append(rid)
+    if todo and not confirm:
+        raise AdminError(
+            409,
+            "expansion_requires_confirmation",
+            f"This authorizes {len(todo)} approved knowledge statements for external processing. Confirm it.",
+            {"count": len(todo)},
+        )
+    for rid in todo:
+        authorize_record(db, actor, "knowledge_revision", rid, confirm=True)
+    return {"authorized": len(todo), "already": len(wanted) - len(todo), "items": len(items)}
+
+
+def authorize_all_sources(
+    db: Session, actor: uuid.UUID, kind: str, workloads: list[str] | None, *, confirm: bool
+) -> dict[str, int]:
+    """Authorize every import batch (historical corpus) or every live questionnaire that is not already
+    authorized. Revoked sources stay revoked."""
+    if kind == "import_batch":
+        ids = list(db.scalars(select(ImportBatch.id)))
+    elif kind == "questionnaire":
+        ids = list(db.scalars(select(Questionnaire.id).where(Questionnaire.origin == "live")))
+    else:
+        raise AdminError(422, "subject_kind", "Sources are import batches or questionnaires.")
+    todo = []
+    for sid in ids:
+        latest = _latest_status(db, ProcessingSourceAuthorization, kind, sid)
+        if latest is None:
+            todo.append(sid)
+    if todo and not confirm:
+        raise AdminError(
+            409,
+            "expansion_requires_confirmation",
+            f"This authorizes {len(todo)} sources for external AI processing. Confirm it.",
+            {"count": len(todo)},
+        )
+    for sid in todo:
+        authorize_source(db, actor, kind, sid, workloads, "bulk authorization", confirm=True)
+    return {"authorized": len(todo), "already": len(ids) - len(todo)}

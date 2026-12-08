@@ -8,6 +8,7 @@ export function SettingsLayout({ session }: { session: SessionInfo }) {
     { to: "/settings/workspace", label: "Workspace", show: can.readSettings(session) },
     { to: "/settings/people", label: "People", show: can.readPeople(session) },
     { to: "/settings/scopes", label: "Scopes", show: can.readScopes(session) },
+    { to: "/settings/ai", label: "AI processing", show: can.readSettings(session) && !!session.person?.processing_access },
     { to: "/settings/audit", label: "Audit log", show: can.readAudit(session) },
     { to: "/settings/account", label: "Account", show: true },
     { to: "/settings/components", label: "Component gallery", show: true },

@@ -14,6 +14,7 @@ dependencies = [
   "argon2-cffi>=23.1",
   "procrastinate>=3.12,<4",
   "pyyaml>=6",
+  "anthropic>=2.18.0",
 ]
 
 [dependency-groups]
@@ -105,25 +106,40 @@ forbidden_modules = [
 ]
 
 # D27 (docs/12 §5.5): one path to any AI provider. Only the gateway (and wiring, to register adapters)
-# may import provider adapters, and the eligibility function stays pure.
+# may import provider adapters, and the eligibility function stays pure. M5: the API, the worker and the
+# CLI reach the gateway only through `sqp.wiring` (the composition root), so these contracts forbid
+# *direct* imports; the generation feature may use the gateway but never an adapter or a provider SDK.
 [[tool.importlinter.contracts]]
 name = "AI providers are reachable only through the gateway"
 type = "forbidden"
 source_modules = [
   "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
-  "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.cli", "sqp.app", "sqp.__main__",
+  "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.cli", "sqp.app",
+  "sqp.__main__",
 ]
 forbidden_modules = ["sqp.ai.providers", "sqp.ai.gateway"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Generation uses the gateway, never a provider adapter"
+type = "forbidden"
+source_modules = ["sqp.generation"]
+forbidden_modules = [
+  "sqp.ai.providers.anthropic", "sqp.ai.providers.deterministic", "sqp.ai.providers.recording", "anthropic",
+  "httpx",
+]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "No network client outside provider adapters (an AST test also covers stdlib clients)"
 type = "forbidden"
 source_modules = [
   "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
-  "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.cli", "sqp.app", "sqp.__main__",
-  "sqp.ai.gateway", "sqp.wiring",
+  "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.generation",
+  "sqp.cli", "sqp.app", "sqp.__main__", "sqp.ai.gateway", "sqp.ai.budget", "sqp.wiring",
 ]
-forbidden_modules = ["httpx"]
+forbidden_modules = ["httpx", "anthropic"]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Processing eligibility is pure: no database, network or clock"

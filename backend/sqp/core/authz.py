@@ -51,6 +51,7 @@ class Action(StrEnum):
     KNOWLEDGE_APPROVE = "knowledge.approve"
     KNOWLEDGE_SUSPEND = "knowledge.suspend"
     KNOWLEDGE_RETIRE = "knowledge.retire"
+    AI_GENERATE = "ai.generate"
 
 
 ANY_AUTHENTICATED = frozenset(Role)
@@ -113,6 +114,9 @@ POLICY: dict[Action, frozenset[Role]] = {
     Action.KNOWLEDGE_SUSPEND: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
     # Retiring (archive) and bringing items back.
     Action.KNOWLEDGE_RETIRE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # M5. Starting AI drafting for a live questionnaire: the people who edit answers. Whether anything
+    # may be sent to a provider is decided separately, per request, by the D27 boundary.
+    Action.AI_GENERATE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
 }
 
 assert set(POLICY) == set(Action), "every action needs an explicit policy"

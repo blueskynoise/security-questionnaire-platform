@@ -10,6 +10,8 @@ export SQP_DATABASE_URL="${BASE/postgresql:/postgresql+psycopg:}/$DB"
 export SQP_SECRET_KEY="e2e-secret-key-not-for-production-000000"
 export SQP_ENCRYPTION_KEY="e2e-encryption-key-not-for-production-00"
 export SQP_COOKIE_SECURE=false
+# The rule-based test provider (no network, no cost) lets the M5 journey draft without any paid inference.
+export SQP_AI_DETERMINISTIC_PROVIDER=true
 export SQP_BLOB_PATH="${SQP_E2E_BLOBS:-${TMPDIR:-/tmp}/sqp-e2e-blobs-$DB}"
 rm -rf "$SQP_BLOB_PATH" && mkdir -p "$SQP_BLOB_PATH"
 export SQP_FRONTEND_DIST="$(cd "$(dirname "$0")/.." && pwd)/dist"

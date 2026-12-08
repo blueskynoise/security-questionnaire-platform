@@ -16,6 +16,7 @@ import { QuestionnairesPage } from "./pages/questionnaires/List";
 import { WorkspacePage } from "./pages/questionnaires/Workspace";
 import { SetupPage } from "./pages/Setup";
 import { AccountPage } from "./pages/settings/Account";
+import { AIProcessingPage } from "./pages/settings/AIProcessing";
 import { AuditPage } from "./pages/settings/Audit";
 import { PeoplePage } from "./pages/settings/People";
 import { ScopesPage } from "./pages/settings/Scopes";
@@ -82,6 +83,7 @@ export function App() {
           <Route path="workspace" element={<WorkspaceSettingsPage session={session} />} />
           <Route path="people" element={<PeoplePage session={session} />} />
           <Route path="scopes" element={<ScopesPage session={session} />} />
+          <Route path="ai" element={<AIProcessingPage session={session} />} />
           <Route path="audit" element={<AuditPage session={session} />} />
           <Route path="account" element={<AccountPage session={session} />} />
           <Route path="components" element={<Suspense fallback={<LoadingBlock label="Loading component gallery" />}><GalleryPage /></Suspense>} />

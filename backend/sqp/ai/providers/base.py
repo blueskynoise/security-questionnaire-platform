@@ -25,6 +25,9 @@ class OutboundRequest:
     permit: Permit
     items: tuple[OutboundItem, ...]
     _token: object = field(default=None, repr=False, compare=False)
+    # Request options (no content): the output bound the budget reserved for, and reasoning effort.
+    max_output_tokens: int = 2000
+    effort: str = "low"
 
     def __post_init__(self) -> None:
         if self._token is not _GATEWAY_TOKEN:
@@ -42,12 +45,18 @@ class OutboundRequest:
     def schema(self) -> str | None:
         return self.permit.prompt.schema
 
+    @property
+    def size_chars(self) -> int:
+        return len(self.system) + len(self.schema or "") + sum(len(i.text) + 80 for i in self.items)
+
 
 @dataclass(frozen=True)
 class ProviderResult:
     output: Any
     input_tokens: int | None = None
     output_tokens: int | None = None
+    stop_reason: str | None = None
+    provider_request_id: str | None = None
     # Set by the gateway, never by an adapter: the content items the request was authorized for. Model
     # output inherits its processing provenance from these automatically (docs/12 §3, R-PROV).
     provenance: tuple[Item, ...] = field(default=(), repr=False)
@@ -63,11 +72,26 @@ class ProviderResult:
 
 
 class ProviderError(Exception):
-    """A provider failure. `code` is a short machine code; messages must never contain request content."""
+    """A provider failure. `code` is a short machine code; messages must never contain request content.
 
-    def __init__(self, code: str, retryable: bool = True) -> None:
+    `billed` is False when the provider rejected the request before processing it, None when that is
+    unknown (timeouts, dropped connections, server errors). Token counts are set only when the provider
+    reported them (for example with a refusal)."""
+
+    def __init__(
+        self,
+        code: str,
+        retryable: bool = True,
+        *,
+        billed: bool | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+    ) -> None:
         self.code = code
         self.retryable = retryable
+        self.billed = billed
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
         super().__init__(code)
 
 

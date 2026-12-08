@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -24,12 +26,44 @@ from sqp.models import IdentityLink, LocalCredential, Person, Workspace
 
 router = APIRouter(prefix="/api/setup", tags=["setup"])
 
+SETUP_TOKEN_HEADER = "x-sqp-setup-token"  # noqa: S105 (a header name, not a secret)
+_LOOPBACK = frozenset({"127.0.0.1", "::1"})
+_FORWARD_HEADERS = ("x-forwarded-for", "x-real-ip", "forwarded")
+
+
+def _token_required(request: Request, settings: Settings) -> bool:
+    """A setup token is required when one is configured, or when the request does not come straight
+    from this machine (any proxy in between means the visitor could be anyone)."""
+    if settings.setup_token is not None:
+        return True
+    peer = request.client.host if request.client else ""
+    return peer not in _LOOPBACK or any(h in request.headers for h in _FORWARD_HEADERS)
+
+
+def _check_token(request: Request, settings: Settings) -> None:
+    if not _token_required(request, settings):
+        return
+    if settings.setup_token is None:
+        raise ApiError(
+            403,
+            "setup_token_not_configured",
+            "Setup from this address needs a setup token. Set SQP_SETUP_TOKEN on the server, restart it, "
+            "and enter the token here.",
+        )
+    given = request.headers.get(SETUP_TOKEN_HEADER, "")
+    if not hmac.compare_digest(given.encode(), settings.setup_token.get_secret_value().encode()):
+        raise ApiError(403, "setup_token_invalid", "The setup token is missing or wrong.")
+
 
 @router.get("", dependencies=[public("the SPA must know whether first-run setup is needed")])
 def setup_status(request: Request, db: Session = Depends(get_db)) -> dict[str, object]:
     settings: Settings = request.app.state.settings
     exists = db.scalar(select(Workspace.id).where(Workspace.id == 1)) is not None
-    return {"setup_required": not exists, "environment": settings.environment.value}
+    return {
+        "setup_required": not exists,
+        "environment": settings.environment.value,
+        "setup_token_required": (not exists) and _token_required(request, settings),
+    }
 
 
 @router.post(
@@ -41,6 +75,7 @@ def run_setup(
     settings: Settings = request.app.state.settings
     if db.scalar(select(Workspace.id).where(Workspace.id == 1)) is not None:
         raise ApiError(409, "already_set_up", "This workspace has already been set up.")
+    _check_token(request, settings)
     email = normalize_email(str(body.admin_email))
     try:
         check_policy(body.admin_password, email=email)

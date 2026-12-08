@@ -351,7 +351,7 @@ def test_disabled_mode_sends_nothing_even_with_every_other_authorization(w: Worl
 
 
 def test_a_configured_credential_authorizes_nothing(w: World) -> None:
-    dest = w.destination(cred="SQP_AI_KEY")
+    dest = w.destination(cred="env:SQP_AI_KEY_CONFIGURED")
     other = w.destination()
     w.policy(Mode.AUTHORIZED_SOURCES, other)  # policy authorizes a different destination only
     s = w.source()
@@ -799,7 +799,14 @@ def test_no_network_client_or_provider_import_outside_the_ai_package() -> None:
             bad = {m for m in mods if any(m == n or m.startswith(n + ".") for n in NETWORK_MODULES)}
             assert not bad, (rel, bad)
         if not rel.startswith("ai/") and rel != "wiring.py":
-            assert not {m for m in mods if m.startswith("sqp.ai")}, rel
+            # Outside the AI package only the composition root may touch provider adapters. Generation and
+            # the API use the gateway, usage ledger and readiness, never an adapter (pyproject contracts).
+            adapters = {m for m in mods if m.startswith("sqp.ai.providers") and m != "sqp.ai.providers.base"}
+            assert not adapters, rel  # base holds only the shared request/result/error types
+            assert not (
+                {m for m in mods if m.startswith("sqp.ai")}
+                and not rel.startswith(("generation/", "api/routes/"))
+            ), rel
 
 
 def test_permits_and_requests_cannot_be_forged(w: World) -> None:
