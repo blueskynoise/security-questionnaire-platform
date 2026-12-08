@@ -95,7 +95,7 @@ class Excerpt:
 @dataclass(frozen=True)
 class Derived:
     text: str = field(repr=False)
-    sources: tuple[Ref | Metadata, ...] = ()
+    sources: tuple[Item, ...] = ()  # nested Excerpt and Derived items are resolved recursively
 
 
 Item = Ref | Metadata | Excerpt | Derived

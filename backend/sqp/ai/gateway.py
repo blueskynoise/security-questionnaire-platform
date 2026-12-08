@@ -15,6 +15,7 @@ A denial stops immediately: no later attempt runs.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import time
@@ -110,7 +111,9 @@ class AIGateway:
                 hit = self._cache.get(key)
                 if hit is not None:
                     self._event("ai.call.cached", permit, {})
-                    return hit
+                    # A cached output takes the provenance of the request now authorized, never of the
+                    # request that first produced it.
+                    return dataclasses.replace(hit, provenance=tuple(items))
             started = time.monotonic()
             try:
                 result = provider.complete(request)
@@ -133,8 +136,9 @@ class AIGateway:
                     "output_tokens": result.output_tokens,
                 },
             )
+            result = dataclasses.replace(result, provenance=tuple(items))
             if self._cache is not None and key is not None:
-                self._cache.put(key, result)
+                self._cache.put(key, dataclasses.replace(result, provenance=()))
             return result
         raise last if last is not None else RuntimeError("no attempt was made")
 

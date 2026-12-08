@@ -86,8 +86,9 @@ POLICY: dict[Action, frozenset[Role]] = {
     # D27 (docs/12). Administering external processing needs the explicit processing grant (GRANTS).
     Action.PROCESSING_READ: frozenset({Role.ADMIN, Role.COMPLIANCE}),
     Action.PROCESSING_MANAGE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
-    # Restricting (suspending processing, revoking a source or record authorization) only narrows what
-    # may leave the deployment, so it needs no grant: anyone responsible can stop processing at once.
+    # Restricting (suspending processing, rejecting a pending expansion, revoking a source or record
+    # authorization) only narrows what may leave the deployment, so it needs no processing-specific
+    # grant. It still needs an administrative role; reversing it needs PROCESSING_MANAGE (12 §6).
     Action.PROCESSING_RESTRICT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
     # A hold narrows processing of records the person can see (curation grant).
     Action.PROCESSING_HOLD: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),

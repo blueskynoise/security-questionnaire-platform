@@ -69,7 +69,13 @@ Rules:
 - **Derived artifacts never gain rights.** A derived item carries the intersection of its sources' rights, never more.
 - **Eligible subsets.** When only part of a cluster is eligible, the caller may send the eligible members individually (`Ref(answer_version)`). It may not send the cluster's leader text, which is derived from all members. `filter_eligible` returns the eligible subset with its provenance.
 - **Edited text in `explicit_records` mode.** A reviewer-edited statement is text that no record authorization covers, so it is refused (`text_not_authorized`). In `authorized_sources` mode it is eligible through its sources, like any derived statement.
-- **`Derived` provenance is declared by code.** The boundary cannot verify derivation. Declaring incomplete sources is a code defect, reviewed like any other authorization code (§10, limitation L2).
+- **Model output inherits its provenance automatically (requirement R-PROV, 2026-12-08).** Every result the gateway returns carries the exact items the request was authorized for (`ProviderResult.provenance`), and `result.derived(text)` turns model output into a `Derived` item with those sources. Features must use it rather than declare sources by hand, so no feature reconstructs model-input lineage itself:
+  - **cached** output carries the provenance of the request authorized now, never of the request that first produced it, and the cache stores none of its own;
+  - a **summary or transformation** of derived content is `Derived` again and rests on every original input (nesting is resolved recursively);
+  - **pseudonymization** changes the text sent, not the provenance;
+  - when M5 **persists** model-derived artifacts (drafts, interpretations), it must store the processing decision id and the item references with them, so a later request re-derives the same sources from the record rather than from feature code.
+  No further provenance infrastructure is built until a feature persists model output.
+- **Hand-declared `Derived` provenance remains possible.** The boundary cannot verify derivation. Declaring incomplete sources is a code defect, reviewed like any other authorization code (§10, limitation L2).
 
 ## 4. Customer identifiers (decision 3)
 
@@ -167,6 +173,28 @@ All authorization tables (`processing_decisions`, `processing_holds`, `processin
 
 Each provider call also records an `ai.call.completed` or `ai.call.failed` event that references the decision id.
 
+### 5.7 Immutability, maintenance and retention (closeout 2026-12-08)
+
+Database-level immutability is aimed at **ordinary application mutation**. It does not, and should not, prevent authorized maintenance.
+
+| Operation | Today | Who may do it |
+|---|---|---|
+| Application writes (authorize, revoke, hold, decide) | INSERT only | The application, through the service layer |
+| Application UPDATE, DELETE or TRUNCATE of authorization history | Refused by trigger | Nobody through the application |
+| Backup (`ops/backup.sh`, `pg_dump`) | Works: reads only | Operator |
+| Restore (`ops/restore.sh`, `pg_restore`) | Works: data arrives by COPY, which the triggers do not intercept (exercised by the CI operations tests) | Operator |
+| Schema migrations | Work: migrations run as the table owner and may replace trigger functions or alter tables within the migration | Deployment |
+| Retention deletion (T14 decision-log retention class) | **Not built** | M9: a dedicated maintenance role |
+| Test-database reset | `session_replication_role = replica` (superuser only) | Test fixtures only |
+
+**Current enforcement level.** The deployment uses one database role, which owns the tables. A table owner can disable triggers, so today immutability protects against application code, not against someone holding the database owner's credentials. This is the same position as the `events` table (threat model T13).
+
+**Required in M9** (recorded in `09-roadmap.md` M9). None of this needs a schema change now:
+1. The application connects as a role that does not own the tables, so it cannot disable triggers. Migrations run as the owner.
+2. Retention deletion runs as a separate maintenance role. A migration lets the trigger functions permit DELETE for members of that role only, and each deletion writes a `deletion_log` entry.
+3. Decision rows get a retention class (T14), so old decisions can be deleted while their counts survive in metrics.
+4. The restore replay of `deletion_log` (D25) covers these tables too.
+
 ## 6. Administration (decision 5)
 
 **The processing grant.** `people.processing_access` is an explicit per-person grant, never implied by a role. With an admin or compliance role, it allows the processing administration actions.
@@ -186,6 +214,16 @@ Each provider call also records an `ai.call.completed` or `ai.call.failed` event
 **Deliberate confirmation.** Every expansion must be submitted with `confirm_expansion = true`. Otherwise it is refused with a description of the expanding changes. The same applies to source authorizations, record authorizations and hold releases.
 
 **Restrictions take effect immediately.** That covers suspension, removing a workload, a destination or a source, and adding a hold.
+
+**Who may restrict (clarified 2026-12-08).** "Needs no grant" means no **processing-specific** grant. It does not mean any authenticated user:
+
+| Restriction | Requires | Not allowed for |
+|---|---|---|
+| Suspend processing, reject a pending expansion, revoke a source or record authorization | `admin` or `compliance` role | approvers, viewers, SMEs, people without roles |
+| Place a hold | `admin`, `compliance` or `approver` role **and** the curation grant (records the person can see) | viewers, SMEs, approvers without the curation grant |
+| **Reverse** any of these: release a hold, re-authorize a source or record, lift a suspension (a new policy version) | `processing.manage`: `admin` or `compliance` **and** the processing grant, with deliberate confirmation (and a second approver when dual approval is on) | everyone else |
+
+Emergency restriction is therefore easier than expansion but still administrative. Every restriction records an audit event naming the actor, and a processing manager can reverse a mistaken or abusive one. The authorization-matrix test (`backend/tests/test_authz_matrix.py`) asserts these role sets for every route.
 
 **Optional dual approval.** `dual_approval = true` in the policy turns it on:
 - expansions become `pending` until a different person with the grant approves;
@@ -255,13 +293,14 @@ Policy correctness is tested separately from classification quality, with determ
 ## 10. Known limitations
 
 - **L1.** Pseudonymization covers only identifiers present in questionnaire metadata (§4).
-- **L2.** The provenance of `Derived` items is declared by code and cannot be verified by the boundary. `Excerpt` items are verified.
+- **L2.** Hand-declared provenance of `Derived` items cannot be verified by the boundary; `Excerpt` items are verified. Model output avoids this by inheriting provenance from the gateway (R-PROV, §3). Accepted as an application-level limitation for any remaining hand-declared derivation.
 - **L3.** Decision rows record digests of what was authorized. Verifying after the fact that a provider received exactly that is outside the deployment's control.
 - **L4.** The offline evaluation harness (`eval/m31`, out-of-band subagents) does not go through the product boundary. It is limited to synthetic corpora by process and by its dataset guard, not by this mechanism.
 - **L5.** No hosted provider adapter exists yet. Any future adapter must be added under `sqp.ai.providers` and is then reachable only through the gateway.
 - **L6.** Dual approval covers policy versions only. Source authorizations, record authorizations and hold releases need deliberate confirmation but not a second approver. It does not stop a malicious administrator who controls user management (§6).
 - **L7.** A restriction (suspension, hold, revocation) stops every later attempt but cannot recall a provider call already in flight.
 - **L8.** Pseudonymization does not replace identifiers shorter than 3 characters and over-replaces identifiers that are common words (§4).
+- **L11.** Immutability holds against application code, not against the database owner, until M9 separates roles (§5.7).
 - **L9.** `authorize` commits the session it is given, so it must be called with a dedicated session. The gateway does this per attempt.
 - **L10.** No product feature calls the gateway yet. The boundary is in place before the first call, not exercised by one.
 

@@ -721,8 +721,12 @@ def test_cache_is_consulted_only_after_authorization(w: World) -> None:
     cache = Cache()
     gw = w.gateway(cache=cache)
     gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P)
-    gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P)
+    hit = gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P)
     assert len(w.rec.requests) == 1 and cache.gets == 2
+    assert hit.provenance == (Ref("answer_version", s["a"]),), (
+        "a cached hit carries the current request's inputs"
+    )
+    assert all(not r.provenance for r in cache.store.values()), "the cache stores no provenance of its own"
     w.hold("answer_version", s["a"])
     with pytest.raises(ProcessingDenied):
         gw.invoke(workload=N, destination_id=dest, items=[Ref("answer_version", s["a"])], prompt_id=P)
@@ -1383,3 +1387,45 @@ def test_decision_log_digests_are_keyed(w: World) -> None:
     assert logged != plain and len(logged) == 64
     assert log_digest("x", w.app.state.settings) != hashlib.sha256(b"x").hexdigest()
     assert row.prompt_id == P and row.prompt_digest == PROMPTS[0].digest
+
+
+def test_model_output_inherits_provenance_from_the_authorized_inputs(w: World) -> None:
+    dest, s = ready(w)
+    other = w.source()
+    w.authorize_source("import_batch", other["batch"])
+    result = w.send(dest, [Ref("answer_version", s["a"]), Ref("answer_version", other["a"])])
+    assert result.provenance == (Ref("answer_version", s["a"]), Ref("answer_version", other["a"]))
+    summary = result.derived("A model-written summary of both answers")
+    w.send(dest, [summary])  # eligible exactly while every input is
+    w.revoke_source("import_batch", other["batch"])
+    assert Reason.SOURCE_REVOKED in w.denied(dest, [summary])
+    # A summary of the summary still rests on the revoked source.
+    assert Reason.SOURCE_REVOKED in w.denied(dest, [Derived("Shorter", (summary,))])
+    with pytest.raises(ValueError):
+        ProviderResult("not from the gateway").derived("x")
+
+
+def test_emergency_restriction_needs_an_administrative_role_and_reversal_needs_the_grant(
+    app: Any, admin_client: Any
+) -> None:
+    """12 §6: "no grant" means no processing-specific grant, never "any authenticated user"."""
+    c = admin_client
+    hold = {"subject_kind": "import_batch", "subject_id": str(uuid.uuid4())}
+    revoke = {"subject_kind": "import_batch", "subject_id": str(uuid.uuid4())}
+    for n, roles in enumerate([["viewer"], ["sme"], ["approver"], []]):
+        email = f"restrict{n}@example.test"
+        pid = create_login_person(c, email, roles, password="quiet harbour window 77")
+        grant(c, pid, curation=False)
+        other = new_client(app)
+        login_ready(other, email, "quiet harbour window 77")
+        assert other.post("/api/processing/suspend", json={}).status_code == 403, roles
+        assert other.post("/api/processing/sources/revoke", json=revoke).status_code == 403, roles
+        assert other.post("/api/processing/holds", json=hold).status_code == 403, roles
+    # A compliance user without the processing grant can stop processing but cannot reverse a hold.
+    pid = create_login_person(c, "officer@example.test", ["compliance"], password="quiet harbour window 77")
+    grant(c, pid, curation=True, processing=False)
+    officer = new_client(app)
+    login_ready(officer, "officer@example.test", "quiet harbour window 77")
+    assert officer.post("/api/processing/suspend", json={}).status_code == 200
+    release = {**hold, "confirm": True}
+    assert officer.post("/api/processing/holds/release", json=release).status_code == 403
