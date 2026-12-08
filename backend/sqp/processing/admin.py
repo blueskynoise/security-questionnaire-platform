@@ -39,7 +39,8 @@ from sqp.models import (
     Questionnaire,
 )
 from sqp.models._types import utcnow
-from sqp.models.processing import RECORD_KINDS
+from sqp.models.processing import HOLD_KINDS, RECORD_KINDS
+from sqp.processing import credentials
 from sqp.processing.boundary import current_policy, record_digest
 from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
 
@@ -369,6 +370,13 @@ def save_destination(
     credential_ref: str | None,
     status: str,
 ) -> AIDestination:
+    if credential_ref is not None and not credentials.valid_ref(credential_ref):
+        raise AdminError(
+            422,
+            "credential_ref",
+            "Use env:ANTHROPIC_API_KEY or env:SQP_AI_KEY_<NAME>: the name of an environment variable "
+            "set in the hosting platform. Never paste a key here.",
+        )
     values = (provider, model, region, retention_terms, credential_ref, status)
     digest = config_digest(*values, revision=uuid.uuid4().hex)
     if destination_id is None:
@@ -567,7 +575,7 @@ def set_hold(
     *,
     confirm: bool = False,
 ) -> ProcessingHold:
-    if kind not in ("import_batch", "questionnaire", "question", "answer_version", "proposal", "cluster"):
+    if kind not in HOLD_KINDS:
         raise AdminError(422, "subject_kind", "Unsupported hold subject.")
     _require_subject(db, kind, subject_id)
     if not active and not confirm:

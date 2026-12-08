@@ -78,7 +78,13 @@ class RecordIn(_In):
 
 class HoldIn(_In):
     subject_kind: Literal[
-        "import_batch", "questionnaire", "question", "answer_version", "proposal", "cluster", "knowledge_item"
+        "import_batch",
+        "questionnaire",
+        "question",
+        "answer_version",
+        "proposal",
+        "cluster",
+        "knowledge_item",
     ]
     subject_id: uuid.UUID
     reason: str | None = Field(default=None, max_length=2000)

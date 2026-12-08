@@ -1392,3 +1392,258 @@ def test_review_retrieval_hides_items_whose_latest_revision_is_restricted(
     viewer = client_for(app, c, "approver2@example.test", ["approver"])
     r = viewer.get(f"/api/knowledge/for-questionnaire/{qn}", params={"q": ""})
     assert r.status_code == 200 and item["id"] not in r.text
+
+
+# ------------------------------------------------------------------------------- M4 closeout (M5 entry)
+
+
+def test_closeout_holds_and_authorization_survive_consolidation_and_revision(
+    w: Any, admin_client: Any
+) -> None:
+    """A merged item never gains broader processing authorization than its contributing sources: the
+    folded item's statement must be authorized in its own right, and holds on it keep applying after
+    the merge and after later revisions of the target."""
+    from sqp.processing.boundary import Ref
+    from sqp.processing.eligibility import Reason as PReason
+
+    c = admin_client
+    dest, _ = ready(w)
+    folded = mk(c, "MFA is enforced for all staff.")
+    target = mk(c, "MFA is enforced for all employees and contractors.")
+    folded_rev = uuid.UUID(detail(c, folded)["latest_revision_id"])
+    r = c.post(f"/api/knowledge/{target['id']}/consolidate", json={"item_ids": [folded["id"]]})
+    assert r.status_code == 200, r.text
+    target_rev = uuid.UUID(detail(c, target)["latest_revision_id"])
+    ref = Ref("knowledge_revision", target_rev)
+    w.authorize_record("knowledge_revision", target_rev)
+    # The target alone is not enough: the folded statement contributed and is not authorized.
+    assert PReason.RECORD_UNAUTHORIZED in w.denied(dest, [ref])
+    w.authorize_record("knowledge_revision", folded_rev)
+    w.send(dest, [ref])
+    # A hold on the folded item still applies to the merged item.
+    w.hold("knowledge_item", uuid.UUID(folded["id"]))
+    assert PReason.HELD in w.denied(dest, [ref])
+    w.hold("knowledge_item", uuid.UUID(folded["id"]), active=False)
+    w.send(dest, [ref])
+    # A later revision of the target inherits the folded lineage (and needs its own authorization).
+    assert (
+        revise(c, target, statement="MFA is enforced for every employee and contractor.").status_code == 200
+    )
+    new_ref = Ref("knowledge_revision", uuid.UUID(detail(c, target)["latest_revision_id"]))
+    w.authorize_record("knowledge_revision", new_ref.id)
+    w.send(dest, [new_ref])
+    w.hold("knowledge_item", uuid.UUID(folded["id"]))
+    assert PReason.HELD in w.denied(dest, [new_ref])
+    # The hold API accepts knowledge subjects (holds need the curation grant).
+    grant(c, curation=True)
+    r = c.post("/api/processing/holds", json={"subject_kind": "knowledge_item", "subject_id": target["id"]})
+    assert r.status_code == 201, r.text
+
+
+def test_closeout_nested_consolidation_is_followed_and_fails_closed(w: Any, admin_client: Any) -> None:
+    from sqp.processing.boundary import Ref
+    from sqp.processing.eligibility import Reason as PReason
+
+    c = admin_client
+    dest, _ = ready(w)
+    inner = mk(c, "Backups are encrypted.")
+    middle = mk(c, "Backups are encrypted with AES-256.")
+    outer = mk(c, "Backups are encrypted with AES-256 and tested quarterly.")
+    assert (
+        c.post(f"/api/knowledge/{middle['id']}/consolidate", json={"item_ids": [inner["id"]]}).status_code
+        == 200
+    )
+    assert (
+        c.post(f"/api/knowledge/{outer['id']}/consolidate", json={"item_ids": [middle["id"]]}).status_code
+        == 200
+    )
+    revs = {
+        k: uuid.UUID(detail(c, x)["latest_revision_id"])
+        for k, x in (("i", inner), ("m", middle), ("o", outer))
+    }
+    w.authorize_record("knowledge_revision", revs["o"])
+    w.authorize_record("knowledge_revision", revs["m"])
+    ref = Ref("knowledge_revision", revs["o"])
+    assert PReason.RECORD_UNAUTHORIZED in w.denied(dest, [ref])  # two levels down
+    w.authorize_record("knowledge_revision", revs["i"])
+    w.send(dest, [ref])
+    w.hold("knowledge_item", uuid.UUID(inner["id"]))
+    assert PReason.HELD in w.denied(dest, [ref])
+
+
+def test_closeout_contradictory_items_forced_into_approval_are_both_ineligible(
+    admin_client: Any, db: Session
+) -> None:
+    """Even if concurrent approvals had both completed, retrieval evaluates contradictions on every read
+    and blocks both items for overlapping scope."""
+    c = admin_client
+    a = external(c, "Logs are retained for 1 year.")
+    b = mk(c, "Logs are retained for 30 days.", applicability="general", disclosure="external")
+    r = c.post(
+        "/api/knowledge/relations", json={"item_a_id": a["id"], "item_b_id": b["id"], "kind": "contradiction"}
+    )
+    assert r.status_code == 201
+    # Simulate the lost race directly in the database.
+    assert decide(c, b, "accuracy").status_code == 200
+    rid = uuid.UUID(detail(c, b)["latest_revision_id"])
+    db.execute(
+        update(KnowledgeItem)
+        .where(KnowledgeItem.id == uuid.UUID(b["id"]))
+        .values(status="approved", approved_revision_id=rid)
+    )
+    from sqp.models import KnowledgeApproval
+
+    db.add(KnowledgeApproval(revision_id=rid, kind="disclosure", decision="approved", approver_id=None))
+    db.commit()
+    qn, _ = live_qn(c)
+    assert "contradiction_unresolved" in reasons_for(c, qn, a)
+    assert "contradiction_unresolved" in reasons_for(c, qn, b)
+
+
+def test_closeout_concurrent_approvals_of_contradictory_items_cannot_both_succeed(
+    app: Any, admin_client: Any
+) -> None:
+    import threading
+
+    c = admin_client
+    a = mk(c, "Keys rotate every 90 days.", applicability="general", disclosure="external")
+    b = mk(c, "Keys rotate every 365 days.", applicability="general", disclosure="external")
+    for x in (a, b):
+        assert decide(c, x, "accuracy").status_code == 200
+    r = c.post(
+        "/api/knowledge/relations", json={"item_a_id": a["id"], "item_b_id": b["id"], "kind": "contradiction"}
+    )
+    assert r.status_code == 201
+    revs = {x["id"]: detail(c, x)["latest_revision_id"] for x in (a, b)}
+    clients = []
+    for _ in (a, b):
+        cl = new_client(app)
+        cl.cookies.update(c.cookies)
+        clients.append(cl)
+    results: dict[str, int] = {}
+    # Hold the serialization lock so both requests are in flight before either can decide.
+    with app.state.engine.connect() as blocker:
+        tx = blocker.begin()
+        blocker.execute(text("select pg_advisory_xact_lock(:k)"), {"k": 0x5351_4B4E_4354_5244})
+
+        def go(cl: Any, item: dict[str, Any]) -> None:
+            results[item["id"]] = decide(cl, item, "disclosure", rev=revs[item["id"]]).status_code
+
+        threads = [threading.Thread(target=go, args=(cl, x)) for cl, x in zip(clients, (a, b), strict=True)]
+        for t in threads:
+            t.start()
+        for _ in range(100):
+            waiting = blocker.execute(
+                text("select count(*) from pg_locks where locktype = 'advisory' and not granted")
+            ).scalar_one()
+            if waiting >= 2:
+                break
+            threading.Event().wait(0.05)
+        assert waiting >= 2, "both approvals should be waiting on the contradiction lock"
+        tx.rollback()
+    for t in threads:
+        t.join(30)
+    assert sorted(results.values()) == [200, 409], results
+    statuses = {detail(c, x)["status"] for x in (a, b)}
+    assert statuses == {"approved", "draft"}
+
+
+def test_closeout_suspension_takes_effect_immediately_for_generation(admin_client: Any, db: Session) -> None:
+    """A statement retrieved before suspension is refused at the pre-use recheck (generation and
+    insertion both recheck right before use)."""
+    c = admin_client
+    item = external(c)
+    qn, _ = live_qn(c)
+    principal = Principal(
+        person_id=uuid.uuid4(), display_name="t", roles=frozenset({Role.ADMIN}), restricted_access=False
+    )
+    got = retrieval.for_questionnaire(db, principal, uuid.UUID(qn))
+    stmt = got.eligible[0]
+    db.rollback()
+    assert c.post(f"/api/knowledge/{item['id']}/suspend", json={"reason": "Under review."}).status_code == 200
+    again = retrieval.recheck(db, principal, uuid.UUID(qn), [stmt.revision_id])
+    assert not isinstance(again[stmt.revision_id], retrieval.EligibleStatement)
+    assert retrieval.for_questionnaire(db, principal, uuid.UUID(qn)).eligible == []
+
+
+def test_closeout_drafts_from_restricted_historical_candidates_default_to_restricted(
+    curator_admin: Any, app: Any, db: Session
+) -> None:
+    from sqp.models import AnswerRestriction
+
+    c = curator_admin
+    _ingest_history(c)
+    run_normalization(c)
+    cand = next(i for i in c.get("/api/history/candidates").json()["items"] if "MFA" in i["statement"])
+    # One contributing answer becomes restricted (manual mark).
+    mfa = db.scalars(select(AnswerVersion.id).where(AnswerVersion.text.ilike("MFA is enforced%"))).first()
+    db.execute(
+        update(AnswerRestriction)
+        .where(AnswerRestriction.answer_version_id == mfa)
+        .values(manual="restricted", restricted=True)
+    )
+    db.commit()
+    r = c.post(f"/api/history/candidates/{cand['id']}/decision", json={"action": "accept", "revision": 0})
+    assert r.status_code == 200, r.text
+    # Someone with curation but without restricted access cannot draft it.
+    curator = client_for(app, c, "c4@example.test", ["compliance"], curation=True)
+    r = curator.post("/api/knowledge/from-candidate", json={"proposal_id": cand["id"]})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "restricted_sources"
+    r = c.post("/api/knowledge/from-candidate", json={"proposal_id": cand["id"]})
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert d["revisions"][0]["disclosure"] == "restricted"
+    # The draft is invisible to readers without restricted access.
+    viewer = client_for(app, c, "v4@example.test", ["viewer"])
+    assert viewer.get(f"/api/knowledge/{d['id']}").status_code == 404
+
+
+def test_closeout_retrieval_reports_discovery_on_a_realistic_corpus(admin_client: Any, db: Session) -> None:
+    """~3,000 approved synthetic statements: discovery is complete (no silent cap), the ranking limit is
+    reported when it drops eligible matches, and retrieval stays fast enough for interactive use."""
+    import time
+
+    from sqp.models import KnowledgeApproval, Person
+
+    c = admin_client
+    admin_id = db.scalar(select(Person.id).where(Person.email == "admin@example.test"))
+    topics = ["encryption", "access control", "logging", "backup", "incident response", "vendor review"]
+    n = 3000
+    items: list[KnowledgeItem] = []
+    for k in range(n):
+        item = KnowledgeItem(display_id=f"KN-S{k:05d}", status="approved", last_verified_at=func.now())
+        db.add(item)
+        db.flush()
+        rev = KnowledgeRevision(
+            item_id=item.id,
+            rev=1,
+            statement=f"Synthetic control {k}: {topics[k % 6]} is reviewed every {k % 12 + 1} months.",
+            assertion_kind="practice",
+            applicability="general",
+            disclosure="external",
+            author_id=admin_id,
+        )
+        db.add(rev)
+        db.flush()
+        item.latest_revision_id = rev.id
+        item.approved_revision_id = rev.id
+        for kind in ("accuracy", "disclosure"):
+            db.add(
+                KnowledgeApproval(revision_id=rev.id, kind=kind, decision="approved", approver_id=admin_id)
+            )
+        items.append(item)
+    db.commit()
+    qn, _ = live_qn(c)
+    t0 = time.perf_counter()
+    res = retrieve(c, qn, "How often is encryption reviewed?")
+    elapsed = time.perf_counter() - t0
+    disc = res["discovery"]
+    assert disc["complete"] is True
+    assert disc["candidates"] >= n // len(topics)  # every encryption statement was discovered
+    assert disc["eligible_total"] >= n // len(topics)
+    assert disc["ranking_limit_applied"] is True and len(res["eligible"]) == disc["ranking_limit"]
+    assert all("encryption" in e["statement"] for e in res["eligible"][:5])
+    assert elapsed < 20, f"retrieval took {elapsed:.1f}s"
+    # A narrow query is not limited: everything eligible is returned.
+    narrow = retrieve(c, qn, "Synthetic control 1234")
+    assert any(e["display_id"] == "KN-S01234" for e in narrow["eligible"])

@@ -237,7 +237,7 @@ class World:
             return p.id
 
     def destination(
-        self, provider: str = "recording", model: str = "test-model", cred: str | None = "SQP_AI_KEY"
+        self, provider: str = "recording", model: str = "test-model", cred: str | None = "env:SQP_AI_KEY_TEST"
     ) -> str:
         with self.db() as db:
             d = admin.save_destination(
@@ -398,7 +398,7 @@ def test_unknown_destination_and_disabled_destination(w: World) -> None:
             model="test-model",
             region="eu",
             retention_terms="zero retention",
-            credential_ref="SQP_AI_KEY",
+            credential_ref="env:SQP_AI_KEY_TEST",
             status="disabled",
         )
         db.commit()
@@ -419,7 +419,7 @@ def test_destination_configuration_change_lapses_authorization(w: World) -> None
             model="another-model",
             region="eu",
             retention_terms="zero retention",
-            credential_ref="SQP_AI_KEY",
+            credential_ref="env:SQP_AI_KEY_TEST",
             status="enabled",
         )
         db.commit()
@@ -450,7 +450,7 @@ def test_credential_reference_change_also_lapses_authorization(w: World) -> None
             model="test-model",
             region="eu",
             retention_terms="zero retention",
-            credential_ref="OTHER_ACCOUNT_KEY",
+            credential_ref="env:SQP_AI_KEY_OTHER",
             status="enabled",
         )
         db.commit()

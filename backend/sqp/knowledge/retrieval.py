@@ -18,6 +18,7 @@ tables or history directly (import-linter contract "Answering reads knowledge on
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -36,6 +37,12 @@ from sqp.normalization.features import token_set
 from sqp.processing.boundary import Ref
 
 _ISSUER = object()
+log = logging.getLogger(__name__)
+
+# Candidate discovery reads every approved item matching the query. This bound exists only to keep a
+# pathological corpus from exhausting memory; reaching it is reported (`Discovery.complete = False`),
+# never silent. It is far above the evaluation corpus (~3k items) and the realistic-size test.
+DISCOVERY_SAFETY_BOUND = 20_000
 
 
 @dataclass(frozen=True, eq=False)
@@ -73,9 +80,28 @@ class Candidate:
 
 
 @dataclass(frozen=True)
+class Discovery:
+    """How complete candidate discovery was, separately from the intentional ranking limit.
+
+    `candidates` is every approved, readable item the query matched (no silent cap: discovery either
+    covers the whole approved corpus or `complete` is False and `safety_bound` says why). `ranking_limit`
+    is the number of results the caller asked for; `eligible_total` / `ineligible_total` show whether
+    that limit actually dropped anything (`ranking_limit_applied`)."""
+
+    candidates: int
+    eligible_total: int
+    ineligible_total: int
+    ranking_limit: int
+    ranking_limit_applied: bool
+    complete: bool
+    safety_bound: int
+
+
+@dataclass(frozen=True)
 class Retrieval:
     eligible: list[EligibleStatement]
     ineligible: list[Candidate]
+    discovery: Discovery | None = None
 
 
 class RetrievalDenied(Exception):
@@ -170,7 +196,9 @@ def for_questionnaire(
                 rev.statement.ilike(f"%{query.strip()[:200]}%"),
             )
         )
-    pairs = [(i, r) for i, r in db.execute(stmt.limit(2000)).all() if _readable(db, principal, i, r)]
+    rows = db.execute(stmt.limit(DISCOVERY_SAFETY_BOUND + 1)).all()
+    complete = len(rows) <= DISCOVERY_SAFETY_BOUND
+    pairs = [(i, r) for i, r in rows[:DISCOVERY_SAFETY_BOUND] if _readable(db, principal, i, r)]
 
     def score(r: KnowledgeRevision) -> float:
         if not words:
@@ -180,13 +208,26 @@ def for_questionnaire(
 
     pairs.sort(key=lambda p: (-score(p[1]), p[0].display_id))
     checked = _check(db, qn, pairs, now)
-    eligible = [_issue(i, r, qn, now) for i, r, e in checked if e.eligible][:limit]
+    all_eligible = [(i, r) for i, r, e in checked if e.eligible]
+    all_ineligible = [(i, r, e) for i, r, e in checked if not e.eligible]
+    eligible = [_issue(i, r, qn, now) for i, r in all_eligible[:limit]]
     ineligible = (
-        [Candidate(i.id, i.display_id, r.id, r.statement, e) for i, r, e in checked if not e.eligible][:limit]
+        [Candidate(i.id, i.display_id, r.id, r.statement, e) for i, r, e in all_ineligible[:limit]]
         if include_ineligible
         else []
     )
-    return Retrieval(eligible, ineligible)
+    discovery = Discovery(
+        candidates=len(pairs),
+        eligible_total=len(all_eligible),
+        ineligible_total=len(all_ineligible),
+        ranking_limit=limit,
+        ranking_limit_applied=len(all_eligible) > limit,
+        complete=complete,
+        safety_bound=DISCOVERY_SAFETY_BOUND,
+    )
+    if not complete:
+        log.warning("knowledge retrieval discovery reached its safety bound (%d)", DISCOVERY_SAFETY_BOUND)
+    return Retrieval(eligible, ineligible, discovery)
 
 
 def recheck(
@@ -245,4 +286,14 @@ def describe(result: Retrieval) -> dict[str, Any]:
             }
             for c in result.ineligible
         ],
+        "discovery": None
+        if result.discovery is None
+        else {
+            "candidates": result.discovery.candidates,
+            "eligible_total": result.discovery.eligible_total,
+            "ineligible_total": result.discovery.ineligible_total,
+            "ranking_limit": result.discovery.ranking_limit,
+            "ranking_limit_applied": result.discovery.ranking_limit_applied,
+            "complete": result.discovery.complete,
+        },
     }

@@ -748,6 +748,7 @@ def decide(
                 {"kind": kind},
             )
         if would[other]:  # this approval completes the pair: refuse a known contradiction
+            _serialize_contradiction_approvals(ctx.db, item)
             clash = contradictions(ctx.db, item, rev)
             if clash:
                 raise conflict(
@@ -782,6 +783,29 @@ def decide(
     elif decision == "rejected" and item.approved_revision_id is None:
         _status(ctx, item, "rejected", f"{kind}_rejected", comment)
     return item
+
+
+# Any 64-bit constant; names the "knowledge contradiction approval" lock.
+_CONTRADICTION_LOCK = 0x5351_4B4E_4354_5244
+
+
+def _serialize_contradiction_approvals(db: Session, item: KnowledgeItem) -> None:
+    """Two items confirmed to contradict each other could each pass the contradiction check while the
+    other is still unapproved, if both approvals commit concurrently. Completing an approval for an item
+    that has any active contradiction relation therefore takes one transaction-scoped advisory lock;
+    the second approval waits for the first to commit and then sees it. Retrieval also re-evaluates
+    contradictions on every read, so even a state reached another way blocks both items."""
+    has_relation = db.scalar(
+        select(func.count())
+        .select_from(KnowledgeRelation)
+        .where(
+            KnowledgeRelation.kind == "contradiction",
+            KnowledgeRelation.active.is_(True),
+            or_(KnowledgeRelation.item_a_id == item.id, KnowledgeRelation.item_b_id == item.id),
+        )
+    )
+    if has_relation:
+        db.execute(select(func.pg_advisory_xact_lock(_CONTRADICTION_LOCK)))
 
 
 def _activate(ctx: Ctx, item: KnowledgeItem, rev: KnowledgeRevision) -> None:
@@ -842,6 +866,7 @@ def reinstate(ctx: Ctx, item_id: uuid.UUID, reason: str | None = None) -> Knowle
     if rev is None or not appr or not appr["accuracy"] or not appr["disclosure"]:
         _status(ctx, item, "draft", "reinstated_without_approval", reason)
         return item
+    _serialize_contradiction_approvals(ctx.db, item)
     clash = contradictions(ctx.db, item, rev)
     if clash:
         raise conflict(

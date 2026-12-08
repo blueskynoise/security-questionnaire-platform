@@ -37,6 +37,7 @@ from sqp.models import (
     AnswerVersion,
     Cluster,
     ClusterMember,
+    KnowledgeItem,
     KnowledgeRevision,
     KnowledgeSource,
     ProcessingDecision,
@@ -160,6 +161,8 @@ class Permit:
     attempt: int
     prompt: Prompt
     known_identifiers: tuple[str, ...] = field(default=(), repr=False)
+    # The destination's credential *reference* (never a secret), pinned by its config digest.
+    credential_ref: str | None = field(default=None, repr=False)
     _issuer: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -424,27 +427,52 @@ class _Loader:
 
     def _knowledge(self, rev_id: uuid.UUID) -> tuple[ItemState, str | None]:
         """A knowledge statement rests on itself (authorized individually, digest-pinned) and on every
-        recorded source: approval of a statement does not lift its sources' processing restrictions."""
+        recorded source: approval of a statement does not lift its sources' processing restrictions.
+
+        Consolidation folds items into a target. The target then also rests on each folded item: its
+        latest statement (which must be authorized in its own right), its holds and its sources,
+        transitively. A merged item therefore never has broader processing rights than any item that
+        contributed to it, and a hold on a folded item keeps applying after the merge."""
         rid = str(rev_id)
         rev = self.db.get(KnowledgeRevision, rev_id)
         if rev is None:
             return ItemState("knowledge_revision", rid, None, (_missing("knowledge_revision", rid),)), None
+        bases: list[BaseRecord] = []
+        holds: list[Subject] = []
+        self._knowledge_lineage(rev, bases, holds, set())
+        own = bases[0]
+        return ItemState("knowledge_revision", rid, own.digest, tuple(bases), tuple(holds)), rev.statement
+
+    def _knowledge_lineage(
+        self,
+        rev: KnowledgeRevision,
+        bases: list[BaseRecord],
+        holds: list[Subject],
+        seen: set[uuid.UUID],
+    ) -> None:
+        if rev.item_id in seen:
+            return
+        seen.add(rev.item_id)
+        rid = str(rev.id)
         item_subject: Subject = ("knowledge_item", str(rev.item_id))
-        own = BaseRecord(
-            "knowledge_revision",
-            rid,
-            digest(rev.statement),
-            (("knowledge_revision", rid), item_subject),
-            None,
-            None,
+        bases.append(
+            BaseRecord(
+                "knowledge_revision",
+                rid,
+                digest(rev.statement),
+                (("knowledge_revision", rid), item_subject),
+                None,
+                None,
+            )
         )
-        bases: list[BaseRecord] = [own]
-        holds: list[Subject] = [item_subject]
+        holds.append(item_subject)
         sources = self.db.scalars(
             select(KnowledgeSource).where(KnowledgeSource.item_id == rev.item_id).order_by(KnowledgeSource.id)
         ).all()
         answers = [s.source_id for s in sources if s.source_type in ("historical_answer", "live_answer")]
         for s in sources:
+            if s.via_item_id is not None:  # copied from a folded item: that item's holds still apply
+                holds.append(("knowledge_item", str(s.via_item_id)))
             if s.source_type == "proposal" and s.source_id is not None:
                 p = self.db.get(Proposal, s.source_id)
                 if p is None:
@@ -453,8 +481,18 @@ class _Loader:
                 more, more_holds, _ = self._proposal_lineage(p)
                 answers.extend(more)
                 holds.extend(more_holds)
+            elif s.source_type == "knowledge_item" and s.source_id is not None:
+                folded = self.db.get(KnowledgeItem, s.source_id)
+                latest = (
+                    self.db.get(KnowledgeRevision, folded.latest_revision_id)
+                    if folded is not None and folded.latest_revision_id
+                    else None
+                )
+                if latest is None:  # an ancestor we cannot resolve: fail closed
+                    bases.append(_missing("knowledge_item", str(s.source_id)))
+                    continue
+                self._knowledge_lineage(latest, bases, holds, seen)
         bases.extend(self._answers(a for a in answers if a is not None))
-        return ItemState("knowledge_revision", rid, own.digest, tuple(bases), tuple(holds)), rev.statement
 
 
 def _latest(db: Session, model: Any, subjects: set[Subject]) -> dict[Subject, Any]:
@@ -660,6 +698,7 @@ def authorize(
         attempt=attempt,
         prompt=prompt,
         known_identifiers=known_identifiers(db) if identifiers is Identifiers.PSEUDONYMIZE else (),
+        credential_ref=dest.credential_ref,
         _issuer=_ISSUER,
     )
     db.commit()
