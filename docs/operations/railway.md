@@ -1,8 +1,8 @@
 # Evaluation deployment on Railway
 
-This is a reproducible procedure for a **synthetic-data evaluation** deployment. Nothing here has been
-provisioned by the project: you create the Railway project, pay for it, and supply the Anthropic key
-yourself. Use the `demo` environment, which labels the app as holding synthetic data and enables the
+This is the procedure for a **synthetic-data evaluation** deployment. At your request, the services
+were configured in your own Railway project through the Railway connector (§2). You pay for it and
+supply the secrets and the Anthropic key yourself. Use the `demo` environment, which labels the app as holding synthetic data and enables the
 scenario tools. Do not load real company questionnaires, customer information or confidential records.
 
 ## 1. Architecture
@@ -10,35 +10,41 @@ scenario tools. Do not load real company questionnaires, customer information or
 | Railway service | Source | Start command | Notes |
 |---|---|---|---|
 | `Postgres` | Railway PostgreSQL template | — | the only stateful service; original files live in it too (`SQP_BLOB_BACKEND=postgres`), so no volume is needed |
-| `web` | this repository, `Dockerfile` | the image default: migrate, then uvicorn on `$PORT` | config file `/railway.json`: health check `/api/health`, restart on failure |
-| `worker` | this repository, same `Dockerfile` | `python -m sqp check-env && python -m sqp worker` | config file `/ops/railway/worker.railway.json`; runs imports, normalization and AI drafting jobs |
+| `web` | this repository, `Dockerfile` | the image default: migrate, then uvicorn on `$PORT` | health check `/api/health` (timeout 120 s), restart on failure (5) |
+| `worker` | this repository, same `Dockerfile` | `sh -c 'python -m sqp check-env && exec python -m sqp worker'` | restart on failure (5); runs imports, normalization and AI drafting jobs; no public domain |
 
 Both app services use the same image, and the `web` service applies migrations at start. HTTPS comes
 from Railway's edge on the generated `*.up.railway.app` domain (or your custom domain).
+`.railway/railway.ts` describes this setup as Railway Infrastructure as Code (Config as Code files such
+as `railway.json` are deprecated by Railway and not used). Secrets in it are `preserve()`, so applying
+it never overwrites values set in the dashboard.
 
-## 2. Your actions, in order
+## 2. Status and your actions
 
-1. **Create a Railway project** (dashboard → New Project → Empty project).
-2. **Add PostgreSQL** (New → Database → PostgreSQL). Name it `Postgres`.
-3. **Add the `web` service** (New → GitHub Repo → this repository, branch `claude/epic-galileo-2iib22` or
-   the branch you merge to). Railway detects `railway.json` and builds the `Dockerfile`.
-4. **Add the `worker` service** from the same repository. In its Settings → Config-as-code, set the
-   file path to `/ops/railway/worker.railway.json`.
-5. **Set the variables** (§3) on both `web` and `worker`. You can use a shared variable group.
-6. **Generate a domain** for `web` (Settings → Networking → Generate Domain). Leave `worker` private.
-7. **Deploy.** Wait for `web` to report healthy. `/api/health` checks database reachability.
-8. **Claim the workspace.** Open the domain. The setup page asks for the **setup token**. Enter the
-   value of `SQP_SETUP_TOKEN`, then create the administrator. Afterwards you may delete
-   `SQP_SETUP_TOKEN`: setup is refused permanently once a workspace exists. Setup *always* needs a
-   token, whatever the visitor's address. If `SQP_SETUP_TOKEN` is not set, the `web` service generates a
-   random one-time token at each start and prints it in its deploy log (`First-run setup is pending.
-   One-time setup token …`), so only someone with access to your Railway logs can claim the workspace.
-   Setting your own token is still recommended.
-9. **Add your Anthropic key** only when you are ready to test real inference. Set
-   `ANTHROPIC_API_KEY` on **both** `web` and `worker` (the worker makes the calls; the web service only
-   reports "configured") and redeploy. Then follow the acceptance guide to authorize the provider and
+Already configured in the Railway project **Security Questionnaire** (environment `production`):
+PostgreSQL (`Postgres`), `web` and `worker` from branch `claude/epic-galileo-2iib22`, all non-secret
+variables, the health check and restart policies, and the domain
+`https://web-production-5d7e8e47.up.railway.app`.
+
+Your actions, in order:
+
+1. **Fill in the shared variables** (project → `production` → Variables → Shared Variables). They are
+   empty on purpose; `web` and `worker` reference them as `${{shared.NAME}}`:
+   - `SQP_SECRET_KEY`: 48+ random characters, e.g. `python3 -c "import secrets;print(secrets.token_urlsafe(48))"`
+   - `SQP_ENCRYPTION_KEY`: another 48+ random characters, different from the first
+   - `ANTHROPIC_API_KEY`: leave empty until you start real-inference testing
+2. **Optionally set `SQP_SETUP_TOKEN`** on `web` (24+ random characters). If you leave it empty, the
+   `web` deploy log prints a one-time setup token at each start (`First-run setup is pending. One-time
+   setup token …`).
+3. **Redeploy** `web` and `worker` (Railway offers to deploy the staged variable changes). Wait for
+   `web` to be healthy: `/api/health` checks database reachability.
+4. **Claim the workspace** at the domain with the setup token, then create the administrator. Setup is
+   refused permanently once a workspace exists, and it *always* needs a token, whatever the visitor's
+   address.
+5. **Add your Anthropic key** (shared `ANTHROPIC_API_KEY`) only when you are ready to test real
+   inference, and redeploy both services. Then follow the acceptance guide to authorize the provider and
    set a spending limit. Until then, no request can be sent.
-10. **Back up** before and after your session (§6).
+6. **Back up** before and after your session (§6).
 
 ## 3. Variables
 
@@ -46,14 +52,14 @@ from Railway's edge on the generated `*.up.railway.app` domain (or your custom d
 |---|---|---|---|
 | `SQP_ENVIRONMENT` | web, worker | `demo` | no |
 | `SQP_DATABASE_URL` | web, worker | `${{Postgres.DATABASE_URL}}` (a Railway reference; `postgresql://` is accepted) | yes (contains the DB password) |
-| `SQP_SECRET_KEY` | web, worker | 48+ random characters: `python3 -c "import secrets;print(secrets.token_urlsafe(48))"` | yes |
-| `SQP_ENCRYPTION_KEY` | web, worker | another 48+ random characters, different from the above | yes |
+| `SQP_SECRET_KEY` | shared (referenced by web, worker) | 48+ random characters: `python3 -c "import secrets;print(secrets.token_urlsafe(48))"` | yes |
+| `SQP_ENCRYPTION_KEY` | shared (referenced by web, worker) | another 48+ random characters, different from the above | yes |
 | `SQP_SETUP_TOKEN` | web | 24+ random characters; needed once, for first-run setup (if unset, a one-time token is printed in the `web` log) | yes |
 | `SQP_BLOB_BACKEND` | web, worker | `postgres` | no |
 | `SQP_COOKIE_SECURE` | web | `true` (the default; Railway serves HTTPS) | no |
 | `SQP_FORWARDED_ALLOW_IPS` | web | leave unset (see §5) | no |
 | `SQP_AI_SPEND_CEILING_USD` | web, worker | e.g. `10`: a hard monthly cap no workspace setting can exceed (default 25) | no |
-| `ANTHROPIC_API_KEY` | web, worker | your key, added only when you start real-inference testing | **yes** |
+| `ANTHROPIC_API_KEY` | shared (referenced by web, worker) | your key, added only when you start real-inference testing | **yes** |
 | `SQP_ALLOW_SCENARIO_RESET` | worker (or wherever you run the reset) | `true` only while you want to be able to erase and reseed | no |
 
 Never put the key in the repository, in a destination's settings or in chat. The app stores only the
@@ -65,7 +71,7 @@ drafts are not AI and say so.
 
 ## 4. Health checks and logs
 
-- `web`: Railway uses `/api/health` (from `railway.json`), and the image also declares a Docker
+- `web`: Railway uses `/api/health` (set on the service and in `.railway/railway.ts`), and the image also declares a Docker
   `HEALTHCHECK`.
 - `worker`: `python -m sqp worker-health` exits 0 when a worker heartbeat is recent. Run it from a
   Railway shell if drafting seems stuck.
