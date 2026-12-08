@@ -142,7 +142,9 @@ def test_split_of_restricted_candidate_needs_restricted_access(admin_client: Any
 def test_waiting_file_preview_masks_restricted_cells_for_importers(admin_client: Any, app: Any) -> None:
     c = admin_client
     batch = new_batch(c)
-    add_file(c, batch, csv_bytes([("Pen tests?", "", GAP)]), "acme.csv")
+    # Unrecognizable headers keep the file waiting for a structure confirmation.
+    header = ["Seq", "Item", "Pick", "Narrative"]
+    add_file(c, batch, csv_bytes([("Pen tests?", "", GAP)], header=header), "acme.csv")
     drain(c)
     f = next(x for x in report(c, batch)["files"] if x["state"] == "awaiting_mapping")
     o = _approver(c, app, role="compliance")
