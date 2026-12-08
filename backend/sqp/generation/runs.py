@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections import Counter
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -32,6 +33,9 @@ from sqp.questionnaires.common import Ctx, ServiceError, conflict, not_found
 logger = logging.getLogger(__name__)
 ACTIVE = ("queued", "running", "cancelling")
 MAX_CONSECUTIVE_FAILURES = 3
+# One question takes at most a few minutes (bounded attempts, each with a timeout). An active run with no
+# progress for this long lost its worker (crash, redeploy) and is finished as interrupted.
+STALE_AFTER = timedelta(minutes=15)
 
 STOP_MESSAGES = {
     "monthly_limit": "Stopped: the monthly AI spending limit was reached.",
@@ -46,7 +50,43 @@ STOP_MESSAGES = {
     "repeated_failures": "Stopped after repeated provider failures.",
     "requester_inactive": "Stopped: the person who started the run no longer has access.",
     "requester_not_authorized": "Stopped: the person who started the run can no longer read this.",
+    "worker_interrupted": "Stopped: the background worker was interrupted. Start the run again.",
 }
+
+
+def _last_activity(db: Session, run: GenerationRun) -> Any:
+    latest = db.scalar(select(func.max(GenerationResult.updated_at)).where(GenerationResult.run_id == run.id))
+    return max(t for t in (run.created_at, run.started_at, latest) if t is not None)
+
+
+def finish_if_stale(db: Session, run: GenerationRun) -> bool:
+    """Finish an active run whose worker stopped making progress (crash or redeploy), so the
+    questionnaire is not blocked by a run that will never end. Unattempted questions are marked
+    cancelled with the reason. Returns True if the run was finished here."""
+    if run.status not in ACTIVE or utcnow() - _last_activity(db, run) < STALE_AFTER:
+        return False
+    pending = list(
+        db.scalars(
+            select(GenerationResult).where(
+                GenerationResult.run_id == run.id, GenerationResult.outcome == "pending"
+            )
+        )
+    )
+    for res in pending:
+        record(db, res, Outcome("cancelled", "worker_interrupted", STOP_MESSAGES["worker_interrupted"]))
+    counts = Counter(run.counts or {})
+    if pending:
+        counts["cancelled"] += len(pending)
+    run.counts, run.done = dict(counts), run.done + len(pending)
+    run.status, run.error_code, run.finished_at = "failed", "worker_interrupted", utcnow()
+    _event(
+        db,
+        "generation.run_finished",
+        run,
+        {"status": run.status, "counts": run.counts, "error": run.error_code},
+    )
+    db.flush()
+    return True
 
 
 def _load_qn(ctx: Ctx, questionnaire_id: uuid.UUID) -> Questionnaire:
@@ -82,6 +122,12 @@ def start(
             "ai_not_ready", "AI drafting is not set up for this destination.", {"blocking": blocking}
         )
     ctx.db.execute(select(Questionnaire.id).where(Questionnaire.id == qn.id).with_for_update())
+    for stale in ctx.db.scalars(
+        select(GenerationRun)
+        .where(GenerationRun.questionnaire_id == qn.id, GenerationRun.status.in_(ACTIVE))
+        .with_for_update()
+    ):
+        finish_if_stale(ctx.db, stale)
     active = ctx.db.scalar(
         select(GenerationRun.id).where(
             GenerationRun.questionnaire_id == qn.id, GenerationRun.status.in_(ACTIVE)
@@ -149,7 +195,7 @@ def cancel(ctx: Ctx, run_id: uuid.UUID) -> GenerationRun:
     if run is None:
         raise not_found("Generation run")
     _load_qn(ctx, run.questionnaire_id)
-    if run.status not in ("queued", "running"):
+    if finish_if_stale(ctx.db, run) or run.status not in ("queued", "running"):
         return run
     run.status = "cancelling"
     ctx.event(

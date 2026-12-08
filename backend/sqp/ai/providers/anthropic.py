@@ -81,6 +81,10 @@ class AnthropicProvider:
             code = f"provider_status_{int(getattr(exc, 'status_code', 0) or 0)}"
             retry = int(getattr(exc, "status_code", 0) or 0) >= 500
             raise ProviderError(code, retryable=retry, billed=None if retry else False) from None
+        except anthropic.APIError:
+            # Any other SDK error (e.g. a malformed response body): usage unknown, so the reservation
+            # stays counted. `from None` keeps SDK details, which may echo request content, out of logs.
+            raise ProviderError("provider_error", retryable=False, billed=None) from None
         usage = getattr(response, "usage", None)
         tin = getattr(usage, "input_tokens", None)
         tout = getattr(usage, "output_tokens", None)

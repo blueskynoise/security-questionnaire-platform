@@ -19,6 +19,7 @@ test("demo deployment shows the synthetic-data banner everywhere and no producti
   await page.getByLabel("Your email").fill("operator@synthco.example");
   await page.getByLabel("Password", { exact: true }).fill("demo deployment passphrase");
   await page.getByLabel("Confirm password").fill("demo deployment passphrase");
+  await page.getByLabel("Setup token").fill("e2e-setup-token-not-a-secret-0123");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(banner).toBeVisible();

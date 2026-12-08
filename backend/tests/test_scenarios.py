@@ -61,8 +61,12 @@ def test_seed_c_builds_a_mature_workspace_without_authorizing_ai(database_url, d
         assert db.scalar(select(func.count()).select_from(KnowledgeItem)) == k["approved"] + k["draft"]
         assert db.scalar(select(func.count()).select_from(ImportBatch)) == 1
         assert db.scalar(select(func.count()).select_from(Document)) >= 1
-        # Seeding never authorizes external AI processing.
+        # Seeding never authorizes external AI processing, and never changes anyone's stored grants.
         assert db.scalar(select(func.count()).select_from(ProcessingPolicy)) == 0
+        from sqp.models import Person
+
+        admin = db.scalar(select(Person).order_by(Person.created_at).limit(1))
+        assert admin is not None and admin.curation_access is False and admin.restricted_access is False
         with pytest.raises(scenarios.ScenarioRefused, match="already has knowledge"):
             scenarios.seed_c(db, demo)
     finally:

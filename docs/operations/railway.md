@@ -29,7 +29,11 @@ from Railway's edge on the generated `*.up.railway.app` domain (or your custom d
 7. **Deploy.** Wait for `web` to report healthy. `/api/health` checks database reachability.
 8. **Claim the workspace.** Open the domain. The setup page asks for the **setup token**. Enter the
    value of `SQP_SETUP_TOKEN`, then create the administrator. Afterwards you may delete
-   `SQP_SETUP_TOKEN`: setup is refused permanently once a workspace exists.
+   `SQP_SETUP_TOKEN`: setup is refused permanently once a workspace exists. Setup *always* needs a
+   token, whatever the visitor's address. If `SQP_SETUP_TOKEN` is not set, the `web` service generates a
+   random one-time token at each start and prints it in its deploy log (`First-run setup is pending.
+   One-time setup token …`), so only someone with access to your Railway logs can claim the workspace.
+   Setting your own token is still recommended.
 9. **Add your Anthropic key** only when you are ready to test real inference. Set
    `ANTHROPIC_API_KEY` on **both** `web` and `worker` (the worker makes the calls; the web service only
    reports "configured") and redeploy. Then follow the acceptance guide to authorize the provider and
@@ -44,7 +48,7 @@ from Railway's edge on the generated `*.up.railway.app` domain (or your custom d
 | `SQP_DATABASE_URL` | web, worker | `${{Postgres.DATABASE_URL}}` (a Railway reference; `postgresql://` is accepted) | yes (contains the DB password) |
 | `SQP_SECRET_KEY` | web, worker | 48+ random characters: `python3 -c "import secrets;print(secrets.token_urlsafe(48))"` | yes |
 | `SQP_ENCRYPTION_KEY` | web, worker | another 48+ random characters, different from the above | yes |
-| `SQP_SETUP_TOKEN` | web | 24+ random characters; needed once, for first-run setup | yes |
+| `SQP_SETUP_TOKEN` | web | 24+ random characters; needed once, for first-run setup (if unset, a one-time token is printed in the `web` log) | yes |
 | `SQP_BLOB_BACKEND` | web, worker | `postgres` | no |
 | `SQP_COOKIE_SECURE` | web | `true` (the default; Railway serves HTTPS) | no |
 | `SQP_FORWARDED_ALLOW_IPS` | web | leave unset (see §5) | no |

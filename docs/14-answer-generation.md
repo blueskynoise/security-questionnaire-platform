@@ -12,7 +12,8 @@ question, the selected questions or every unresolved question. A background job 
 1. re-reads the requester's current access for every question (losing access stops the run);
 2. retrieves **governed** knowledge for the question through `knowledge.retrieval` only: approved,
    current, disclosure-eligible statements for this questionnaire's customer, NDA and scope. At most 8
-   are offered; ineligible matches are counted and explained but never sent;
+   are offered; ineligible matches are counted and explained but never sent (restricted statements are
+   not even counted, because results are readable by everyone who can read the questionnaire);
 3. if nothing eligible matches, records **Not enough knowledge** without calling a model;
 4. otherwise asks the D27 boundary (`authorize()`) for a permit covering the question and each statement.
    Processing authorization is separate from relevance, sufficiency, approval and disclosure: a
@@ -65,7 +66,9 @@ saved. The other flags never block saving a draft; they are shown as "Check befo
   Optional daily limit, requests-per-day limit (300), max output tokens (2,000), effort (`low`), and max
   questions per run (200).
 - Before each request the gateway takes a Postgres advisory lock, checks the limits and **reserves** the
-  worst-case cost (prompt characters at 2.5 characters per token, plus max output tokens, at list price).
+  worst-case cost at list price: max output tokens, plus the prompt at 2.5 ASCII characters per token,
+  where every UTF-8 byte of a non-ASCII character counts as a full token (CJK text and similar
+  scripts are not under-reserved). Near a long-context threshold the long-context rates are reserved.
   Concurrent runs or workers serialize on the lock, so they cannot exceed a limit together.
 - After the call the reservation is settled with provider-reported tokens. If usage is not reported
   (timeout, crash, malformed response) the reserved maximum **stays counted**. Unknown usage is never
@@ -93,7 +96,9 @@ Requires the admin or compliance role **and** the processing grant. It covers:
 - suspend all processing (immediate);
 - providers and models, with credential configured or not, authorization state and plain blocking
   reasons;
-- bulk authorization of live questionnaires, historical batches and approved knowledge;
+- bulk authorization of live questionnaires, historical batches and approved knowledge (only statements
+  whose disclosure is external or NDA; internal, restricted and undecided statements are left out and
+  counted);
 - holds (place and release);
 - spending and usage limits with month and day estimates, unknown-usage counts and stale reservations;
 - recent authorization decisions with denial reasons;
@@ -122,7 +127,8 @@ AI** explains why it is unavailable and says manual answering continues.
 - Retrieval is lexical (word overlap). Paraphrases with no shared vocabulary may find nothing and yield
   *Not enough knowledge*.
 - One active run per questionnaire. Runs are sequential per question (no parallel requests within a
-  run).
+  run). A run whose worker died (crash, redeploy) is finished as *interrupted* after 15 minutes without
+  progress, when someone starts a new run or cancels it; until then it shows as running.
 - The deterministic provider (`SQP_AI_DETERMINISTIC_PROVIDER=true`) is a rule-based stand-in for tests
   and offline demos, and is labelled as such. It is not AI and should not be used to judge answer
   quality.

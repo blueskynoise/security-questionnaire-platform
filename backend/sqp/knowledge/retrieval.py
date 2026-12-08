@@ -77,6 +77,7 @@ class Candidate:
     revision_id: uuid.UUID
     statement: str
     eligibility: Eligibility
+    disclosure: str = ""
 
 
 @dataclass(frozen=True)
@@ -212,7 +213,10 @@ def for_questionnaire(
     all_ineligible = [(i, r, e) for i, r, e in checked if not e.eligible]
     eligible = [_issue(i, r, qn, now) for i, r in all_eligible[:limit]]
     ineligible = (
-        [Candidate(i.id, i.display_id, r.id, r.statement, e) for i, r, e in all_ineligible[:limit]]
+        [
+            Candidate(i.id, i.display_id, r.id, r.statement, e, r.disclosure)
+            for i, r, e in all_ineligible[:limit]
+        ]
         if include_ineligible
         else []
     )

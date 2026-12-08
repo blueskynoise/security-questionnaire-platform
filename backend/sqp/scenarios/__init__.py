@@ -81,8 +81,8 @@ def _admin(db: Session) -> Principal:
     )
     if person is None:
         raise ScenarioRefused("Run first-run setup before seeding: an administrator is needed.")
-    if not person.curation_access:
-        person.curation_access = True  # the seed curates knowledge on the administrator's behalf
+    # The seed curates on the administrator's behalf with an in-memory principal. The person's stored
+    # grants are never changed (granting access is an audited, deliberate act in Settings → People).
     return Principal(
         person_id=person.id,
         display_name=person.display_name,

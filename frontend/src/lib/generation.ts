@@ -283,7 +283,7 @@ export const aiAdminApi = {
   bulkSources: (subject_kind: "import_batch" | "questionnaire", workloads: string[] | null, confirm: boolean) =>
     api<{ authorized: number; already: number }>("/api/processing/sources/bulk", { method: "POST", body: { subject_kind, workloads, confirm } }),
   bulkKnowledge: (confirm: boolean) =>
-    api<{ authorized: number; already: number; items: number }>("/api/processing/records/bulk-knowledge", { method: "POST", body: { confirm } }),
+    api<{ authorized: number; already: number; items: number; not_externally_disclosable?: number }>("/api/processing/records/bulk-knowledge", { method: "POST", body: { confirm } }),
   sourceRevoke: (subject_kind: "import_batch" | "questionnaire", subject_id: string, reason: string | null) =>
     api<unknown>("/api/processing/sources/revoke", { method: "POST", body: { subject_kind, subject_id, reason } }),
   hold: (subject_kind: string, subject_id: string, reason: string | null) =>

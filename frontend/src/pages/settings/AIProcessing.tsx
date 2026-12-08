@@ -405,9 +405,10 @@ function DestinationDialog({ status, dest, onClose }: { status: import("../../li
 function DataSection() {
   const toast = useToast();
   const qc = useQueryClient();
-  const done = (r: { authorized: number; already: number }) => {
+  const done = (r: { authorized: number; already: number; not_externally_disclosable?: number }) => {
     void qc.invalidateQueries({ queryKey: [...AI_KEY] });
-    toast(`Authorized ${r.authorized}; ${r.already} already authorized.`);
+    const skipped = r.not_externally_disclosable ? ` ${r.not_externally_disclosable} internal, restricted or undecided items were left out.` : "";
+    toast(`Authorized ${r.authorized}; ${r.already} already authorized.${skipped}`);
   };
   const live = useConfirmable((c) => aiAdminApi.bulkSources("questionnaire", ["generation"], c), done);
   const batches = useConfirmable((c) => aiAdminApi.bulkSources("import_batch", ["generation"], c), done);

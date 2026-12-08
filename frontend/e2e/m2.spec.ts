@@ -66,6 +66,7 @@ test("sign in (or set up a fresh workspace)", async () => {
     await page.getByLabel("Your email").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
     await page.getByLabel("Confirm password").fill(ADMIN.password);
+    await page.getByLabel("Setup token").fill("e2e-setup-token-not-a-secret-0123");
     await page.getByRole("button", { name: "Create workspace" }).click();
   } else {
     await page.getByLabel("Email").fill(ADMIN.email);

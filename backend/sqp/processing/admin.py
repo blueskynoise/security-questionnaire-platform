@@ -632,14 +632,27 @@ def knowledge_lineage_revisions(db: Session, item: KnowledgeItem, seen: set[uuid
     return [r for r in out if r is not None]
 
 
+# Only statements an approver marked as disclosable outside the organization are bulk-authorized.
+EXTERNALLY_DISCLOSABLE = ("external", "nda")
+
+
 def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool) -> dict[str, int]:
     """Authorize, for external processing, the approved revision of every currently approved knowledge
-    item (and the statements folded into it). Each authorization is pinned to the statement's digest, so
-    a later revision needs authorizing again. Holds and the policy still apply."""
+    item whose disclosure is external or NDA, and the externally disclosable statements folded into it.
+    Each authorization is pinned to the statement's digest, so a later revision needs authorizing
+    again. Holds and the policy still apply."""
     items = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.status == "approved")))
     wanted: list[uuid.UUID] = []
+    skipped = 0
     for it in items:
-        wanted.extend(knowledge_lineage_revisions(db, it, set()))
+        approved = db.get(KnowledgeRevision, it.approved_revision_id) if it.approved_revision_id else None
+        if approved is None or approved.disclosure not in EXTERNALLY_DISCLOSABLE:
+            skipped += 1  # internal, restricted or undecided statements are authorized one by one, if ever
+            continue
+        for rid in knowledge_lineage_revisions(db, it, set()):
+            rev = db.get(KnowledgeRevision, rid)
+            if rev is not None and rev.disclosure in EXTERNALLY_DISCLOSABLE:
+                wanted.append(rid)
     wanted = list(dict.fromkeys(wanted))
     todo = []
     for rid in wanted:
@@ -659,7 +672,12 @@ def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool
         )
     for rid in todo:
         authorize_record(db, actor, "knowledge_revision", rid, confirm=True)
-    return {"authorized": len(todo), "already": len(wanted) - len(todo), "items": len(items)}
+    return {
+        "authorized": len(todo),
+        "already": len(wanted) - len(todo),
+        "items": len(items),
+        "not_externally_disclosable": skipped,
+    }
 
 
 def authorize_all_sources(

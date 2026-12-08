@@ -647,6 +647,8 @@ def test_provider_errors_are_mapped_without_leaking(monkeypatch: Any) -> None:
         (status_error(anthropic.BadRequestError, 400), "bad_request", False, False),
         (status_error(anthropic.InternalServerError, 500), "provider_status_500", True, None),
         (anthropic.APIConnectionError(request=req), "connection_error", True, None),
+        # Any other SDK error: usage unknown, never counted as zero, and never retried blindly.
+        (anthropic.APIError(f"echo {SECRET}", req, body=None), "provider_error", False, None),
     ]
     monkeypatch.setenv("SQP_AI_KEY_TEST", SECRET)
     for exc, code, retryable, billed in cases:
@@ -754,3 +756,107 @@ def test_postgres_blob_store_is_write_once_and_verified(db: Session) -> None:
         store.get(key)
     db.rollback()
     _ = (AnswerVersion, KnowledgeItem)
+
+
+# ------------------------------------------------------------------- M5 review regressions (low findings)
+
+
+def test_restricted_knowledge_is_not_disclosed_in_explanations(w: World, admin_client: Any) -> None:
+    """Results are readable by anyone who can read the questionnaire: a restricted statement must not
+    show up even as a count or a reason, although the requester may see it."""
+    c = admin_client
+    rec = RecordingProvider(respond=citing_first())
+    env = Env(w, c, rec, questions=("Is customer data encrypted at rest?",))
+    grant(c, curation=True, restricted=True, processing=True)
+    approve(
+        c,
+        mk(
+            c,
+            "Customer data at rest is encrypted with keys held in the restricted vault.",
+            applicability="general",
+            disclosure="restricted",
+        ),
+    )
+    env.authorize_questionnaire()
+    status, results = env.run()
+    res = results[env.questions[0]["id"]]
+    assert res["outcome"] == "insufficient"
+    assert res["retrieval"]["ineligible"] == 0 and res["retrieval"]["ineligible_reasons"] == []
+    assert "cannot be used" not in res["explanation"]
+    assert rec.requests == []
+
+
+def test_bulk_knowledge_authorization_leaves_out_internal_statements(
+    w: World, admin_client: Any, db: Session
+) -> None:
+    c = admin_client
+    env = Env(w, c)
+    external(c, ENCRYPTED)
+    approve(c, mk(c, "Keys live in the internal vault.", applicability="general", disclosure="internal"))
+    out = env.authorize_knowledge()
+    assert out["authorized"] == 1 and out["not_externally_disclosable"] == 1
+    from sqp.models import KnowledgeRevision, ProcessingRecordAuthorization
+
+    authorized = set(db.scalars(select(ProcessingRecordAuthorization.subject_id)))
+    disclosures = {db.get(KnowledgeRevision, rid).disclosure for rid in authorized}  # type: ignore[union-attr]
+    assert disclosures == {"external"}
+
+
+def test_a_run_whose_worker_died_does_not_block_the_questionnaire(
+    w: World, admin_client: Any, db: Session
+) -> None:
+    c = admin_client
+    env = ready_env(w, c, questions=("Is customer data encrypted at rest?",))
+    first = env.start()
+    assert env.start(status=409)["error"]["code"] == "run_in_progress"
+    # Simulate a worker that picked the run up and then vanished an hour ago.
+    db.execute(
+        text(
+            "update generation_runs set status = 'running', created_at = now() - interval '1 hour', "
+            "started_at = now() - interval '1 hour' where id = :id"
+        ),
+        {"id": first["id"]},
+    )
+    db.commit()
+    second = env.start()
+    assert second["id"] != first["id"]
+    run = c.get(f"/api/generation/runs/{first['id']}").json()
+    assert run["status"] == "failed" and run["error_code"] == "worker_interrupted"
+    assert run["done"] == run["total"]
+
+
+def test_reservation_counts_non_ascii_text_conservatively() -> None:
+    from sqp.ai import pricing
+    from sqp.ai.providers.base import _ascii_equivalent
+
+    assert _ascii_equivalent("encrypted") == 9
+    # Two CJK characters are six UTF-8 bytes: reserved as at least six tokens, not under one.
+    assert pricing.estimate_input_tokens(_ascii_equivalent("数据")) - 50 >= 6
+    haiku = pricing.PRICES["claude-haiku-5-5"]
+    assert haiku.long_threshold is not None
+    near = int(haiku.long_threshold * 0.9 * pricing.CHARS_PER_TOKEN)  # an estimate just under the threshold
+    normal = pricing.micros(haiku, pricing.estimate_input_tokens(near), 2000)
+    assert pricing.worst_case_micros(haiku, near, 2000) > normal  # reserved at the long-context rates
+
+
+def test_a_run_stops_when_its_requester_loses_access(w: World, admin_client: Any) -> None:
+    """Medium review finding: access is re-read for every question, so demoting the person who started
+    the run stops it before anything further is sent or saved."""
+    from tests.conftest import create_login_person, login_ready, new_client
+
+    c = admin_client
+    rec = RecordingProvider(respond=citing_first())
+    env = ready_env(w, c, rec, questions=("Is customer data encrypted at rest?",))
+    pid = create_login_person(c, "officer@example.test", ["compliance"])
+    officer = new_client(w.app)
+    login_ready(officer, "officer@example.test", "a fine long password 1")
+    env.c = officer
+    run = env.start()
+    env.c = c
+    r = c.patch(f"/api/people/{pid}", json={"roles": ["viewer"]})
+    assert r.status_code == 200, r.text
+    assert env.execute(run) == "failed"
+    got = c.get(f"/api/generation/runs/{run['id']}").json()
+    assert got["error_code"] == "requester_not_authorized"
+    assert rec.requests == []
+    assert env.questions[0]["current"] is None

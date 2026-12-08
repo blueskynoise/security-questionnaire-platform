@@ -29,8 +29,8 @@ SQP_ALLOW_SCENARIO_RESET=true python -m sqp scenario reset --yes-erase-everythin
 
 This erases **everything** in the database and re-applies migrations. It refuses outside a demo
 deployment, without the variable, or without the flag. Then restart the `worker` service (its queue
-tables were recreated) and open the app: setup asks for the setup token again (`SQP_SETUP_TOKEN` must be
-set on `web` for this).
+tables were recreated) and open the app: setup asks for the setup token again (`SQP_SETUP_TOKEN`, or, if it is not set, the
+one-time token the `web` service prints in its log after a restart).
 
 - **Scenario A:** after setup, stop there.
 - **Scenario C:** after setup, run `python -m sqp scenario seed-c`. The historical import runs in the

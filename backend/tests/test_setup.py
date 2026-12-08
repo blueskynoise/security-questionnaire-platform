@@ -116,25 +116,32 @@ def test_setup_refuses_a_wrong_or_missing_token(client, db) -> None:  # type: ig
     assert db.scalar(text("select count(*) from workspace")) == 0
 
 
-def test_setup_without_configured_token_is_refused_for_remote_visitors(database_url, db) -> None:  # type: ignore[no-untyped-def]
-    """Without SQP_SETUP_TOKEN, a visitor reaching the app over the network (or through any proxy)
-    cannot claim the workspace; only a direct loopback connection can."""
+def test_without_configured_token_a_generated_one_is_required_even_from_loopback(
+    database_url, db, caplog
+) -> None:  # type: ignore[no-untyped-def]
+    """Without SQP_SETUP_TOKEN the server generates a one-time token and logs it. Network position is
+    never trusted: loopback, proxied and remote visitors all need that token."""
+    import logging
+
     from sqp.app import create_app
     from tests.conftest import Client, make_settings
 
-    app = create_app(make_settings(database_url, setup_token=None))
+    with caplog.at_level(logging.WARNING, logger="sqp.setup"):
+        app = create_app(make_settings(database_url, setup_token=None))
     try:
-        remote = Client(app, client=("203.0.113.9", 5000))
-        assert remote.get("/api/setup").json()["setup_token_required"] is True
-        r = remote.post("/api/setup", json=_body())
-        assert r.status_code == 403
-        assert r.json()["error"]["code"] == "setup_token_not_configured"
-        proxied = Client(app, client=("127.0.0.1", 5000))
-        r = proxied.post("/api/setup", headers={"x-forwarded-for": "203.0.113.9"}, json=_body())
-        assert r.status_code == 403
+        token = app.state.setup_token
+        assert len(token) >= 24
+        assert any(token in r.getMessage() for r in caplog.records)
+        for peer in (("127.0.0.1", 5000), ("203.0.113.9", 5000)):
+            c = Client(app, client=peer)
+            assert c.get("/api/setup").json()["setup_token_required"] is True
+            r = c.post("/api/setup", headers={"x-sqp-setup-token": ""}, json=_body())
+            assert r.status_code == 403
+            assert r.json()["error"]["code"] == "setup_token_invalid"
         assert db.scalar(text("select count(*) from workspace")) == 0
         local = Client(app, client=("127.0.0.1", 5000))
+        r = local.post("/api/setup", headers={"x-sqp-setup-token": token}, json=_body())
+        assert r.status_code == 201
         assert local.get("/api/setup").json()["setup_token_required"] is False
-        assert local.post("/api/setup", json=_body()).status_code == 201
     finally:
         app.state.engine.dispose()

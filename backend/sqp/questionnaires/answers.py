@@ -405,10 +405,13 @@ def insert_knowledge(
 ) -> dict[str, Any]:
     """Manual composition: add approved, eligible statements to an answer, with citations. Only
     statements `retrieval.recheck` issues as eligible for this questionnaire can be inserted."""
+    from sqp.core.authz import Action, can
     from sqp.knowledge import retrieval
     from sqp.knowledge.eligibility import Eligibility
     from sqp.models import AnswerCitation
 
+    if not can(ctx.principal, Action.ANSWER_EDIT):  # the worker path has no route guard
+        raise ServiceError(403, "forbidden", "You can no longer edit answers.")
     q, qn = _question(ctx, question_id)
     _require_open(qn)
     if q.current_answer_version_id != base_version_id:

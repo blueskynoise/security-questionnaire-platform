@@ -12,8 +12,8 @@ x-app: &app
     SQP_DATABASE_URL: postgresql+psycopg://sqp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/sqp
     SQP_SECRET_KEY: ${SQP_SECRET_KEY:?set SQP_SECRET_KEY (32+ chars)}
     SQP_ENCRYPTION_KEY: ${SQP_ENCRYPTION_KEY:?set SQP_ENCRYPTION_KEY (32+ chars)}
-    # First-run setup needs this token whenever the browser is not on the container's own loopback
-    # (always, through Docker's port mapping). Set 24+ random characters in .env; remove after setup.
+    # First-run setup always needs a token. Set 24+ random characters in .env, or read the one-time
+    # token the api service prints in its log when this is empty. Remove after setup if you like.
     SQP_SETUP_TOKEN: ${SQP_SETUP_TOKEN:-}
     # Set to false only for plain-HTTP local trials; production sits behind TLS.
     SQP_COOKIE_SECURE: ${SQP_COOKIE_SECURE:-true}

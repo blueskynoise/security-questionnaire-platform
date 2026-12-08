@@ -30,7 +30,7 @@ from sqp.ai.budget import BudgetExceeded, ai_settings
 from sqp.ai.gateway import AIGateway, Cancelled, ProviderUnavailable
 from sqp.ai.providers.base import ProviderError
 from sqp.config import Settings
-from sqp.core.authz import Principal, parse_roles
+from sqp.core.authz import Action, Principal, can, parse_roles
 from sqp.generation import validate
 from sqp.generation.prompts import ANSWER_PROMPT
 from sqp.knowledge import retrieval
@@ -89,12 +89,27 @@ def requester_principal(db: Session, person_id: uuid.UUID) -> Principal | None:
     )
 
 
+def current_requester(db: Session, person_id: uuid.UUID) -> Principal:
+    """Re-read before every question and before every save: deactivation stops the run, and so does losing
+    the right to generate or to edit answers (a demotion mid-run)."""
+    principal = requester_principal(db, person_id)
+    if principal is None:
+        raise StopRun("requester_inactive")
+    if not (can(principal, Action.AI_GENERATE) and can(principal, Action.ANSWER_EDIT)):
+        raise StopRun("requester_not_authorized")
+    return principal
+
+
 def _ineligible_summary(r: retrieval.Retrieval) -> tuple[int, list[str]]:
+    """Counts and reasons for matching knowledge that may not be used. Results are readable by anyone
+    who can read the questionnaire, so restricted statements are left out entirely: their existence is
+    not disclosed to readers without restricted access."""
+    shown = [c for c in r.ineligible if c.disclosure != "restricted"]
     labels: Counter[str] = Counter()
-    for c in r.ineligible:
+    for c in shown:
         for label in c.eligibility.labels[:2]:
             labels[label] += 1
-    return len(r.ineligible), [lbl for lbl, _ in labels.most_common(3)]
+    return len(shown), [lbl for lbl, _ in labels.most_common(3)]
 
 
 def _no_knowledge_explanation(n_inel: int, labels: list[str]) -> str:
@@ -122,9 +137,7 @@ def generate_question(
         qn = db.get(Questionnaire, run.questionnaire_id)
         assert q is not None and qn is not None
         requester, destination_id = run.requested_by, str(run.destination_id)
-        principal = requester_principal(db, requester)
-        if principal is None:
-            raise StopRun("requester_inactive")
+        principal = current_requester(db, requester)
         if qn.status != "open":
             return Outcome("skipped", "questionnaire_closed", "The questionnaire is not open.")
         if q.status in RESOLVED_STATUSES:
@@ -240,9 +253,7 @@ def generate_question(
     flags = checked.flags + (["choice_needs_review"] if choice_review else [])
     cited = [uuid.UUID(c) for c in checked.citations]
     with sessions() as db:
-        principal = requester_principal(db, requester)
-        if principal is None:
-            raise StopRun("requester_inactive")
+        principal = current_requester(db, requester)
         ctx = Ctx.build(db, principal, settings)
         ctx = Ctx(ctx.db, ctx.principal, ctx.blobs, ctx.limits, "live", "system")
         rechecked = retrieval.recheck(db, principal, questionnaire_id, cited)
@@ -277,8 +288,7 @@ def generate_question(
             extra=payload,
         )
     with sessions() as db:
-        principal = requester_principal(db, requester)
-        assert principal is not None
+        principal = current_requester(db, requester)
         ctx = Ctx.build(db, principal, settings)
         ctx = Ctx(ctx.db, ctx.principal, ctx.blobs, ctx.limits, "live", "system")
         try:

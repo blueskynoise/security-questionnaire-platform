@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from sqp.ai.pricing import CHARS_PER_TOKEN
 from sqp.processing.boundary import Derived, Item, Permit, is_issued
 
 # Held by `sqp.ai.gateway`. An OutboundRequest built without it (anywhere but the gateway) is refused.
@@ -47,7 +48,17 @@ class OutboundRequest:
 
     @property
     def size_chars(self) -> int:
-        return len(self.system) + len(self.schema or "") + sum(len(i.text) + 80 for i in self.items)
+        """Prompt size in *ASCII-equivalent* characters, for the cost reservation. ASCII counts once;
+        each UTF-8 byte of any other character counts as a whole token's worth (CJK and similar scripts
+        can tokenize at a token or more per character, so a plain character count would under-reserve)."""
+        texts = [self.system, self.schema or "", *(i.text for i in self.items)]
+        return sum(_ascii_equivalent(t) for t in texts) + 80 * len(self.items)
+
+
+def _ascii_equivalent(text: str) -> int:
+    ascii_chars = sum(1 for ch in text if ord(ch) < 128)
+    other_bytes = len(text.encode("utf-8")) - ascii_chars
+    return ascii_chars + int(other_bytes * CHARS_PER_TOKEN + 0.999)
 
 
 @dataclass(frozen=True)

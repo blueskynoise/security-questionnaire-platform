@@ -222,14 +222,19 @@ export function GenerationResultPanel({
     void qc.invalidateQueries({ queryKey: resultsKey(questionnaireId) });
     void qc.invalidateQueries({ queryKey: ["questions", questionnaireId] });
   };
+  // The suggestion applies on top of the answer it was made beside. If the answer changed since, the
+  // person must confirm replacing the newer version explicitly (the server rejects a stale base).
+  const [confirmStale, setConfirmStale] = useState(false);
   const apply = useMutation({
-    mutationFn: () => generationApi.apply(r!.id, q.current?.id ?? null),
+    mutationFn: (replaceNewer: boolean) =>
+      generationApi.apply(r!.id, replaceNewer ? (q.current?.id ?? null) : (r!.suggestion?.base_version_id ?? null)),
     onSuccess: () => {
       done();
       toast("Suggestion saved as the current answer. It still needs approval.");
     },
   });
   const dismiss = useMutation({ mutationFn: () => generationApi.dismiss(r!.id), onSuccess: done });
+  const stale = !!r?.suggestion && (r.suggestion.base_version_id ?? null) !== (q.current?.id ?? null);
   if (gen.results.isLoading) return <LoadingBlock label="Loading AI results" rows={2} />;
   if (gen.results.error) return <ErrorState title="Couldn't load AI results" error={gen.results.error} onRetry={() => gen.results.refetch()} />;
   if (!r) return <p className="text-sm text-fg-muted">Not drafted with AI. Use “Draft with AI” or answer manually.</p>;
@@ -261,14 +266,20 @@ export function GenerationResultPanel({
           <h3 className="text-xs font-medium text-fg-muted">Suggested answer (not applied)</h3>
           {r.suggestion.choice && <p className="font-medium text-fg">{r.suggestion.choice}</p>}
           <p className="whitespace-pre-wrap text-fg">{r.suggestion.text}</p>
-          {r.suggestion.base_version_id && r.suggestion.base_version_id !== q.current?.id && (
-            <p className="mt-1 text-xs text-warning">The answer changed after this suggestion was made. Applying it replaces the newer answer with a new version.</p>
+          {stale && (
+            <p className="mt-1 text-xs text-warning">The answer changed after this suggestion was made. Using it would replace the newer answer with a new version.</p>
           )}
           {canAct && (
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => apply.mutate()} loading={apply.isPending} disabled={hasLocalDraft || q.status === "approved"} title={hasLocalDraft ? "Save or discard your edits first" : undefined}>
-                Use suggestion
-              </Button>
+              {stale && !confirmStale ? (
+                <Button size="sm" variant="secondary" onClick={() => setConfirmStale(true)} disabled={hasLocalDraft || q.status === "approved"}>
+                  Use suggestion…
+                </Button>
+              ) : (
+                <Button size="sm" onClick={() => apply.mutate(stale)} loading={apply.isPending} disabled={hasLocalDraft || q.status === "approved"} title={hasLocalDraft ? "Save or discard your edits first" : undefined}>
+                  {stale ? "Replace the newer answer" : "Use suggestion"}
+                </Button>
+              )}
               <Button size="sm" variant="ghost" onClick={() => dismiss.mutate()} loading={dismiss.isPending}>
                 Dismiss
               </Button>

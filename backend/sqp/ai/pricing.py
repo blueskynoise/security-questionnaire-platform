@@ -50,5 +50,15 @@ def estimate_input_tokens(chars: int) -> int:
     return int(chars / CHARS_PER_TOKEN) + 50
 
 
+# The reservation uses the long-context rates once the estimate comes within this fraction of the
+# threshold, because the estimate is approximate and billing switches rate on the exact count.
+LONG_RATE_MARGIN = 0.8
+
+
 def worst_case_micros(p: Price, prompt_chars: int, max_output_tokens: int) -> int:
-    return micros(p, estimate_input_tokens(prompt_chars), max_output_tokens)
+    tokens = estimate_input_tokens(prompt_chars)
+    if p.long_threshold is not None and tokens > p.long_threshold * LONG_RATE_MARGIN:
+        pin = p.long_input_per_mtok if p.long_input_per_mtok is not None else p.input_per_mtok
+        pout = p.long_output_per_mtok if p.long_output_per_mtok is not None else p.output_per_mtok
+        return int(round(tokens * pin + max_output_tokens * pout))
+    return micros(p, tokens, max_output_tokens)
