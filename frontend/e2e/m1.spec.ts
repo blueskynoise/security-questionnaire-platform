@@ -49,7 +49,7 @@ test("setup wizard collects only workspace name and administrator", async () => 
   await expect(page.getByText("Not yet approved for real data")).toBeVisible();
   await bothThemes(page, "setup");
   const inputs = page.locator("form input");
-  await expect(inputs).toHaveCount(5); // name, your name, email, password, confirm
+  await expect(inputs).toHaveCount(6); // name, your name, email, password, confirm, setup token
   await page.getByLabel("Workspace name").fill("E2E Workspace");
   await page.getByLabel("Your name").fill(ADMIN.name);
   await page.getByLabel("Your email").fill(ADMIN.email);
