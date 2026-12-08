@@ -11,7 +11,7 @@ scenario tools. Do not load real company questionnaires, customer information or
 |---|---|---|---|
 | `Postgres` | Railway PostgreSQL template | — | the only stateful service; original files live in it too (`SQP_BLOB_BACKEND=postgres`), so no volume is needed |
 | `web` | this repository, `Dockerfile` | the image default: migrate, then uvicorn on `$PORT` | config file `/railway.json`: health check `/api/health`, restart on failure |
-| `worker` | this repository, same `Dockerfile` | `python -m sqp worker` | config file `/ops/railway/worker.railway.json`; runs imports, normalization and AI drafting jobs |
+| `worker` | this repository, same `Dockerfile` | `python -m sqp check-env && python -m sqp worker` | config file `/ops/railway/worker.railway.json`; runs imports, normalization and AI drafting jobs |
 
 Both app services use the same image, and the `web` service applies migrations at start. HTTPS comes
 from Railway's edge on the generated `*.up.railway.app` domain (or your custom domain).

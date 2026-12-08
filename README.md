@@ -6,7 +6,7 @@ A company-agnostic platform that helps a small compliance engineering team:
 - reduce interruptions to subject-matter experts, and
 - decide which knowledge deserves maintenance and where automation is actually worth it.
 
-**Current status:** M0 planning complete. **M1 (foundation and design system) Tested**, with known limitations, and awaiting independent verification: see [the M1 evidence](docs/evidence/M1.md). **M2 (manual questionnaire operations: CSV import, structure confirmation, manual answering and approval, export into the original template) Tested**, with known limitations: see [the M2 evidence](docs/evidence/M2.md). Compose deployment is verified by the CI smoke test. M3–M9 are planned ([roadmap](docs/09-roadmap.md)).
+**Current status:** M0 planning complete. M1 (foundation), M2 (manual questionnaire operations), M3 (historical import and normalization) and M4 (governed knowledge corpus) are **Tested**, with known limitations; see `docs/evidence/`. **M5 (AI-assisted drafting with a real provider behind the processing boundary) is Implemented and Tested with a deterministic test provider and a fake Anthropic client. It is waiting at the mandatory human acceptance checkpoint**: see [the M5 evidence](docs/evidence/M5.md), the [acceptance guide](docs/evaluation/m5-acceptance-guide.md) and the [Railway evaluation deployment](docs/operations/railway.md). No paid inference has been run. M6–M9 are planned ([roadmap](docs/09-roadmap.md)).
 
 > **Not approved for real organizational data.** Local authentication is for development and synthetic evaluation only. Real questionnaire data must not be introduced until the [production-readiness gate](docs/10-scope-assumptions-decisions.md#5-production-readiness-gate) is met.
 
@@ -89,6 +89,9 @@ The dev server proxies `/api` to port 8000.
 | 09 | [Roadmap](docs/09-roadmap.md) | Milestones M1–M9 with acceptance criteria and evidence requirements |
 | 10 | [Scope, assumptions, decisions](docs/10-scope-assumptions-decisions.md) | Non-goals, approved assumptions, **decision register**, retention defaults, production-readiness gate, open items |
 | 11 | [Questionnaire format subsystem](docs/11-questionnaire-format-subsystem.md) | CSV-first adapter, lossless round trips through byte splicing, template mappings, export validation, future adapters |
+| 12 | [Data processing policy](docs/12-data-processing-policy.md) | What may be sent to external AI providers, and who decides (D27 boundary) |
+| 13 | [Knowledge lifecycle](docs/13-knowledge-lifecycle.md) | Governed knowledge: approval, disclosure, eligibility, freshness, retrieval |
+| 14 | [Answer generation](docs/14-answer-generation.md) | AI-assisted drafting: guarantees, outcomes, validation flags, cost safeguards, credentials, metrics |
 
 ## Key positions
 

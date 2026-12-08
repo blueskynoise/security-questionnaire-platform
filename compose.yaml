@@ -20,6 +20,9 @@ x-app: &app
     # Address(es) of the reverse proxy whose X-Forwarded-For is trusted. Behind a proxy this MUST name it,
     # or every client shares one source address for login rate limiting (review F4). Never "*".
     SQP_FORWARDED_ALLOW_IPS: ${SQP_FORWARDED_ALLOW_IPS:-127.0.0.1}
+    # M5, optional. Only a server-side variable: the app stores its name, never its value.
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    SQP_AI_SPEND_CEILING_USD: ${SQP_AI_SPEND_CEILING_USD:-25}
   volumes:
     - blobs:/data/blobs
   depends_on:
