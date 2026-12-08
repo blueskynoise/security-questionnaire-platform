@@ -364,6 +364,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   const [panel, setPanel] = useState<"details" | "versions" | "knowledge">("details");
   const [persistence, setPersistence] = useState<Persistence>("archive_only");
   const [persistTarget, setPersistTarget] = useState<string | null>(null);
+  const [persistBase, setPersistBase] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -467,7 +468,9 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
       if (persistence === "update_existing" && !persistTarget) throw new ApiError(422, "target_required", "Pick the knowledge item to update, or choose another option.");
       return api<{ question: Question }>(`/api/questions/${q.id}/approve`, {
         method: "POST",
-        body: { version_id: fresh.current.id, persistence, target_item_id: persistence === "update_existing" ? persistTarget : null },
+        body: { version_id: fresh.current.id, persistence, target_item_id: persistence === "update_existing" ? persistTarget : null,
+          target_base_revision_id: persistence === "update_existing" ? persistBase : null,
+        },
       });
     },
     onSuccess: (r) => {
@@ -476,6 +479,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
       if (persistence !== "archive_only") toast(`Approved. A knowledge draft was ${persistence === "update_existing" ? "proposed as a new revision" : "created"}; it needs approval in the corpus.`);
       setPersistence("archive_only");
       setPersistTarget(null);
+    setPersistBase(null);
       const next = visible.slice(index + 1).find((x) => !RESOLVED.includes(x.status));
       if (next) select(next.id);
     },
@@ -487,6 +491,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   useEffect(() => {
     setPersistence("archive_only");
     setPersistTarget(null);
+    setPersistBase(null);
   }, [currentId]);
   const insert = useMutation({
     mutationFn: async ({ q, revisionId }: { q: Question; revisionId: string }) => {
@@ -932,7 +937,10 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                   value={persistence}
                   onChange={setPersistence}
                   target={persistTarget}
-                  onTarget={setPersistTarget}
+                  onTarget={(id, base) => {
+                    setPersistTarget(id);
+                    setPersistBase(base);
+                  }}
                   answerText={draft ? draft.text : (q.current?.text ?? "")}
                 />
               )}

@@ -87,6 +87,17 @@ def _authorized(principal: Principal) -> None:
         raise RetrievalDenied("not authorized to read questionnaires and knowledge")
 
 
+def _readable(db: Session, principal: Principal, item: KnowledgeItem, rev: KnowledgeRevision) -> bool:
+    """The same rule as the corpus: an item whose latest or approved revision is restricted is not
+    disclosed to readers without restricted access, even through its other revision."""
+    if not can_view(rev.disclosure, principal.restricted_access):
+        return False
+    if item.latest_revision_id is None or item.latest_revision_id == rev.id:
+        return True
+    latest = db.get(KnowledgeRevision, item.latest_revision_id)
+    return latest is None or can_view(latest.disclosure, principal.restricted_access)
+
+
 def _check(
     db: Session, qn: Questionnaire, pairs: Sequence[tuple[KnowledgeItem, KnowledgeRevision]], now: datetime
 ) -> list[tuple[KnowledgeItem, KnowledgeRevision, Eligibility]]:
@@ -159,11 +170,7 @@ def for_questionnaire(
                 rev.statement.ilike(f"%{query.strip()[:200]}%"),
             )
         )
-    pairs = [
-        (i, r)
-        for i, r in db.execute(stmt.limit(2000)).all()
-        if can_view(r.disclosure, principal.restricted_access)
-    ]
+    pairs = [(i, r) for i, r in db.execute(stmt.limit(2000)).all() if _readable(db, principal, i, r)]
 
     def score(r: KnowledgeRevision) -> float:
         if not words:
@@ -203,7 +210,7 @@ def recheck(
         item = db.get(KnowledgeItem, r.item_id) if r else None
         if r is None or item is None:
             out[rid] = Eligibility((Reason.NOT_APPROVED,))
-        elif not can_view(r.disclosure, principal.restricted_access):
+        elif not _readable(db, principal, item, r):
             out[rid] = Eligibility((Reason.NOT_EXTERNAL,))
         else:
             pairs.append((item, r))

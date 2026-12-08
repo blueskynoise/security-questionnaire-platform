@@ -286,6 +286,7 @@ def _approve_one(
     bulk: bool,
     persistence: str = DEFAULT_PERSISTENCE,
     target_item_id: uuid.UUID | None = None,
+    target_base_revision_id: uuid.UUID | None = None,
 ) -> AnswerVersion:
     if q.status in RESOLVED_STATUSES:
         raise conflict(
@@ -364,7 +365,7 @@ def _approve_one(
     if persistence != DEFAULT_PERSISTENCE:
         from sqp.knowledge import service as knowledge
 
-        knowledge.persist_answer(ctx, current, persistence, target_item_id)
+        knowledge.persist_answer(ctx, current, persistence, target_item_id, target_base_revision_id)
     return current
 
 
@@ -374,11 +375,19 @@ def approve(
     version_id: uuid.UUID,
     persistence: str = DEFAULT_PERSISTENCE,
     target_item_id: uuid.UUID | None = None,
+    target_base_revision_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     q, qn = _question(ctx, question_id)
     _require_open(qn)
     v = _approve_one(
-        ctx, q, qn, version_id, bulk=False, persistence=persistence, target_item_id=target_item_id
+        ctx,
+        q,
+        qn,
+        version_id,
+        bulk=False,
+        persistence=persistence,
+        target_item_id=target_item_id,
+        target_base_revision_id=target_base_revision_id,
     )
     return {"question": question_out(q, v)}
 

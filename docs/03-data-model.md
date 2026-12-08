@@ -84,6 +84,15 @@ idempotency_keys, jobs     (infrastructure)
 - `answer_approvals`: `answer_version_id`, `approver_id`, `decision ∈ {approved, rejected, reopened}`, `reason_code?` (optional), `comment?`, `bulk bool`.
 
 ### Knowledge
+
+> **As built in M4:** `13-knowledge-lifecycle.md` describes the implemented model and governs where it differs from this section.
+> - Applicability has a fourth value, `customer_specific` (with `customer_refs`).
+> - The approval kinds are `accuracy` and `disclosure`. Carried accuracy approvals record `carried_from_id`.
+> - Sources hang off the item: `knowledge_sources.item_id`, plus an optional `revision_id` and `via_item_id` for consolidation.
+> - Scopes are a `scope_ids` array on the revision.
+> - Added tables: `knowledge_relations` (human-confirmed contradiction, overlap, scope difference, historical change, duplicate) and `answer_citations` (answer version → knowledge revision).
+> - Flags are opened only by people in M4.
+
 - `knowledge_items`:
   - `display_id`, `status ∈ {draft, approved, suspended, archived, rejected}`
   - `maintenance ∈ {on_demand, maintained}` (default `on_demand`)
@@ -175,6 +184,8 @@ created(ai|human) ─▶ compliance pending ─approve─▶ sent to SME ─▶ 
 **Rule:** after an SME has requested a correction, a new version cannot be sent until a compliance user has edited or approved it. In particular, a fresh AI reinterpretation can't go straight back to the SME. The SME's verbatim correction is always shown next to the new version.
 
 ## 4. Eligibility for external composition
+
+> **As built in M4:** `sqp/knowledge/eligibility.py` returns *every* failing reason. It adds `not_current_revision`, `separation_required`, `customer_unknown`/`customer_mismatch` and `contradiction_unresolved` to the checks below. A never-verified item is not eligible. See `13-knowledge-lifecycle.md` §4–§5.
 
 This is a pure function with a single implementation and an exhaustive truth-table test:
 

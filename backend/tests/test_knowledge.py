@@ -1211,3 +1211,184 @@ def test_ac15_knowledge_metrics_reconstructed_from_a_real_workflow(admin_client:
     assert m["Q4"].value == {"answered_by_composition": 1, "answered_manually": 1}
     # Recorded counts reconcile with the stored rows.
     assert db.scalar(select(func.count()).select_from(KnowledgeItem)) == 3
+
+
+# ------------------------------------------------------------- regressions from the independent review
+
+
+def test_review_reactivation_discards_earlier_approvals(admin_client: Any) -> None:
+    """Finding 1: archiving and reactivating must not bring the old approvals back, and the earlier
+    approvers must be able to approve again."""
+    c = admin_client
+    item = external(c, "Access reviews are performed quarterly.")
+    assert c.post(f"/api/knowledge/{item['id']}/archive", json={}).status_code == 200
+    r = c.post(f"/api/knowledge/{item['id']}/reactivate", json={})
+    assert r.status_code == 200, r.text
+    d = detail(c, item)
+    assert d["status"] == "draft" and d["approved_revision_id"] is None
+    latest = next(x for x in d["revisions"] if x["is_latest"])
+    assert latest["rev"] == 2 and latest["approvals"]["accuracy"] == [] == latest["approvals"]["disclosure"]
+    # One fresh approval must not complete the pair on the strength of the pre-archive one.
+    assert decide(c, item, "accuracy").status_code == 200
+    assert detail(c, item)["status"] == "draft"
+    assert decide(c, item, "disclosure").status_code == 200
+    assert detail(c, item)["status"] == "approved"
+
+
+def test_review_approving_a_pending_revision_does_not_refresh_the_old_one(
+    admin_client: Any, db: Session
+) -> None:
+    """Finding 2: an accuracy approval of a pending draft must not make the stale revision in force
+    current again; a disclosure-only revision with a carried approval keeps the old verification date."""
+    c = admin_client
+    qn, _ = live_qn(c)
+    item = external(c, "Backups are retained for 35 days.")
+    age(db, item, 400)
+    assert revise(c, item, statement="Backups are retained for 30 days.").status_code == 200
+    assert decide(c, item, "accuracy").status_code == 200
+    d = detail(c, item)
+    assert d["freshness"]["state"] == "stale"
+    assert Reason.STALE.value in reasons_for(c, qn, item)
+    # Completing the pair approves the new revision, which someone actually confirmed: now current.
+    assert decide(c, item, "disclosure").status_code == 200
+    assert detail(c, item)["freshness"]["state"] == "current"
+    # A disclosure-only revision carries the accuracy approval; approving it does not reconfirm.
+    age(db, item, 400)
+    assert revise(c, item, disclosure="internal").status_code == 200
+    assert decide(c, item, "disclosure").status_code == 200
+    d = detail(c, item)
+    assert d["approved"]["disclosure"] == "internal" and d["freshness"]["state"] == "stale"
+
+
+def test_review_hidden_revisions_and_neighbours_are_redacted(curator_admin: Any, app: Any) -> None:
+    """Findings 3 and 5: a reader without restricted access sees neither a restricted intermediate
+    revision nor the identity or notes of restricted neighbours, pointers or contradiction details."""
+    c = curator_admin
+    viewer = client_for(app, c, "viewer@example.test", ["viewer"])
+    item = mk(c, "Pen test summaries are shared on request.", applicability="general", disclosure="external")
+    assert (
+        revise(
+            c, item, statement="Pen test IR-0099 found a critical issue.", disclosure="restricted"
+        ).status_code
+        == 200
+    )
+    assert (
+        revise(
+            c, item, statement="Pen test summaries are shared under NDA.", disclosure="internal"
+        ).status_code
+        == 200
+    )
+    d = detail(viewer, item)
+    assert d["hidden_revisions"] == 1
+    assert "IR-0099" not in str(d)
+    # A restricted neighbour: relation shown without its id or note.
+    secret = mk(c, "Incident IR-0042 affected one tenant.", disclosure="restricted")
+    r = c.post(
+        "/api/knowledge/relations",
+        json={"item_a_id": item["id"], "item_b_id": secret["id"], "kind": "duplicate", "note": "see IR-0042"},
+    )
+    assert r.status_code in (200, 201), r.text
+    rels = detail(viewer, item)["relations"]
+    assert rels and rels[0]["item"]["id"] is None and rels[0]["note"] is None
+    assert secret["id"] not in str(detail(viewer, item))
+    # A contradiction with a restricted item is reported without naming it.
+    a = external(c, "Logs are kept for 400 days.")
+    b = mk(c, "Logs are kept for 90 days.", applicability="general", disclosure="restricted")
+    assert approve(c, b)["status"] == "approved"
+    r = c.post(
+        "/api/knowledge/relations", json={"item_a_id": a["id"], "item_b_id": b["id"], "kind": "contradiction"}
+    )
+    assert r.status_code in (200, 201), r.text
+    approver = client_for(app, c, "approver@example.test", ["approver"])
+    assert c.post(f"/api/knowledge/{a['id']}/suspend", json={"reason": "check"}).status_code == 200
+    r = approver.post(f"/api/knowledge/{a['id']}/reinstate", json={})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "contradiction_unresolved"
+    assert b["id"] not in r.text and r.json()["error"]["details"]["hidden"] == 1
+
+
+def test_review_consolidation_never_moves_restricted_material_under_a_readable_item(
+    curator_admin: Any,
+) -> None:
+    """Finding 4."""
+    c = curator_admin
+    target = mk(c, "MFA is enforced for all staff.", applicability="general", disclosure="internal")
+    secret = mk(c, "MFA bypass IR-0007 was closed.", disclosure="restricted")
+    r = c.post(f"/api/knowledge/{target['id']}/consolidate", json={"item_ids": [secret["id"]]})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "restricted_consolidation"
+    vault = mk(c, "MFA incidents are tracked.", disclosure="restricted")
+    r = c.post(f"/api/knowledge/{vault['id']}/consolidate", json={"item_ids": [secret["id"]]})
+    assert r.status_code == 200, r.text
+
+
+def test_review_update_existing_checks_the_base_and_resets_disclosure(admin_client: Any) -> None:
+    """Finding 6: a proposal from a completed answer is refused when the item changed since it was picked
+    or already has a pending revision, and it never inherits where the item applies or who may see it."""
+    c = admin_client
+    target = external(c, "Backups are encrypted.")
+    base = detail(c, target)["latest_revision_id"]
+    assert revise(c, target, limitations="Excludes legacy archives.").status_code == 200
+    _, q = live_qn(c)
+    q = _answer(c, q, "Backups are encrypted with AES-256.")
+    body = {
+        "version_id": q["current"]["id"],
+        "persistence": "update_existing",
+        "target_item_id": target["id"],
+    }
+    r = c.post(f"/api/questions/{q['id']}/approve", json={**body, "target_base_revision_id": base})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "revision_superseded"
+    r = c.post(f"/api/questions/{q['id']}/approve", json=body)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "pending_revision"
+    fresh = external(c, "Keys are rotated yearly.")
+    _, q = live_qn(c)
+    q = _answer(c, q, "Keys are rotated every year by the platform team.")
+    r = c.post(
+        f"/api/questions/{q['id']}/approve",
+        json={
+            "version_id": q["current"]["id"],
+            "persistence": "update_existing",
+            "target_item_id": fresh["id"],
+            "target_base_revision_id": detail(c, fresh)["latest_revision_id"],
+        },
+    )
+    assert r.status_code == 200, r.text
+    latest = next(x for x in detail(c, fresh)["revisions"] if x["is_latest"])
+    assert (latest["applicability"], latest["disclosure"]) == ("unknown", "unknown")
+
+
+def test_review_stale_items_are_not_made_current_by_changing_the_schedule(
+    admin_client: Any, db: Session
+) -> None:
+    """Finding 9."""
+    c = admin_client
+    item = external(c, "Vendors are reviewed annually.")
+    age(db, item, 400)
+    d = detail(c, item)
+    r = c.patch(
+        f"/api/knowledge/{item['id']}",
+        json={"version": d["version"], "review_interval_days": 3650, "set": ["review_interval_days"]},
+    )
+    assert r.status_code == 409 and r.json()["error"]["code"] == "reconfirm_first"
+    r = c.patch(
+        f"/api/knowledge/{item['id']}",
+        json={"version": d["version"], "review_interval_days": 30, "set": ["review_interval_days"]},
+    )
+    assert r.status_code == 200  # shortening keeps it stale, which is allowed
+
+
+def test_review_retrieval_hides_items_whose_latest_revision_is_restricted(
+    curator_admin: Any, app: Any
+) -> None:
+    """Finding 8: the approved revision is not served to a reader who could not see the item."""
+    c = curator_admin
+    item = external(c, "Data centres are ISO 27001 certified.")
+    assert (
+        revise(
+            c, item, statement="Data centre DC-3 failed audit item 12.", disclosure="restricted"
+        ).status_code
+        == 200
+    )
+    qn, _ = live_qn(c)
+    assert item["id"] in eligible_ids(c, qn)
+    viewer = client_for(app, c, "approver2@example.test", ["approver"])
+    r = viewer.get(f"/api/knowledge/for-questionnaire/{qn}", params={"q": ""})
+    assert r.status_code == 200 and item["id"] not in r.text

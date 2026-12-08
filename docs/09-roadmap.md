@@ -110,6 +110,12 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 
 ## M4 — Governed knowledge management
 
+> **Status (2026-12-08):**
+> - Implemented and tested on synthetic data, with an independent automated review whose findings were fixed: `docs/evidence/M4.md`.
+> - **Not human-verified.**
+> - Awaiting the product owner's review before M5.
+> - Automatic opening of reverification flags is deferred (see the evidence note).
+
 **Scope:**
 - Knowledge items and revisions, the two approval kinds and the approval policy.
 - Disclosure, applicability and scope. The eligibility function.

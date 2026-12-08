@@ -120,6 +120,8 @@ export interface ItemDetail {
   consolidated_into: { id: string; display_id: string } | null;
   suggested_customer: string | null;
   latest_revision_id: string | null;
+  /** Restricted revisions left out for a reader without restricted access. */
+  hidden_revisions: number;
   approved_revision_id: string | null;
   freshness: Freshness;
   readiness: Readiness;
@@ -151,7 +153,7 @@ export interface ItemDetail {
     id: string;
     kind: string;
     note: string | null;
-    item: { id: string; display_id: string | null; status: string | null; visible: boolean };
+    item: { id: string | null; display_id: string | null; status: string | null; visible: boolean };
     decided_by: string | null;
     created_at: string;
   }[];
@@ -182,6 +184,7 @@ export interface RelatedItem {
   id: string;
   display_id: string;
   status: ItemStatus;
+  latest_revision_id: string;
   statement: string;
   disclosure: Disclosure;
   applicability: Applicability;

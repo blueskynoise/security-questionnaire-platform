@@ -103,6 +103,8 @@ class ApproveIn(_In):
     # M4: archive_only (default) creates nothing; any other value creates a knowledge draft.
     persistence: Literal["archive_only", "reuse_on_demand", "promote", "update_existing"] = "archive_only"
     target_item_id: uuid.UUID | None = None
+    # The revision the operator saw when picking the item; a later edit makes the proposal conflict.
+    target_base_revision_id: uuid.UUID | None = None
 
 
 class InsertIn(_In):
@@ -454,7 +456,12 @@ def approve(
     if body.persistence != "archive_only" and not can(principal, Action.KNOWLEDGE_EDIT):
         raise ApiError(403, "forbidden", "Keeping an answer as knowledge needs permission to edit knowledge.")
     out = answers.approve(
-        _ctx(request, db, principal), question_id, body.version_id, body.persistence, body.target_item_id
+        _ctx(request, db, principal),
+        question_id,
+        body.version_id,
+        body.persistence,
+        body.target_item_id,
+        body.target_base_revision_id,
     )
     return _done(db, out)
 

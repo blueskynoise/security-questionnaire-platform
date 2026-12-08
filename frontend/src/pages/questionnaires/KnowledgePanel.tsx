@@ -144,7 +144,8 @@ export function PersistenceChoice({
   value: Persistence;
   onChange: (v: Persistence) => void;
   target: string | null;
-  onTarget: (id: string | null) => void;
+  /** The item to update and the revision the operator saw; a later edit makes approval conflict. */
+  onTarget: (id: string | null, baseRevisionId: string | null) => void;
   answerText: string;
 }) {
   const related = useQuery({
@@ -165,7 +166,10 @@ export function PersistenceChoice({
         </Select>
       </label>
       {value === "update_existing" && (
-        <Select value={target ?? ""} onChange={(e) => onTarget(e.target.value || null)} className="h-7 w-72 text-xs" aria-label="Item to update">
+        <Select value={target ?? ""} onChange={(e) => {
+            const picked = related.data?.items.find((i) => i.id === e.target.value);
+            onTarget(picked?.id ?? null, picked?.latest_revision_id ?? null);
+          }} className="h-7 w-72 text-xs" aria-label="Item to update">
           <option value="">{related.isLoading ? "Finding similar items…" : "Pick the item to update"}</option>
           {related.data?.items.map((i) => (
             <option key={i.id} value={i.id}>

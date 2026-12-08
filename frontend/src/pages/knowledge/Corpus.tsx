@@ -575,7 +575,13 @@ function Overview({ d, session, onDone }: { d: ItemDetail; session: SessionInfo;
 function RevisionsTab({ d }: { d: ItemDetail }) {
   const revs = [...d.revisions].sort((a, b) => b.rev - a.rev);
   return (
-    <ol className="flex flex-col gap-3">
+    <>
+      {d.hidden_revisions > 0 && (
+        <p className="mb-2 text-xs text-fg-muted">
+          {d.hidden_revisions === 1 ? "1 restricted revision is" : `${d.hidden_revisions} restricted revisions are`} not shown to you.
+        </p>
+      )}
+      <ol className="flex flex-col gap-3">
       {revs.map((r) => {
         const prev = d.revisions.find((x) => x.rev === r.rev - 1);
         const decisions = d.decisions.filter((x) => x.revision_id === r.id);
@@ -607,7 +613,8 @@ function RevisionsTab({ d }: { d: ItemDetail }) {
           </li>
         );
       })}
-    </ol>
+      </ol>
+    </>
   );
 }
 

@@ -23,6 +23,7 @@ from sqp.knowledge.eligibility import (
     FreshnessPolicy,
     QuestionnaireFacts,
     Reason,
+    can_view,
     evaluate,
 )
 from sqp.models import (
@@ -467,13 +468,16 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
     item = service._load(ctx, item_id)
     fresh, approval_policy = service.policies(db)
     now = utcnow()
-    revs = list(
+    all_revs = list(
         db.scalars(
             select(KnowledgeRevision)
             .where(KnowledgeRevision.item_id == item.id)
             .order_by(KnowledgeRevision.rev.desc())
         )
     )
+    # An item can be visible while an intermediate revision was restricted. Such revisions, their
+    # decisions and their grants are left out for readers without restricted access, only counted.
+    revs = [r for r in all_revs if can_view(r.disclosure, ctx.principal.restricted_access)]
     scopes = _scope_names(db, revs)
     approvals = list(
         db.scalars(
@@ -522,18 +526,14 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
     ):
         other_id = rel.item_b_id if rel.item_a_id == item.id else rel.item_a_id
         other = db.get(KnowledgeItem, other_id)
-        try:
-            service._load(ctx, other_id)
-            visible = True
-        except ServiceError:
-            visible = False
+        visible = service._visible_item(ctx, other_id)
         relations.append(
             {
                 "id": str(rel.id),
                 "kind": rel.kind,
-                "note": rel.note,
+                "note": rel.note if visible else None,
                 "item": {
-                    "id": str(other_id),
+                    "id": str(other_id) if visible else None,
                     "display_id": other.display_id if other and visible else None,
                     "status": other.status if other and visible else None,
                     "visible": visible,
@@ -571,7 +571,9 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
         .where(DisclosureGrant.revision_id.in_([r.id for r in revs]), DisclosureGrant.revoked_at.is_(None))
     ).all()
     consolidated_into = (
-        db.get(KnowledgeItem, item.consolidated_into_id) if item.consolidated_into_id else None
+        db.get(KnowledgeItem, item.consolidated_into_id)
+        if service._visible_item(ctx, item.consolidated_into_id)
+        else None
     )
     return {
         "id": str(item.id),
@@ -592,6 +594,7 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
         else None,
         "suggested_customer": (item.metadata_ or {}).get("suggested_customer"),
         "latest_revision_id": str(item.latest_revision_id) if item.latest_revision_id else None,
+        "hidden_revisions": len(all_revs) - len(revs),
         "approved_revision_id": str(item.approved_revision_id) if item.approved_revision_id else None,
         "freshness": service.freshness_out(item, fresh, now),
         "readiness": readiness(
@@ -729,6 +732,7 @@ def related(ctx: Ctx, statement: str, *, exclude: uuid.UUID | None = None, limit
                 "id": str(item.id),
                 "display_id": item.display_id,
                 "status": item.status,
+                "latest_revision_id": str(rev.id),
                 "statement": rev.statement,
                 "disclosure": rev.disclosure,
                 "applicability": rev.applicability,

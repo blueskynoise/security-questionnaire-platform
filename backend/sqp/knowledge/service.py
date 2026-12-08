@@ -323,6 +323,26 @@ def _load(ctx: Ctx, item_id: uuid.UUID, *, lock: bool = False) -> KnowledgeItem:
     return item
 
 
+def _visible_item(ctx: Ctx, item_id: uuid.UUID | None) -> bool:
+    """Can this reader see that the item exists? Used before naming another item in a response."""
+    if item_id is None:
+        return False
+    try:
+        _load(ctx, item_id)
+    except ServiceError:
+        return False
+    return True
+
+
+def _clash_details(ctx: Ctx, clash: Sequence[KnowledgeItem]) -> dict[str, Any]:
+    """Name only the contradicting items this reader may see; the rest are counted, never identified."""
+    shown = [c for c in clash if _visible_item(ctx, c.id)]
+    return {
+        "items": [{"id": str(c.id), "display_id": c.display_id} for c in shown],
+        "hidden": len(clash) - len(shown),
+    }
+
+
 def _require_curation(ctx: Ctx) -> None:
     if not ctx.principal.curation_access:
         raise ServiceError(403, "curation_required", "Historical sources need the curation grant.")
@@ -584,10 +604,13 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
         )
     if p.knowledge_item_id is not None:
         existing = ctx.db.get(KnowledgeItem, p.knowledge_item_id)
+        shown = existing is not None and _visible_item(ctx, existing.id)
         raise conflict(
             "candidate_already_drafted",
             "This candidate already has a knowledge draft.",
-            {"item_id": str(p.knowledge_item_id), "display_id": existing.display_id if existing else None},
+            {"item_id": str(existing.id), "display_id": existing.display_id}
+            if shown and existing is not None
+            else {},
         )
     answers = list(
         ctx.db.scalars(
@@ -602,7 +625,7 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
             403, "restricted_sources", "Some sources are restricted. Ask someone with restricted access."
         )
     base = inp or RevisionInput(statement=p.edited_statement or p.proposed_statement)
-    if restricted and inp is None:
+    if restricted and base.disclosure == "unknown":
         base.disclosure = "restricted"  # the draft must not expose restricted wording to other readers
     srcs = [SourceRef("proposal", p.id)] + [SourceRef("historical_answer", a) for a in dict.fromkeys(answers)]
     item = create(ctx, base, origin="proposal", sources=srcs)
@@ -730,7 +753,7 @@ def decide(
                 raise conflict(
                     "contradiction_unresolved",
                     "This statement is confirmed to contradict approved knowledge for the same scope.",
-                    {"items": [{"id": str(c.id), "display_id": c.display_id} for c in clash]},
+                    _clash_details(ctx, clash),
                 )
     ctx.db.add(
         KnowledgeApproval(
@@ -749,7 +772,9 @@ def decide(
         item,
         {"revision_id": str(rev.id), "rev": rev.rev, "kind": kind, "decision": decision, "carried": False},
     )
-    if decision == "approved" and kind == "accuracy":
+    # Approving the accuracy of the revision already in force reconfirms it. Approving a pending
+    # revision does not: the old revision stays in force and stays as fresh (or stale) as it was.
+    if decision == "approved" and kind == "accuracy" and item.approved_revision_id == rev.id:
         _verified(ctx, item, "approval")
     now_approved = approvers(ctx.db, [rev.id])[rev.id]
     if decision == "approved" and now_approved["accuracy"] and now_approved["disclosure"]:
@@ -774,6 +799,20 @@ def _activate(ctx: Ctx, item: KnowledgeItem, rev: KnowledgeRevision) -> None:
                 "previous_revision_id": str(previous) if previous else None,
             },
         )
+        # A newly approved revision is verified when someone actually confirmed its accuracy. An accuracy
+        # approval carried over from a disclosure-only edit keeps the previous verification date.
+        confirmed = ctx.db.scalar(
+            select(func.count())
+            .select_from(KnowledgeApproval)
+            .where(
+                KnowledgeApproval.revision_id == rev.id,
+                KnowledgeApproval.kind == "accuracy",
+                KnowledgeApproval.decision == "approved",
+                KnowledgeApproval.carried_from_id.is_(None),
+            )
+        )
+        if confirmed:
+            _verified(ctx, item, "approval")
     # A newly approved revision answers any open question about the old one.
     for flag in ctx.db.scalars(
         select(ReverificationFlag).where(
@@ -808,7 +847,7 @@ def reinstate(ctx: Ctx, item_id: uuid.UUID, reason: str | None = None) -> Knowle
         raise conflict(
             "contradiction_unresolved",
             "This statement is confirmed to contradict approved knowledge for the same scope.",
-            {"items": [{"id": str(c.id), "display_id": c.display_id} for c in clash]},
+            _clash_details(ctx, clash),
         )
     _status(ctx, item, "approved", "reinstated", reason)
     _verified(ctx, item, "reinstatement")
@@ -833,6 +872,13 @@ def reactivate(ctx: Ctx, item_id: uuid.UUID, reason: str | None = None) -> Knowl
         )
     item.approved_revision_id = None
     item.consolidated_into_id = None
+    # Approvals belong to revisions, so the item restarts on a fresh copy of its latest revision: nothing
+    # recorded before reactivation counts, and earlier approvers can approve again.
+    latest = ctx.db.get(KnowledgeRevision, item.latest_revision_id) if item.latest_revision_id else None
+    if latest is not None:
+        _add_revision(
+            ctx, item, RevisionInput.of(latest), latest, "Reactivated: earlier approvals do not carry over."
+        )
     _status(ctx, item, "draft", "reactivated", reason)
     _event(ctx, "knowledge.reactivated", item, {})
     return item
@@ -861,6 +907,13 @@ def update_metadata(
     item = _load(ctx, item_id, lock=True)
     if item.version != version:
         raise conflict("item_changed", "This item changed since you opened it.", {"version": item.version})
+    fresh, _ = policies(ctx.db)
+    now = utcnow()
+    was_stale = item.status == "approved" and is_stale(
+        ItemFacts(item.status, None, item.maintenance, item.last_verified_at, item.review_interval_days),
+        now,
+        fresh,
+    )
     if owner_id is not _UNSET and owner_id != item.owner_id:
         if owner_id is not None and ctx.db.get(Person, owner_id) is None:
             raise ServiceError(422, "owner_not_found", "That person does not exist.")
@@ -887,6 +940,16 @@ def update_metadata(
             {"from": item.review_interval_days, "to": review_interval_days},
         )
         item.review_interval_days = review_interval_days
+    if was_stale and not is_stale(
+        ItemFacts(item.status, None, item.maintenance, item.last_verified_at, item.review_interval_days),
+        now,
+        fresh,
+    ):
+        # Changing the schedule must not make stale knowledge current without anyone checking it.
+        raise conflict(
+            "reconfirm_first",
+            "This item is stale. Reconfirm it before changing its review schedule.",
+        )
     if topic is not _UNSET:
         new_topic = (topic or "").strip()[:120] or None
         if new_topic != item.topic:
@@ -913,6 +976,13 @@ def consolidate(
         src = _load(ctx, sid, lock=True)
         if src.status == "archived":
             raise conflict("item_archived", f"{src.display_id} is already archived.")
+        if _has_restricted_material(ctx.db, src) and not _target_restricted(ctx.db, target):
+            # Folding would copy restricted provenance (notes, history links) under an item that people
+            # without restricted access can read.
+            raise conflict(
+                "restricted_consolidation",
+                f"{src.display_id} has restricted material. Consolidate it only into a restricted item.",
+            )
         copies = [
             SourceRef(s.source_type, s.source_id, s.note)
             for s in ctx.db.scalars(select(KnowledgeSource).where(KnowledgeSource.item_id == src.id))
@@ -928,6 +998,28 @@ def consolidate(
     _touch(target)
     _event(ctx, "knowledge.consolidated", target, {"folded": [str(i) for i in ids], "count": folded})
     return target
+
+
+def _has_restricted_material(db: Session, item: KnowledgeItem) -> bool:
+    restricted_rev = db.scalar(
+        select(func.count())
+        .select_from(KnowledgeRevision)
+        .where(KnowledgeRevision.item_id == item.id, KnowledgeRevision.disclosure == "restricted")
+    )
+    if restricted_rev:
+        return True
+    hist = db.scalars(
+        select(KnowledgeSource.source_id).where(
+            KnowledgeSource.item_id == item.id, KnowledgeSource.source_type == "historical_answer"
+        )
+    ).all()
+    return bool(_restricted_sources(db, [h for h in hist if h]))
+
+
+def _target_restricted(db: Session, item: KnowledgeItem) -> bool:
+    latest = db.get(KnowledgeRevision, item.latest_revision_id) if item.latest_revision_id else None
+    approved = db.get(KnowledgeRevision, item.approved_revision_id) if item.approved_revision_id else None
+    return all(r is None or r.disclosure == "restricted" for r in (latest, approved)) and latest is not None
 
 
 # --------------------------------------------------------------------------------------------- flags
@@ -1102,7 +1194,11 @@ PERSISTENCE = ("archive_only", "reuse_on_demand", "promote", "update_existing")
 
 
 def persist_answer(
-    ctx: Ctx, answer: AnswerVersion, decision: str, target_item_id: uuid.UUID | None = None
+    ctx: Ctx,
+    answer: AnswerVersion,
+    decision: str,
+    target_item_id: uuid.UUID | None = None,
+    target_base_revision_id: uuid.UUID | None = None,
 ) -> KnowledgeItem | None:
     """Apply a completed answer's persistence decision. `archive_only` creates nothing and no maintenance
     obligation. Every other value creates a *draft*, never approved knowledge: the answer was approved for
@@ -1124,8 +1220,26 @@ def persist_answer(
         item = _load(ctx, target_item_id, lock=True)
         latest = ctx.db.get(KnowledgeRevision, item.latest_revision_id)
         assert latest is not None
+        if target_base_revision_id is not None and target_base_revision_id != latest.id:
+            raise conflict(
+                "revision_superseded",
+                "The item changed since you picked it. Review its current revision first.",
+                {"latest_revision_id": str(latest.id)},
+            )
+        if item.approved_revision_id is not None and item.approved_revision_id != latest.id:
+            raise conflict(
+                "pending_revision",
+                "This item already has a revision waiting for approval. Resolve it before proposing another.",
+            )
+        # The answer was approved for one questionnaire: where it applies and who may receive it are
+        # open questions again, so the proposal never inherits them.
         base = RevisionInput.of(latest)
         base.statement = statement
+        base.applicability, base.scope_ids, base.customer_refs = "unknown", [], []
+        keep_restricted = latest.disclosure == "restricted"  # never loosen a restriction by proposing
+        base.disclosure = "restricted" if keep_restricted else "unknown"
+        base.nda_authorization, base.nda_customer_refs = "unknown", []
+        base.disclosure_restrictions = None
         _, rev = revise(ctx, item.id, latest.id, base, "Proposed from a completed answer.", sources=[src])
         _event(
             ctx,
