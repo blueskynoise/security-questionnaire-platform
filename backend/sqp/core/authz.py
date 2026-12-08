@@ -46,6 +46,11 @@ class Action(StrEnum):
     PROCESSING_RESTRICT = "processing.restrict"
     PROCESSING_HOLD = "processing.hold"
     PROCESSING_DESTINATION_MANAGE = "processing.destination_manage"
+    KNOWLEDGE_READ = "knowledge.read"
+    KNOWLEDGE_EDIT = "knowledge.edit"
+    KNOWLEDGE_APPROVE = "knowledge.approve"
+    KNOWLEDGE_SUSPEND = "knowledge.suspend"
+    KNOWLEDGE_RETIRE = "knowledge.retire"
 
 
 ANY_AUTHENTICATED = frozenset(Role)
@@ -95,6 +100,19 @@ POLICY: dict[Action, frozenset[Role]] = {
     # Configuring a destination (provider, model, credential reference) authorizes nothing: any change
     # lapses the policy's authorization of that destination.
     Action.PROCESSING_DESTINATION_MANAGE: frozenset({Role.ADMIN}),
+    # M4 (docs/13). Reading approved knowledge is staff-wide; `restricted` statements additionally need the
+    # restricted-access grant, and historical provenance the curation grant (checked in the service).
+    Action.KNOWLEDGE_READ: STAFF,
+    # Creating and revising drafts, metadata, consolidation, relations, flags. Drafting from historical
+    # material also needs the curation grant (service).
+    Action.KNOWLEDGE_EDIT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # Factual-accuracy and disclosure decisions, reconfirmation, reinstatement and disclosure grants. The
+    # same person may make both decisions unless separation is configured (D7).
+    Action.KNOWLEDGE_APPROVE: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    # Suspension only narrows use, so approvers may do it at once; reinstatement needs KNOWLEDGE_APPROVE.
+    Action.KNOWLEDGE_SUSPEND: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    # Retiring (archive) and bringing items back.
+    Action.KNOWLEDGE_RETIRE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
 }
 
 assert set(POLICY) == set(Action), "every action needs an explicit policy"

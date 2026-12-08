@@ -646,8 +646,8 @@ def test_accepting_creates_no_knowledge_and_coverage_reconciles(admin_client: An
     run_normalization(c)
     for i in c.get("/api/history/candidates").json()["items"]:
         c.post(f"/api/history/candidates/{i['id']}/decision", json={"action": "accept", "revision": 0})
-    tables = set(db.execute(text("select tablename from pg_tables where schemaname = 'public'")).scalars())
-    assert not {t for t in tables if t.startswith("knowledge")}  # INV-5: no knowledge before M4
+    # INV-5: accepting creates no knowledge. Drafting needs an explicit action (M4, tests/test_knowledge.py).
+    assert db.execute(text("select count(*) from knowledge_items")).scalar() == 0
     cov = c.get("/api/history/coverage").json()
     assert cov["reconciles"] is True
     assert cov["claims_by_state"]["accepted_as_stated"] > 0

@@ -25,6 +25,14 @@ TEST_DB = os.environ.get("SQP_TEST_DB", "sqp_test")
 TEST_URL = ADMIN_DSN.rsplit("/", 1)[0].replace("postgresql://", "postgresql+psycopg://", 1) + f"/{TEST_DB}"
 
 APP_TABLES = [
+    "answer_citations",
+    "disclosure_grants",
+    "reverification_flags",
+    "knowledge_relations",
+    "knowledge_sources",
+    "knowledge_approvals",
+    "knowledge_revisions",
+    "knowledge_items",
     "processing_decisions",
     "processing_holds",
     "processing_record_authorizations",

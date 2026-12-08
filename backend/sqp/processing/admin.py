@@ -27,6 +27,8 @@ from sqp.models import (
     AnswerVersion,
     Cluster,
     ImportBatch,
+    KnowledgeItem,
+    KnowledgeRevision,
     Person,
     ProcessingHold,
     ProcessingPolicy,
@@ -37,6 +39,7 @@ from sqp.models import (
     Questionnaire,
 )
 from sqp.models._types import utcnow
+from sqp.models.processing import RECORD_KINDS
 from sqp.processing.boundary import current_policy, record_digest
 from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
 
@@ -418,6 +421,8 @@ _SUBJECT_MODELS: dict[str, type] = {
     "question": Question,
     "proposal": Proposal,
     "cluster": Cluster,
+    "knowledge_item": KnowledgeItem,
+    "knowledge_revision": KnowledgeRevision,
 }
 
 
@@ -496,8 +501,12 @@ def revoke_source(
 def authorize_record(
     db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID, *, confirm: bool
 ) -> ProcessingRecordAuthorization:
-    if kind not in ("question", "answer_version", "questionnaire"):
-        raise AdminError(422, "subject_kind", "Records are questions, answer versions or questionnaires.")
+    if kind not in RECORD_KINDS:
+        raise AdminError(
+            422,
+            "subject_kind",
+            "Records are questions, answer versions, questionnaires or knowledge revisions.",
+        )
     current = record_digest(db, kind, subject_id)
     if current is None:
         raise AdminError(404, "subject_not_found", "The record does not exist.")
@@ -525,8 +534,12 @@ def authorize_record(
 def revoke_record(
     db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID
 ) -> ProcessingRecordAuthorization:
-    if kind not in ("question", "answer_version", "questionnaire"):
-        raise AdminError(422, "subject_kind", "Records are questions, answer versions or questionnaires.")
+    if kind not in RECORD_KINDS:
+        raise AdminError(
+            422,
+            "subject_kind",
+            "Records are questions, answer versions, questionnaires or knowledge revisions.",
+        )
     current = record_digest(db, kind, subject_id)
     if current is None:
         raise AdminError(404, "subject_not_found", "The record does not exist.")

@@ -13,6 +13,7 @@ dependencies = [
   "pydantic-settings>=2.3",
   "argon2-cffi>=23.1",
   "procrastinate>=3.12,<4",
+  "pyyaml>=6",
 ]
 
 [dependency-groups]
@@ -23,6 +24,7 @@ dev = [
   "mypy>=1.11",
   "import-linter>=2.1",
   "hypothesis>=6.100",
+  "types-pyyaml>=6",
 ]
 
 [build-system]
@@ -130,3 +132,17 @@ source_modules = ["sqp.processing.eligibility", "sqp.processing.identifiers"]
 forbidden_modules = [
   "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "procrastinate",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Knowledge eligibility is pure: no database, network or clock"
+type = "forbidden"
+source_modules = ["sqp.knowledge.eligibility"]
+forbidden_modules = [
+  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+]
+
+[[tool.importlinter.contracts]]
+name = "Answering reads knowledge only through retrieval (never the corpus browser)"
+type = "forbidden"
+source_modules = ["sqp.questionnaires", "sqp.ai", "sqp.processing"]
+forbidden_modules = ["sqp.knowledge.read"]

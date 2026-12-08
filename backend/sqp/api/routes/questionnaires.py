@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from sqp.api.deps import get_db, require
 from sqp.api.errors import ApiError
 from sqp.config import Settings
-from sqp.core.authz import Action, Principal
+from sqp.core.authz import Action, Principal, can
 from sqp.models import (
     AnswerApproval,
     AnswerVersion,
@@ -100,6 +100,15 @@ class AnswerIn(_In):
 
 class ApproveIn(_In):
     version_id: uuid.UUID
+    # M4: archive_only (default) creates nothing; any other value creates a knowledge draft.
+    persistence: Literal["archive_only", "reuse_on_demand", "promote", "update_existing"] = "archive_only"
+    target_item_id: uuid.UUID | None = None
+
+
+class InsertIn(_In):
+    base_version_id: uuid.UUID | None
+    revision_ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
+    mode: Literal["append", "replace"] = "append"
 
 
 class BulkItem(_In):
@@ -442,7 +451,28 @@ def approve(
     principal: Principal = require(Action.ANSWER_APPROVE),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    return _done(db, answers.approve(_ctx(request, db, principal), question_id, body.version_id))
+    if body.persistence != "archive_only" and not can(principal, Action.KNOWLEDGE_EDIT):
+        raise ApiError(403, "forbidden", "Keeping an answer as knowledge needs permission to edit knowledge.")
+    out = answers.approve(
+        _ctx(request, db, principal), question_id, body.version_id, body.persistence, body.target_item_id
+    )
+    return _done(db, out)
+
+
+@router.post("/questions/{question_id}/insert-knowledge")
+def insert_knowledge(
+    question_id: uuid.UUID,
+    body: InsertIn,
+    request: Request,
+    principal: Principal = require(Action.ANSWER_EDIT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    if not can(principal, Action.KNOWLEDGE_READ):  # pragma: no cover - every answer editor can read knowledge
+        raise ApiError(403, "forbidden", "Reading knowledge is not allowed.")
+    out = answers.insert_knowledge(
+        _ctx(request, db, principal), question_id, body.base_version_id, body.revision_ids, body.mode
+    )
+    return _done(db, out)
 
 
 @router.post("/questions/{question_id}/reopen")

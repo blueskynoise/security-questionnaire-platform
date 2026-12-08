@@ -52,6 +52,12 @@ Template: **ID · Name** — Purpose | Calculation | Inclusion/exclusion | Relia
 
 **K6 · Corpus growth and consolidation** — Corpus size direction. | Net change in approved items. Items created by origin (proposal, answer or manual). Merges accepted. Items archived. | — | deterministic | —
 
+**K7 · Knowledge review latency** — How long approved knowledge waits for review. | Elapsed hours from `knowledge.revision_created` to `knowledge.revision_approved` (both approvals present) for revisions approved in the window; median and p90. | Elapsed time, never effort: there is no manual time tracking. | deterministic | null if nothing was approved in the window.
+
+**K8 · Persistence-decision mix** — How completed answers are kept. | `answer.persistence_decided` in the window, latest per answer version, by decision (`archive_only`, `reuse_on_demand`, `promote`, `update_existing`). | `archive_only` is the default and creates nothing. | deterministic | null if no answer was completed.
+
+*Implemented in M4 (`sqp/analytics/metrics.py`): K3, K6, K7, K8 and H6, with fixtures in `tests/test_knowledge.py` (AC 15). Q4 now prefers the disposition recorded on `answer.approved`. K1, K2, K4 and K5 need generation (M5) or clustering of live questions and remain unimplemented.*
+
 ### Corpus health (state metrics at the window end; demand from the trailing 90 days)
 
 **H1 · Freshness** — The share of approved items that are not stale (03 §4), shown separately for `maintained` and `on_demand`. | deterministic

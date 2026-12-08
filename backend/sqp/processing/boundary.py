@@ -37,6 +37,8 @@ from sqp.models import (
     AnswerVersion,
     Cluster,
     ClusterMember,
+    KnowledgeRevision,
+    KnowledgeSource,
     ProcessingDecision,
     ProcessingHold,
     ProcessingPolicy,
@@ -76,7 +78,7 @@ _SENSITIVITY_FLAGS = RESTRICTED_FLAGS - {"manual"}
 
 @dataclass(frozen=True)
 class Ref:
-    kind: Literal["question", "answer_version", "proposal", "cluster"]
+    kind: Literal["question", "answer_version", "proposal", "cluster", "knowledge_revision"]
     id: uuid.UUID
 
 
@@ -198,6 +200,9 @@ def record_digest(db: Session, kind: str, record_id: uuid.UUID) -> str | None:
     if kind == "questionnaire":
         qn = db.get(Questionnaire, record_id)
         return questionnaire_digest(qn) if qn else None
+    if kind == "knowledge_revision":
+        rev = db.get(KnowledgeRevision, record_id)
+        return digest(rev.statement) if rev else None
     return None
 
 
@@ -413,7 +418,43 @@ class _Loader:
                 ItemState("cluster", rid, digest(c.leader_text), self._answers(members), (("cluster", rid),)),
                 c.leader_text,
             )
+        if ref.kind == "knowledge_revision":
+            return self._knowledge(ref.id)
         raise TypeError(f"unsupported reference kind: {ref.kind}")
+
+    def _knowledge(self, rev_id: uuid.UUID) -> tuple[ItemState, str | None]:
+        """A knowledge statement rests on itself (authorized individually, digest-pinned) and on every
+        recorded source: approval of a statement does not lift its sources' processing restrictions."""
+        rid = str(rev_id)
+        rev = self.db.get(KnowledgeRevision, rev_id)
+        if rev is None:
+            return ItemState("knowledge_revision", rid, None, (_missing("knowledge_revision", rid),)), None
+        item_subject: Subject = ("knowledge_item", str(rev.item_id))
+        own = BaseRecord(
+            "knowledge_revision",
+            rid,
+            digest(rev.statement),
+            (("knowledge_revision", rid), item_subject),
+            None,
+            None,
+        )
+        bases: list[BaseRecord] = [own]
+        holds: list[Subject] = [item_subject]
+        sources = self.db.scalars(
+            select(KnowledgeSource).where(KnowledgeSource.item_id == rev.item_id).order_by(KnowledgeSource.id)
+        ).all()
+        answers = [s.source_id for s in sources if s.source_type in ("historical_answer", "live_answer")]
+        for s in sources:
+            if s.source_type == "proposal" and s.source_id is not None:
+                p = self.db.get(Proposal, s.source_id)
+                if p is None:
+                    bases.append(_missing("proposal", str(s.source_id)))
+                    continue
+                more, more_holds, _ = self._proposal_lineage(p)
+                answers.extend(more)
+                holds.extend(more_holds)
+        bases.extend(self._answers(a for a in answers if a is not None))
+        return ItemState("knowledge_revision", rid, own.digest, tuple(bases), tuple(holds)), rev.statement
 
 
 def _latest(db: Session, model: Any, subjects: set[Subject]) -> dict[Subject, Any]:

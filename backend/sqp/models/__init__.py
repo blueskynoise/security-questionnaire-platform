@@ -12,6 +12,16 @@ from sqp.models.history import (
     ProposalSource,
     QuestionnaireRelation,
 )
+from sqp.models.knowledge import (
+    AnswerCitation,
+    DisclosureGrant,
+    KnowledgeApproval,
+    KnowledgeItem,
+    KnowledgeRelation,
+    KnowledgeRevision,
+    KnowledgeSource,
+    ReverificationFlag,
+)
 from sqp.models.people import IdentityLink, LocalCredential, LoginAttempt, Person, UserSession
 from sqp.models.processing import (
     AIDestination,
@@ -38,6 +48,14 @@ from sqp.models.scopes import ScopeEntity
 from sqp.models.workspace import Workspace
 
 __all__ = [
+    "AnswerCitation",
+    "DisclosureGrant",
+    "KnowledgeApproval",
+    "KnowledgeItem",
+    "KnowledgeRelation",
+    "KnowledgeRevision",
+    "KnowledgeSource",
+    "ReverificationFlag",
     "AIDestination",
     "ProcessingDecision",
     "ProcessingHold",

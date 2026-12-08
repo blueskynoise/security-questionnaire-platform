@@ -45,7 +45,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Knowledge",
     items: [
-      { label: "Corpus", to: "/corpus", icon: FileStack, plannedFor: "M4", visible: staff },
+      { label: "Corpus", to: "/corpus", icon: FileStack, visible: staff },
       { label: "Imports", to: "/imports", icon: Upload, visible: can.readHistory },
     ],
   },

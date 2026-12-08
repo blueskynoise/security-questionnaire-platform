@@ -71,14 +71,14 @@ class SourceRevokeIn(_In):
 
 
 class RecordIn(_In):
-    subject_kind: Literal["question", "answer_version", "questionnaire"]
+    subject_kind: Literal["question", "answer_version", "questionnaire", "knowledge_revision"]
     subject_id: uuid.UUID
     confirm: bool = False
 
 
 class HoldIn(_In):
     subject_kind: Literal[
-        "import_batch", "questionnaire", "question", "answer_version", "proposal", "cluster"
+        "import_batch", "questionnaire", "question", "answer_version", "proposal", "cluster", "knowledge_item"
     ]
     subject_id: uuid.UUID
     reason: str | None = Field(default=None, max_length=2000)

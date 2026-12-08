@@ -32,8 +32,16 @@ from sqp.models._types import OptTimestamp, Timestamp, UUIDPk
 MODES = ("disabled", "explicit_records", "authorized_sources")
 POLICY_STATUSES = ("active", "pending", "rejected", "stale")
 SOURCE_KINDS = ("import_batch", "questionnaire")
-RECORD_KINDS = ("question", "answer_version", "questionnaire")
-HOLD_KINDS = ("import_batch", "questionnaire", "question", "answer_version", "proposal", "cluster")
+RECORD_KINDS = ("question", "answer_version", "questionnaire", "knowledge_revision")
+HOLD_KINDS = (
+    "import_batch",
+    "questionnaire",
+    "question",
+    "answer_version",
+    "proposal",
+    "cluster",
+    "knowledge_item",
+)
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:

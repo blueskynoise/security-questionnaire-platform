@@ -2,7 +2,9 @@
 
 Concurrency: answer saves carry the version they were based on; status actions carry the question's
 `revision`. A stale token returns 409 with the current state so the client can show the merge view.
-Approval records the default persistence decision (`archive_only`) and creates no knowledge (M2).
+Approval records a persistence decision. The default, `archive_only`, creates nothing and no
+maintenance obligation; any other value creates a knowledge *draft*, never approved knowledge (M4).
+Answers may cite approved knowledge; citations are re-checked for eligibility at approval.
 """
 
 from __future__ import annotations
@@ -12,7 +14,9 @@ import uuid
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import object_session
 
+from sqp.knowledge import citations
 from sqp.models import AnswerApproval, AnswerVersion, Question, Questionnaire
 from sqp.models._types import utcnow
 from sqp.models.questionnaires import RESOLVED_STATUSES
@@ -53,7 +57,24 @@ def question_out(q: Question, current: AnswerVersion | None) -> dict[str, Any]:
         "revision": q.revision,
         "current": version_out(current),
         "approved_version_id": str(q.approved_answer_version_id) if q.approved_answer_version_id else None,
+        **_citations(q, current),
     }
+
+
+def _citations(q: Question, current: AnswerVersion | None) -> dict[str, Any]:
+    db = object_session(q)
+    out = citations.describe(db, current) if db is not None else {"citations": [], "disposition": None}
+    if out["disposition"] is None:
+        out["disposition"] = (
+            "not_applicable"
+            if q.status == "not_applicable"
+            else "restricted"
+            if q.status == "restricted"
+            else "answered_manually"
+            if current is not None and q.status in ("drafted", "in_review", "approved")
+            else None
+        )
+    return out
 
 
 def _allowed(q: Question) -> tuple[list[str] | None, str]:
@@ -155,7 +176,12 @@ def _touch(q: Question) -> None:
 
 
 def _new_version(
-    ctx: Ctx, q: Question, parent: AnswerVersion | None, choice: str | None, text: str
+    ctx: Ctx,
+    q: Question,
+    parent: AnswerVersion | None,
+    choice: str | None,
+    text: str,
+    origin: str = "manual",
 ) -> AnswerVersion:
     number = (
         ctx.db.scalar(select(func.max(AnswerVersion.version)).where(AnswerVersion.question_id == q.id)) or 0
@@ -166,11 +192,12 @@ def _new_version(
         parent_version_id=parent.id if parent else None,
         choice=choice,
         text=text,
-        origin="manual",
+        origin=origin,
         author_id=ctx.principal.person_id,
     )
     ctx.db.add(v)
     ctx.db.flush()
+    citations.carry(ctx.db, parent, v)
     return v
 
 
@@ -226,8 +253,39 @@ def save_answer(
     return {"question": question_out(q, v), "validation": validate_values(q, choice, text), "saved": True}
 
 
+def _cited_eligible(ctx: Ctx, qn: Questionnaire, version: AnswerVersion) -> list[tuple[str, str, str]]:
+    """Every knowledge revision the answer cites must still be eligible for *this* questionnaire now
+    (it may have been suspended, superseded, gone stale or lost a grant since it was inserted)."""
+    from sqp.knowledge import retrieval
+    from sqp.knowledge.eligibility import Eligibility
+
+    rows = citations.for_version(ctx.db, version.id)
+    if not rows:
+        return []
+    checked = retrieval.recheck(ctx.db, ctx.principal, qn.id, [rev.id for _, rev, _ in rows])
+    problems = [
+        {"display_id": item.display_id, "reasons": [x.value for x in res.reasons], "labels": res.labels}
+        for _, rev, item in rows
+        if isinstance(res := checked[rev.id], Eligibility)
+    ]
+    if problems:
+        raise conflict(
+            "citation_ineligible",
+            "Cited knowledge is no longer eligible for this questionnaire. Remove or replace it.",
+            {"citations": problems},
+        )
+    return [(str(item.id), str(rev.id), item.display_id) for _, rev, item in rows]
+
+
 def _approve_one(
-    ctx: Ctx, q: Question, qn: Questionnaire, version_id: uuid.UUID, *, bulk: bool
+    ctx: Ctx,
+    q: Question,
+    qn: Questionnaire,
+    version_id: uuid.UUID,
+    *,
+    bulk: bool,
+    persistence: str = DEFAULT_PERSISTENCE,
+    target_item_id: uuid.UUID | None = None,
 ) -> AnswerVersion:
     if q.status in RESOLVED_STATUSES:
         raise conflict(
@@ -248,7 +306,8 @@ def _approve_one(
         # Keeping a template-provided response is an explicit approval of an identical copy (11 §4.6).
         current = _new_version(ctx, q, current, current.choice, current.text)
         q.current_answer_version_id = current.id
-    current.persistence_decision = DEFAULT_PERSISTENCE
+    cited = _cited_eligible(ctx, qn, current)
+    current.persistence_decision = persistence
     approval = AnswerApproval(
         answer_version_id=current.id, approver_id=ctx.principal.person_id, decision="approved", bulk=bulk
     )
@@ -271,25 +330,135 @@ def _approve_one(
             "approved_existing": approved_existing,
             "origin": current.origin,
             "has_choice": current.choice is not None,
-            "citations": 0,
+            "citations": len({c[0] for c in cited}),
+            "disposition": citations.describe(ctx.db, current)["disposition"],
         },
     )
+    # knowledge.used: emitted when a citing live answer is approved, never on retrieval (06 §2).
+    for item_id, revision_id, _ in cited:
+        ctx.event(
+            "knowledge.used",
+            "knowledge_item",
+            item_id,
+            key=f"knowledge.used:{item_id}:{current.id}",
+            correlation_id=qn.id,
+            payload={
+                "item_id": item_id,
+                "revision_id": revision_id,
+                "answer_version_id": str(current.id),
+                "question_id": str(q.id),
+            },
+        )
     ctx.event(
         "answer.persistence_decided",
         "question",
         q.id,
         key=f"answer.persistence_decided:{current.id}:{approval.id}",
         correlation_id=qn.id,
-        payload={"answer_version_id": str(current.id), "decision": DEFAULT_PERSISTENCE, "default": True},
+        payload={
+            "answer_version_id": str(current.id),
+            "decision": persistence,
+            "default": persistence == DEFAULT_PERSISTENCE,
+        },
     )
+    if persistence != DEFAULT_PERSISTENCE:
+        from sqp.knowledge import service as knowledge
+
+        knowledge.persist_answer(ctx, current, persistence, target_item_id)
     return current
 
 
-def approve(ctx: Ctx, question_id: uuid.UUID, version_id: uuid.UUID) -> dict[str, Any]:
+def approve(
+    ctx: Ctx,
+    question_id: uuid.UUID,
+    version_id: uuid.UUID,
+    persistence: str = DEFAULT_PERSISTENCE,
+    target_item_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
     q, qn = _question(ctx, question_id)
     _require_open(qn)
-    v = _approve_one(ctx, q, qn, version_id, bulk=False)
+    v = _approve_one(
+        ctx, q, qn, version_id, bulk=False, persistence=persistence, target_item_id=target_item_id
+    )
     return {"question": question_out(q, v)}
+
+
+def insert_knowledge(
+    ctx: Ctx,
+    question_id: uuid.UUID,
+    base_version_id: uuid.UUID | None,
+    revision_ids: list[uuid.UUID],
+    mode: str = "append",
+) -> dict[str, Any]:
+    """Manual composition: add approved, eligible statements to an answer, with citations. Only
+    statements `retrieval.recheck` issues as eligible for this questionnaire can be inserted."""
+    from sqp.knowledge import retrieval
+    from sqp.knowledge.eligibility import Eligibility
+    from sqp.models import AnswerCitation
+
+    q, qn = _question(ctx, question_id)
+    _require_open(qn)
+    if q.current_answer_version_id != base_version_id:
+        raise _stale(ctx, q, "Someone else changed this answer. Review their version before inserting.")
+    if q.status in RESOLVED_STATUSES:
+        raise conflict("question_resolved", "Reopen the question to edit it.", {"status": q.status})
+    if not revision_ids or len(revision_ids) > 20:
+        raise ServiceError(422, "invalid_selection", "Pick between 1 and 20 statements.")
+    checked = retrieval.recheck(ctx.db, ctx.principal, qn.id, revision_ids)
+    refused = [str(rid) for rid, res in checked.items() if isinstance(res, Eligibility)]
+    if refused:
+        raise conflict(
+            "knowledge_ineligible",
+            "Some statements are not eligible for this questionnaire.",
+            {
+                "revisions": [
+                    {"revision_id": rid, "labels": res.labels}
+                    for rid, res in ((str(k), v) for k, v in checked.items())
+                    if isinstance(res, Eligibility)
+                ]
+            },
+        )
+    statements = [res for res in checked.values() if not isinstance(res, Eligibility)]
+    current = _current(ctx, q)
+    added = "\n\n".join(s.statement for s in statements)
+    text = (
+        added
+        if mode == "replace" or current is None or not current.text.strip()
+        else f"{current.text.rstrip()}\n\n{added}"
+    )
+    if len(text) > MAX_TEXT:
+        raise ServiceError(422, "text_too_long", f"Answers are limited to {MAX_TEXT} characters.")
+    choice = current.choice if current is not None else None
+    v = _new_version(ctx, q, current, choice, text, origin="knowledge_insert")
+    have = {c.knowledge_revision_id for c, _, _ in citations.for_version(ctx.db, v.id)}
+    for st in statements:
+        if st.revision_id not in have:
+            ctx.db.add(
+                AnswerCitation(
+                    answer_version_id=v.id, knowledge_item_id=st.item_id, knowledge_revision_id=st.revision_id
+                )
+            )
+    ctx.db.flush()
+    q.current_answer_version_id = v.id
+    q.status = "drafted"
+    _touch(q)
+    ctx.event(
+        "answer.version_created",
+        "question",
+        q.id,
+        key=f"answer.version_created:{v.id}",
+        correlation_id=qn.id,
+        payload={
+            "answer_version_id": str(v.id),
+            "version": v.version,
+            "origin": v.origin,
+            "parent_version_id": str(current.id) if current else None,
+            "parent_origin": current.origin if current else None,
+            "citation_ids": [str(s.revision_id) for s in statements],
+            "text_length": len(text),
+        },
+    )
+    return {"question": question_out(q, v), "validation": validate_values(q, choice, text), "saved": True}
 
 
 def bulk_approve(ctx: Ctx, questionnaire_id: uuid.UUID, items: list[dict[str, Any]]) -> dict[str, Any]:

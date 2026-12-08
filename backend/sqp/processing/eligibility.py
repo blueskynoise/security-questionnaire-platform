@@ -244,6 +244,14 @@ def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Rea
     if p is None or p.mode is Mode.DISABLED:
         return out  # the request-level reason already denies; nothing below can authorize
     ra = s.record_auths.get((b.kind, b.id))
+    if b.kind == "knowledge_revision":
+        # A curated statement has no import batch: it is authorized individually, at its current text, in
+        # every active mode. Its sources are separate bases and must be eligible too.
+        if ra is None or not ra.authorized:
+            out.append(Reason.RECORD_UNAUTHORIZED)
+        elif ra.content_digest != b.digest:
+            out.append(Reason.RECORD_CHANGED)
+        return out
     source_revoked = any(
         a is not None and not a.authorized
         for a in (
