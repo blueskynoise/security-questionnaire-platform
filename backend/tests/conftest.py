@@ -25,6 +25,24 @@ TEST_DB = os.environ.get("SQP_TEST_DB", "sqp_test")
 TEST_URL = ADMIN_DSN.rsplit("/", 1)[0].replace("postgresql://", "postgresql+psycopg://", 1) + f"/{TEST_DB}"
 
 APP_TABLES = [
+    "generation_results",
+    "generation_runs",
+    "ai_usage",
+    "blobs",
+    "answer_citations",
+    "disclosure_grants",
+    "reverification_flags",
+    "knowledge_relations",
+    "knowledge_sources",
+    "knowledge_approvals",
+    "knowledge_revisions",
+    "knowledge_items",
+    "processing_decisions",
+    "processing_holds",
+    "processing_record_authorizations",
+    "processing_source_authorizations",
+    "processing_policies",
+    "ai_destinations",
     "proposal_sources",
     "proposals",
     "cluster_conflicts",
@@ -71,6 +89,9 @@ def clean_db(database_url: str) -> Iterator[None]:
     yield
     engine = make_engine(database_url)
     with engine.begin() as conn:
+        # Processing authorization history refuses truncation (append-only triggers); test cleanup is the
+        # explicit maintenance path, so it disables user triggers for this statement only.
+        conn.execute(text("set local session_replication_role = replica"))
         conn.execute(text(f"truncate {', '.join(APP_TABLES)}, procrastinate_jobs cascade"))
     engine.dispose()
 
@@ -78,11 +99,15 @@ def clean_db(database_url: str) -> Iterator[None]:
 BLOB_ROOT = os.environ.get("SQP_TEST_BLOB_PATH", "/tmp/sqp-test-blobs")  # noqa: S108 (test-only path)
 
 
+SETUP_TOKEN = "test-setup-token-0123456789abcdef"
+
+
 def make_settings(
     database_url: str, environment: Environment = Environment.PRODUCTION, **kw: Any
 ) -> Settings:
     kw.setdefault("cookie_secure", False)
     kw.setdefault("blob_path", BLOB_ROOT)
+    kw.setdefault("setup_token", SETUP_TOKEN)
     return Settings(
         environment=environment,
         database_url=database_url,
@@ -112,6 +137,8 @@ class Client(TestClient):
         headers = dict(kwargs.pop("headers", None) or {})
         if method.upper() not in {"GET", "HEAD", "OPTIONS"}:
             headers.setdefault("x-sqp-client", "web")
+            if "/api/setup" in str(url):
+                headers.setdefault("x-sqp-setup-token", SETUP_TOKEN)
             csrf = self.cookies.get("sqp_csrf")
             if csrf:
                 headers.setdefault("x-csrf-token", csrf)
@@ -187,13 +214,19 @@ def login_ready(client: Client, email: str, temporary: str, final: str | None = 
 
 
 def grant(
-    admin: Client, person_id: str | None = None, *, curation: bool = True, restricted: bool = False
+    admin: Client,
+    person_id: str | None = None,
+    *,
+    curation: bool = True,
+    restricted: bool = False,
+    processing: bool = False,
 ) -> str:
     """Set a person's explicit grants (default: the signed-in admin). Roles never imply them."""
     if person_id is None:
         person_id = str(admin.get("/api/auth/session").json()["person"]["id"])
     r = admin.patch(
-        f"/api/people/{person_id}", json={"curation_access": curation, "restricted_access": restricted}
+        f"/api/people/{person_id}",
+        json={"curation_access": curation, "restricted_access": restricted, "processing_access": processing},
     )
     assert r.status_code == 200, r.text
     return person_id

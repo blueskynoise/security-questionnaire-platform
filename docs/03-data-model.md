@@ -84,6 +84,15 @@ idempotency_keys, jobs     (infrastructure)
 - `answer_approvals`: `answer_version_id`, `approver_id`, `decision ∈ {approved, rejected, reopened}`, `reason_code?` (optional), `comment?`, `bulk bool`.
 
 ### Knowledge
+
+> **As built in M4:** `13-knowledge-lifecycle.md` describes the implemented model and governs where it differs from this section.
+> - Applicability has a fourth value, `customer_specific` (with `customer_refs`).
+> - The approval kinds are `accuracy` and `disclosure`. Carried accuracy approvals record `carried_from_id`.
+> - Sources hang off the item: `knowledge_sources.item_id`, plus an optional `revision_id` and `via_item_id` for consolidation.
+> - Scopes are a `scope_ids` array on the revision.
+> - Added tables: `knowledge_relations` (human-confirmed contradiction, overlap, scope difference, historical change, duplicate) and `answer_citations` (answer version → knowledge revision).
+> - Flags are opened only by people in M4.
+
 - `knowledge_items`:
   - `display_id`, `status ∈ {draft, approved, suspended, archived, rejected}`
   - `maintenance ∈ {on_demand, maintained}` (default `on_demand`)
@@ -138,7 +147,17 @@ idempotency_keys, jobs     (infrastructure)
   - `fingerprint UNIQUE` (rule + subject + window, so a rule re-run cannot duplicate a recommendation)
 - `metric_snapshots`: `metric_id`, `metric_version`, `window`, `value?`, `numerator?`, `denominator?`, `unavailable_reason?`, `input_watermark` (latest event ID included), `computed_at`.
 - `events`: see `06-instrumentation.md` §2.
-- `integrations`: `kind ∈ {ai_provider, embedding_provider, slack}`, `config_encrypted bytea`, `public_config JSONB` (destination, region, retention terms, enabled purposes), `status`, `enabled_by`, `enabled_at`.
+- `integrations`: `kind ∈ {ai_provider, embedding_provider, slack}`, `config_encrypted bytea`, `public_config JSONB` (destination, region, retention terms, no authorization: see below), `status`, `enabled_by`, `enabled_at`.
+
+### External AI processing (D27, as built; `12-data-processing-policy.md`)
+- `ai_destinations`: `name`, `provider`, `model`, `region?`, `retention_terms?`, `credential_ref?` (a reference, never the secret), `status ∈ {enabled, disabled}`, `config_digest` (provider, model, region, retention terms, credential reference). Configuration only: it authorizes nothing.
+- `processing_policies` (append-only versions): `version`, `previous_version?`, `status ∈ {active, pending, rejected, stale}`, `mode ∈ {disabled, explicit_records, authorized_sources}` (no row = `disabled`), `sensitivity ∈ {withhold_flagged, not_applied}`, `identifiers ∈ {pseudonymize, original}`, `dual_approval`, `destinations JSONB` (`{destination_id: {workloads: [...], config_digest}}`), `change ∈ {initial, expansion, restriction, mixed, unchanged}`, `changes JSONB`, `created_by`, `approved_by?`, `created_at`, `effective_at?`, `note?`.
+- `processing_source_authorizations` (append-only; latest row per subject wins): `subject_kind ∈ {import_batch, questionnaire}`, `subject_id`, `status ∈ {authorized, revoked}`, `workloads text[]?` (null = every workload the policy authorizes), `reason?`, `created_by`, `created_at`, `seq` (database identity; orders "latest").
+- `processing_record_authorizations` (append-only; latest wins): `subject_kind ∈ {question, answer_version, questionnaire}`, `subject_id`, `content_digest`, `status ∈ {authorized, revoked}`, `created_by`, `created_at`, `seq` (database identity; orders "latest").
+- `processing_holds` (append-only; latest wins): `subject_kind ∈ {import_batch, questionnaire, question, answer_version, proposal, cluster}`, `subject_id`, `active`, `reason?`, `created_by`, `created_at`, `seq` (database identity; orders "latest").
+- `processing_decisions` (append-only): `workload`, `destination_id?`, `policy_version?`, `outcome ∈ {allowed, denied}`, `reasons text[]`, `items JSONB` (kind, id, keyed digest, reasons; never text), `caller_ref?`, `prompt_id?`, `prompt_digest?`, `attempt`, `decided_at`.
+- Every table above refuses UPDATE, DELETE and TRUNCATE by trigger; a `processing_policies` row may change only while `pending`, and only its status and approval fields.
+- `people.processing_access`, `people.processing_granted_at?`: explicit grant to administer processing policy, and when it was last granted (dual approval requires it to predate the proposal).
 
 ## 3. Lifecycle state machines
 
@@ -165,6 +184,8 @@ created(ai|human) ─▶ compliance pending ─approve─▶ sent to SME ─▶ 
 **Rule:** after an SME has requested a correction, a new version cannot be sent until a compliance user has edited or approved it. In particular, a fresh AI reinterpretation can't go straight back to the SME. The SME's verbatim correction is always shown next to the new version.
 
 ## 4. Eligibility for external composition
+
+> **As built in M4:** `sqp/knowledge/eligibility.py` returns *every* failing reason. It adds `not_current_revision`, `separation_required`, `customer_unknown`/`customer_mismatch` and `contradiction_unresolved` to the checks below. A never-verified item is not eligible. See `13-knowledge-lifecycle.md` §4–§5.
 
 This is a pure function with a single implementation and an exhaustive truth-table test:
 

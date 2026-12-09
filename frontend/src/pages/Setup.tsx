@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../components/ui/Button";
@@ -12,12 +12,16 @@ import { AuthLayout } from "./AuthLayout";
 export function SetupPage({ environment }: { environment: "production" | "demo" }) {
   const [form, setForm] = useState({ workspace_name: "", admin_display_name: "", admin_email: "", admin_password: "", confirm: "" });
   const [localError, setLocalError] = useState<string | null>(null);
+  const [token, setToken] = useState("");
+  // A public deployment needs the server's one-time setup token (SQP_SETUP_TOKEN), so a visitor can't claim it.
+  const status = useQuery({ queryKey: ["setup-status"], queryFn: () => api<{ setup_token_required?: boolean }>("/api/setup") });
+  const tokenRequired = !!status.data?.setup_token_required;
   const setSession = useSetSession();
   const navigate = useNavigate();
   const m = useMutation({
     mutationFn: () => {
       const { confirm: _confirm, ...body } = form;
-      return api<SessionInfo>("/api/setup", { method: "POST", body });
+      return api<SessionInfo>("/api/setup", { method: "POST", body, headers: token ? { "X-SQP-Setup-Token": token.trim() } : undefined });
     },
     onSuccess: (s) => {
       setSession(s);
@@ -42,6 +46,11 @@ export function SetupPage({ environment }: { environment: "production" | "demo" 
             This build uses local sign-in for development and evaluation. Don't import real questionnaires until the production-readiness gate is met.
           </Alert>
         )}
+        {tokenRequired && (
+          <Field label="Setup token" hint="The value of SQP_SETUP_TOKEN set on the server. Only the person deploying the app has it." error={err?.code === "setup_token_invalid" || err?.code === "setup_token_not_configured" ? err.message : undefined}>
+            <Input required type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
+          </Field>
+        )}
         <Field label="Workspace name" error={fieldErr("workspace_name")}>
           <Input required value={form.workspace_name} onChange={set("workspace_name")} autoComplete="organization" />
         </Field>
@@ -57,7 +66,7 @@ export function SetupPage({ environment }: { environment: "production" | "demo" 
         <Field label="Confirm password" error={localError}>
           <Input required type="password" value={form.confirm} onChange={set("confirm")} autoComplete="new-password" />
         </Field>
-        {err && !["validation_error", "password_policy"].includes(err.code) && <ErrorState title="Setup failed" error={err} saved="nothing" />}
+        {err && !["validation_error", "password_policy", "setup_token_invalid"].includes(err.code) && <ErrorState title="Setup failed" error={err} saved="nothing" />}
         <Button type="submit" variant="primary" loading={m.isPending}>
           Create workspace
         </Button>

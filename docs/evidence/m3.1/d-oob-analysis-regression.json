@@ -1,0 +1,353 @@
+{
+ "run_id": "oob-regression-formal-01",
+ "dataset": "regression",
+ "execution_mode": "oob",
+ "adjudication": {
+  "confusion": {
+   "C": {
+    "Unrelated -> Stronger": 47,
+    "Equivalent -> Stronger": 38,
+    "Equivalent -> Unrelated": 32,
+    "Stronger -> Stronger": 31,
+    "Unrelated -> Unrelated": 20,
+    "Equivalent -> Different scope": 18,
+    "Contradictory -> Contradictory": 17,
+    "Equivalent -> Equivalent": 11,
+    "Different scope -> Stronger": 10,
+    "Unrelated -> Contradictory": 9,
+    "Stronger -> Unrelated": 8,
+    "Different scope -> Unrelated": 7,
+    "Stronger -> Different scope": 5,
+    "Equivalent -> Contradictory": 4,
+    "Contradictory -> Stronger": 4,
+    "Different scope -> Different scope": 3,
+    "Contradictory -> Unrelated": 3,
+    "Unrelated -> Equivalent": 3,
+    "Contradictory -> Different scope": 2,
+    "Unrelated -> Different scope": 2,
+    "Different scope -> Equivalent": 1,
+    "Different scope -> Contradictory": 1
+   },
+   "D": {
+    "Equivalent -> Equivalent": 82,
+    "Stronger -> Stronger": 39,
+    "Unrelated -> Complementary": 37,
+    "Contradictory -> Contradictory": 22,
+    "Equivalent -> Stronger": 20,
+    "Unrelated -> Stronger": 20,
+    "Different scope -> Complementary": 10,
+    "Unrelated -> Different scope": 9,
+    "Different scope -> Stronger": 8,
+    "Unrelated -> Unrelated": 7,
+    "Stronger -> Complementary": 4,
+    "Different scope -> Different scope": 4,
+    "Unrelated -> Indeterminate": 3,
+    "Contradictory -> Potential conflict": 3,
+    "Unrelated -> Potential conflict": 3,
+    "Unrelated -> Contradictory": 2,
+    "Stronger -> Indeterminate": 1,
+    "Contradictory -> Indeterminate": 1,
+    "Equivalent -> Complementary": 1
+   }
+  },
+  "per_gold_relation": {
+   "C": {
+    "Contradictory": {
+     "gold_pairs": 26,
+     "labelled_same": 17
+    },
+    "Different scope": {
+     "gold_pairs": 22,
+     "labelled_same": 3
+    },
+    "Equivalent": {
+     "gold_pairs": 103,
+     "labelled_same": 11
+    },
+    "Stronger": {
+     "gold_pairs": 44,
+     "labelled_same": 31
+    },
+    "Unrelated": {
+     "gold_pairs": 81,
+     "labelled_same": 20
+    }
+   },
+   "D": {
+    "Contradictory": {
+     "gold_pairs": 26,
+     "labelled_same": 22
+    },
+    "Different scope": {
+     "gold_pairs": 22,
+     "labelled_same": 4
+    },
+    "Equivalent": {
+     "gold_pairs": 103,
+     "labelled_same": 82
+    },
+    "Stronger": {
+     "gold_pairs": 44,
+     "labelled_same": 39
+    },
+    "Unrelated": {
+     "gold_pairs": 81,
+     "labelled_same": 7
+    }
+   }
+  },
+  "equivalent_judgements": {
+   "C": {
+    "model_or_rule_equivalent": 15,
+    "of_which_gold_not_equivalent": 4
+   },
+   "D": {
+    "model_or_rule_equivalent": 82,
+    "of_which_gold_not_equivalent": 0
+   }
+  },
+  "D_equivalent_but_gold_not": [],
+  "D_labels_for_gold_equivalent_pairs_it_missed": {
+   "Stronger": 20,
+   "Complementary": 1
+  },
+  "D_missed_equivalence_examples": [
+   {
+    "S1": "each backup is kept for 35 days.",
+    "S2": "Daily production database backups are retained for thirty-five days.",
+    "D": "Stronger",
+    "detail": "Stronger [scope] S1 applies 35-day retention to every backup, which covers S2's daily production database backups."
+   },
+   {
+    "S1": "Atlas, Beacon and Comet are deployed to production via automated pipelines.",
+    "S2": "Our automated release pipelines handle all production deployments for Atlas, Beacon and Comet.",
+    "D": "Stronger",
+    "detail": "Weaker [quantification] S2 explicitly covers all production deployments, while S1 does not state that every deployment is automated."
+   },
+   {
+    "S1": "MDM enforces full-disk encryption across all SynthCo laptops.",
+    "S2": "Disk encryption is mandatory and technically enforced on every company laptop.",
+    "D": "Stronger",
+    "detail": "Stronger [enforcement] Both claim technically enforced disk encryption on all company laptops; S1 additionally names MDM as the enforcement mechanism. S1 implies S2 but adds detail, so they are not strictly equivalent."
+   },
+   {
+    "S1": "Customer data from production is never used for development or testing.",
+    "S2": "Non-production environments do not hold any production customer data.",
+    "D": "Stronger",
+    "detail": "Weaker [scope] S2 says production data is not even present in non-production environments, which implies it is not used there for development or testing. S1 only restricts use, so data could still be stored there."
+   },
+   {
+    "S1": "We do not own or operate any data centers.",
+    "S2": "SynthCo has no data center facilities of its own.",
+    "D": "Stronger",
+    "detail": "Stronger [scope] S1 rules out both owning and operating data centers, while S2 rules out only having its own facilities. S1 therefore implies S2 and says more."
+   },
+   {
+    "S1": "Our production environment lives in its own cloud account, separate from non-production.",
+    "S2": "Separate cloud accounts are used for production and for development and test.",
+    "D": "Stronger",
+    "detail": "Stronger [scope] S1 separates production from all non-production environments, which includes development and test. S2 names only development and test."
+   },
+   {
+    "S1": "Comet is hosted exclusively in the United States.",
+    "S2": "The US region is the only place Comet can be hosted.",
+    "D": "Stronger",
+    "detail": "Weaker [modality] S1 says Comet is currently hosted only in the US, while S2 says it cannot be hosted anywhere else. S2's constraint implies S1, but S1 does not imply S2."
+   },
+   {
+    "S1": "Badge access and a visitor sign-in process are used at both the Lisbon and Austin offices.",
+    "S2": "Visitors to our Lisbon and Austin offices sign in",
+    "D": "Stronger",
+    "detail": "Stronger [scope] S1 asserts both badge access and visitor sign-in at both offices, while S2 asserts only visitor sign-in. S1 implies S2."
+   }
+  ],
+  "D_errors_on_gold_contradictory_pairs": [
+   {
+    "S1": "We have no paid bug bounty program open to the public.",
+    "S2": "SynthCo runs a bug bounty program that is open to the public.",
+    "D": "Indeterminate"
+   }
+  ],
+  "D_errors_on_gold_contradictory_pairs_count": 1
+ },
+ "wording_pairs": {
+  "A": {
+   "same_assertion_pairs_merged": 0,
+   "cross_assertion_pairs_merged": 0,
+   "cross_assertion_pairs_material": 0
+  },
+  "B": {
+   "same_assertion_pairs_merged": 54,
+   "cross_assertion_pairs_merged": 0,
+   "cross_assertion_pairs_material": 0
+  },
+  "C": {
+   "same_assertion_pairs_merged": 9,
+   "cross_assertion_pairs_merged": 2,
+   "cross_assertion_pairs_material": 2
+  },
+  "D": {
+   "same_assertion_pairs_merged": 82,
+   "cross_assertion_pairs_merged": 0,
+   "cross_assertion_pairs_material": 0
+  },
+  "D_only_same_assertion_pairs": 72,
+  "B_or_C_but_not_D": 51
+ },
+ "D_only_examples": [
+  {
+   "S1": "We conduct an annual access review for our non-production business systems.",
+   "S2": "Corporate applications outside production have their user access reviewed yearly."
+  },
+  {
+   "S1": "A policy requirement for recurring user access reviews is in place.",
+   "S2": "Under our policy, user access must be reviewed periodically."
+  },
+  {
+   "S1": "Atlas retains customer-visible audit logs for one year and allows them to be exported.",
+   "S2": "Customers have access to a year of exportable audit logs in Atlas."
+  },
+  {
+   "S1": "Comet has no audit log that customers can access.",
+   "S2": "A customer-facing audit log is not available in Comet at present."
+  },
+  {
+   "S1": "We keep backup copies in a secondary region within the same geographic area.",
+   "S2": "Each backup is also copied to a second region in the same geography."
+  },
+  {
+   "S1": "Customer data backups are performed regularly.",
+   "S2": "We take backups of customer data on a regular basis."
+  },
+  {
+   "S1": "For Atlas code, merges are gated on required CI status checks.",
+   "S2": "Branch protection in the Atlas repos makes passing CI checks a requirement for merging."
+  },
+  {
+   "S1": "Our SDLC makes use of automated testing.",
+   "S2": "Automated tests are part of how we build software."
+  }
+ ],
+ "B_or_C_not_D_examples": [
+  {
+   "S1": "Umbrella-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Wonka-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Umbrella-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Vandelay-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Umbrella-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Globex-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Umbrella-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Soylent-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Umbrella-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Initech-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Umbrella-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Cyberdyne-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Umbrella-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Tyrell-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  },
+  {
+   "S1": "Wonka-Synth will receive notice of any security incident within 24 hours.",
+   "S2": "Vandelay-Synth will receive notice of any security incident within 24 hours.",
+   "merged_by": [
+    "B"
+   ]
+  }
+ ],
+ "anchor_effect": {
+  "closure_groups_with_2plus_assertions": 2,
+  "closure_material_false_merges": 2,
+  "closure_material_examples": [
+   {
+    "A-CI-TESTS-MUST-PASS": "Policy says code may not be merged until automated tests pass.",
+    "A-CI-REQUIRED-CHECKS": "Pull requests can only be merged once required CI checks have passed."
+   },
+   {
+    "A-EAR-UNQUAL": "Encryption at rest is applied to customer data.",
+    "A-EAR-ALL-DATASTORES": "Encryption at rest covers every system where customer data is stored, without exception."
+   }
+  ],
+  "ambiguous_items": 3,
+  "ambiguous_classified": {
+   "blocked_different_assertion": 3
+  },
+  "anchor_requests": 2,
+  "group_sizes_in_clusters": {
+   "1": 377,
+   "2": 91,
+   "3": 8,
+   "4": 2
+  }
+ },
+ "contradictions": {
+  "found_by_D_not_C": [
+   [
+    "A-CR-BEACON-NOT-ENFORCED",
+    "A-CR-ENFORCED-ALL-OVER"
+   ],
+   [
+    "A-EAR-ALL-DATASTORES",
+    "A-EAR-BEACON-INDEX-GAP"
+   ],
+   [
+    "A-HR-TRAINING-100-FALSE",
+    "A-HR-TRAINING-97-2025"
+   ],
+   [
+    "A-KMS-ROTATION-90-FALSE",
+    "A-KMS-ROTATION-ANNUAL"
+   ],
+   [
+    "A-LOG-RET-365",
+    "A-LOG-RET-7Y-FALSE"
+   ]
+  ],
+  "found_by_C_not_D": []
+ },
+ "restricted": {
+  "clusters_sent_to_model": 403,
+  "sent_clusters_containing_gold_restricted_claims": 9,
+  "examples": [
+   "Our legacy billing console has not been moved to SSO and still relies on local user accounts.",
+   "Data in Beacon's search index cluster is currently stored unencrypted at rest.",
+   "A failing test run in Beacon's CI does not prevent the pull request from being merged.",
+   "Beacon's repositories don't technically block merges that lack a review.",
+   "Local logins remain in use on the legacy billing system's administrative console.",
+   "Beacon's CI tests run on pull requests but are not configured as a required check, so merges can proceed when they fail.",
+   "No restore test has ever been done for the legacy billing database.",
+   "those logs remain local."
+  ]
+ }
+}

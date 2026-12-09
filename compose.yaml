@@ -12,11 +12,17 @@ x-app: &app
     SQP_DATABASE_URL: postgresql+psycopg://sqp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/sqp
     SQP_SECRET_KEY: ${SQP_SECRET_KEY:?set SQP_SECRET_KEY (32+ chars)}
     SQP_ENCRYPTION_KEY: ${SQP_ENCRYPTION_KEY:?set SQP_ENCRYPTION_KEY (32+ chars)}
+    # First-run setup always needs a token. Set 24+ random characters in .env, or read the one-time
+    # token the api service prints in its log when this is empty. Remove after setup if you like.
+    SQP_SETUP_TOKEN: ${SQP_SETUP_TOKEN:-}
     # Set to false only for plain-HTTP local trials; production sits behind TLS.
     SQP_COOKIE_SECURE: ${SQP_COOKIE_SECURE:-true}
     # Address(es) of the reverse proxy whose X-Forwarded-For is trusted. Behind a proxy this MUST name it,
     # or every client shares one source address for login rate limiting (review F4). Never "*".
     SQP_FORWARDED_ALLOW_IPS: ${SQP_FORWARDED_ALLOW_IPS:-127.0.0.1}
+    # M5, optional. Only a server-side variable: the app stores its name, never its value.
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    SQP_AI_SPEND_CEILING_USD: ${SQP_AI_SPEND_CEILING_USD:-25}
   volumes:
     - blobs:/data/blobs
   depends_on:

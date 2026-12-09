@@ -107,6 +107,8 @@ def create_person(
             roles=sorted({r.value for r in body.roles}),
             restricted_access=body.restricted_access,
             curation_access=body.curation_access,
+            processing_access=body.processing_access,
+            processing_granted_at=utcnow() if body.processing_access else None,
         )
         db.add(person)
         try:
@@ -131,7 +133,14 @@ def create_person(
             idempotency_key=f"person.created:{person.id}",
             actor_type="user",
             actor_id=principal.person_id,
-            payload={"login_enabled": person.login_enabled},
+            payload={
+                "login_enabled": person.login_enabled,
+                "grants": {
+                    "restricted_access": person.restricted_access,
+                    "curation_access": person.curation_access,
+                    "processing_access": person.processing_access,
+                },
+            },
         )
         _role_events(db, principal, person, set(), set(person.roles))
         db.flush()
@@ -184,6 +193,11 @@ def update_person(
     if "curation_access" in fields and body.curation_access is not None:
         person.curation_access = body.curation_access
         changed.append("curation_access")
+    if "processing_access" in fields and body.processing_access is not None:
+        if body.processing_access and not person.processing_access:
+            person.processing_granted_at = utcnow()  # dual approval: an approver's grant must predate
+        person.processing_access = body.processing_access
+        changed.append("processing_access")
     if "login_enabled" in fields and body.login_enabled is not None:
         if body.login_enabled and db.get(LocalCredential, person.id) is None and not body.reset_password:
             raise ApiError(422, "login_requires_credentials", "Set a password to enable sign-in.")
@@ -243,7 +257,14 @@ def update_person(
             idempotency_key=f"person.updated:{person.id}:{uuid7()}",
             actor_type="user",
             actor_id=principal.person_id,
-            payload={"fields": changed},
+            payload={
+                "fields": changed,
+                "grants": {
+                    "restricted_access": person.restricted_access,
+                    "curation_access": person.curation_access,
+                    "processing_access": person.processing_access,
+                },
+            },
         )
     _role_events(db, principal, person, before_roles, set(person.roles))
     db.commit()

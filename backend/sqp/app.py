@@ -2,20 +2,39 @@
 
 from __future__ import annotations
 
+import logging
+import secrets
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from sqp.api.deps import verify_route_actions
 from sqp.api.errors import ApiError, api_error_handler, error_body, validation_error_handler
-from sqp.api.routes import admin, auth, health, history, people, questionnaires, scopes, setup
+from sqp.api.routes import (
+    admin,
+    auth,
+    generation,
+    health,
+    history,
+    knowledge,
+    people,
+    processing,
+    questionnaires,
+    scenarios,
+    scopes,
+    setup,
+)
 from sqp.auth.sessions import SessionService
 from sqp.config import Settings, get_settings
 from sqp.core.environment import check_environment
 from sqp.db import make_engine, make_sessionmaker
+from sqp.models import Workspace
+from sqp.processing.admin import AdminError
 from sqp.questionnaires.common import ServiceError
 from sqp.wiring import register_adapters
 
@@ -24,6 +43,26 @@ CSP = (
     "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
     "frame-ancestors 'none'"
 )
+
+
+def _setup_token(app: FastAPI, settings: Settings) -> str:
+    """The token first-run setup requires. Without SQP_SETUP_TOKEN, a random one-time token is generated
+    and logged while setup is still pending (it is useless once a workspace exists)."""
+    if settings.setup_token is not None:
+        return settings.setup_token.get_secret_value()
+    token = secrets.token_urlsafe(24)
+    try:
+        with app.state.sessionmaker() as db:
+            pending = db.scalar(select(Workspace.id).where(Workspace.id == 1)) is None
+    except SQLAlchemyError:
+        pending = True  # not migrated yet
+    if pending:
+        logging.getLogger("sqp.setup").warning(
+            "First-run setup is pending. One-time setup token for this process: %s "
+            "(set SQP_SETUP_TOKEN to choose your own)",
+            token,
+        )
+    return token
 
 
 def create_app(settings: Settings | None = None, *, check_env: bool = True) -> FastAPI:
@@ -50,9 +89,11 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
                 db, settings.environment
             )  # INV-11: refuse to start against the other environment
 
+    app.state.setup_token = _setup_token(app, settings)
     register_adapters()
     app.add_exception_handler(ApiError, api_error_handler)
     app.add_exception_handler(ServiceError, api_error_handler)
+    app.add_exception_handler(AdminError, api_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     @app.middleware("http")
@@ -72,7 +113,20 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
-    for module in (health, setup, auth, people, scopes, admin, questionnaires, history):
+    for module in (
+        health,
+        setup,
+        auth,
+        people,
+        scopes,
+        admin,
+        questionnaires,
+        history,
+        processing,
+        knowledge,
+        generation,
+        scenarios,
+    ):
         app.include_router(module.router)
 
     @app.api_route(

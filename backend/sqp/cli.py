@@ -225,6 +225,46 @@ def worker() -> int:
     return 0
 
 
+def scenario(action: str, confirmed: bool, out: str | None) -> int:
+    """Evaluation scenarios (demo deployments only): reset, seed-c, files."""
+    import os
+    from pathlib import Path
+
+    from sqp import scenarios
+
+    settings = get_settings()
+    try:
+        scenarios.require_demo(settings)
+        if action == "files":
+            dest = Path(out or ".")
+            dest.mkdir(parents=True, exist_ok=True)
+            for name in scenarios.FILES:
+                (dest / name).write_bytes(scenarios.read_file(name))
+                print(dest / name)
+            return 0
+        factory = make_sessionmaker(make_engine(settings.database_url))
+        with factory() as db:
+            if action == "reset":
+                scenarios.reset(
+                    db,
+                    settings,
+                    allow=os.environ.get("SQP_ALLOW_SCENARIO_RESET", "").lower() == "true",
+                    confirmed=confirmed,
+                )
+                migrate(settings.database_url)
+                print(
+                    "reset complete: the database is empty; open the app and run setup with the setup token"
+                )
+                return 0
+            if action == "seed-c":
+                print(scenarios.seed_c(db, settings))
+                return 0
+    except scenarios.ScenarioRefused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sqp")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -238,6 +278,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     ra.add_argument("--email", required=True)
     ra.add_argument("--grant-admin", action="store_true", help="only when no active administrator exists")
+    sc = sub.add_parser("scenario", help="M5 evaluation scenarios (demo deployments only)")
+    sc.add_argument("action", choices=["reset", "seed-c", "files"])
+    sc.add_argument("--yes-erase-everything", action="store_true", help="confirm a reset")
+    sc.add_argument("--out", help="directory for `files`")
     args = parser.parse_args(argv)
     if args.command == "migrate":
         if check_env() != 0:
@@ -252,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
         return worker()
     if args.command == "worker-health":
         return worker_health()
+    if args.command == "scenario":
+        return scenario(args.action, args.yes_erase_everything, args.out)
     if args.command == "reset-admin":
         return reset_admin(args.email, args.grant_admin)
     return 1

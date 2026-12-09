@@ -1,0 +1,334 @@
+"""Generating one question's draft: interpret → retrieve → sufficiency → model → validate → store.
+
+1. Interpret (deterministic): the retrieval query is the question text with common questionnaire
+   boilerplate removed. No model call.
+2. Retrieve: `retrieval.for_questionnaire`, lexical first (there is no semantic retrieval yet). Only
+   approved knowledge eligible for this questionnaire is returned; history is never used.
+3. Sufficiency, first pass (deterministic): nothing eligible → unresolved, without any model call.
+4. Model: the question and the eligible statements, through the D27 gateway (authorization, usage
+   limits). The model may still say the statements are insufficient, partial, ambiguous or that the
+   question rests on a false premise.
+5. Validate (deterministic, `validate.check`) and recheck every cited statement's eligibility right
+   before storing.
+6. Store: a new `ai_draft` answer version only when the question has no answer yet; otherwise a
+   suggestion beside the existing answer that a person may choose to apply. Never approved here.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+import uuid
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from sqp.ai.budget import BudgetExceeded, ai_settings
+from sqp.ai.gateway import AIGateway, Cancelled, ProviderUnavailable
+from sqp.ai.providers.base import ProviderError
+from sqp.config import Settings
+from sqp.core.authz import Action, Principal, can, parse_roles
+from sqp.generation import validate
+from sqp.generation.prompts import ANSWER_PROMPT
+from sqp.knowledge import retrieval
+from sqp.models import GenerationResult, GenerationRun, Person, Question, Questionnaire
+from sqp.models._types import utcnow
+from sqp.models.questionnaires import RESOLVED_STATUSES
+from sqp.processing.boundary import ProcessingDenied, Ref
+from sqp.processing.eligibility import Workload
+from sqp.processing.identifiers import pseudonym
+from sqp.questionnaires import answers
+from sqp.questionnaires.common import Ctx, ServiceError
+
+MAX_STATEMENTS = 8
+_BOILERPLATE = re.compile(
+    r"^\s*(please\s+(describe|explain|confirm|provide|state|indicate)|describe|explain|confirm|"
+    r"can you|could you|do you|does your (company|organization|organisation))\b[\s:,]*",
+    re.I,
+)
+
+
+class StopRun(Exception):
+    """Every remaining question would fail the same way (budget, credentials, provider unavailable)."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+@dataclass
+class Outcome:
+    outcome: str
+    reason: str | None = None
+    explanation: str | None = None
+    flags: list[str] = field(default_factory=list)
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+def interpret(q: Question) -> str:
+    """The retrieval query: the question text without leading boilerplate (deterministic)."""
+    text = _BOILERPLATE.sub("", q.text).strip() or q.text
+    return text[:1000]
+
+
+def requester_principal(db: Session, person_id: uuid.UUID) -> Principal | None:
+    """The requester's *current* access, re-read for every question: losing access stops the run."""
+    p = db.get(Person, person_id)
+    if p is None or p.status != "active":
+        return None
+    return Principal(
+        person_id=p.id,
+        display_name=p.display_name,
+        roles=parse_roles(p.roles),
+        restricted_access=p.restricted_access,
+        curation_access=p.curation_access,
+        processing_access=p.processing_access,
+    )
+
+
+def current_requester(db: Session, person_id: uuid.UUID) -> Principal:
+    """Re-read before every question and before every save: deactivation stops the run, and so does losing
+    the right to generate or to edit answers (a demotion mid-run)."""
+    principal = requester_principal(db, person_id)
+    if principal is None:
+        raise StopRun("requester_inactive")
+    if not (can(principal, Action.AI_GENERATE) and can(principal, Action.ANSWER_EDIT)):
+        raise StopRun("requester_not_authorized")
+    return principal
+
+
+def _ineligible_summary(r: retrieval.Retrieval) -> tuple[int, list[str]]:
+    """Counts and reasons for matching knowledge that may not be used. Results are readable by anyone
+    who can read the questionnaire, so restricted statements are left out entirely: their existence is
+    not disclosed to readers without restricted access."""
+    shown = [c for c in r.ineligible if c.disclosure != "restricted"]
+    labels: Counter[str] = Counter()
+    for c in shown:
+        for label in c.eligibility.labels[:2]:
+            labels[label] += 1
+    return len(shown), [lbl for lbl, _ in labels.most_common(3)]
+
+
+def _no_knowledge_explanation(n_inel: int, labels: list[str]) -> str:
+    base = "No approved knowledge that may be used for this questionnaire matches this question."
+    if n_inel:
+        why = "; ".join(labels) if labels else "not eligible here"
+        noun = "statement exists" if n_inel == 1 else "statements exist"
+        return f"{base} {n_inel} related {noun} but cannot be used ({why})."
+    return base
+
+
+def generate_question(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    gateway: AIGateway,
+    run_id: uuid.UUID,
+    result_id: uuid.UUID,
+) -> Outcome:
+    started = time.monotonic()
+    with sessions() as db:
+        run = db.get(GenerationRun, run_id)
+        res = db.get(GenerationResult, result_id)
+        assert run is not None and res is not None
+        q = db.get(Question, res.question_id)
+        qn = db.get(Questionnaire, run.questionnaire_id)
+        assert q is not None and qn is not None
+        requester, destination_id = run.requested_by, str(run.destination_id)
+        principal = current_requester(db, requester)
+        if qn.status != "open":
+            return Outcome("skipped", "questionnaire_closed", "The questionnaire is not open.")
+        if q.status in RESOLVED_STATUSES:
+            return Outcome("skipped", "question_resolved", "The question is already resolved.")
+        cfg = ai_settings(db)
+        try:
+            found = retrieval.for_questionnaire(
+                db, principal, qn.id, query=interpret(q), limit=MAX_STATEMENTS, include_ineligible=True
+            )
+        except retrieval.RetrievalDenied as exc:
+            raise StopRun("requester_not_authorized") from exc
+        n_inel, labels = _ineligible_summary(found)
+        disc = found.discovery
+        retrieval_info = {
+            "method": "lexical",
+            "eligible": len(found.eligible),
+            "ineligible": n_inel,
+            "ineligible_reasons": labels,
+            "candidates": disc.candidates if disc else None,
+            "eligible_total": disc.eligible_total if disc else None,
+            "ranking_limit_applied": disc.ranking_limit_applied if disc else None,
+            "discovery_complete": disc.complete if disc else None,
+        }
+        considered = [s.revision_id for s in found.eligible]
+        offered = {str(s.revision_id): s.statement for s in found.eligible}
+        names = {
+            pseudonym(v, settings.encryption_key.get_secret_value().encode()): v
+            for v in (qn.customer_name, qn.customer_ref)
+            if v and len(v.strip()) >= 3
+        }
+        base_version_id = q.current_answer_version_id
+        question_id, questionnaire_id = q.id, qn.id
+        allowed = ((q.constraints or {}).get("choice") or {}).get("allowed_values")
+        has_choice = "choice" in (q.targets or {}) or bool(allowed)
+        items = [Ref("question", q.id)] + [s.content_item() for s in found.eligible]
+        db.rollback()  # no transaction is held across the provider call
+    common = {"retrieval": retrieval_info, "considered": considered}
+    if not found.eligible:
+        return Outcome(
+            "insufficient", "no_eligible_knowledge", _no_knowledge_explanation(n_inel, labels), extra=common
+        )
+
+    def cancelled() -> bool:
+        with sessions() as s2:
+            return s2.scalar(select(GenerationRun.status).where(GenerationRun.id == run_id)) == "cancelling"
+
+    try:
+        result = gateway.invoke(
+            workload=Workload.GENERATION,
+            destination_id=destination_id,
+            items=items,
+            prompt_id=ANSWER_PROMPT.id,
+            caller_ref=f"generation:{run_id}:{question_id}",
+            max_attempts=settings.ai_max_attempts,
+            max_output_tokens=cfg.max_output_tokens,
+            effort=cfg.effort,
+            run_id=run_id,
+            cancelled=cancelled,
+        )
+    except ProcessingDenied as exc:
+        reasons = sorted(set(exc.reasons) | {r for i in exc.items for r in i.reasons})
+        return Outcome(
+            "not_authorized",
+            "processing_denied",
+            "External AI processing is not authorized for this question or the knowledge it would use "
+            f"({', '.join(reasons[:4])}). An administrator can review this under AI processing.",
+            extra={**common, "denial_reasons": reasons, "decision_id": str(exc.decision_id)},
+        )
+    except BudgetExceeded as exc:
+        raise StopRun(exc.code) from exc
+    except Cancelled:
+        return Outcome("cancelled", "cancelled", "Cancelled before the request was sent.", extra=common)
+    except ProviderUnavailable as exc:
+        raise StopRun("provider_unavailable") from exc
+    except ProviderError as exc:
+        if exc.code in ("auth_failed", "credential_missing", "permission_denied", "model_not_found"):
+            raise StopRun(exc.code) from exc
+        if exc.code == "refused":
+            return Outcome(
+                "refused",
+                "provider_refused",
+                "The provider declined to answer this question. Answer it manually.",
+                extra={**common, "input_tokens": exc.input_tokens, "output_tokens": exc.output_tokens},
+            )
+        return Outcome(
+            "failed",
+            exc.code[:60],
+            "The provider request failed. You can retry or answer manually.",
+            extra={**common, "input_tokens": exc.input_tokens, "output_tokens": exc.output_tokens},
+        )
+    usage = {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens}
+    parsed = validate.parse(result.output)
+    if parsed is None:
+        return Outcome(
+            "failed",
+            "invalid_output",
+            "The model returned an answer in an unexpected shape. Retry or answer manually.",
+            extra={**common, **usage},
+        )
+    checked = validate.check(parsed, offered, customer_pseudonyms=names)
+    explanation = checked.explanation
+    if checked.missing:
+        explanation = f"{explanation} Not supported: {'; '.join(checked.missing[:3])}.".strip()
+    if checked.status in ("insufficient", "needs_clarification"):
+        return Outcome(
+            "insufficient",
+            checked.status,
+            explanation or "The approved knowledge does not answer this question.",
+            checked.flags,
+            extra={**common, **usage, "model_status": checked.status},
+        )
+    choice, choice_review = validate.choice_for(checked.stance, allowed, has_choice)
+    flags = checked.flags + (["choice_needs_review"] if choice_review else [])
+    cited = [uuid.UUID(c) for c in checked.citations]
+    with sessions() as db:
+        principal = current_requester(db, requester)
+        ctx = Ctx.build(db, principal, settings)
+        ctx = Ctx(ctx.db, ctx.principal, ctx.blobs, ctx.limits, "live", "system")
+        rechecked = retrieval.recheck(db, principal, questionnaire_id, cited)
+        still = [rid for rid in cited if isinstance(rechecked.get(rid), retrieval.EligibleStatement)]
+        if len(still) != len(cited):
+            flags.append("citation_withdrawn")
+        db.rollback()
+    if not still:
+        return Outcome(
+            "insufficient",
+            "knowledge_no_longer_eligible",
+            "The knowledge this draft relied on stopped being eligible before it could be saved.",
+            flags,
+            extra={**common, **usage, "model_status": checked.status},
+        )
+    payload = {
+        **common,
+        **usage,
+        "model_status": checked.status,
+        "cited": still,
+        "choice": choice,
+        "text": checked.answer,
+        "base_version_id": base_version_id,
+        "duration_ms": int((time.monotonic() - started) * 1000),
+    }
+    if base_version_id is not None:
+        return Outcome(
+            "suggested",
+            "answer_exists",
+            f"{explanation} The question already has an answer, so this draft is offered as a suggestion.",
+            flags,
+            extra=payload,
+        )
+    with sessions() as db:
+        principal = current_requester(db, requester)
+        ctx = Ctx.build(db, principal, settings)
+        ctx = Ctx(ctx.db, ctx.principal, ctx.blobs, ctx.limits, "live", "system")
+        try:
+            saved = answers.save_generated(
+                ctx, question_id, None, choice, checked.answer, still, run_id=run_id
+            )
+        except ServiceError as exc:
+            db.rollback()
+            if exc.code == "stale":  # someone answered meanwhile: keep it as a suggestion
+                return Outcome(
+                    "suggested",
+                    "answer_exists",
+                    f"{explanation} Someone answered meanwhile, so this draft is offered as a suggestion.",
+                    flags,
+                    extra=payload,
+                )
+            return Outcome("insufficient", exc.code[:60], exc.message, flags, extra={**common, **usage})
+        db.commit()
+    payload["answer_version_id"] = saved["question"]["current"]["id"]
+    return Outcome("drafted", None, explanation, flags, extra=payload)
+
+
+def record(db: Session, res: GenerationResult, out: Outcome) -> None:
+    x = out.extra
+    res.outcome, res.reason = out.outcome, out.reason
+    res.explanation = (out.explanation or "")[:800] or None
+    res.flags = list(dict.fromkeys(out.flags))
+    res.retrieval = {
+        **(x.get("retrieval") or {}),
+        **({"denial_reasons": x["denial_reasons"]} if "denial_reasons" in x else {}),
+    }
+    res.considered_revision_ids = list(x.get("considered") or [])
+    res.cited_revision_ids = list(x.get("cited") or [])
+    res.model_status = x.get("model_status")
+    res.input_tokens, res.output_tokens = x.get("input_tokens"), x.get("output_tokens")
+    res.duration_ms = x.get("duration_ms")
+    res.base_version_id = x.get("base_version_id")
+    if out.outcome == "suggested":
+        res.suggested_choice, res.suggested_text = x.get("choice"), x.get("text")
+    if out.outcome == "drafted":
+        res.answer_version_id = uuid.UUID(str(x["answer_version_id"]))
+        res.applied_at = utcnow()
+    res.updated_at = utcnow()

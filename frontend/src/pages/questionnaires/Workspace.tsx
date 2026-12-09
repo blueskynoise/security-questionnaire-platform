@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowLeft,
+  BookOpen,
   Check,
   CheckCheck,
   Copy,
@@ -14,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as RKE } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -28,7 +30,10 @@ import { cn } from "../../lib/cn";
 import { formatDateTime } from "../../lib/format";
 import type { AnswerVersion, Question, QuestionStatus, Questionnaire } from "../../lib/questionnaires";
 import { can } from "../../lib/session";
+import { knowledgeApi, knowledgeCan, type Persistence } from "../../lib/knowledge";
 import { ExportDialog } from "./ExportDialog";
+import { GenerationBar, GenerationResultPanel, useGeneration } from "./GenerationPanel";
+import { Citations, KnowledgePanel, PersistenceChoice } from "./KnowledgePanel";
 import { QUESTIONNAIRES_KEY } from "./List";
 import { missingChoice, useDrafts, validate, type Draft } from "./useDrafts";
 
@@ -39,14 +44,22 @@ const STATUS: Record<QuestionStatus, { label: string; tone: Tone }> = {
   not_applicable: { label: "Not applicable", tone: "neutral" },
   restricted: { label: "Restricted", tone: "warning" },
 };
+const ORIGIN_LABEL: Record<string, string> = {
+  manual: "Manual",
+  prefilled: "From the file",
+  knowledge_insert: "From knowledge",
+  ai_draft: "AI draft",
+  ai_draft_edited: "AI draft, edited",
+};
 const RESOLVED: QuestionStatus[] = ["approved", "not_applicable", "restricted"];
 
-type Filter = "all" | "unresolved" | "open" | "prefilled" | "drafted" | "approved" | "closed";
+type Filter = "all" | "unresolved" | "open" | "prefilled" | "ai" | "drafted" | "approved" | "closed";
 const FILTERS: { id: Filter; label: string; test: (q: Question) => boolean }[] = [
   { id: "all", label: "All", test: () => true },
   { id: "unresolved", label: "Unresolved", test: (q) => !RESOLVED.includes(q.status) },
   { id: "open", label: "Unanswered", test: (q) => q.status === "open" && !q.current },
   { id: "prefilled", label: "From file", test: (q) => q.status === "open" && q.current?.origin === "prefilled" },
+  { id: "ai", label: "AI draft", test: (q) => q.status === "drafted" && (q.current?.origin === "ai_draft" || q.current?.origin === "ai_draft_edited") },
   { id: "drafted", label: "Drafted", test: (q) => q.status === "drafted" },
   { id: "approved", label: "Approved", test: (q) => q.status === "approved" },
   { id: "closed", label: "N/A or restricted", test: (q) => q.status === "not_applicable" || q.status === "restricted" },
@@ -126,7 +139,7 @@ function VersionsPanel({ question, onRestore, canRestore }: { question: Question
         <li key={v.id} className="rounded-md border border-border p-2 text-sm">
           <div className="mb-1 flex flex-wrap items-center gap-1.5">
             <span className="font-medium text-fg">v{v.version}</span>
-            {v.origin === "prefilled" ? <Badge tone="neutral">From the file</Badge> : <Badge tone="neutral">Manual</Badge>}
+            <Badge tone={v.origin.startsWith("ai_") ? "accent" : "neutral"}>{ORIGIN_LABEL[v.origin] ?? v.origin}</Badge>
             {v.id === question.approved_version_id && <Badge tone="success">Approved</Badge>}
             {v.id === question.current?.id && <Badge tone="info">Current</Badge>}
           </div>
@@ -358,7 +371,10 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   const choiceRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [panel, setPanel] = useState<"details" | "versions">("details");
+  const [panel, setPanel] = useState<"details" | "versions" | "knowledge" | "ai">("details");
+  const [persistence, setPersistence] = useState<Persistence>("archive_only");
+  const [persistTarget, setPersistTarget] = useState<string | null>(null);
+  const [persistBase, setPersistBase] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -372,6 +388,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   const { drafts, draftOf, edit, flush, discard, keepMine, unsaved, putQuestion, blocker } = useDrafts(questionnaireId);
 
   const editAllowed = can.editAnswers(session);
+  const gen = useGeneration(questionnaireId, can.readQuestionnaires(session));
   const approveAllowed = can.approveAnswers(session);
   const open = qn.data?.status === "open";
 
@@ -459,15 +476,51 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
       const fresh = qc.getQueryData<Question[]>(["questions", questionnaireId])?.find((x) => x.id === q.id) ?? q;
       if (!fresh.current) throw new ApiError(422, "no_answer", "There's no answer to approve yet.");
       if (missingChoice(fresh, fresh.current.choice)) throw new ApiError(422, "choice_required", "Pick one of the allowed responses first.");
-      return api<{ question: Question }>(`/api/questions/${q.id}/approve`, { method: "POST", body: { version_id: fresh.current.id } });
+      if (persistence === "update_existing" && !persistTarget) throw new ApiError(422, "target_required", "Pick the knowledge item to update, or choose another option.");
+      return api<{ question: Question }>(`/api/questions/${q.id}/approve`, {
+        method: "POST",
+        body: { version_id: fresh.current.id, persistence, target_item_id: persistence === "update_existing" ? persistTarget : null,
+          target_base_revision_id: persistence === "update_existing" ? persistBase : null,
+        },
+      });
     },
     onSuccess: (r) => {
       putQuestion(r.question);
       invalidate();
+      if (persistence !== "archive_only") toast(`Approved. A knowledge draft was ${persistence === "update_existing" ? "proposed as a new revision" : "created"}; it needs approval in the corpus.`);
+      setPersistence("archive_only");
+      setPersistTarget(null);
+    setPersistBase(null);
       const next = visible.slice(index + 1).find((x) => !RESOLVED.includes(x.status));
       if (next) select(next.id);
     },
     onError: (e) => onFailure(e, "Not approved"),
+  });
+  const roles = session.person?.roles ?? [];
+  const knowledgeRead = knowledgeCan.read(roles);
+  const keepAllowed = knowledgeCan.edit(roles);
+  useEffect(() => {
+    setPersistence("archive_only");
+    setPersistTarget(null);
+    setPersistBase(null);
+  }, [currentId]);
+  const insert = useMutation({
+    mutationFn: async ({ q, revisionId }: { q: Question; revisionId: string }) => {
+      // Insert into exactly what is saved: an unsaved edit is saved first, and a conflict stops here.
+      if (draftOf(q.id)) {
+        if (draftOf(q.id)!.state === "conflict") throw new ApiError(409, "conflict", "Resolve the conflict with the other edit first.");
+        await flush(q.id);
+        if (draftOf(q.id)) throw new ApiError(409, "unsaved", "The answer changed while saving. Insert again once it's saved.");
+      }
+      const fresh = qc.getQueryData<Question[]>(["questions", questionnaireId])?.find((x) => x.id === q.id) ?? q;
+      return knowledgeApi.insert(q.id, fresh.current?.id ?? null, [revisionId]) as Promise<{ question: Question }>;
+    },
+    onSuccess: (r) => {
+      putQuestion(r.question);
+      invalidate();
+      toast("Inserted with a citation. Review the wording before approving.");
+    },
+    onError: (e) => onFailure(e, "Not inserted"),
   });
   const statusAction = useMutation({
     mutationFn: ({ q, action }: { q: Question; action: "not_applicable" | "restricted" | "reopen" }) =>
@@ -661,6 +714,14 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
           <Button size="sm" variant="ghost" icon={<Keyboard size={14} aria-hidden="true" />} onClick={() => setHelp(true)}>
             Shortcuts
           </Button>
+          <GenerationBar
+            questionnaireId={questionnaireId}
+            gen={gen}
+            current={q ?? null}
+            selectedIds={[...selected]}
+            unresolvedCount={unresolvedCount}
+            open={open}
+          />
           {editAllowed && open && (
             <Button size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setAdding(true)}>
               Add question
@@ -798,6 +859,9 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                           <span className="font-medium text-fg-muted tabular-nums">{item.vendor_question_id || item.display_id}</span>
                           <Badge tone={st.tone}>{st.label}</Badge>
                           {item.status === "open" && item.current?.origin === "prefilled" && <Badge tone="neutral">From file</Badge>}
+                          {!RESOLVED.includes(item.status) && (item.current?.origin === "ai_draft" || item.current?.origin === "ai_draft_edited") && <Badge tone="accent">{item.current.origin === "ai_draft" ? "AI draft" : "AI, edited"}</Badge>}
+                          {gen.byQuestion.get(item.id)?.outcome === "suggested" && !gen.byQuestion.get(item.id)?.applied && <Badge tone="info">Suggestion</Badge>}
+                          {gen.byQuestion.get(item.id)?.outcome === "insufficient" && !RESOLVED.includes(item.status) && !item.current && <Badge tone="warning">No knowledge</Badge>}
                           {d && <span className={cn("ml-auto", d.state === "error" || d.state === "conflict" ? "font-medium text-danger" : "text-fg-muted")}>{d.state === "saving" ? "Saving" : d.state === "dirty" ? "Edited" : "Not saved"}</span>}
                         </div>
                         <p className="line-clamp-2 text-sm text-fg">{item.text}</p>
@@ -884,9 +948,38 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                 <Button size="sm" variant="ghost" icon={<History size={14} aria-hidden="true" />} onClick={() => setPanel((x) => (x === "versions" ? "details" : "versions"))} aria-pressed={panel === "versions"}>
                   Versions
                 </Button>
+                {knowledgeRead && (
+                  <Button size="sm" variant="ghost" icon={<BookOpen size={14} aria-hidden="true" />} onClick={() => setPanel((x) => (x === "knowledge" ? "details" : "knowledge"))} aria-pressed={panel === "knowledge"}>
+                    Knowledge
+                  </Button>
+                )}
+                {gen.byQuestion.has(q.id) && (
+                  <Button size="sm" variant="ghost" icon={<Sparkles size={14} aria-hidden="true" />} onClick={() => setPanel((x) => (x === "ai" ? "details" : "ai"))} aria-pressed={panel === "ai"}>
+                    AI result
+                  </Button>
+                )}
               </div>
+              {approveAllowed && keepAllowed && open && !RESOLVED.includes(q.status) && (
+                <PersistenceChoice
+                  value={persistence}
+                  onChange={setPersistence}
+                  target={persistTarget}
+                  onTarget={(id, base) => {
+                    setPersistTarget(id);
+                    setPersistBase(base);
+                  }}
+                  answerText={draft ? draft.text : (q.current?.text ?? "")}
+                />
+              )}
+              <Citations citations={q.citations ?? []} disposition={q.citations?.length ? q.disposition : null} />
               {/* On narrow screens the side panel content sits below the editor. */}
-              <div className="xl:hidden">{panel === "versions" && <VersionsPanel question={q} canRestore={editAllowed && open && !RESOLVED.includes(q.status)} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />}</div>
+              <div className="xl:hidden">
+                {panel === "versions" && <VersionsPanel question={q} canRestore={editAllowed && open && !RESOLVED.includes(q.status)} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />}
+                {panel === "ai" && <GenerationResultPanel questionnaireId={questionnaireId} q={q} gen={gen} canAct={!!gen.status.data?.can_generate && editAllowed && open && !RESOLVED.includes(q.status)} hasLocalDraft={!!draft} />}
+                {panel === "knowledge" && knowledgeRead && (
+                  <KnowledgePanel questionnaireId={questionnaireId} q={q} canInsert={editAllowed && open && !RESOLVED.includes(q.status)} inserting={insert.isPending} onInsert={(rid) => insert.mutate({ q, revisionId: rid })} />
+                )}
+              </div>
             </div>
           )}
         </section>
@@ -896,7 +989,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
           {q && (
             <div className="flex flex-col gap-3">
               <div role="group" aria-label="Panel" className="flex gap-1">
-                {(["details", "versions"] as const).map((x) => (
+                {([...(["details", "versions"] as const), ...(knowledgeRead ? (["knowledge"] as const) : []), "ai"] as const).map((x) => (
                   <button
                     key={x}
                     type="button"
@@ -904,11 +997,15 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                     onClick={() => setPanel(x)}
                     className={cn("rounded-sm px-2 py-0.5 text-xs", panel === x ? "bg-accent-subtle font-medium text-fg" : "text-fg-muted hover:text-fg")}
                   >
-                    {x === "details" ? "Details" : "Versions"}
+                    {x === "details" ? "Details" : x === "versions" ? "Versions" : x === "knowledge" ? "Knowledge" : "AI"}
                   </button>
                 ))}
               </div>
-              {panel === "versions" ? (
+              {panel === "ai" ? (
+                <GenerationResultPanel questionnaireId={questionnaireId} q={q} gen={gen} canAct={!!gen.status.data?.can_generate && editAllowed && open && !RESOLVED.includes(q.status)} hasLocalDraft={!!draft} />
+              ) : panel === "knowledge" && knowledgeRead ? (
+                <KnowledgePanel questionnaireId={questionnaireId} q={q} canInsert={editAllowed && open && !RESOLVED.includes(q.status)} inserting={insert.isPending} onInsert={(rid) => insert.mutate({ q, revisionId: rid })} />
+              ) : panel === "versions" ? (
                 <VersionsPanel question={q} canRestore={editAllowed && open && !RESOLVED.includes(q.status)} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />
               ) : (
                 <dl className="flex flex-col gap-2 text-sm">
@@ -931,7 +1028,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                   <div>
                     <dt className="text-xs text-fg-muted">Current answer</dt>
                     <dd className="text-fg">
-                      {q.current ? `v${q.current.version} · ${q.current.origin === "prefilled" ? "from the file" : "manual"}` : "None"}
+                      {q.current ? `v${q.current.version} · ${(ORIGIN_LABEL[q.current.origin] ?? q.current.origin).toLowerCase()}` : "None"}
                       {q.current?.created_at && <span className="block text-xs text-fg-muted">{formatDateTime(q.current.created_at)}</span>}
                     </dd>
                   </div>

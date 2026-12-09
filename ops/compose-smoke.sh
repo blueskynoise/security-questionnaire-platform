@@ -24,6 +24,8 @@ export SQP_ENCRYPTION_KEY="$(openssl rand -hex 32)"
 export SQP_COOKIE_SECURE=false
 export DEMO_SECRET_KEY="$(openssl rand -hex 32)"
 export DEMO_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+export SQP_SETUP_TOKEN="$(openssl rand -hex 16)"
+export DEMO_SETUP_TOKEN="$SQP_SETUP_TOKEN"
 export DEMO_PORT
 ADMIN_EMAIL=smoke-admin@example.test
 ADMIN_PASSWORD="smoke owner passphrase 1"
@@ -57,6 +59,7 @@ call() {  # call <jar> <method> <url> [json]
   csrf="$(awk '$6=="sqp_csrf"{print $7}' "$jar" | tail -1)"
   curl -sS -o "$WORK/body" -w '%{http_code}' -b "$jar" -c "$jar" -X "$method" "$url" \
     -H 'content-type: application/json' -H 'x-sqp-client: web' ${csrf:+-H "x-csrf-token: $csrf"} \
+    -H "x-sqp-setup-token: $SQP_SETUP_TOKEN" \
     ${body:+--data "$body"}
 }
 upload() {  # upload <jar> <url> <file>: the raw file is the request body

@@ -78,6 +78,7 @@ These are configurable product defaults, not established requirements of any par
 | D24 | **Temporary authentication and idempotency records are pruned:** failed-login ledger rows after 1 day, revoked or expired sessions 30 days after they ended, idempotency records after 7 days. **Pruning never touches the events table**, so security audit history (`auth.*`, `authz.denied`, `person.*`, `role.*`, `settings.changed`) is kept under its own audit retention (§3.3). Test: `tests/test_maintenance.py`. Approved after M1 | `core/maintenance.py` |
 | D25 | **Restore fails closed until deletion reconciliation exists.** A restore into a database where `deletion_log` exists stops with exit code 3. Approved after M1. **M9 requirement:** before any retention or deletion job ships, `ops/restore.sh` must replay `deletion_log` entries newer than the backup (blobs, source records, historical answer text, search vectors, caches) in one transaction, verify that no tombstoned content remains, and only then reopen; covered by an automated test that deletes after a backup, restores, and asserts the content stays deleted | `ops/restore.sh`, 09 M9 |
 | D26 | **The append-only event store is compatible with authorized retention and deletion.** Events are protected against UPDATE only; row DELETE is allowed so a retention job can expire them (§3.3). Payloads carry IDs and computed values only (06 §7), and the events table has no foreign keys, so deleting content never requires rewriting events and deleting events never breaks other tables. Enforcing that *only* the retention job may delete (a separate database role, T13) is an M9 item, recorded as a known limitation | 06 §7, T13 |
+| D27 | **External AI processing needs explicit authorization, through one boundary** (2026-12-07). Sensitivity, internal access, processing authorization and customer disclosure are separate. Three processing modes: `disabled` (default), `explicit_records`, `authorized_sources`. No mode lets the absence of a sensitivity flag authorize transmission. A credential authorizes nothing. Every item and every source it derives from must be eligible, re-checked before every attempt. Batch-level source authorization with more restrictive overrides. Known customer identifiers pseudonymized by default, not anonymized. Single-administrator operation by default with optional dual approval. No DLP, policy engine or local classifier | 12 |
 
 ### 3.2 Recommended defaults still awaiting a policy owner
 
@@ -100,6 +101,27 @@ Reversible defaults chosen while fixing the independent review findings (docs/ev
 | G4 | The OpenAPI schema is not served; only `APIRoute` may serve `/api` | Fail-closed authorization walk; no schema disclosure (F10) |
 | G5 | The app refuses to start with `SQP_FORWARDED_ALLOW_IPS='*'` | Trusting every forwarder lets clients pick their source address (F4) |
 | G6 | A job that stalls 3 times is marked failed instead of retried | Prevents endless retry of a job that kills its worker (F16) |
+
+### 3.2b Decisions made without explicit guidance during M4
+
+These are reversible defaults recorded for the product owner's review (`13-knowledge-lifecycle.md`; `docs/evidence/M4.md`).
+
+| ID | Decision | Why |
+|---|---|---|
+| K1 | Accuracy approvals carry to a revision that changed only disclosure fields. Each carried row names its origin | D7 says material edits invalidate the *affected* approvals; a disclosure-only edit does not affect accuracy |
+| K2 | Applicability has a fourth value, `customer_specific`, compared on a normalized customer key | A case answer is customer-specific until someone says otherwise; "scoped" does not express a customer |
+| K3 | A never-verified item is not eligible and has its own freshness state | Missing freshness information never implies currency |
+| K4 | A rejection by one approver does not cancel another person's approval. The item becomes `rejected` only when no revision is approved | An approved revision stays in force until replaced or suspended |
+| K5 | A confirmed contradiction blocks **both** items wherever their approved scopes overlap. Unknown applicability overlaps everything | Neither statement can be trusted for that scope until a person resolves it |
+| K6 | Reactivation restarts on a fresh copy of the latest revision, so no earlier approval counts | Approvals belong to revisions; retirement withdraws them |
+| K7 | Only actual accuracy confirmation verifies. An approval of a pending revision or a carried approval does not, and nor do schedule changes on a stale item | Freshness must reflect a human check of the statement in force |
+| K8 | `update_existing` refuses when the item changed since it was picked or already has a pending revision. It never inherits applicability or disclosure, and a restricted item stays restricted | One questionnaire's answer says nothing about where else it applies |
+| K9 | Restricted material is consolidated only into a restricted item | Consolidation copies provenance |
+| K10 | An item whose latest or approved revision is restricted is invisible without restricted access, including in retrieval | One rule for corpus and answering; existence is not disclosed |
+| K11 | A citation stays on later answer versions only while its statement is still present word for word | The citation must describe the text actually sent |
+| K12 | "Related items" is deterministic word overlap, labelled heuristic. Nothing merges automatically | No embeddings or AI in M4 |
+| K13 | Separation of duties is off by default and can be turned on globally or per disclosure class | Small teams; the setting exists for organizations that need it |
+| K14 | Reverification flags are opened by people only in M4 | Automatic triggers need M5/M6 signals (new answers, SME corrections); review expiry is derived staleness |
 
 ### 3.3 Retention defaults (D11)
 
@@ -141,7 +163,7 @@ Real organizational questionnaire data must not be introduced until **every** it
 | P3 | TLS everywhere; secure cookie settings verified behind the production proxy | O2 |
 | P4 | Secrets management for `SECRET_KEY` and `ENCRYPTION_KEY`, with rotation | O2 |
 | P5 | Tested backup and restore (including the deletion-log replay) and configured retention | O2 |
-| P6 | Authorized AI destinations recorded per purpose, or AI disabled | O3 |
+| P6 | Processing policy reviewed (mode, destinations, workloads, sources), or processing `disabled` (12) | O3 |
 | P7 | Dependency and container vulnerability scanning; patch process | M9 |
 | P8 | Audit-record retention set, and a review procedure | O6 |
 

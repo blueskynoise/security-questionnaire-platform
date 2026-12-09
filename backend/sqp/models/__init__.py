@@ -1,5 +1,7 @@
 """ORM models. Later milestones add their own modules; nothing here depends on file formats."""
 
+from sqp.models.ai import AIUsage, GenerationResult, GenerationRun
+from sqp.models.blobs import StoredBlob
 from sqp.models.events import Event, IdempotencyRecord
 from sqp.models.history import (
     AnswerRestriction,
@@ -12,7 +14,25 @@ from sqp.models.history import (
     ProposalSource,
     QuestionnaireRelation,
 )
+from sqp.models.knowledge import (
+    AnswerCitation,
+    DisclosureGrant,
+    KnowledgeApproval,
+    KnowledgeItem,
+    KnowledgeRelation,
+    KnowledgeRevision,
+    KnowledgeSource,
+    ReverificationFlag,
+)
 from sqp.models.people import IdentityLink, LocalCredential, LoginAttempt, Person, UserSession
+from sqp.models.processing import (
+    AIDestination,
+    ProcessingDecision,
+    ProcessingHold,
+    ProcessingPolicy,
+    ProcessingRecordAuthorization,
+    ProcessingSourceAuthorization,
+)
 from sqp.models.questionnaires import (
     AnswerApproval,
     AnswerVersion,
@@ -30,6 +50,20 @@ from sqp.models.scopes import ScopeEntity
 from sqp.models.workspace import Workspace
 
 __all__ = [
+    "AnswerCitation",
+    "DisclosureGrant",
+    "KnowledgeApproval",
+    "KnowledgeItem",
+    "KnowledgeRelation",
+    "KnowledgeRevision",
+    "KnowledgeSource",
+    "ReverificationFlag",
+    "AIDestination",
+    "ProcessingDecision",
+    "ProcessingHold",
+    "ProcessingPolicy",
+    "ProcessingRecordAuthorization",
+    "ProcessingSourceAuthorization",
     "Cluster",
     "ClusterConflict",
     "ClusterMember",
@@ -59,4 +93,8 @@ __all__ = [
     "ScopeEntity",
     "UserSession",
     "Workspace",
+    "AIUsage",
+    "GenerationResult",
+    "GenerationRun",
+    "StoredBlob",
 ]

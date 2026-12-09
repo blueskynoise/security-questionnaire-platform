@@ -13,6 +13,8 @@ dependencies = [
   "pydantic-settings>=2.3",
   "argon2-cffi>=23.1",
   "procrastinate>=3.12,<4",
+  "pyyaml>=6",
+  "anthropic>=2.18.0",
 ]
 
 [dependency-groups]
@@ -23,6 +25,7 @@ dev = [
   "mypy>=1.11",
   "import-linter>=2.1",
   "hypothesis>=6.100",
+  "types-pyyaml>=6",
 ]
 
 [build-system]
@@ -101,3 +104,61 @@ forbidden_modules = [
   "sqp.db", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs", "sqp.questionnaires", "sqp.formats",
   "sqp.analytics", "sqp.core", "sqlalchemy", "psycopg", "httpx", "procrastinate",
 ]
+
+# D27 (docs/12 §5.5): one path to any AI provider. Only the gateway (and wiring, to register adapters)
+# may import provider adapters, and the eligibility function stays pure. M5: the API, the worker and the
+# CLI reach the gateway only through `sqp.wiring` (the composition root), so these contracts forbid
+# *direct* imports; the generation feature may use the gateway but never an adapter or a provider SDK.
+[[tool.importlinter.contracts]]
+name = "AI providers are reachable only through the gateway"
+type = "forbidden"
+source_modules = [
+  "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
+  "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.cli", "sqp.app",
+  "sqp.__main__",
+]
+forbidden_modules = ["sqp.ai.providers", "sqp.ai.gateway"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Generation uses the gateway, never a provider adapter"
+type = "forbidden"
+source_modules = ["sqp.generation"]
+forbidden_modules = [
+  "sqp.ai.providers.anthropic", "sqp.ai.providers.deterministic", "sqp.ai.providers.recording", "anthropic",
+  "httpx",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "No network client outside provider adapters (an AST test also covers stdlib clients)"
+type = "forbidden"
+source_modules = [
+  "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
+  "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.generation",
+  "sqp.cli", "sqp.app", "sqp.__main__", "sqp.ai.gateway", "sqp.ai.budget", "sqp.wiring",
+]
+forbidden_modules = ["httpx", "anthropic"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Processing eligibility is pure: no database, network or clock"
+type = "forbidden"
+source_modules = ["sqp.processing.eligibility", "sqp.processing.identifiers"]
+forbidden_modules = [
+  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+]
+
+[[tool.importlinter.contracts]]
+name = "Knowledge eligibility is pure: no database, network or clock"
+type = "forbidden"
+source_modules = ["sqp.knowledge.eligibility"]
+forbidden_modules = [
+  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+]
+
+[[tool.importlinter.contracts]]
+name = "Answering reads knowledge only through retrieval (never the corpus browser)"
+type = "forbidden"
+source_modules = ["sqp.questionnaires", "sqp.ai", "sqp.processing"]
+forbidden_modules = ["sqp.knowledge.read"]

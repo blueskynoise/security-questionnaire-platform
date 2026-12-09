@@ -10,11 +10,13 @@ import { OverviewPage } from "./pages/Overview";
 import { NotFoundPage, PlannedPage } from "./pages/Planned";
 import { HistoryBatchPage, HistoryFilePage, HistoryImportsPage } from "./pages/history/Imports";
 import { ReviewPage } from "./pages/history/Review";
+import { CorpusPage } from "./pages/knowledge/Corpus";
 import { ImportPage } from "./pages/questionnaires/Import";
 import { QuestionnairesPage } from "./pages/questionnaires/List";
 import { WorkspacePage } from "./pages/questionnaires/Workspace";
 import { SetupPage } from "./pages/Setup";
 import { AccountPage } from "./pages/settings/Account";
+import { AIProcessingPage } from "./pages/settings/AIProcessing";
 import { AuditPage } from "./pages/settings/Audit";
 import { PeoplePage } from "./pages/settings/People";
 import { ScopesPage } from "./pages/settings/Scopes";
@@ -72,6 +74,7 @@ export function App() {
         <Route path="/imports/files/:documentId" element={<HistoryFilePage session={session} />} />
         <Route path="/imports/:batchId" element={<HistoryBatchPage session={session} />} />
         <Route path="/review" element={<ReviewPage session={session} />} />
+        <Route path="/corpus" element={<CorpusPage session={session} />} />
         {planned.map((i) => (
           <Route key={i.to} path={i.to} element={<PlannedPage title={i.label} milestone={i.plannedFor!} />} />
         ))}
@@ -80,6 +83,7 @@ export function App() {
           <Route path="workspace" element={<WorkspaceSettingsPage session={session} />} />
           <Route path="people" element={<PeoplePage session={session} />} />
           <Route path="scopes" element={<ScopesPage session={session} />} />
+          <Route path="ai" element={<AIProcessingPage session={session} />} />
           <Route path="audit" element={<AuditPage session={session} />} />
           <Route path="account" element={<AccountPage session={session} />} />
           <Route path="components" element={<Suspense fallback={<LoadingBlock label="Loading component gallery" />}><GalleryPage /></Suspense>} />

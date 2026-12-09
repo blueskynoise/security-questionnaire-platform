@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { MetricTile } from "../../components/domain/Evidence";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -38,6 +38,7 @@ import {
   type CandidateDetail,
   type SearchHit,
 } from "../../lib/history";
+import { KNOWLEDGE_KEY, knowledgeApi, knowledgeCan } from "../../lib/knowledge";
 import { can } from "../../lib/session";
 
 // Mirrors RESTRICTED_FLAGS in sqp/history/restriction.py (display only; the server decides).
@@ -93,6 +94,81 @@ function Flags({ flags }: { flags: string[] }) {
         </Badge>
       ))}
     </span>
+  );
+}
+
+// --- Into the knowledge corpus (M4) ----------------------------------------------------------------
+
+function useKnowledgeEdit() {
+  return (s?: SessionInfo) => knowledgeCan.edit(s?.person?.roles ?? []);
+}
+
+/** An accepted candidate becomes a *draft* only when someone asks: accepting established nothing about
+ *  accuracy or disclosure. A candidate drafted before opens its existing item. */
+function DraftKnowledgeButton({ proposalId }: { proposalId: string }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const draft = useMutation({
+    mutationFn: () => knowledgeApi.fromCandidate(proposalId),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY] });
+      toast(`${d.display_id} created as a draft. Decide where it applies and who may receive it, then approve it.`);
+      navigate(`/corpus?item=${d.id}`);
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === "candidate_already_drafted") {
+        const item = (e.details as { item_id?: string } | undefined)?.item_id;
+        if (item) navigate(`/corpus?item=${item}`);
+      }
+    },
+  });
+  return (
+    <span className="flex flex-col gap-1">
+      <Button size="sm" variant="primary" onClick={() => draft.mutate()} loading={draft.isPending}>
+        Create knowledge draft
+      </Button>
+      {draft.error && !(draft.error instanceof ApiError && draft.error.code === "candidate_already_drafted") && (
+        <ErrorState title="No draft created" error={draft.error} saved="nothing" />
+      )}
+    </span>
+  );
+}
+
+function FromHistoryDialog({ hit, open, onOpenChange }: { hit: SearchHit; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [statement, setStatement] = useState(hit.answer ?? "");
+  const create = useMutation({
+    mutationFn: () => knowledgeApi.fromHistory([hit.answer_version_id], { statement }),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY] });
+      onOpenChange(false);
+      navigate(`/corpus?item=${d.id}`);
+    },
+  });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Draft knowledge from ${hit.hist_id}`}
+      description="The past answer stays linked as provenance. Write the statement as it is true today: past wording is not authoritative."
+      wide
+    >
+      <p className="mb-2 rounded-md bg-surface-sunken p-2 text-xs text-fg-muted">Past answer: {hit.answer}</p>
+      <Field label="Statement">
+        <Textarea value={statement} onChange={(e) => setStatement(e.target.value)} rows={3} maxLength={4000} autoFocus />
+      </Field>
+      {create.error && <ErrorState title="No draft created" error={create.error} saved="nothing" />}
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={!statement.trim()} loading={create.isPending} onClick={() => create.mutate()}>
+          Create draft
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -170,6 +246,7 @@ function DecisionBar({
             Reopen
           </Button>
         )}
+        {(c.status === "accepted" || c.status === "edited_accepted") && <DraftKnowledgeButton proposalId={c.id} />}
       </div>
     );
   }
@@ -1135,6 +1212,8 @@ function SearchTab({ session }: { session: SessionInfo }) {
   const [query, setQuery] = useState("");
   const [coverage, setCoverage] = useState("");
   const [promote, setPromote] = useState<SearchHit | null>(null);
+  const [toKnowledge, setToKnowledge] = useState<SearchHit | null>(null);
+  const canKeep = useKnowledgeEdit();
   const r = useQuery({
     queryKey: [...HISTORY_KEY, "search", query, coverage],
     queryFn: () => historyApi.search(query, coverage),
@@ -1247,9 +1326,15 @@ function SearchTab({ session }: { session: SessionInfo }) {
                   Make this a candidate…
                 </Button>
               )}
+            {canKeep(session) && h.answer && (
+              <Button size="sm" variant="ghost" className="mt-1" onClick={() => setToKnowledge(h)}>
+                Draft knowledge from this…
+              </Button>
+            )}
           </li>
         ))}
       </ul>
+      {toKnowledge && <FromHistoryDialog hit={toKnowledge} open onOpenChange={(o) => !o && setToKnowledge(null)} />}
       {promote && (
         <PromoteDialog
           hit={promote}
