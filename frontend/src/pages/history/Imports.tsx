@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FileArchive, RotateCcw, Upload } from "lucide-react";
+import { ArrowLeft, Ban, FileArchive, RotateCcw, Undo2, Upload } from "lucide-react";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { MetricTile } from "../../components/domain/Evidence";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Alert, EmptyState, ErrorState, LoadingBlock, PermissionDenied } from "../../components/ui/Feedback";
-import { Field, Input } from "../../components/ui/Form";
+import { Field, Input, Textarea } from "../../components/ui/Form";
+import { Dialog } from "../../components/ui/Overlay";
 import { api, type SessionInfo } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import {
+  EXCLUDABLE,
   HISTORY_KEY,
   historyApi,
   META_SOURCE,
@@ -182,11 +184,71 @@ function Dropzone({ batchId, onDone }: { batchId: string; onDone: () => void }) 
   );
 }
 
+/** Exclude a file that did not become history. The reason is optional: there can be any number. */
+function ExcludeDialog({
+  file,
+  name,
+  onOpenChange,
+  onDone,
+}: {
+  file: string | null;
+  name: string;
+  onOpenChange: (open: boolean) => void;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const exclude = useMutation({
+    mutationFn: () => historyApi.exclude(file!, reason),
+    onSuccess: () => {
+      setReason("");
+      onDone();
+    },
+  });
+  return (
+    <Dialog
+      open={file !== null}
+      onOpenChange={(o) => {
+        if (!o) exclude.reset();
+        onOpenChange(o);
+      }}
+      title={`Exclude ${name}?`}
+      description="Nothing is imported from it. It stays listed in this import with the reason, and you can include it again later."
+      footer={
+        <>
+          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="primary" loading={exclude.isPending} onClick={() => exclude.mutate()}>
+            Exclude
+          </Button>
+        </>
+      }
+    >
+      <Field label="Reason (optional)">
+        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} />
+      </Field>
+      {exclude.error && <ErrorState title="Couldn't exclude this file" error={exclude.error} saved="nothing" />}
+    </Dialog>
+  );
+}
+
 function fileLabel(f: HistoryFile) {
   return f.entry_name ?? f.filename ?? f.id;
 }
 
-function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile[]; canAct: boolean; onRetry: (id: string) => void }) {
+function FileRow({
+  f,
+  all,
+  canAct,
+  onRetry,
+  onExclude,
+  onInclude,
+}: {
+  f: HistoryFile;
+  all: HistoryFile[];
+  canAct: boolean;
+  onRetry: (id: string) => void;
+  onExclude: (f: HistoryFile) => void;
+  onInclude: (id: string) => void;
+}) {
   const dupOf = f.duplicate_of ? all.find((x) => x.id === f.duplicate_of) : null;
   const parent = f.parent_document_id ? all.find((x) => x.id === f.parent_document_id) : null;
   return (
@@ -215,8 +277,14 @@ function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile
             {f.archive.skipped.length > 0 && `, ${f.archive.skipped.length} skipped (${[...new Set(f.archive.skipped.map((s) => s.reason.replace(/_/g, " ")))].join(", ")})`}
           </span>
         )}
+        {f.state === "excluded" && (
+          <div>
+            Excluded{f.exclusion?.reason ? `: ${f.exclusion.reason}` : ""}
+            {f.exclusion?.at && <span className="text-xs"> ({formatDateTime(f.exclusion.at)})</span>}
+          </div>
+        )}
         {f.error?.message && (
-          <span>
+          <span className={f.state === "excluded" ? "text-xs" : undefined}>
             {f.error.message}
             {f.error.line ? ` (line ${f.error.line})` : ""}
           </span>
@@ -242,17 +310,29 @@ function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile
         )}
       </td>
       <td className="px-3 py-2 text-right">
-        {f.questionnaire && <span className="font-mono text-xs text-fg-muted">{f.questionnaire.display_id}</span>}
-        {canAct && f.state === "awaiting_mapping" && (
-          <Link to={`/imports/files/${f.id}`} className="text-sm font-medium text-accent underline">
-            Confirm structure
-          </Link>
-        )}
-        {canAct && f.state === "failed" && (
-          <Button size="sm" icon={<RotateCcw size={12} aria-hidden="true" />} onClick={() => onRetry(f.id)}>
-            Retry
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {f.questionnaire && <span className="font-mono text-xs text-fg-muted">{f.questionnaire.display_id}</span>}
+          {canAct && f.state === "awaiting_mapping" && (
+            <Link to={`/imports/files/${f.id}`} className="text-sm font-medium text-accent underline">
+              Confirm structure
+            </Link>
+          )}
+          {canAct && f.state === "failed" && (
+            <Button size="sm" icon={<RotateCcw size={12} aria-hidden="true" />} onClick={() => onRetry(f.id)}>
+              Retry
+            </Button>
+          )}
+          {canAct && EXCLUDABLE.includes(f.state) && (
+            <Button size="sm" variant="ghost" icon={<Ban size={12} aria-hidden="true" />} onClick={() => onExclude(f)}>
+              Exclude
+            </Button>
+          )}
+          {canAct && f.state === "excluded" && (
+            <Button size="sm" variant="ghost" icon={<Undo2 size={12} aria-hidden="true" />} onClick={() => onInclude(f.id)}>
+              Include again
+            </Button>
+          )}
+        </div>
       </td>
     </tr>
   );
@@ -269,7 +349,7 @@ function Summary({ r }: { r: Reconciliation }) {
       <MetricTile
         label="Files to resolve"
         value={(st.awaiting_mapping ?? 0) + (st.failed ?? 0) + (st.queued ?? 0) + (st.processing ?? 0)}
-        definition="Files waiting for a structure confirmation, still processing, or failed. Ingestion is complete only when this is zero."
+        definition="Files waiting for a structure confirmation, still processing, or failed. Excluded files don't count. Ingestion is complete only when this is zero."
       />
     </div>
   );
@@ -289,6 +369,8 @@ export function HistoryBatchPage({ session }: { session: SessionInfo }) {
     },
   });
   const retry = useMutation({ mutationFn: historyApi.retry, onSuccess: () => qc.invalidateQueries({ queryKey: key }) });
+  const include = useMutation({ mutationFn: historyApi.include, onSuccess: () => qc.invalidateQueries({ queryKey: HISTORY_KEY }) });
+  const [excluding, setExcluding] = useState<HistoryFile | null>(null);
   if (!canRead(session)) return <PermissionDenied what="historical imports" />;
   const r = rep.data;
   const s = r?.summary;
@@ -322,10 +404,10 @@ export function HistoryBatchPage({ session }: { session: SessionInfo }) {
               {r.ingestion_complete ? (
                 (s.files_by_state.failed ?? 0) + (s.files_by_state.awaiting_mapping ?? 0) === 0 ? (
                   <Alert tone="success" title="Every file is accounted for">
-                    {s.historical_answers} answers from {s.files_by_state.extracted ?? 0} files are in history. Duplicates, unsupported files and skipped archive entries are listed below with their reasons.
+                    {s.historical_answers} answers from {s.files_by_state.extracted ?? 0} files are in history. Duplicates, unsupported and excluded files, and skipped archive entries are listed below with their reasons.
                   </Alert>
                 ) : (
-                  <Alert tone="warning" title="Some files still need you">Confirm the structure of waiting files, or retry failed ones.</Alert>
+                  <Alert tone="warning" title="Some files still need you">Confirm the structure of waiting files or retry failed ones, or exclude the ones that don't belong in history.</Alert>
                 )
               ) : (
                 <Alert tone="info" title="Ingestion is not complete yet">
@@ -376,11 +458,29 @@ export function HistoryBatchPage({ session }: { session: SessionInfo }) {
                   </thead>
                   <tbody>
                     {r.files.map((f) => (
-                      <FileRow key={f.id} f={f} all={r.files} canAct={canImport(session)} onRetry={(id) => retry.mutate(id)} />
+                      <FileRow
+                        key={f.id}
+                        f={f}
+                        all={r.files}
+                        canAct={canImport(session)}
+                        onRetry={(id) => retry.mutate(id)}
+                        onExclude={setExcluding}
+                        onInclude={(id) => include.mutate(id)}
+                      />
                     ))}
                   </tbody>
                 </table>
               </div>
+              {include.error && <ErrorState title="Couldn't include this file again" error={include.error} saved="nothing" />}
+              <ExcludeDialog
+                file={excluding?.id ?? null}
+                name={excluding ? fileLabel(excluding) : ""}
+                onOpenChange={(o) => !o && setExcluding(null)}
+                onDone={() => {
+                  setExcluding(null);
+                  void qc.invalidateQueries({ queryKey: HISTORY_KEY });
+                }}
+              />
             </section>
           )}
           {r.ingestion_complete && (s.files_by_state.extracted ?? 0) > 0 && (
@@ -406,8 +506,10 @@ export function HistoryFilePage({ session }: { session: SessionInfo }) {
     queryFn: () => api<ImportResult & { same_layout_waiting?: number }>(`/api/history/files/${documentId}`),
     enabled: canImport(session),
   });
+  const [excluding, setExcluding] = useState(false);
   if (!canImport(session)) return <PermissionDenied what="historical imports" />;
   const data = w.data;
+  const name = (data?.document as unknown as HistoryFile | undefined)?.entry_name ?? data?.document?.filename ?? "this file";
   const back = () => {
     void qc.invalidateQueries({ queryKey: HISTORY_KEY });
     navigate(-1);
@@ -417,7 +519,23 @@ export function HistoryFilePage({ session }: { session: SessionInfo }) {
       <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1 self-start text-sm text-fg-muted hover:text-fg">
         <ArrowLeft size={14} aria-hidden="true" /> Back to the import
       </button>
-      <h1 className="text-xl font-semibold text-fg">Confirm the structure of {(data?.document as unknown as HistoryFile | undefined)?.entry_name ?? data?.document?.filename ?? "this file"}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-xl font-semibold text-fg">Confirm the structure of {name}</h1>
+        {data && (data.proposal || data.template) && (
+          <Button icon={<Ban size={14} aria-hidden="true" />} onClick={() => setExcluding(true)}>
+            Exclude
+          </Button>
+        )}
+      </div>
+      <ExcludeDialog
+        file={excluding ? documentId : null}
+        name={name}
+        onOpenChange={setExcluding}
+        onDone={() => {
+          setExcluding(false);
+          back();
+        }}
+      />
       {w.isLoading && <LoadingBlock label="Loading file" />}
       {w.error && <ErrorState title="Couldn't load this file" error={w.error} onRetry={() => w.refetch()} />}
       {data && !data.proposal && !data.template && (

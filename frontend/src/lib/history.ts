@@ -10,7 +10,11 @@ export type IngestState =
   | "expanded"
   | "unsupported"
   | "failed"
-  | "rejected";
+  | "rejected"
+  | "excluded";
+
+/** States a file can be excluded from: it did not become history. */
+export const EXCLUDABLE: IngestState[] = ["awaiting_mapping", "failed", "unsupported", "rejected"];
 
 export interface MetaValue {
   value: string;
@@ -59,6 +63,8 @@ export interface HistoryFile {
     of: string;
     role: "newer" | "older";
   }[];
+  /** Set while the file is excluded: who, when, why (optional) and the state it had. */
+  exclusion?: { previous_state: IngestState; reason: string | null; by: string | null; at: string } | null;
   created_at: string;
 }
 
@@ -248,6 +254,7 @@ export const STATE_LABELS: Record<
   unsupported: { label: "Unsupported", tone: "warning" },
   failed: { label: "Failed", tone: "danger" },
   rejected: { label: "Rejected", tone: "danger" },
+  excluded: { label: "Excluded", tone: "neutral" },
 };
 
 export const META_SOURCE: Record<string, string> = {
@@ -351,6 +358,13 @@ export const historyApi = {
   }) => api<Batch>("/api/history/batches", { method: "POST", body }),
   retry: (id: string) =>
     api<HistoryFile>(`/api/history/files/${id}/retry`, { method: "POST" }),
+  exclude: (id: string, reason: string) =>
+    api<HistoryFile>(`/api/history/files/${id}/exclude`, {
+      method: "POST",
+      body: { reason: reason.trim() || null },
+    }),
+  include: (id: string) =>
+    api<HistoryFile>(`/api/history/files/${id}/include`, { method: "POST" }),
   runs: () => api<Run[]>("/api/history/runs"),
   startRun: () => api<Run>("/api/history/runs", { method: "POST", body: {} }),
   coverage: () => api<Coverage>("/api/history/coverage"),

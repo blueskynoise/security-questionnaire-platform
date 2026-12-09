@@ -262,6 +262,65 @@ def test_one_confirmation_per_uncertain_layout_then_reuse(admin_client: Any) -> 
     assert report(c, b2)["summary"]["files_by_state"] == {"extracted": 1}
 
 
+def test_files_that_are_not_history_can_be_excluded_and_included_again(admin_client: Any, db: Any) -> None:
+    c = admin_client
+    header = ["Seq", "Item", "Pick", "Narrative"]
+    batch = new_batch(c)
+    waiting = add_file(c, batch, csv_bytes(ROWS_A, header=header), "pricing_sheet.csv")
+    pdf = add_file(c, batch, b"%PDF-1.7 not a questionnaire", "legacy.pdf")
+    drain(c)
+    rep = report(c, batch)
+    assert rep["summary"]["files_by_state"] == {"awaiting_mapping": 1, "unsupported": 1}
+    assert not rep["ingestion_complete"]
+
+    r = c.post(f"/api/history/files/{waiting['id']}/exclude", json={"reason": "A price list"})
+    assert r.status_code == 200, r.text
+    assert r.json()["state"] == "excluded"
+    assert r.json()["exclusion"]["previous_state"] == "awaiting_mapping"
+    assert r.json()["exclusion"]["reason"] == "A price list"
+    assert c.post(f"/api/history/files/{pdf['id']}/exclude").status_code == 200  # the reason is optional
+    rep = report(c, batch)
+    assert rep["summary"]["files_by_state"] == {"excluded": 2}
+    assert rep["ingestion_complete"] and rep["checks"]["all_hold"]
+    assert rep["batch"]["status"] == "completed"
+    ev = db.scalars(select(Event).where(Event.type == "history.document_excluded")).all()
+    assert len(ev) == 2 and all(e.category == "audit" for e in ev)
+    assert all("reason" not in e.payload for e in ev)  # the reason stays on the file
+
+    # Only a file that did not become history can be excluded, and only an excluded one included.
+    assert c.post(f"/api/history/files/{waiting['id']}/exclude").status_code == 409
+    imported_batch, imported = _ingest(c, {"real.csv": csv_bytes(ROWS_B)})
+    real = imported["files"][0]
+    assert real["state"] == "extracted"
+    assert c.post(f"/api/history/files/{real['id']}/exclude").status_code == 409
+    assert c.post(f"/api/history/files/{real['id']}/include").status_code == 409
+
+    # A structure confirmed elsewhere for the same layout does not pick up an excluded file.
+    b2 = new_batch(c)
+    other = add_file(c, b2, csv_bytes(ROWS_C, header=header), "other.csv")
+    drain(c)
+    mapping = {
+        "header_row": 0,
+        "roles": ["question_id", "question_text", "response", "explanation"],
+        "write_authorized": [],
+        "constraints": {},
+    }
+    assert c.post(f"/api/history/files/{other['id']}/confirm", json={"mapping": mapping}).status_code == 200
+    drain(c)
+    assert report(c, batch)["summary"]["files_by_state"] == {"excluded": 2}
+
+    # Including again: a waiting file goes back through the job (its layout is now known); the
+    # unsupported one returns to its previous state.
+    r = c.post(f"/api/history/files/{waiting['id']}/include")
+    assert r.status_code == 200, r.text
+    assert c.post(f"/api/history/files/{pdf['id']}/include").json()["state"] == "unsupported"
+    drain(c)
+    rep = report(c, batch)
+    assert rep["summary"]["files_by_state"] == {"extracted": 1, "unsupported": 1}
+    restored = next(f for f in rep["files"] if f["id"] == waiting["id"])
+    assert restored["exclusion"] is None and rep["checks"]["all_hold"]
+
+
 def test_hostile_archives_are_contained(admin_client: Any) -> None:
     c = admin_client
     bomb = io.BytesIO()

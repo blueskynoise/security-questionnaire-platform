@@ -72,6 +72,7 @@ class Document(Base):
                     "unsupported",
                     "failed",
                     "rejected",
+                    "excluded",
                 ),
             ),
             name="ingest_state",

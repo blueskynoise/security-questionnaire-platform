@@ -36,6 +36,10 @@ class BatchIn(_In):
     defaults: BatchDefaults = Field(default_factory=BatchDefaults)
 
 
+class ExcludeIn(_In):
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class RunIn(_In):
     mode: Literal["exact", "scope_aware"] | None = None
     similarity: float | None = Field(default=None, ge=0.3, le=1.0)
@@ -194,6 +198,28 @@ def retry_file(
     db: Session = Depends(get_db),
 ) -> JSONResponse:
     return _done(db, ingest.retry_document(_ctx(request, db, principal), document_id))
+
+
+@router.post("/files/{document_id}/exclude")
+def exclude_file(
+    document_id: uuid.UUID,
+    request: Request,
+    body: ExcludeIn | None = None,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    reason = body.reason if body else None
+    return _done(db, ingest.exclude_document(_ctx(request, db, principal), document_id, reason))
+
+
+@router.post("/files/{document_id}/include")
+def include_file(
+    document_id: uuid.UUID,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, ingest.include_document(_ctx(request, db, principal), document_id))
 
 
 # ---------------------------------------------------------------- normalization
