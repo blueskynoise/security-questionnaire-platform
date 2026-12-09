@@ -42,7 +42,10 @@ from sqp.normalization.text import digest
 from sqp.questionnaires import imports
 from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, next_display_ids, not_found
 
-TERMINAL = frozenset({"extracted", "duplicate", "expanded", "unsupported", "failed", "rejected"})
+TERMINAL = frozenset({"extracted", "duplicate", "expanded", "unsupported", "failed", "rejected", "excluded"})
+# An operator may exclude a file that did not become history, for any reason; it stays listed with
+# the reason. A deliberate decision, so it settles the file rather than leaving an issue.
+EXCLUDABLE = frozenset({"awaiting_mapping", "failed", "unsupported", "rejected"})
 UNRESOLVED = frozenset({"queued", "processing", "awaiting_mapping"})
 _DATE_IN_NAME = re.compile(r"(?<!\d)(20\d{2})[-_. ]?(0[1-9]|1[0-2])(?:[-_. ]?(0[1-9]|[12]\d|3[01]))?(?!\d)")
 
@@ -263,6 +266,7 @@ def document_out(d: Document) -> dict[str, Any]:
         "archive": (d.format_profile or {}).get("archive"),
         # "automatic": read with a confident machine-proposed structure, no operator confirmation.
         "structure_source": (d.format_profile or {}).get("structure_source"),
+        "exclusion": (d.format_profile or {}).get("exclusion"),
         "created_at": d.created_at.isoformat(),
     }
 
@@ -657,6 +661,76 @@ def retry_document(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
     if doc.batch_id:
         b = _batch(ctx.db, doc.batch_id, lock=True)
         b.status = "processing"
+    return document_out(doc)
+
+
+def exclude_document(ctx: Ctx, document_id: uuid.UUID, reason: str | None = None) -> dict[str, Any]:
+    """Exclude a file that did not become history (waiting, failed, unsupported or rejected). The file
+    and its original stay listed with who excluded it, when, and the optional reason; nothing is
+    extracted from it, and a later structure confirmation does not pick it up."""
+    ctx = history_ctx(ctx)
+    doc = ctx.db.get(Document, document_id, with_for_update=True)
+    if doc is None or doc.origin != "historical" or doc.deleted_at is not None:
+        raise not_found("Historical file")
+    if doc.ingest_state not in EXCLUDABLE:
+        raise conflict(
+            "not_excludable",
+            "Only a file that is waiting for a structure, failed, unsupported or rejected can be excluded.",
+        )
+    previous = str(doc.ingest_state)
+    text_reason = (reason or "").strip()[:500] or None
+    doc.format_profile = {
+        **(doc.format_profile or {}),
+        "exclusion": {
+            "previous_state": previous,
+            "reason": text_reason,
+            "by": str(ctx.principal.person_id) if ctx.principal.person_id else None,
+            "at": utcnow().isoformat(),
+        },
+    }
+    doc.ingest_state = "excluded"
+    # The reason may quote file content, so it is kept on the file, not in the event payload.
+    ctx.event(
+        "history.document_excluded",
+        "document",
+        doc.id,
+        correlation_id=doc.batch_id,
+        category="audit",
+        payload={"previous_state": previous, "reason_given": text_reason is not None},
+    )
+    if doc.batch_id:
+        _settle_batch(ctx, _batch(ctx.db, doc.batch_id, lock=True))
+    return document_out(doc)
+
+
+def include_document(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
+    """Undo an exclusion: the file returns to the state it had. A file that was waiting for a
+    structure goes back through the job, since a matching structure may have been confirmed since."""
+    ctx = history_ctx(ctx)
+    doc = ctx.db.get(Document, document_id, with_for_update=True)
+    if doc is None or doc.origin != "historical" or doc.deleted_at is not None:
+        raise not_found("Historical file")
+    if doc.ingest_state != "excluded":
+        raise conflict("not_excluded", "This file is not excluded.")
+    profile = dict(doc.format_profile or {})
+    exclusion = profile.pop("exclusion", None) or {}
+    previous = exclusion.get("previous_state")
+    doc.format_profile = profile
+    if previous not in EXCLUDABLE or previous == "awaiting_mapping":
+        doc.ingest_state = "queued"
+        _enqueue(ctx.db, doc.id)
+    else:
+        doc.ingest_state = previous
+    ctx.event(
+        "history.document_included",
+        "document",
+        doc.id,
+        correlation_id=doc.batch_id,
+        category="audit",
+        payload={"previous_state": previous, "state": doc.ingest_state},
+    )
+    if doc.batch_id:
+        _settle_batch(ctx, _batch(ctx.db, doc.batch_id, lock=True))
     return document_out(doc)
 
 

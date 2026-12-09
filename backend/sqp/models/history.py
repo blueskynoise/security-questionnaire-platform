@@ -42,6 +42,7 @@ INGEST_STATES = (
     "unsupported",
     "failed",
     "rejected",
+    "excluded",
 )
 RUN_STATUSES = ("queued", "running", "completed", "failed")
 PROPOSAL_STATUSES = (
