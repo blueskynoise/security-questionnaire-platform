@@ -5,7 +5,8 @@
 // Secrets are never written here. `preserve()` keeps whatever value is set in the Railway dashboard:
 // SQP_SECRET_KEY, SQP_ENCRYPTION_KEY and ANTHROPIC_API_KEY (shared variables), and SQP_SETUP_TOKEN.
 // Both services build the repository's Dockerfile (detected automatically). Settings not expressed
-// here (restart on failure, health-check timeout, the branch) are set on the services in Railway.
+// here (restart on failure, health-check timeout, the deploy branch `main` with Wait for CI) are set on
+// the services in Railway; see docs/operations/railway.md §2a.
 import { defineRailway, github, postgres, preserve, project, service } from "railway/iac";
 
 export default defineRailway(() => {

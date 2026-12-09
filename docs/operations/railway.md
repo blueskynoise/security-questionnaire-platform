@@ -22,9 +22,8 @@ it never overwrites values set in the dashboard.
 ## 2. Status and your actions
 
 Already configured in the Railway project **Security Questionnaire** (environment `production`):
-PostgreSQL (`Postgres`), `web` and `worker` from branch `claude/epic-galileo-2iib22`, all non-secret
-variables, the health check and restart policies, and the domain
-`https://web-production-5d7e8e47.up.railway.app`.
+PostgreSQL (`Postgres`), `web` and `worker` from branch `main` (see §2a), all non-secret variables, the
+health check and restart policies, and the domain `https://web-production-5d7e8e47.up.railway.app`.
 
 Your actions, in order:
 
@@ -45,6 +44,26 @@ Your actions, in order:
    inference, and redeploy both services. Then follow the acceptance guide to authorize the provider and
    set a spending limit. Until then, no request can be sent.
 6. **Back up** before and after your session (§6).
+
+## 2a. Deployment pipeline
+
+`main` is the only branch that deploys. Work happens on task branches; nothing on them reaches Railway
+until it is merged.
+
+1. Work on a task branch (for example `claude/<task>`) and push it. CI (`.github/workflows/ci.yml`) runs
+   on every push: backend, frontend, end-to-end, image and Compose jobs.
+2. Open a pull request from the task branch into `main`. CI runs again on the pull request.
+3. Merge when CI is green. The push to `main` runs CI once more on the merged result.
+4. Railway watches `main` on both `web` and `worker` with **Wait for CI** enabled (service → Settings →
+   Source), so it builds only after every GitHub check on the `main` commit has passed. A red `main`
+   commit is not deployed; the previous deployment keeps serving.
+5. `web` runs migrations at start, then the health check (`/api/health`) gates the switch-over.
+
+To roll back, revert the commit on `main` (a new commit, so the history stays intact), or use
+**Redeploy** on an earlier successful deployment in Railway while the fix is prepared.
+
+Do not point a Railway service at a task branch. If a branch must be tried on Railway before merging,
+create a separate Railway environment for it rather than changing `production`.
 
 ## 3. Variables
 
