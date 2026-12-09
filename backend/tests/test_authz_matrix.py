@@ -65,6 +65,8 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("POST", "/api/history/files/{document_id}/preview"): Action.HISTORY_IMPORT,
     ("POST", "/api/history/files/{document_id}/confirm"): Action.HISTORY_IMPORT,
     ("POST", "/api/history/files/{document_id}/retry"): Action.HISTORY_IMPORT,
+    ("POST", "/api/history/files/{document_id}/exclude"): Action.HISTORY_IMPORT,
+    ("POST", "/api/history/files/{document_id}/include"): Action.HISTORY_IMPORT,
     ("GET", "/api/history/runs"): Action.HISTORY_READ,
     ("POST", "/api/history/runs"): Action.HISTORY_IMPORT,
     ("GET", "/api/history/coverage"): Action.HISTORY_READ,
