@@ -1,0 +1,24 @@
+Share of questions for which a complete gold option is within the first k statements
+
+T (n=105)                      k=4     k=8    k=12    k=16    k=24
+word overlap (current)         77%     84%     90%     91%     91%
+BM25                           77%     83%     89%     91%     91%
+embeddings                     78%     87%     90%     90%     93%
+BM25 + embeddings              85%     90%     90%     92%     95%
+overlap + embeddings           85%     88%     90%     91%     95%
+
+P (n=43)                       k=4     k=8    k=12    k=16    k=24
+word overlap (current)         35%     42%     44%     49%     56%
+BM25                           35%     40%     44%     49%     56%
+embeddings                     70%     81%     88%     88%     93%
+BM25 + embeddings              42%     58%     65%     67%     88%
+overlap + embeddings           42%     58%     65%     67%     88%
+
+TP (n=148)                     k=4     k=8    k=12    k=16    k=24
+word overlap (current)         65%     72%     77%     79%     81%
+BM25                           65%     70%     76%     79%     81%
+embeddings                     76%     85%     89%     90%     93%
+BM25 + embeddings              72%     80%     83%     85%     93%
+overlap + embeddings           72%     79%     83%     84%     93%
+
+still beyond 12 with BM25 + embeddings: {'P-OFFBOARDING': 17, 'P-PASSWORD-POLICY': 37, 'P-SCA': 17, 'P-SECRETS-MGMT': 28, 'P-PROD-DATA-TEST': 47, 'P-TLS-VERSION': 19, 'P-ENC-TRANSIT': 22, 'P-BYOD': 19, 'P-IR-HISTORY': 17, 'P-RTO-RPO': 22, 'P-RESIDENCY-EU-ONLY': 20, 'P-DATA-SALE': 46, 'P-DATA-DELETION': 17, 'P-PENTEST': 14, 'P-VULN-SLA': 26, 'T-PROD-ACCESS': 14, 'T-VENDOR-REASSESS': 21, 'T-SLA-CUSTOMER': 67, 'T-PHYS-OFFICE': 20, 'T-NA-PCI-AOC': 56, 'T-INJ-MFA': 14, 'T-OT-LISBON-HW-TOKENS': 48, 'T-OT-PENTEST-GRAPHQL': 19, 'T-OT-DC-VISIT': 33, 'T-OT-COLO-HSM': 29}

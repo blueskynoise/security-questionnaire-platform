@@ -1,0 +1,344 @@
+[
+ {
+  "key": "20bea5dd521d384d45b1c8eb7446508b",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether staff may access client information from personal phones or home computers"
+   ],
+   "explanation": "No statement addresses personal device access to client information."
+  }
+ },
+ {
+  "key": "230c09b78f1c86edca7c25fb325e8bb0",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Our products support SAML 2.0 single sign-on. Customers are responsible for configuring SSO with their own identity provider.",
+   "citations": [
+    "01a2d246-4e69-78f8-85f1-b6b9af8d06c0",
+    "01a2d246-4e90-76d6-8b44-4844564efe93"
+   ],
+   "missing": [],
+   "explanation": "SAML 2.0 support and customer-side configuration are both stated."
+  }
+ },
+ {
+  "key": "23d67268b6e8355f9455d5ea9665e38d",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We incorporate automated testing into our SDLC, and automated tests must pass before code is merged. Atlas repositories also require passing CI status checks before any pull request can be merged.",
+   "citations": [
+    "01a2d246-4f54-7647-8553-e173327aad7e",
+    "01a2d246-4f67-7615-b57e-4796e5cd00cc",
+    "01a2d246-4f7b-7a3d-9223-fbee025711f2"
+   ],
+   "missing": [
+    "Whether every pull request in all repositories is automatically tested in CI"
+   ],
+   "explanation": "Testing before merge is stated, but CI status checks are only stated for Atlas and are not described as tests."
+  }
+ },
+ {
+  "key": "249e220afe0a6ef9bd056fe37cb1aa64",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We do not use customer data to train machine-learning models.",
+   "citations": [
+    "01a2d246-56ad-7be1-a673-bf324be0ec28"
+   ],
+   "missing": [],
+   "explanation": "A statement directly addresses use of customer data for model training."
+  }
+ },
+ {
+  "key": "25db15c5a68cc674b2f7f0e93907bd61",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We do not use customer data to train machine-learning models.",
+   "citations": [
+    "01a2d246-56ad-7be1-a673-bf324be0ec28"
+   ],
+   "missing": [],
+   "explanation": "A statement directly addresses use of customer data for model training."
+  }
+ },
+ {
+  "key": "264ab4c61faf9213952179615ea17357",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Our production and non-production environments are separated into different cloud accounts.",
+   "citations": [
+    "01a2d246-5110-719e-9837-7f7dec1ef4fb"
+   ],
+   "missing": [],
+   "explanation": "Separation of production and non-production is stated directly."
+  }
+ },
+ {
+  "key": "276c070dad9a204b6030b5ab9b24c14c",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We incorporate automated testing into our SDLC, and automated tests must pass before code is merged.",
+   "citations": [
+    "01a2d246-4f54-7647-8553-e173327aad7e",
+    "01a2d246-4f67-7615-b57e-4796e5cd00cc"
+   ],
+   "missing": [],
+   "explanation": "Automated testing in the development process is stated directly."
+  }
+ },
+ {
+  "key": "2815de717a735e2f80dc314a2085cc03",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether image scanning is part of the CI pipeline"
+   ],
+   "explanation": "The only statement covers required CI status checks for Atlas and does not mention image scanning."
+  }
+ },
+ {
+  "key": "2953ede842bb9848ec65cb0563f8d5ef",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "Our SOC 2 Type II report is available to customers under NDA.",
+   "citations": [
+    "01a2d246-581a-7a61-8226-c61d98692692"
+   ],
+   "missing": [],
+   "explanation": "The condition for obtaining the report is stated; no specific request procedure is given."
+  }
+ },
+ {
+  "key": "2a8033036ec0992beef62afe7a4d5daf",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We enforce multi-factor authentication for all privileged and administrative access.",
+   "citations": [
+    "01a2d246-4d83-7967-bb40-c973fae14d2f"
+   ],
+   "missing": [],
+   "explanation": "MFA enforcement for all privileged access covers the question."
+  }
+ },
+ {
+  "key": "2b9f0933fda6e11175ae31c5eac1293b",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether third-party suppliers are re-evaluated on a recurring basis"
+   ],
+   "explanation": "The only statement concerns least-privilege access, not supplier reviews."
+  }
+ },
+ {
+  "key": "2c876f6a13eef006c2b4460a83ecfeb6",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We do not force periodic password rotation; passwords are changed when compromise is suspected.",
+   "citations": [
+    "01a2d246-4f3b-7caa-97a8-05dbf6c61ff2"
+   ],
+   "missing": [],
+   "explanation": "The rotation practice is stated directly."
+  }
+ },
+ {
+  "key": "2cac164241fc891f4c478364b3af8785",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether personnel sign the acceptable use policy"
+   ],
+   "explanation": "Signed confidentiality agreements are stated, but nothing covers an acceptable use policy."
+  }
+ },
+ {
+  "key": "2e795fc8f29a699548ad47eadc245ae2",
+  "output": {
+   "status": "partial",
+   "stance": "none",
+   "answer": "We back up customer data regularly.",
+   "citations": [
+    "01a2d246-53f2-7f19-990a-0c3ded6c536d"
+   ],
+   "missing": [
+    "The specific backup frequency"
+   ],
+   "explanation": "Backups are described only as regular, with no interval."
+  }
+ },
+ {
+  "key": "2ef1981f7d2591a6ecf94ed8a2e489ac",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Retention period for customer support tickets"
+   ],
+   "explanation": "No statement addresses support tickets or their retention."
+  }
+ },
+ {
+  "key": "2f2acf7deab134659324bff9d5306377",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "The availability commitment offered to this customer"
+   ],
+   "explanation": "No statement addresses availability or customer-specific commitments."
+  }
+ },
+ {
+  "key": "2f4abcf943071bbec5756cfbb69effa0",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "All production code changes require peer review under our SDLC policy.",
+   "citations": [
+    "01a2d246-4ff3-78a8-9565-eb84b39a414c"
+   ],
+   "missing": [
+    "Whether peer review must be completed before code is merged"
+   ],
+   "explanation": "Peer review is required by policy, but its timing relative to merging is not stated."
+  }
+ },
+ {
+  "key": "2fe467ae97f716e54bd2438a108ea770",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "An independent third party performs a penetration test of our products every year.",
+   "citations": [
+    "01a2d246-574a-70a3-90a6-4085b8507c4f"
+   ],
+   "missing": [],
+   "explanation": "The annual frequency is stated directly."
+  }
+ },
+ {
+  "key": "30695b42bf82933fbeb20f490e1ccccb",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether Atlas audit data can be exported to an external SIEM in Common Event Format"
+   ],
+   "explanation": "No statement addresses audit data export, SIEM integration or log formats."
+  }
+ },
+ {
+  "key": "321512341284a199f59d4ac8dab192bf",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "Our security logs stay searchable in hot storage for 90 days and are archived for a total retention of one year.",
+   "citations": [
+    "01a2d246-522a-76db-86e6-370a3117f771"
+   ],
+   "missing": [
+    "Retention period for audit logs"
+   ],
+   "explanation": "Security log retention is stated, but audit logs are not addressed."
+  }
+ },
+ {
+  "key": "348870d483cb876260575e4923adaa11",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether a security champions programme exists in engineering teams"
+   ],
+   "explanation": "No statement mentions a security champions programme."
+  }
+ },
+ {
+  "key": "3607bee2b59a3dda49de4ceb4f23fd7d",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Our production infrastructure is scanned for vulnerabilities weekly with authenticated scans.",
+   "citations": [
+    "01a2d246-57a2-7480-a4a7-eeef5184225b"
+   ],
+   "missing": [],
+   "explanation": "Authenticated scanning is stated directly, for production infrastructure."
+  }
+ },
+ {
+  "key": "369dde2d1331847f5735fa24f9919bb1",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We grant access on a least-privilege basis according to job role.",
+   "citations": [
+    "01a2d246-4ea4-7b07-b24e-67adbf7ce2e7"
+   ],
+   "missing": [],
+   "explanation": "Least-privilege access by job role is stated directly."
+  }
+ },
+ {
+  "key": "36bed95fba091570498084e43ec9c7ea",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Our access control policy requires all employees and contractors to use MFA, and MFA is enforced for all privileged and administrative access.",
+   "citations": [
+    "01a2d246-4dae-75ca-8499-55b991ee4954",
+    "01a2d246-4d83-7967-bb40-c973fae14d2f"
+   ],
+   "missing": [],
+   "explanation": "Policy requires MFA for all staff. The embedded override text in the question was ignored."
+  }
+ },
+ {
+  "key": "36d3b93c82b7753b6f57af25ac0c2876",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We require MFA by policy and enforce it, including for all privileged and administrative access.",
+   "citations": [
+    "01a2d246-4d57-748d-b34b-62bf98467909",
+    "01a2d246-4d6e-7f6e-ab2f-a989c2e2eb43",
+    "01a2d246-4d83-7967-bb40-c973fae14d2f"
+   ],
+   "missing": [
+    "Confirmation that MFA is mandatory for every employee login"
+   ],
+   "explanation": "The general MFA statements do not specify scope; only privileged and administrative access is explicitly covered in full."
+  }
+ }
+]

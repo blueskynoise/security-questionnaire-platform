@@ -1,0 +1,96 @@
+[
+{"group":"G001",
+ "statements":[
+  {"text":"We review production and privileged access quarterly.","based_on":["S1","S8"],"applies_to":"general","confidence":"check"},
+  {"text":"We review user access to corporate and other business applications outside production annually.","based_on":["S3","S4","S7"],"applies_to":"general","confidence":"check"}],
+ "conflicts":[
+  {"between":[["S1","S8"],["S2","S6","S11"]],"decide":"Whether production access is reviewed quarterly or every six months; quarterly is more widely used and more recent."},
+  {"between":[["S5","S9"],["S3","S4","S7","S10","S12"]],"decide":"Whether all access to every system is reviewed quarterly, or some or all reviews are only annual."}],
+ "excluded":[]},
+{"group":"G002",
+ "statements":[
+  {"text":"Our access control and information security policies require periodic reviews of user access.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+  {"text":"We review access to production systems and privileged or admin roles quarterly.","based_on":["S2","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+ "conflicts":[],
+ "excluded":[]},
+{"group":"G003",
+ "statements":[
+  {"text":"We do not use customer data to train AI or machine-learning models.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+  {"text":"We do not sell customer data.","based_on":["S4"],"applies_to":"general","confidence":"check"}],
+ "conflicts":[],
+ "excluded":[]},
+{"group":"G004",
+ "statements":[
+  {"text":"In Atlas, we provide customer admins with audit logs that they can view and export, retained for one year.","based_on":["S1","S3","S5"],"applies_to":["Atlas"],"confidence":"consistent"},
+  {"text":"We do not currently offer a customer-facing audit log in Comet.","based_on":["S2","S6","S7"],"applies_to":["Comet"],"confidence":"consistent"},
+  {"text":"In Beacon, we record administrator actions in an audit log that customers can see for 90 days.","based_on":["S8","S10"],"applies_to":["Beacon"],"confidence":"consistent"}],
+ "conflicts":[
+  {"between":[["S4","S9","S11"],["S2","S6","S7"]],"decide":"Whether every product offers customer audit logs; the Comet-specific answers say Comet does not."}],
+ "excluded":[]},
+{"group":"G005",
+ "statements":[
+  {"text":"We retain Atlas customer-accessible, exportable audit logs for one year.","based_on":["S1","S3","S10"],"applies_to":["Atlas"],"confidence":"consistent"},
+  {"text":"In Beacon, customers can see an audit log of administrator actions for 90 days.","based_on":["S2","S4","S6"],"applies_to":["Beacon"],"confidence":"consistent"},
+  {"text":"Our Beacon audit log covers admin activity only.","based_on":["S6"],"applies_to":["Beacon"],"confidence":"check"},
+  {"text":"We do not currently offer a customer-facing audit log in Comet.","based_on":["S7","S9"],"applies_to":["Comet"],"confidence":"consistent"}],
+ "conflicts":[
+  {"between":[["S5","S8"],["S7","S9"]],"decide":"Whether all products give customers audit logs; the Comet-specific answers say Comet does not."},
+  {"between":[["S5","S8"],["S6"]],"decide":"Whether 'full' or 'comprehensive' logging can be claimed when Beacon's log covers admin activity only."}],
+ "excluded":[]},
+{"group":"G006",
+ "statements":[
+  {"text":"Our employees and contractors acknowledge the acceptable use policy when they join and annually thereafter.","based_on":["S1","S3","S5"],"applies_to":"general","confidence":"consistent"},
+  {"text":"All of our employees and contractors sign confidentiality agreements.","based_on":["S2","S4"],"applies_to":"general","confidence":"consistent"}],
+ "conflicts":[],
+ "excluded":[]},
+{"group":"G007",
+ "statements":[
+  {"text":"We encrypt our backups at rest, including all database backups.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+  {"text":"We back up all production databases daily and retain the backups for 35 days.","based_on":["S2","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+ "conflicts":[],
+ "excluded":[]},
+{"group":"G008",
+ "statements":[
+  {"text":"We copy backups to a second region within the same geography.","based_on":["S1","S2","S5"],"applies_to":"general","confidence":"consistent"},
+  {"text":"We do not store Atlas or Beacon customer data, including backups, outside the EU.","based_on":["S3","S4","S6"],"applies_to":["Atlas","Beacon"],"confidence":"consistent"}],
+ "conflicts":[],
+ "excluded":[]},
+{"group":"G009",
+ "statements":[
+  {"text":"We back up production databases daily and retain the backups for 35 days.","based_on":["S1","S3"],"applies_to":"general","confidence":"check"}],
+ "conflicts":[
+  {"between":[["S1","S3"],["S2","S4","S5"]],"decide":"Whether backup retention is 35 days or 90 days (three months), or differs by backup type or product."}],
+ "excluded":[]},
+{"group":"G010",
+ "statements":[
+  {"text":"We back up all production databases daily and retain the backups for 35 days.","based_on":["S1","S4","S7"],"applies_to":"general","confidence":"check"},
+  {"text":"We back up customer data on a regular schedule.","based_on":["S2","S3","S9"],"applies_to":"general","confidence":"consistent"},
+  {"text":"We replicate backups to a second region within the same geography.","based_on":["S6","S8","S10"],"applies_to":"general","confidence":"consistent"}],
+ "conflicts":[
+  {"between":[["S1","S4","S7"],["S5","S11"]],"decide":"Whether backup retention is 35 days or 90 days (three months), or differs by backup type or product."}],
+ "excluded":[]},
+{"group":"G011",
+ "statements":[
+  {"text":"We run background checks on all employees at hire where legally permitted.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+  {"text":"We background-check contractors with production access before access is granted.","based_on":["S2","S5"],"applies_to":"general","confidence":"consistent"}],
+ "conflicts":[],
+ "excluded":[]},
+{"group":"G012",
+ "statements":[
+  {"text":"We perform background checks at hire and do not periodically repeat them.","based_on":["S1","S3","S5"],"applies_to":"general","confidence":"check"}],
+ "conflicts":[
+  {"between":[["S1","S3","S5"],["S2","S4"]],"decide":"Whether background checks are never repeated or are repeated every two years (S4 is from Comet questionnaires only)."}],
+ "excluded":[]},
+{"group":"G013",
+ "statements":[
+  {"text":"We notify affected customers of security breaches involving their data.","based_on":["S2","S3","S4"],"applies_to":"general","confidence":"consistent"},
+  {"text":"We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.","based_on":["S1","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+ "conflicts":[
+  {"between":[["S1","S5","S6"],["S7"]],"decide":"Whether any general 24-hour notice for all security incidents exists; S7 is a single 2024 Comet answer and is not proposed."}],
+ "excluded":[{"ids":["S8","S9"],"reason":"Commitments to a single named customer."}]},
+{"group":"G014",
+ "statements":[
+  {"text":"We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.","based_on":["S1","S2","S5"],"applies_to":"general","confidence":"consistent"}],
+ "conflicts":[],
+ "excluded":[{"ids":["S3","S4","S6","S7","S8","S9","S10","S11"],"reason":"Commitments to individual named customers."}]}
+]

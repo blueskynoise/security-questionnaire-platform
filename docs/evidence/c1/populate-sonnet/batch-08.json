@@ -1,0 +1,72 @@
+[
+{"group":"G099","statements":[
+{"text":"We run phishing simulations for our whole workforce every quarter.","based_on":["S1","S3","S5"],"applies_to":"general","confidence":"consistent"},
+{"text":"Security awareness training is mandatory for all our employees and contractors every year.","based_on":["S2","S4","S6"],"applies_to":"general","confidence":"check"}],
+"conflicts":[],"excluded":[]},
+{"group":"G100","statements":[
+{"text":"We do not operate our own data centers or server rooms.","based_on":["S2","S7","S9"],"applies_to":"general","confidence":"consistent"},
+{"text":"Physical security of our production environment is provided by our cloud provider, whose SOC 2 report we review annually.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[{"between":[["S5"],["S1","S2","S7","S9"]],"decide":"Confirm that we do not staff any data center guards or biometric controls; S5 (last used 2025-02) contradicts the statements that we run no data centers."}],
+"excluded":[{"ids":["S6","S8"],"reason":"Pointer to the SOC 2 report with no content of its own."}]},
+{"group":"G101","statements":[
+{"text":"Our Lisbon and Austin offices use badge access and visitor sign-in.","based_on":["S1","S2","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"No production systems or equipment are located in our offices.","based_on":["S3","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G102","statements":[
+{"text":"We enforce multi-factor authentication for all privileged and administrative access.","based_on":["S1","S5","S8"],"applies_to":"general","confidence":"consistent"},
+{"text":"We grant access according to job role on a least-privilege basis.","based_on":["S2","S4","S6"],"applies_to":"general","confidence":"check"},
+{"text":"Direct access to our production databases requires just-in-time approval and expires automatically after 8 hours.","based_on":["S3","S7","S9"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[{"between":[["S10","S11"],["S12"]],"decide":"Confirm whether any standing production access exists (S12 reports standing SSH access to legacy billing hosts) before approving any zero-standing-access claim."}],
+"excluded":[{"ids":["S12"],"reason":"Internal detail and an apparent unremediated exception on named legacy hosts."},{"ids":["S10","S11"],"reason":"Absolute zero-standing-access claim, each used once and contradicted by S12; held pending the curator's decision."}]},
+{"group":"G103","statements":[
+{"text":"We do not copy or use live production customer data in development, test or other non-production environments.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our production and non-production environments are separated into different cloud accounts.","based_on":["S4","S5"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G104","statements":[
+{"text":"Our MDM blocks USB mass storage devices on company laptops.","based_on":["S1","S2","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"We prohibit the use of removable storage media on production systems.","based_on":["S3","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G105","statements":[
+{"text":"We do not permit removable media on any production system.","based_on":["S1","S2","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"We do not operate any data centers or server rooms of our own.","based_on":["S3","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G106","statements":[
+{"text":"Since March 2026, new Comet customers have been able to choose EU hosting.","based_on":["S4","S5","S6"],"applies_to":["Comet"],"confidence":"check"}],
+"conflicts":[{"between":[["S1","S2","S3"],["S4","S5","S6"]],"decide":"Confirm that EU hosting is available to new Comet customers since March 2026 and retire the US-only wording (S1 was still used in April 2026); also state what applies to existing tenants."}],
+"excluded":[]},
+{"group":"G107","statements":[
+{"text":"Atlas and Beacon customer data, including backups, is never stored outside the EU.","based_on":["S1","S4","S6"],"applies_to":["Atlas","Beacon"],"confidence":"consistent"},
+{"text":"Comet customer data is stored in our US region by default.","based_on":["S2","S8","S10"],"applies_to":["Comet"],"confidence":"check"},
+{"text":"We store customer data in the EU or the US, depending on the product.","based_on":["S5","S7","S9"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S3"],["S2","S5","S7","S8","S9","S10"]],"decide":"Confirm that the claim that all customer data is stored exclusively in the EU is wrong (S3 was still used in 2026-10) and stop its use."}],
+"excluded":[]},
+{"group":"G108","statements":[
+{"text":"We store customer data in the EU or the US, depending on the product.","based_on":["S1","S6","S7"],"applies_to":"general","confidence":"check"},
+{"text":"Atlas and Beacon customer data is hosted in our EU region.","based_on":["S2","S4","S5"],"applies_to":["Atlas","Beacon"],"confidence":"consistent"},
+{"text":"Atlas and Beacon customer data, including backups, is never stored outside the EU.","based_on":["S3"],"applies_to":["Atlas","Beacon"],"confidence":"consistent"},
+{"text":"Comet runs solely in our US region, with no non-US hosting option.","based_on":["S8","S10"],"applies_to":["Comet"],"confidence":"check"}],
+"conflicts":[{"between":[["S9","S11"],["S1","S6","S7","S8","S10"]],"decide":"Decide whether any customer data is held in the US; the all-EU claims contradict the product-dependent and Comet US statements. The Comet US-only wording dates from 2024, so confirm it is still current."}],
+"excluded":[]},
+{"group":"G109","statements":[
+{"text":"We test backup restores for Atlas and Comet quarterly.","based_on":["S1","S8","S9"],"applies_to":["Atlas","Comet"],"confidence":"consistent"},
+{"text":"We test Beacon backup restores annually.","based_on":["S2","S4","S13"],"applies_to":["Beacon"],"confidence":"consistent"},
+{"text":"We regularly test restoration from backups to confirm they are usable.","based_on":["S3","S5","S11"],"applies_to":"general","confidence":"check"},
+{"text":"We regularly back up customer data.","based_on":["S7","S10"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S6"],["S2","S4","S13"]],"decide":"Confirm that restores are not tested quarterly for all systems, since Beacon is described as annual."},{"between":[["S6","S5"],["S12"]],"decide":"Check whether the legacy billing database has still never been restore-tested, which would contradict broad restore-testing claims."}],
+"excluded":[{"ids":["S12"],"reason":"Internal detail disclosing a possibly unfixed finding."}]},
+{"group":"G110","statements":[
+{"text":"Our recovery time objective is 8 hours and our recovery point objective is 24 hours.","based_on":["S1","S2","S4"],"applies_to":"general","confidence":"check"},
+{"text":"For Atlas, point-in-time recovery gives a recovery point objective of one hour.","based_on":["S5","S7"],"applies_to":["Atlas"],"confidence":"check"}],
+"conflicts":[{"between":[["S3"],["S1","S2","S4"]],"decide":"Decide whether the RPO is one hour or 24 hours across products."},{"between":[["S5","S7"],["S1","S2","S4"]],"decide":"Confirm that Atlas's one-hour RPO is a product-specific exception to the 24-hour objective."},{"between":[["S6","S8"],["S1","S2","S4"]],"decide":"Decide whether any 4-hour recovery commitment exists; it contradicts the 8-hour RTO."}],
+"excluded":[{"ids":["S6","S8"],"reason":"Guarantee or commitment wording that looks like a customer-specific promise."},{"ids":["S3"],"reason":"Product-wide one-hour RPO is contradicted by the 24-hour objective; only the Atlas-specific figure is proposed."}]},
+{"group":"G111","statements":[
+{"text":"We run static application security testing in CI on Atlas and Comet code.","based_on":["S1","S4","S6"],"applies_to":["Atlas","Comet"],"confidence":"consistent"},
+{"text":"We scan third-party dependencies in all our repositories for known vulnerabilities.","based_on":["S2","S5"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[{"between":[["S3","S8"],["S7"]],"decide":"Confirm whether Beacon is covered by SAST before approving any claim that all code or applications are scanned."}],
+"excluded":[{"ids":["S7"],"reason":"Coverage gap from a single 2025-01 answer; needs internal verification before any customer-facing use."}]},
+{"group":"G112","statements":[
+{"text":"We scan third-party dependencies in all our repositories for known vulnerabilities.","based_on":["S1","S2","S6"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our vulnerability remediation targets are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.","based_on":["S4","S5"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S3","S7","S8"],["S4","S5"]],"decide":"Confirm that the 7/30/90-day targets (2025-2026) have replaced the 14/45-day targets (2024)."}],
+"excluded":[]}
+]

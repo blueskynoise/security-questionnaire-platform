@@ -1,0 +1,73 @@
+[
+{"group":"G043","statements":[
+{"text":"We encrypt customer data at rest.","based_on":["S1","S4","S7"],"applies_to":"general","confidence":"consistent"},
+{"text":"We encrypt customer data in our primary databases and object storage at rest with AES-256.","based_on":["S2","S3","S6"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S2","S3","S6"],["S5"]],"decide":"Whether encryption at rest covers every datastore, including caches and search indexes (one Atlas answer), or whether only the primary databases and object storage can be claimed."}],
+"excluded":[]},
+{"group":"G044","statements":[
+{"text":"We retain security logs for a total of 365 days.","based_on":["S1","S6","S4","S7"],"applies_to":"general","confidence":"check"},
+{"text":"We keep security logs online and searchable for 90 days, then archive them for a total retention of one year.","based_on":["S4","S7"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S2","S3","S5"],["S1","S4","S6","S7"]],"decide":"Whether total retention is 90 days (answers from 2024 only) or one year (2025-2026 answers, with 90 days as the online tier)."}],
+"excluded":[]},
+{"group":"G045","statements":[
+{"text":"We enforce multi-factor authentication for all employees and contractors.","based_on":["S1","S3","S8"],"applies_to":"general","confidence":"check"},
+{"text":"We enforce multi-factor authentication for all privileged and administrative access.","based_on":["S2","S5","S7"],"applies_to":"general","confidence":"check"}],
+"conflicts":[
+{"between":[["S2","S5","S7"],["S1","S3","S4","S8","S9"]],"decide":"Whether MFA enforcement covers all workforce users or should be claimed only for privileged and production access (the narrower wording dates from 2024)."},
+{"between":[["S1","S3","S8"],["S6","S4","S9"]],"decide":"Whether the claim extends beyond the workforce to all user accounts, including user accounts in our products (S6, Atlas answers), or without any exception."}],
+"excluded":[]},
+{"group":"G046","statements":[
+{"text":"We make an executive summary of our latest penetration test available to customers under a non-disclosure agreement.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"We do not distribute full penetration test reports outside SynthCo.","based_on":["S2","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[]},
+{"group":"G047","statements":[
+{"text":"We notify affected customers of a confirmed personal data breach without undue delay and within 72 hours.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S4","S5","S6","S7","S8","S9","S10","S11","S12","S13"],"reason":"Commitments made to named individual customers (24 or 48 hours); not general policy and they disclose other customers' terms."}]},
+{"group":"G048","statements":[
+{"text":"We have not experienced any breach of customer data.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S4"],"reason":"Claims there has never been any security incident, which is far broader than the evidence about customer data breaches and likely overstated."}]},
+{"group":"G049","statements":[
+{"text":"We provide 24x7 incident response coverage through a security on-call rotation.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our security alerts are monitored 24x7 by a third-party managed detection and response provider.","based_on":["S4","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[]},
+{"group":"G050","statements":[
+{"text":"We maintain a formal, documented incident response plan.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"We test our incident response plan annually through tabletop exercises.","based_on":["S2","S6","S7"],"applies_to":"general","confidence":"consistent"},
+{"text":"We provide 24x7 incident response coverage through a security on-call rotation.","based_on":["S5","S8","S9"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[]},
+{"group":"G051","statements":[
+{"text":"We test our incident response plan annually through tabletop exercises.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S4"],"reason":"Point-in-time date (October 2025) that is now more than a year old; curator should confirm the date of the latest exercise before stating one."}]},
+{"group":"G052","statements":[
+{"text":"We are not currently ISO/IEC 27001 certified.","based_on":["S1","S2","S4"],"applies_to":"general","confidence":"check"},
+{"text":"Atlas and Beacon are covered by our SOC 2 Type II report.","based_on":["S3","S5","S8"],"applies_to":["Atlas","Beacon"],"confidence":"consistent"}],
+"conflicts":[{"between":[["S1","S2","S4"],["S6","S7"]],"decide":"Whether SynthCo holds ISO 27001 certification; verify against an actual certificate, as most and the latest answers say it does not."}],
+"excluded":[]},
+{"group":"G053","statements":[
+{"text":"We manage our encryption keys in our cloud provider's key management service.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"We rotate our encryption keys automatically every year.","based_on":["S2","S5","S7"],"applies_to":"general","confidence":"consistent"},
+{"text":"We offer customer-managed encryption keys (BYOK) to Atlas Enterprise customers.","based_on":["S6"],"applies_to":["Atlas"],"confidence":"consistent"}],
+"conflicts":[],
+"excluded":[]},
+{"group":"G054","statements":[
+{"text":"We rotate our encryption keys automatically every year.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"check"},
+{"text":"We manage our encryption keys in our cloud provider's key management service.","based_on":["S4","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[{"between":[["S1","S2","S3"],["S5"]],"decide":"Whether keys are rotated yearly or every 90 days (the 90-day wording was last used in February 2025)."}],
+"excluded":[]},
+{"group":"G055","statements":[
+{"text":"We enforce full-disk encryption on all company laptops through MDM.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"We block USB mass storage on company laptops through MDM.","based_on":["S4","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[]},
+{"group":"G056","statements":[
+{"text":"We grant access on a least-privilege basis according to job role.","based_on":["S1","S3","S6"],"applies_to":"general","confidence":"consistent"},
+{"text":"We review production and privileged access quarterly.","based_on":["S2","S4","S5"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[]}
+]

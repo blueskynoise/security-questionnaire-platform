@@ -1,0 +1,68 @@
+[
+{"group":"G113","statements":[
+{"text":"We maintain a documented secure software development lifecycle policy that is reviewed annually.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our policy requires automated tests to pass before code is merged.","based_on":["S4","S7"],"applies_to":"general","confidence":"check"},
+{"text":"Our SDLC policy requires every production code change to be reviewed by another engineer before it is merged.","based_on":["S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S8"],"reason":"Pointer to whitepaper with no content."}]},
+{"group":"G114","statements":[
+{"text":"Security awareness training is mandatory every year for all of our employees and contractors.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"All of our staff receive simulated phishing emails every quarter.","based_on":["S4"],"applies_to":"general","confidence":"check"}],
+"conflicts":[],"excluded":[]},
+{"group":"G115","statements":[
+{"text":"Secret scanning for committed credentials and keys is enabled on all of our source code repositories.","based_on":["S1","S2","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"We store application secrets, credentials and API keys in a dedicated central secrets manager rather than in source code or configuration files.","based_on":["S3","S5"],"applies_to":"general","confidence":"check"}],
+"conflicts":[],"excluded":[]},
+{"group":"G116","statements":[
+{"text":"We store application secrets, credentials and API keys in a central, dedicated secrets vault, and they are never hard-coded or kept in source code or configuration files.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"Secret scanning is enabled on all of our source code repositories.","based_on":["S2"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S5","S6"],"reason":"Discloses internal hostname and software version."}]},
+{"group":"G117","statements":[
+{"text":"Our developers complete secure coding training every year.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Security awareness training is mandatory every year for all of our employees and contractors.","based_on":["S4","S5","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G118","statements":[
+{"text":"Our policy prohibits shared accounts, with the only exception being emergency break-glass accounts whose credentials are stored in our secrets vault.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S1","S2","S3"],["S4"]],"decide":"Whether break-glass shared accounts exist, or there are no shared accounts at all (S4, Beacon answers only)."}],
+"excluded":[]},
+{"group":"G119","statements":[
+{"text":"Atlas on the Enterprise plan comes with a contractual 99.9% monthly uptime SLA.","based_on":["S1","S2","S3"],"applies_to":["Atlas"],"confidence":"consistent"},
+{"text":"Beacon and Comet do not have a contractual uptime SLA.","based_on":["S4"],"applies_to":["Beacon","Comet"],"confidence":"check"}],
+"conflicts":[],
+"excluded":[{"ids":["S5","S6","S7","S8","S9","S10"],"reason":"99.95% commitments made to individual named customers."}]},
+{"group":"G120","statements":[
+{"text":"Our SOC 2 Type II report covers Atlas and Beacon.","based_on":["S1","S3","S4"],"applies_to":["Atlas","Beacon"],"confidence":"check"},
+{"text":"Our SOC 2 Type II report is available to customers under a non-disclosure agreement.","based_on":["S2","S6"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[{"between":[["S1","S3","S4"],["S5","S7"]],"decide":"Whether the SOC 2 Type II scope is only Atlas and Beacon or all products including Comet."}],
+"excluded":[]},
+{"group":"G121","statements":[
+{"text":"Our SOC 2 Type II report covers Atlas and Beacon.","based_on":["S1","S2","S3"],"applies_to":["Atlas","Beacon"],"confidence":"check"},
+{"text":"Comet will be covered by the SOC 2 Type II report for 2026, expected early in 2027.","based_on":["S5"],"applies_to":["Comet"],"confidence":"check"}],
+"conflicts":[{"between":[["S1","S2","S3"],["S4"]],"decide":"Whether the SOC 2 Type II scope is only Atlas and Beacon or every product."},{"between":[["S4"],["S5"]],"decide":"Whether Comet is already in SOC 2 scope or only expected to be covered by the 2026 report; check whether that report has been issued."}],
+"excluded":[]},
+{"group":"G122","statements":[
+{"text":"Our SOC 2 Type II report is available to customers on request under a non-disclosure agreement.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our SOC 2 Type II report covers Atlas and Beacon.","based_on":["S4","S5"],"applies_to":["Atlas","Beacon"],"confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G123","statements":[
+{"text":"Our products support SAML 2.0 single sign-on, allowing customers to connect their own identity provider.","based_on":["S1","S4","S5"],"applies_to":"general","confidence":"consistent"},
+{"text":"In Atlas and Beacon, SAML single sign-on is available only on the Enterprise plan.","based_on":["S2","S6","S7"],"applies_to":["Atlas","Beacon"],"confidence":"consistent"},
+{"text":"Customers are responsible for configuring and maintaining single sign-on with their own identity provider.","based_on":["S3","S8","S10"],"applies_to":"general","confidence":"consistent"},
+{"text":"For Comet, customers are responsible for enforcing multi-factor authentication in their own identity provider.","based_on":["S9"],"applies_to":["Comet"],"confidence":"check"}],
+"conflicts":[],"excluded":[]},
+{"group":"G124","statements":[
+{"text":"Customers are responsible for setting up and maintaining the SSO integration with their own identity provider.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our products support SAML 2.0 single sign-on, allowing customers to connect their own identity provider.","based_on":["S4","S5","S6"],"applies_to":"general","confidence":"consistent"},
+{"text":"Enforcing multi-factor authentication for Comet users is the customer's responsibility, configured in the customer's identity provider.","based_on":["S7"],"applies_to":["Comet"],"confidence":"check"}],
+"conflicts":[],"excluded":[]},
+{"group":"G125","statements":[
+{"text":"Our employees are required to access company applications through single sign-on with our corporate identity provider.","based_on":["S1","S2","S7"],"applies_to":"general","confidence":"check"},
+{"text":"Multi-factor authentication is enforced for all employees and contractors through our identity provider.","based_on":["S6","S8"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[{"between":[["S3","S4","S9"],["S5"]],"decide":"Whether all systems use SSO with no local accounts, or the legacy billing admin console still uses local accounts (S5, late 2025); confirm its current state."}],
+"excluded":[{"ids":["S5"],"reason":"Discloses an internal unremediated gap."}]},
+{"group":"G126","statements":[
+{"text":"We have data processing agreements in place with all of our subprocessors.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Vendors that will process customer data undergo a security review before onboarding.","based_on":["S4"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]}
+]

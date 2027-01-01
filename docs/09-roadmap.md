@@ -23,7 +23,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 | D27 Processing authorization | Tested and reviewed by a separate agent (`docs/12-data-processing-policy.md` Appendix C); closeout 2026-12-08 (12 §5.7, §6, R-PROV). No product feature calls a model yet |
 | M4 Governed knowledge | In progress |
 | M5 | Planned |
-| **C1 Product-owner acceptance and real AI validation** | Planned, **mandatory**, immediately after M5. Feature development stops until the product owner approves |
+| **C1 Product-owner acceptance and real AI validation** | **Changed 2027-01-01 (D28):** hands-on acceptance is replaced by an agent-run assessment on synthetic data. First assessment done out of band, not through the API (`docs/evidence/C1-ai-evaluation.md`): drafting good, retrieval weak on reworded questions. Not Independently verified. The exit decision is still the product owner's |
 | M6–M9 | Planned; not started before C1 is approved |
 | Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
 | Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |
@@ -201,6 +201,17 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - The decision is made, with tradeoffs, when C1 preparation starts.
 
 **Exit.** The product owner records an explicit decision: proceed to M6, revise earlier milestones first, or change direction. Their findings feed the roadmap.
+
+**Change of 2027-01-01 (D28).** The product owner waived the hands-on acceptance step: on synthetic data, the implementing agent assesses whether AI drafting and AI population of the corpus do a good job, and iterates where they do not. The test guide for the product owner is therefore not a deliverable. Everything else in this section stands: synthetic data only, no provider cost without authorization, and the exit decision.
+
+**First assessment (2027-01-01, `docs/evidence/C1-ai-evaluation.md`).**
+- Run out of band because the stored provider key is refused from the build environment; no API call, no cost. Real cost, latency and structured-output behaviour remain unmeasured.
+- Drafting (Sonnet 5.6, Haiku 5.5; 230 questions): no unsupported claim in any draft read, no unanswerable question drafted by Sonnet, no injected instruction obeyed.
+- Retrieval is the limit: a complete supporting set was offered for 82% of template questions and 49% of reworded ones. A local embedding model raised the reworded figure from 42% to 81% offline (D5 bar met; O5 now due).
+- Two defects fixed: questionnaire scope and NDA status could not be set, and customer pseudonyms leaked into reviewer text.
+- AI-assisted corpus population is not built. A prototype proposed 302 statements from 4,600 historical answers and laundered none of the 232 bad sentences.
+
+**Recommended exit: revise M5 before M6**, in this order: semantic retrieval behind a flag (needs O5) and a repeat of the assessment with it on; reviewer warnings for product-limited answers; AI-assisted proposals from history; one API-mode pass when a usable key exists.
 
 ## M6 — SME collaboration and Slack
 
