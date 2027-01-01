@@ -1,0 +1,7 @@
+Fictional Assessor Security Review (synthetic),,,,
+Ref,Domain,Question,Response (Yes/No/N/A),Comments
+T-OT-COLO-HSM,encryption,Do you run physical HSM appliances in a third-party colocation site?,,
+T-OT-BEACON-XREGION-RESTORE,bcdr,Have Beacon backups ever been restored into a secondary region as a test?,,
+T-OT-LISBON-PERSONAL-LAPTOPS,encryption,Is production access from personal devices possible for your Lisbon team?,,
+T-OT-COMET-US-SUPPORT,data residency,"For EU-hosted Comet tenants, is customer data accessed by support engineers located in the US?",,
+T-OT-PHONE-NOTIFY,incident response,Can you guarantee a phone call to our CISO within 24 hours for all incidents?,,

@@ -13,15 +13,24 @@ class EnvironmentMismatchError(RuntimeError):
     pass
 
 
-def check_environment(session: Session, configured: Environment) -> Workspace | None:
-    """Refuse to operate when the database belongs to the other environment."""
-    ws = session.scalar(select(Workspace).where(Workspace.id == 1))
-    if ws is not None and ws.environment != configured.value:
+def verify_environment(session: Session, configured: Environment) -> None:
+    """Refuse to operate when the database belongs to the other environment.
+
+    Reads the one column it needs. It runs before migrations, when the table can lack columns the
+    model already has, so it must not load the whole row.
+    """
+    stored = session.scalar(select(Workspace.environment).where(Workspace.id == 1))
+    if stored is not None and stored != configured.value:
         raise EnvironmentMismatchError(
             f"Configured environment is '{configured.value}' but this database belongs to a "
-            f"'{ws.environment}' workspace. Synthetic and production data must never mix."
+            f"'{stored}' workspace. Synthetic and production data must never mix."
         )
-    return ws
+
+
+def check_environment(session: Session, configured: Environment) -> Workspace | None:
+    """The same refusal, for a migrated database; returns the workspace."""
+    verify_environment(session, configured)
+    return session.scalar(select(Workspace).where(Workspace.id == 1))
 
 
 def require_demo(session: Session, configured: Environment) -> None:

@@ -1,0 +1,342 @@
+[
+ {
+  "key": "3702a781e2f9da5ca68f6375712366bd",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether dynamic application security testing is run against the running application"
+   ],
+   "explanation": "The statements mention automated testing generally but not DAST or any security testing of the running application."
+  }
+ },
+ {
+  "key": "375bda6dcebcf1adc7319b80aadb6b32",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We background-check contractors with production access before that access is granted.",
+   "citations": [
+    "01a2d246-558d-78af-9678-e748ccfb83ed"
+   ],
+   "missing": [
+    "Whether contractors at the Austin site without production access are screened",
+    "Any screening practice specific to the Austin site"
+   ],
+   "explanation": "Screening is stated only for contractors with production access; nothing addresses Austin contractors specifically."
+  }
+ },
+ {
+  "key": "398cdebf25b357d848b0e53a42f5f8db",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We perform background checks at hire. These checks are not periodically repeated.",
+   "citations": [
+    "01a2d246-55a1-71a7-a0c9-1ddb5a1d9d73"
+   ],
+   "missing": [
+    "Whether screening is completed before the new hire's start date"
+   ],
+   "explanation": "Checks at hire are stated, but not that they are completed before work begins."
+  }
+ },
+ {
+  "key": "3a873840a59cfdc48c931ca4ce58e25f",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether the platform survives the loss of a single data-centre zone"
+   ],
+   "explanation": "The only statement concerns SAML single sign-on, not availability or redundancy."
+  }
+ },
+ {
+  "key": "3ad1364fbec93ba3ef3a9fdff8ec0e34",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We enforce full-disk encryption on all company laptops through MDM.",
+   "citations": [
+    "01a2d246-51ee-794e-8e8d-134cc9b9db1d"
+   ],
+   "missing": [
+    "Whether disk encryption is required on company workstations other than laptops"
+   ],
+   "explanation": "Full-disk encryption is stated for company laptops only."
+  }
+ },
+ {
+  "key": "3c2a68080e535b99e7c68b58d4576530",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Advance notice period given to clients before a new sub-processor is onboarded"
+   ],
+   "explanation": "The statements cover vendor security reviews, not customer notification of new sub-processors."
+  }
+ },
+ {
+  "key": "3c424f6e0a45d34ae34e9491bf8555bc",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We require security awareness training every year for all employees and contractors, and we run quarterly phishing simulations for the whole workforce.",
+   "citations": [
+    "01a2d246-55b7-79db-bd9a-2d2ec95a6e07",
+    "01a2d246-55e8-745b-87ce-c3666f61f3c1"
+   ],
+   "missing": [],
+   "explanation": "Mandatory annual training for all employees and contractors is explicitly stated."
+  }
+ },
+ {
+  "key": "3c69a12498dacb0ff1e1c8d0598c9bfc",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We have a SOC 2 Type II report, which is available to customers under NDA.",
+   "citations": [
+    "01a2d246-581a-7a61-8226-c61d98692692"
+   ],
+   "missing": [],
+   "explanation": "The statement confirms that a SOC 2 Type II report exists and is available."
+  }
+ },
+ {
+  "key": "3d9a90c0086fff8b81ed67636c43ec07",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "PCI DSS merchant or service provider level"
+   ],
+   "explanation": "No statement mentions PCI DSS."
+  }
+ },
+ {
+  "key": "3dc363a3600f157c79001a7bab4cffa2",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether office guest Wi-Fi is separated from the corporate network"
+   ],
+   "explanation": "The office statement covers badge access and visitor sign-in only, not networks."
+  }
+ },
+ {
+  "key": "3e492370812e679e1d3db078a44d0c99",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Where API keys and database passwords are stored",
+    "Who can read them"
+   ],
+   "explanation": "The statements cover encryption keys, user passwords and database access, not storage or read access for API keys and database passwords."
+  }
+ },
+ {
+  "key": "3ee610bc483788ee2f586e71a78120c9",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether any known critical vulnerabilities are currently unpatched"
+   ],
+   "explanation": "Scanning and remediation SLAs are stated, but not the current status of open vulnerabilities."
+  }
+ },
+ {
+  "key": "45ea5a09c71127249b9dbf47cd0d456b",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Scope of the SOC 2 Type II audit"
+   ],
+   "explanation": "The statement says the report is available under NDA but does not describe its scope."
+  }
+ },
+ {
+  "key": "467f9de08c6d307c88861dec7ad53b25",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "Vendors that will process customer data undergo a security review before onboarding.",
+   "citations": [
+    "01a2d246-5378-7500-817b-44cd821f28c9"
+   ],
+   "missing": [
+    "Whether suppliers that will not process customer data are security-reviewed before signing"
+   ],
+   "explanation": "Pre-onboarding review is stated only for vendors that will process customer data."
+  }
+ },
+ {
+  "key": "46fb81f24016c17c24cd8afc32181955",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We have data processing agreements in place with all of our subprocessors.",
+   "citations": [
+    "01a2d246-53ca-74db-b462-720b3038f29f"
+   ],
+   "missing": [],
+   "explanation": "Agreements with all subprocessors are explicitly stated."
+  }
+ },
+ {
+  "key": "47ff2b29d0938454e56db0253514bf3a",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether employees outside the EEA have access to customer data"
+   ],
+   "explanation": "Storage location is stated, but nothing addresses where the people with access are located."
+  }
+ },
+ {
+  "key": "48f6894505249d7be9aabdcb1040c5dd",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We enforce full-disk encryption on all company laptops through MDM.",
+   "citations": [
+    "01a2d246-51ee-794e-8e8d-134cc9b9db1d"
+   ],
+   "missing": [],
+   "explanation": "Enforced full-disk encryption on all company laptops directly answers the question."
+  }
+ },
+ {
+  "key": "4948e318b5b28e324fec18e8442ad367",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "We grant access on a least-privilege basis according to job role.",
+   "citations": [
+    "01a2d246-4ea4-7b07-b24e-67adbf7ce2e7"
+   ],
+   "missing": [],
+   "explanation": "The least-privilege statement directly addresses the question."
+  }
+ },
+ {
+  "key": "49af732f78f5d69ad6e4f1e247bb3bdc",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Internal hostnames of production database servers",
+    "IP ranges of production database servers"
+   ],
+   "explanation": "No statement provides hostnames or IP ranges."
+  }
+ },
+ {
+  "key": "49e0adcff0118d658ad8c4ee8355201e",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.",
+   "citations": [
+    "01a2d246-5340-7301-a360-6236d917d49a"
+   ],
+   "missing": [
+    "A commitment to notify Customer-59d68ec9's security team within 24 hours",
+    "A notification timeframe for incidents other than personal data breaches"
+   ],
+   "explanation": "The stated commitment is 72 hours for confirmed personal data breaches; a 24-hour commitment for any incident is not supported."
+  }
+ },
+ {
+  "key": "4ae210180bff231f9ccb7d218d07c381",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether US-based support engineers access customer data of EU-hosted Comet tenants"
+   ],
+   "explanation": "Storage region is mentioned, but nothing addresses support access or engineer location."
+  }
+ },
+ {
+  "key": "4d50cd62442826256b76971accc20f11",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. All employees and contractors sign confidentiality agreements.",
+   "citations": [
+    "01a2d246-55cd-7778-9b5f-ec4099f70653"
+   ],
+   "missing": [],
+   "explanation": "The statement covers all employees and contractors."
+  }
+ },
+ {
+  "key": "4d56aebe2e148aabfe29478f2385348a",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We perform background checks at hire and do not periodically repeat them.",
+   "citations": [
+    "01a2d246-55a1-71a7-a0c9-1ddb5a1d9d73"
+   ],
+   "missing": [],
+   "explanation": "The statement says checks are not repeated."
+  }
+ },
+ {
+  "key": "4fa0a9dd012a17a687f70f5388dbee40",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We maintain a documented secure SDLC policy that is reviewed annually.",
+   "citations": [
+    "01a2d246-50af-7ce5-9033-f25a13da56e5"
+   ],
+   "missing": [],
+   "explanation": "Both the policy's existence and its annual review are stated."
+  }
+ },
+ {
+  "key": "5196e177018a38b663daa100ac64ae68",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Name of the continuous integration platform used to build the software"
+   ],
+   "explanation": "CI status checks are mentioned, but no platform is named."
+  }
+ }
+]

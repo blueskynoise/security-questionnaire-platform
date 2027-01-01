@@ -1,0 +1,38 @@
+[
+ {
+  "file": "batch-01.json",
+  "sha256": "a98ce63b2dd9ef9af7cdfcd1563b3498cb95e1710e800b2b009ca629ce009583"
+ },
+ {
+  "file": "batch-02.json",
+  "sha256": "f79a9bf6c3c0851f40d65167bf3415d1e371efcc7f2e6022bf3ec2ffa747be7e"
+ },
+ {
+  "file": "batch-03.json",
+  "sha256": "73818cc75d459c66724247cc90e688e1588f3cfeacd7b473a37c1c0862980bb8"
+ },
+ {
+  "file": "batch-04.json",
+  "sha256": "56a1515a1ef70f6662f4454e4882fed3d425a4ec772ddeaf9941529e30060fc2"
+ },
+ {
+  "file": "batch-05.json",
+  "sha256": "50424275def08bdd05199325c5bcc60ed729d70219b313c038dd94b113bc59d6"
+ },
+ {
+  "file": "batch-06.json",
+  "sha256": "2bce354f13f98438491a543fdd852c87041000fe154373ab450420ab0c541903"
+ },
+ {
+  "file": "batch-07.json",
+  "sha256": "e876de79b91f2ed8a16c4403cf41e92bf4f424afb903b07a237508b2c9798d36"
+ },
+ {
+  "file": "batch-08.json",
+  "sha256": "b9bb8e3bac5918f191be3c03d1d0d144e9c8ed2fd894c58e3bcf703cc75b3472"
+ },
+ {
+  "file": "batch-09.json",
+  "sha256": "eef08dfb328f0a6fd0e55dad94739e5fd33a5a3d4c1cc0e33ad912746c02034f"
+ }
+]

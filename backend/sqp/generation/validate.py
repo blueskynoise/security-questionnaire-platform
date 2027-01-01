@@ -101,9 +101,12 @@ def check(
     cites = [c for c in result.citations if c in offered]
     if len(cites) != len(result.citations):
         flags.append("unknown_citation")
-    answer = result.answer
+    answer, explanation, missing = result.answer, result.explanation, list(result.missing)
+    # The reviewer reads the explanation and the unsupported parts too, so every field is restored.
     for token, name in (customer_pseudonyms or {}).items():
         answer = answer.replace(token, name)
+        explanation = explanation.replace(token, name)
+        missing = [m.replace(token, name) for m in missing]
     if _PSEUDONYM.search(answer):
         flags.append("unrecognized_customer_reference")
     status = result.status
@@ -136,8 +139,8 @@ def check(
         stance=result.stance,
         answer=answer,
         citations=cites,
-        missing=result.missing,
-        explanation=result.explanation,
+        missing=missing,
+        explanation=explanation,
         flags=list(dict.fromkeys(result.flags + flags)),
     )
 

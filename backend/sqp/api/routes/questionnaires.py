@@ -24,6 +24,7 @@ from sqp.models import (
     FormatTemplate,
     Question,
     Questionnaire,
+    ScopeEntity,
     TemplateMapping,
 )
 from sqp.questionnaires import answers, exports, imports
@@ -84,6 +85,8 @@ class QuestionnairePatch(_In):
     due_at: AwareDatetime | None = None
     received_at: AwareDatetime | None = None
     nda_in_place: Literal["yes", "no", "unknown"] | None = None
+    # What the questionnaire is about. Scoped knowledge is eligible only when this is known (13 §4).
+    scope_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
 
 
 class QuestionIn(_In):
@@ -273,6 +276,7 @@ def _qn_out(qn: Questionnaire, progress: dict[str, int]) -> dict[str, Any]:
         "received_at": qn.received_at.isoformat() if qn.received_at else None,
         "completed_at": qn.completed_at.isoformat() if qn.completed_at else None,
         "nda_in_place": qn.nda_in_place,
+        "scope_ids": [str(s) for s in qn.scope_ids or []],
         "created_at": qn.created_at.isoformat(),
         "has_template": qn.source_document_id is not None,
         "progress": {"total": total, "resolved": resolved, "by_status": progress},
@@ -350,6 +354,15 @@ def update_questionnaire(
         value = getattr(body, name)
         if name == "title" and not value:
             continue
+        if name == "scope_ids":
+            value = list(dict.fromkeys(value or []))
+            known = set(
+                db.scalars(
+                    select(ScopeEntity.id).where(ScopeEntity.id.in_(value), ScopeEntity.status == "active")
+                )
+            )
+            if set(value) - known:
+                raise ApiError(422, "scope_not_found", "One of the scopes does not exist or is archived.")
         setattr(qn, name, value)
     from sqp.models._types import utcnow
 

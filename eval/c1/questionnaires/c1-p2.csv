@@ -1,0 +1,7 @@
+Fictional Assessor Security Review (synthetic),,,,
+Ref,Domain,Question,Response (Yes/No/N/A),Comments
+P-DDOS,network,Are you protected against volumetric attacks that try to flood the service?,,
+P-PENTEST,vuln mgmt,Do outside specialists attack-test your systems on a schedule?,,
+P-VULN-SLA,vuln mgmt,How fast must discovered weaknesses be fixed?,,
+P-BUG-BOUNTY,vuln mgmt,Do you pay researchers who report flaws?,,
+P-ISO27001,compliance,Do you hold certification against the ISO information-security standard?,,

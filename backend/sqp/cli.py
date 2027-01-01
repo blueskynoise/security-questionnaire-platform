@@ -9,7 +9,7 @@ import sys
 from sqlalchemy import func, inspect, select
 
 from sqp.config import get_settings
-from sqp.core.environment import EnvironmentMismatchError, check_environment, require_demo
+from sqp.core.environment import EnvironmentMismatchError, require_demo, verify_environment
 from sqp.core.events import record_event
 from sqp.db import make_engine, make_sessionmaker
 from sqp.models import Person, ScopeEntity
@@ -105,7 +105,8 @@ def check_env() -> int:
     factory = make_sessionmaker(engine)
     with factory() as db:
         try:
-            check_environment(db, settings.environment)
+            # Before migrations: the schema can be older than the models.
+            verify_environment(db, settings.environment)
         except EnvironmentMismatchError as exc:
             print(f"refused: {exc}", file=sys.stderr)
             return 2

@@ -15,3 +15,6 @@ frontend/playwright-report/
 /data/
 *.sqlite
 .env
+
+# Evaluation run outputs (evidence that is kept is copied to docs/evidence)
+eval/c1/runs/

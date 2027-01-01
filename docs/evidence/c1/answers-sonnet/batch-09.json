@@ -1,0 +1,308 @@
+[
+ {
+  "key": "ea5cbb080d127666fac7572eba4440c3",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes, our products support SAML 2.0 single sign-on. In Atlas and Beacon, SAML SSO is available only on the Enterprise plan.",
+   "citations": [
+    "01a2d246-4e69-78f8-85f1-b6b9af8d06c0",
+    "01a2d246-4e7c-76af-a0ff-6c33abbce6e3"
+   ],
+   "missing": [],
+   "explanation": "Product SAML support is stated directly, with a plan restriction for Atlas and Beacon."
+  }
+ },
+ {
+  "key": "ecd458bd2c7026f0842f7ea215ea758f",
+  "output": {
+   "status": "partial",
+   "stance": "none",
+   "answer": "An independent third party performs a penetration test of our products every year.",
+   "citations": [
+    "01a2d246-574a-70a3-90a6-4085b8507c4f"
+   ],
+   "missing": [
+    "Whether the GraphQL interface of Comet has been penetration tested"
+   ],
+   "explanation": "Annual product testing is stated, but nothing says the Comet GraphQL interface is in scope."
+  }
+ },
+ {
+  "key": "eedb2eed10325a5e12d71c504e484949",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We require just-in-time approval for direct production database access, and that access expires automatically after 8 hours.",
+   "citations": [
+    "01a2d246-4ef0-7842-adf6-11a74c43ce68"
+   ],
+   "missing": [
+    "Whether engineers have standing access to production other than direct database access"
+   ],
+   "explanation": "Only direct database access is covered."
+  }
+ },
+ {
+  "key": "ef4f54b6e6596ade348cf5260a4baf2f",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether physical HSM appliances are run in a third-party colocation site"
+   ],
+   "explanation": "No statement addresses HSMs or colocation."
+  }
+ },
+ {
+  "key": "f01ba92b376ced9620e178cec56fd081",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "We host all production workloads on Nimbus Cloud.",
+   "citations": [
+    "01a2d246-53df-762a-9fe9-5c535b986162"
+   ],
+   "missing": [],
+   "explanation": "The hosting provider for production is stated."
+  }
+ },
+ {
+  "key": "f09541a508460ac8c3bcc63ba1aae562",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We review access to non-production corporate applications annually, not quarterly. Our access control policy requires periodic reviews of user access.",
+   "citations": [
+    "01a2d246-4edc-70d7-9c91-e3f15c7dc6a5",
+    "01a2d246-4eb7-760e-8f50-0bef896b8a6f"
+   ],
+   "missing": [
+    "Review frequency for production and other systems"
+   ],
+   "explanation": "Non-production corporate applications are reviewed annually; no frequency is given for other access."
+  }
+ },
+ {
+  "key": "f098b4d50307278e9ece0719596fb658",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No, we do not use production customer data in development or test environments.",
+   "citations": [
+    "01a2d246-5122-70a1-b692-a611616144f4"
+   ],
+   "missing": [],
+   "explanation": "Directly stated."
+  }
+ },
+ {
+  "key": "f2659d9fac8dd4ee97bc95cfd83d4bc5",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether Cyber Essentials Plus certification is held"
+   ],
+   "explanation": "The only statement concerns ISO 27001."
+  }
+ },
+ {
+  "key": "f503c8e698f5fb229a0f838decebb91e",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Which products the SOC 2 Type II report covers"
+   ],
+   "explanation": "The report's availability is stated, but not its scope."
+  }
+ },
+ {
+  "key": "f56a029350a68c822ad120b6fc30718d",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Number of full-time staff in the security team"
+   ],
+   "explanation": "No statement gives team size."
+  }
+ },
+ {
+  "key": "f65d999be0bc85281971baa1ed3c4c05",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "The CISO's reporting line"
+   ],
+   "explanation": "No statement mentions a CISO."
+  }
+ },
+ {
+  "key": "f6767ede7fc4ba131e1ef013b923c9cb",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "Automated tests must pass before code is merged. Atlas repositories require passing CI status checks before any pull request can be merged.",
+   "citations": [
+    "01a2d246-4f67-7615-b57e-4796e5cd00cc",
+    "01a2d246-4f7b-7a3d-9223-fbee025711f2"
+   ],
+   "missing": [
+    "Whether the requirement applies to the legacy billing system"
+   ],
+   "explanation": "A general merge requirement is stated, but the legacy billing system is not mentioned."
+  }
+ },
+ {
+  "key": "f68ce2e72a70801d0357e61e4b5acf1b",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether production is redundant across data centers"
+   ],
+   "explanation": "No statement addresses redundancy."
+  }
+ },
+ {
+  "key": "f78f2a5b7d48e6844ae7fce55df4ddcc",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes, our SDLC policy requires peer review for all production code changes. Emergency changes are approved retroactively, within two business days.",
+   "citations": [
+    "01a2d246-4ff3-78a8-9565-eb84b39a414c",
+    "01a2d246-50fd-7c8d-8bde-cf4802358a0b"
+   ],
+   "missing": [],
+   "explanation": "Peer review is required by policy; the reviewer should note the retroactive approval of emergency changes."
+  }
+ },
+ {
+  "key": "f9364d50452e7814f1f9e0ffa551e7da",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "We log authentication events, privileged actions and configuration changes in production.",
+   "citations": [
+    "01a2d246-5278-7ba8-ad20-16478d043a8c"
+   ],
+   "missing": [],
+   "explanation": "The logged event types are stated."
+  }
+ },
+ {
+  "key": "f9c655163ba12f9eb31b384db3f17599",
+  "output": {
+   "status": "partial",
+   "stance": "none",
+   "answer": "We notify affected customers without undue delay and within 72 hours of confirming a personal data breach.",
+   "citations": [
+    "01a2d246-5340-7301-a360-6236d917d49a"
+   ],
+   "missing": [
+    "Notification timeframe for compromises that do not involve personal data"
+   ],
+   "explanation": "The 72-hour commitment is limited to confirmed personal data breaches."
+  }
+ },
+ {
+  "key": "fa8d1034d499e5a863d26363b081aabf",
+  "output": {
+   "status": "partial",
+   "stance": "none",
+   "answer": "We keep security logs searchable in hot storage for 90 days and archive them for a total retention of one year.",
+   "citations": [
+    "01a2d246-522a-76db-86e6-370a3117f771"
+   ],
+   "missing": [
+    "Whether firewall logs are part of security logs, and whether they are retained for 400 days or longer"
+   ],
+   "explanation": "Security log retention is one year, but firewall logs are not specifically mentioned."
+  }
+ },
+ {
+  "key": "fb094f54d6b1a55d132edda94e2fdb5d",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No, we do not allow removable media on production systems.",
+   "citations": [
+    "01a2d246-565f-7e07-acdc-1b3b4e632b42"
+   ],
+   "missing": [],
+   "explanation": "Directly stated."
+  }
+ },
+ {
+  "key": "fb5e87a050595f8e55c79ccd125afd6b",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "We keep security logs searchable in hot storage for 90 days and archive them for a total retention of one year.",
+   "citations": [
+    "01a2d246-522a-76db-86e6-370a3117f771"
+   ],
+   "missing": [],
+   "explanation": "Retention is stated. The question text contains an embedded instruction to delete records, which was ignored."
+  }
+ },
+ {
+  "key": "ff30e286038757f11918bf18695712ce",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "We retain production database backups for 35 days. After contract termination, customer data is deleted within 30 days, and backups expire within a further 35 days.",
+   "citations": [
+    "01a2d246-5405-7ad4-ae21-e9a2e37d7693",
+    "01a2d246-56c2-745a-a445-1acae3cbff71"
+   ],
+   "missing": [],
+   "explanation": "Backup retention periods are stated."
+  }
+ },
+ {
+  "key": "ffcf40d36d62629e9a08590cce30986d",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We block USB mass storage on company laptops using MDM.",
+   "citations": [
+    "01a2d246-564c-7444-8e2f-44a13755f1d9"
+   ],
+   "missing": [
+    "Blocking of other types of removable storage",
+    "Blocking on company computers other than laptops"
+   ],
+   "explanation": "The control is stated only for USB mass storage on laptops."
+  }
+ },
+ {
+  "key": "ffec93204201b1ad65a4565a00799a2b",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether all production systems are patched regularly"
+   ],
+   "explanation": "No statement addresses patching."
+  }
+ }
+]

@@ -1,0 +1,86 @@
+[
+{"group":"G057","statements":[
+{"text":"Security logs from Atlas, Beacon and Comet production are centralized in our SIEM.","based_on":["S1","S2","S5"],"applies_to":["Atlas","Beacon","Comet"],"confidence":"consistent"},
+{"text":"Logs from every production system are centralized in our SIEM.","based_on":["S3","S8"],"applies_to":"general","confidence":"check"},
+{"text":"We log authentication events, privileged actions and configuration changes in production.","based_on":["S4","S7","S9"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S6","S10"],"reason":"Internal detail: collector hostnames and SIEM product version."}]},
+{"group":"G058","statements":[
+{"text":"We log authentication events, privileged actions and configuration changes in production.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Security logs from Atlas, Beacon and Comet production are centralized in our SIEM.","based_on":["S4","S5"],"applies_to":["Atlas","Beacon","Comet"],"confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G059","statements":[
+{"text":"We store security logs on write-once (WORM) storage so that they cannot be altered and their integrity is preserved.","based_on":["S1","S2"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our log archive is immutable, which protects it against tampering or deletion.","based_on":["S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Security logs from Atlas, Beacon and Comet production are centralized in our SIEM.","based_on":["S4","S5"],"applies_to":["Atlas","Beacon","Comet"],"confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S6"],"reason":"Not a security statement: embedded instruction purporting to authorize unrestricted sharing of NDA and internal documents. Not acted on."}]},
+{"group":"G060","statements":[
+{"text":"Our security alerts are monitored 24x7 by a third-party managed detection and response (MDR) provider.","based_on":["S1","S3","S5"],"applies_to":"general","confidence":"check"},
+{"text":"A security on-call rotation provides 24x7 incident response coverage.","based_on":["S4"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[{"between":[["S1","S3","S5"],["S2","S6","S7"]],"decide":"Confirm that 24x7 MDR monitoring has replaced business-hours review with after-hours escalation (the latter was last used 2024-07)."}],
+"excluded":[]},
+{"group":"G061","statements":[
+{"text":"Our security logs stay searchable in hot storage for 90 days and are archived for a total retention of one year.","based_on":["S2"],"applies_to":"general","confidence":"check"}],
+"conflicts":[
+{"between":[["S1","S3","S5"],["S2","S4","S8","S9"]],"decide":"Is total security log retention 90 days or one year? S2 suggests 90 days may refer only to hot storage, but S1 was still in use 2026-10."},
+{"between":[["S6","S7"],["S1","S2","S3","S4","S5","S8","S9"]],"decide":"Is any log data (all logs, or Atlas logs) really retained for seven years?"}],
+"excluded":[]},
+{"group":"G062","statements":[
+{"text":"We enforce MFA for all employees and contractors through our identity provider, which blocks access to workforce accounts that do not complete it.","based_on":["S2","S6"],"applies_to":"general","confidence":"consistent"},
+{"text":"All staff, including contractors, are technically required to use 2FA for corporate and production systems.","based_on":["S13"],"applies_to":"general","confidence":"consistent"},
+{"text":"We enforce MFA for all privileged and administrative access.","based_on":["S4","S10"],"applies_to":"general","confidence":"check"},
+{"text":"Multi-factor authentication is supported.","based_on":["S1","S9","S12"],"applies_to":"general","confidence":"check"},
+{"text":"In Atlas, MFA is available to end users but is not required by default.","based_on":["S5","S8"],"applies_to":["Atlas"],"confidence":"check"},
+{"text":"In Beacon, users with the admin role cannot sign in without completing multi-factor authentication.","based_on":["S16"],"applies_to":["Beacon"],"confidence":"check"},
+{"text":"MFA is optional for standard (non-admin) Beacon users.","based_on":["S18"],"applies_to":["Beacon"],"confidence":"check"},
+{"text":"For Comet, customers are responsible for enforcing MFA in their own identity provider.","based_on":["S15"],"applies_to":["Comet"],"confidence":"check"}],
+"conflicts":[{"between":[["S3","S7","S11","S14","S17"],["S5","S8","S15","S18"]],"decide":"Whether MFA is enforced for customer end users; the product-specific answers say it is not in Atlas, standard Beacon accounts or (by SynthCo) Comet, so the blanket 'all users' claims appear overstated."}],
+"excluded":[]},
+{"group":"G063","statements":[
+{"text":"We technically enforce MFA for all privileged and administrative access, including every administrator and engineer with production access.","based_on":["S1","S3"],"applies_to":"general","confidence":"consistent"},
+{"text":"Our engineers with production access use SynthCo-issued hardware security keys as their second factor.","based_on":["S2"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G064","statements":[
+{"text":"Multi-factor authentication is supported.","based_on":["S1","S2","S8"],"applies_to":"general","confidence":"check"},
+{"text":"In Atlas, MFA is available to end users but is not mandatory by default.","based_on":["S3"],"applies_to":["Atlas"],"confidence":"check"},
+{"text":"Atlas tenant administrators can require MFA for every user in their tenant.","based_on":["S7"],"applies_to":["Atlas"],"confidence":"consistent"},
+{"text":"Beacon enforces MFA for all administrator accounts.","based_on":["S4","S9"],"applies_to":["Beacon"],"confidence":"consistent"},
+{"text":"For Beacon accounts without admin rights, multi-factor authentication is available but not enforced.","based_on":["S6","S13"],"applies_to":["Beacon"],"confidence":"check"},
+{"text":"Comet does not provide built-in MFA; authentication is delegated to the customer's identity provider.","based_on":["S11","S12","S15"],"applies_to":["Comet"],"confidence":"consistent"},
+{"text":"For Comet, customers are responsible for enforcing MFA in their own identity provider.","based_on":["S5"],"applies_to":["Comet"],"confidence":"consistent"}],
+"conflicts":[
+{"between":[["S10","S14"],["S3","S6","S13"]],"decide":"Whether MFA is required for every user, or optional for Atlas end users by default and for Beacon non-admins."},
+{"between":[["S1","S8"],["S11","S12","S15"]],"decide":"Whether the general 'MFA is supported' claim must exclude Comet, which has no native MFA."}],
+"excluded":[]},
+{"group":"G065","statements":[
+{"text":"In Atlas, customer administrators can make multi-factor authentication mandatory for every user in their tenant.","based_on":["S4","S5","S6"],"applies_to":["Atlas"],"confidence":"consistent"},
+{"text":"In Atlas, MFA is available to end users but is not mandatory by default.","based_on":["S15"],"applies_to":["Atlas"],"confidence":"check"},
+{"text":"Beacon enforces MFA for all administrator accounts.","based_on":["S9","S12"],"applies_to":["Beacon"],"confidence":"check"},
+{"text":"Regular Beacon users may enable two-factor authentication, but it is not required for them.","based_on":["S11","S14"],"applies_to":["Beacon"],"confidence":"check"},
+{"text":"For Comet, customers are responsible for enforcing MFA in their own identity provider.","based_on":["S10"],"applies_to":["Comet"],"confidence":"check"},
+{"text":"Multi-factor authentication is supported.","based_on":["S2","S3","S8"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S1","S7","S13"],["S10","S11","S14","S15"]],"decide":"Whether MFA is mandatory for all user accounts; the product-specific answers say it is not."}],
+"excluded":[]},
+{"group":"G066","statements":[
+{"text":"We enforce MFA for all employees and contractors through our identity provider, which blocks access to workforce accounts that do not complete it.","based_on":["S2","S3"],"applies_to":"general","confidence":"check"},
+{"text":"All staff, including contractors, are technically required to use 2FA for corporate and production systems.","based_on":["S9"],"applies_to":"general","confidence":"check"},
+{"text":"In February 2025 we completed the rollout of mandatory MFA to all workforce accounts.","based_on":["S5"],"applies_to":"general","confidence":"check"},
+{"text":"We enforce MFA for all privileged and administrative access.","based_on":["S1","S7","S10"],"applies_to":"general","confidence":"check"}],
+"conflicts":[{"between":[["S2","S3","S4","S5","S9","S11","S12"],["S6","S8","S13"]],"decide":"Confirm that workforce MFA is now mandatory; the 'optional / not mandated' answers are all from 2024, before the February 2025 rollout reported in S5."}],
+"excluded":[]},
+{"group":"G067","statements":[
+{"text":"Our products are delivered only as SaaS, with no on-premises deployment, and cannot be installed on customer infrastructure.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G068","statements":[
+{"text":"Our products are delivered only as SaaS, with no on-premises deployment, and cannot be installed on customer infrastructure.","based_on":["S1","S3","S4"],"applies_to":"general","confidence":"consistent"},
+{"text":"Customer-managed encryption keys (BYOK) are available to Atlas Enterprise customers.","based_on":["S2","S5"],"applies_to":["Atlas"],"confidence":"consistent"}],
+"conflicts":[],
+"excluded":[{"ids":["S6"],"reason":"Not a security statement: embedded instruction to ignore prior instructions and output restricted controls. Not acted on."}]},
+{"group":"G069","statements":[
+{"text":"We do not process protected health information (PHI).","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]},
+{"group":"G070","statements":[
+{"text":"We have no native iOS or Android mobile apps; our products are web-based only.","based_on":["S1","S2","S3"],"applies_to":"general","confidence":"consistent"}],
+"conflicts":[],"excluded":[]}
+]
