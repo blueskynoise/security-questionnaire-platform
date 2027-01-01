@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session, aliased
 from sqp.core.authz import Action, Principal, can
 from sqp.knowledge import service
 from sqp.knowledge.eligibility import Eligibility, Reason, can_view, evaluate
+from sqp.knowledge.semantic import Ranker
 from sqp.models import KnowledgeItem, KnowledgeRevision, Questionnaire
 from sqp.models._types import utcnow
 from sqp.normalization.features import token_set
@@ -96,6 +97,8 @@ class Discovery:
     ranking_limit_applied: bool
     complete: bool
     safety_bound: int
+    # How the candidates were found and ordered: "lexical" (shared words) or "semantic" (meaning).
+    method: str = "lexical"
 
 
 @dataclass(frozen=True)
@@ -173,10 +176,15 @@ def for_questionnaire(
     limit: int = 20,
     include_ineligible: bool = False,
     now: datetime | None = None,
+    ranker: Ranker | None = None,
 ) -> Retrieval:
-    """Approved knowledge for one live questionnaire, ranked by deterministic word overlap with `query`
-    (all approved items when `query` is empty). Only the approved revision of an approved item is ever a
-    candidate; drafts, suspended, archived and rejected items never are."""
+    """Approved knowledge for one live questionnaire, ranked against `query` (all approved items when
+    `query` is empty). Only the approved revision of an approved item is ever a candidate; drafts,
+    suspended, archived and rejected items never are.
+
+    Without a `ranker`, candidates are the items sharing a word with the query, ordered by deterministic
+    word overlap. With one (semantic retrieval, D5), every approved item is a candidate and the order is
+    similarity of meaning. Either way the ranking only orders: each candidate still passes `_check`."""
     _authorized(principal)
     now = now or utcnow()
     qn = db.get(Questionnaire, questionnaire_id)
@@ -189,7 +197,8 @@ def for_questionnaire(
         .where(KnowledgeItem.status == "approved")
     )
     words = token_set(query or "")
-    if query and query.strip():
+    semantic = ranker is not None and bool(query and query.strip())
+    if query and query.strip() and not semantic:
         tsq = func.websearch_to_tsquery("english", " OR ".join(sorted(words)) or query)
         stmt = stmt.where(
             or_(
@@ -201,7 +210,15 @@ def for_questionnaire(
     complete = len(rows) <= DISCOVERY_SAFETY_BOUND
     pairs = [(i, r) for i, r in rows[:DISCOVERY_SAFETY_BOUND] if _readable(db, principal, i, r)]
 
+    similar = (
+        ranker.similarities(db, query, [r for _, r in pairs], (qn.customer_name, qn.customer_ref))
+        if ranker is not None and query and semantic
+        else {}
+    )
+
     def score(r: KnowledgeRevision) -> float:
+        if semantic:
+            return similar.get(r.id, 0.0)
         if not words:
             return 0.0
         other = token_set(r.statement)
@@ -228,6 +245,7 @@ def for_questionnaire(
         ranking_limit_applied=len(all_eligible) > limit,
         complete=complete,
         safety_bound=DISCOVERY_SAFETY_BOUND,
+        method="semantic" if semantic else "lexical",
     )
     if not complete:
         log.warning("knowledge retrieval discovery reached its safety bound (%d)", DISCOVERY_SAFETY_BOUND)
@@ -299,5 +317,6 @@ def describe(result: Retrieval) -> dict[str, Any]:
             "ranking_limit": result.discovery.ranking_limit,
             "ranking_limit_applied": result.discovery.ranking_limit_applied,
             "complete": result.discovery.complete,
+            "method": result.discovery.method,
         },
     }

@@ -14,7 +14,7 @@ from sqp.api.deps import get_db, require
 from sqp.api.errors import ApiError
 from sqp.api.routes.questionnaires import _ctx, _done
 from sqp.core.authz import Action, Principal, can
-from sqp.knowledge import read, retrieval, service
+from sqp.knowledge import read, retrieval, semantic, service
 from sqp.knowledge.service import RevisionInput, SourceRef
 from sqp.questionnaires.common import ServiceError
 
@@ -214,7 +214,12 @@ def for_questionnaire(
 ) -> dict[str, Any]:
     try:
         result = retrieval.for_questionnaire(
-            db, principal, questionnaire_id, query=q, include_ineligible=True
+            db,
+            principal,
+            questionnaire_id,
+            query=q,
+            include_ineligible=True,
+            ranker=semantic.ranker(request.app.state.settings),
         )
     except retrieval.RetrievalDenied as exc:
         raise ApiError(404, "not_found", "Questionnaire not found.") from exc

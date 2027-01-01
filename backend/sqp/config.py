@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     # It is not AI and its drafts say so. Off unless enabled.
     ai_deterministic_provider: bool = False
 
+    # Semantic retrieval (D5, O5): knowledge is ranked by meaning with a local embedding model. Nothing
+    # is sent anywhere. Off unless enabled; the model files are baked into the image.
+    semantic_retrieval: bool = False
+    embedding_model_path: str = "/app/models/bge-small-en-v1.5"
+
     # Safety limits for untrusted uploads (05 T5). Not workload caps.
     import_max_bytes: int = 50 * 1024 * 1024
     import_max_records: int = 200_000

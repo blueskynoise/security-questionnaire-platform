@@ -2,9 +2,12 @@
 
 1. Interpret (deterministic): the retrieval query is the question text with common questionnaire
    boilerplate removed. No model call.
-2. Retrieve: `retrieval.for_questionnaire`, lexical first (there is no semantic retrieval yet). Only
-   approved knowledge eligible for this questionnaire is returned; history is never used.
+2. Retrieve: `retrieval.for_questionnaire`. Lexical by default; by meaning, with a local embedding
+   model, when semantic retrieval is enabled (D5). Only approved knowledge eligible for this
+   questionnaire is returned; history is never used.
 3. Sufficiency, first pass (deterministic): nothing eligible → unresolved, without any model call.
+   (With semantic retrieval every eligible statement is a candidate, so this applies only when the
+   questionnaire has no eligible knowledge at all; the model judges sufficiency otherwise.)
 4. Model: the question and the eligible statements, through the D27 gateway (authorization, usage
    limits). The model may still say the statements are insufficient, partial, ambiguous or that the
    question rests on a false premise.
@@ -33,7 +36,7 @@ from sqp.config import Settings
 from sqp.core.authz import Action, Principal, can, parse_roles
 from sqp.generation import validate
 from sqp.generation.prompts import ANSWER_PROMPT
-from sqp.knowledge import retrieval
+from sqp.knowledge import retrieval, semantic
 from sqp.models import GenerationResult, GenerationRun, Person, Question, Questionnaire
 from sqp.models._types import utcnow
 from sqp.models.questionnaires import RESOLVED_STATUSES
@@ -145,14 +148,20 @@ def generate_question(
         cfg = ai_settings(db)
         try:
             found = retrieval.for_questionnaire(
-                db, principal, qn.id, query=interpret(q), limit=MAX_STATEMENTS, include_ineligible=True
+                db,
+                principal,
+                qn.id,
+                query=interpret(q),
+                limit=MAX_STATEMENTS,
+                include_ineligible=True,
+                ranker=semantic.ranker(settings),
             )
         except retrieval.RetrievalDenied as exc:
             raise StopRun("requester_not_authorized") from exc
         n_inel, labels = _ineligible_summary(found)
         disc = found.discovery
         retrieval_info = {
-            "method": "lexical",
+            "method": disc.method if disc else "lexical",
             "eligible": len(found.eligible),
             "ineligible": n_inel,
             "ineligible_reasons": labels,

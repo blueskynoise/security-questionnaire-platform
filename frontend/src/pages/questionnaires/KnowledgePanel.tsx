@@ -16,7 +16,8 @@ import {
 } from "../../lib/knowledge";
 import type { Question } from "../../lib/questionnaires";
 
-/** Approved knowledge eligible for this questionnaire, ranked by word overlap with the question.
+/** Approved knowledge eligible for this questionnaire, ranked against the question (by shared words, or by
+ * meaning when semantic retrieval is enabled on the server).
  *  Every check happens on the server (retrieval.for_questionnaire); inserting re-checks it. */
 export function KnowledgePanel({
   questionnaireId,

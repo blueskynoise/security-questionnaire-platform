@@ -224,6 +224,25 @@ def test_drafts_are_created_cited_and_never_approved(w: World, admin_client: Any
     assert m["unresolved_questions"] == 1
 
 
+def test_semantic_retrieval_offers_a_reworded_question_and_the_method_is_recorded(
+    w: World, admin_client: Any, monkeypatch: Any
+) -> None:
+    from tests.test_semantic_retrieval import REWORDED, turn_on
+
+    c = admin_client
+    env = ready_env(w, c, questions=(REWORDED,))
+    _, results = env.run()
+    before = results[env.questions[0]["id"]]
+    # Word overlap finds nothing for a question that shares no word with the knowledge.
+    assert before["reason"] == "no_eligible_knowledge" and before["retrieval"]["method"] == "lexical"
+    fake = turn_on(monkeypatch)
+    _, results = env.run()
+    after = results[env.questions[0]["id"]]
+    assert after["retrieval"]["method"] == "semantic" and after["retrieval"]["eligible"] == 1
+    assert after["reason"] != "no_eligible_knowledge"  # the statement reached the model
+    assert fake.statements == [ENCRYPTED]
+
+
 def test_existing_answers_are_never_overwritten(w: World, admin_client: Any) -> None:
     c = admin_client
     env = ready_env(w, c, questions=("Is customer data encrypted at rest?",))

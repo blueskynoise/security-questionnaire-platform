@@ -315,6 +315,8 @@ export function GenerationResultPanel({
         )}
       </div>
       <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-xs text-fg-muted">
+        <dt>Knowledge searched by</dt>
+        <dd className="text-fg">{ret.method === "semantic" ? "Meaning (local model)" : "Shared words"}</dd>
         <dt>Eligible statements found</dt>
         <dd className="text-fg tabular-nums">{ret.eligible ?? "—"}</dd>
         <dt>Found but not usable here</dt>

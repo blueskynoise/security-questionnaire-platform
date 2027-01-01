@@ -733,6 +733,7 @@ def test_the_worker_process_registers_format_adapters(monkeypatch: Any) -> None:
     monkeypatch.setattr(format_port, "REGISTRY", empty)
     monkeypatch.setattr(wiring, "REGISTRY", empty)
     monkeypatch.setattr(cli, "check_env", lambda: 0)
+    monkeypatch.setattr(cli, "embeddings", lambda: 0)  # the semantic index step needs a database too
     monkeypatch.setattr(jobs_app, "run_worker_async", fake_run_worker_async)
     monkeypatch.setattr(jobs_app, "open_async", _NullAsyncContext)
     assert cli.worker() == 0

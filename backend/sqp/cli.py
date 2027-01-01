@@ -209,6 +209,25 @@ def worker_health(max_age_seconds: int = 60) -> int:
     return 0 if recent else 1
 
 
+def embeddings() -> int:
+    """Build the semantic index: a vector for every approved statement that lacks a current one."""
+    from sqp.knowledge import semantic
+    from sqp.knowledge.embedding import EmbeddingUnavailable
+
+    settings = get_settings()
+    try:
+        ranker = semantic.ranker(settings)
+    except EmbeddingUnavailable as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    if ranker is None:
+        print("semantic retrieval is off (SQP_SEMANTIC_RETRIEVAL); nothing to do")
+        return 0
+    count = semantic.index_all(make_sessionmaker(make_engine(settings.database_url)), ranker)
+    print(f"semantic index is current: {count} approved statements ({ranker.embedder.model_id})")
+    return 0
+
+
 def worker() -> int:
     from sqp.jobs.app import app
     from sqp.wiring import register_adapters
@@ -221,6 +240,9 @@ def worker() -> int:
             await app.run_worker_async(install_signal_handlers=True)
 
     if check_env() != 0:
+        return 2
+    # With semantic retrieval on: fail now if the model is unusable, and index before the first job.
+    if embeddings() != 0:
         return 2
     asyncio.run(run())
     return 0
@@ -273,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check-env", help="verify the database belongs to the configured environment")
     sub.add_parser("demo-seed", help="load synthetic SynthCo scopes and people (demo deployments only)")
     sub.add_parser("worker", help="run the background job worker")
+    sub.add_parser("embeddings", help="build the semantic retrieval index (when the feature is on)")
     sub.add_parser("worker-health", help="exit 0 if a worker heartbeat is recent (container health check)")
     ra = sub.add_parser(
         "reset-admin", help="break-glass: temporary password and sign-in for an administrator"
@@ -295,6 +318,8 @@ def main(argv: list[str] | None = None) -> int:
         return demo_seed()
     if args.command == "worker":
         return worker()
+    if args.command == "embeddings":
+        return check_env() or embeddings()
     if args.command == "worker-health":
         return worker_health()
     if args.command == "scenario":

@@ -34,6 +34,7 @@ from sqp.auth.sessions import SessionService
 from sqp.config import Settings, get_settings
 from sqp.core.environment import check_environment
 from sqp.db import make_engine, make_sessionmaker
+from sqp.knowledge import semantic
 from sqp.models import Workspace
 from sqp.processing.admin import AdminError
 from sqp.questionnaires.common import ServiceError
@@ -89,6 +90,9 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
             check_environment(
                 db, settings.environment
             )  # INV-11: refuse to start against the other environment
+
+    # Semantic retrieval on but its model missing or altered: refuse to start instead of failing later.
+    semantic.ranker(settings)
 
     app.state.setup_token = _setup_token(app, settings)
     register_adapters()

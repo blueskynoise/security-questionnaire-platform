@@ -54,3 +54,10 @@ class Pseudonymizer:
             return text
         text = _INVISIBLE.sub("", text)
         return self._pattern.sub(lambda m: pseudonym(m.group(0), self._key), text)
+
+    def mask(self, text: str, replacement: str) -> str:
+        """Every identifier replaced by one fixed phrase: for text that must carry no trace of who the
+        customer is, not even a stable pseudonym (embeddings, A10)."""
+        if self._pattern is None:
+            return text
+        return self._pattern.sub(replacement, _INVISIBLE.sub("", text))
