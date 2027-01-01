@@ -79,6 +79,7 @@ create a separate Railway environment for it rather than changing `production`.
 | `SQP_FORWARDED_ALLOW_IPS` | web | leave unset (see §5) | no |
 | `SQP_AI_SPEND_CEILING_USD` | web, worker | e.g. `10`: a hard monthly cap no workspace setting can exceed (default 25) | no |
 | `ANTHROPIC_API_KEY` | shared (referenced by web, worker) | your key, added only when you start real-inference testing | **yes** |
+| `SQP_SEMANTIC_RETRIEVAL` | web, worker (set on both or neither) | `true` to rank knowledge by meaning with the local model built into the image (14 §1.1). Unset = word overlap. Adds about 200 MB of memory per service | no |
 | `SQP_ALLOW_SCENARIO_RESET` | worker (or wherever you run the reset) | `true` only while you want to be able to erase and reseed | no |
 
 Never put the key in the repository, in a destination's settings or in chat. The app stores only the

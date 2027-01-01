@@ -12,6 +12,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_M
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 RUN groupadd --system sqp && useradd --system --gid sqp --home-dir /app --shell /usr/sbin/nologin sqp
 WORKDIR /app
+# The local embedding model for semantic retrieval (D5; used only when SQP_SEMANTIC_RETRIEVAL=true).
+# Fetched here, pinned by revision and SHA-256, so the running application never downloads anything.
+COPY ops/fetch-embedding-model.py /tmp/fetch-embedding-model.py
+RUN python /tmp/fetch-embedding-model.py /app/models/bge-small-en-v1.5 && rm /tmp/fetch-embedding-model.py
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/sqp ./sqp

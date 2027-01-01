@@ -23,6 +23,8 @@ x-app: &app
     # M5, optional. Only a server-side variable: the app stores its name, never its value.
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     SQP_AI_SPEND_CEILING_USD: ${SQP_AI_SPEND_CEILING_USD:-25}
+    # Optional: rank knowledge by meaning with the local embedding model in the image (docs/14 §1.1).
+    SQP_SEMANTIC_RETRIEVAL: ${SQP_SEMANTIC_RETRIEVAL:-false}
   volumes:
     - blobs:/data/blobs
   depends_on:

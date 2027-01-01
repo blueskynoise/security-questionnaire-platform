@@ -213,6 +213,13 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 
 **Recommended exit: revise M5 before M6**, in this order: semantic retrieval behind a flag (needs O5) and a repeat of the assessment with it on; reviewer warnings for product-limited answers; AI-assisted proposals from history; one API-mode pass when a usable key exists.
 
+**Second assessment (2027-01-01, same file §7).** The product owner accepted the local embedding model (O5). Semantic retrieval is built behind `SQP_SEMANTIC_RETRIEVAL` (off by default) and the drafting assessment was repeated with it on.
+- A complete supporting set is now offered for 93% of template questions (82% before) and 84% of reworded ones (49%). Drafts rose from 137 to 159 of 230; reworded questions with a draft from 51% to 81%.
+- Still no unsupported claim in any draft, no unanswerable question drafted and no injected instruction obeyed.
+- Ranking by meaning alone lost answers that word matching found (short negative statements), so 2 of the 10 statements offered are word matches. That split was tuned on the same questions; no held-out set exists.
+- Cost: every question now reaches the model, with about 21% more input tokens on this set.
+- Not yet enabled on any deployment. Remaining from the recommended exit: reviewer warnings for product-limited answers and questionnaire scope at import, AI-assisted proposals from history, one API-mode pass.
+
 ## M6 — SME collaboration and Slack
 
 **Scope:**

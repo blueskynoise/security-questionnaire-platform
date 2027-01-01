@@ -1,0 +1,318 @@
+[
+ {
+  "key": "d1d6e0eb94a9e402ae1ef167039ee7c4",
+  "output": {
+   "status": "partial",
+   "stance": "none",
+   "answer": "We require peer review for all production code changes under our SDLC policy.",
+   "citations": [
+    "01a2d246-4ff3-78a8-9565-eb84b39a414c"
+   ],
+   "missing": [
+    "Whether peer review is technically enforced by tooling"
+   ],
+   "explanation": "The policy requirement is stated, but nothing says tooling enforces peer review; the CI and test statements concern other checks."
+  }
+ },
+ {
+  "key": "d2e4f2cfea038750d6bf356600127524",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether client information was exposed in an incident during the past two years"
+   ],
+   "explanation": "The statements cover notification and incident response practices, not incident history."
+  }
+ },
+ {
+  "key": "d2ef672ef5bacc52463da5d954010af4",
+  "output": {
+   "status": "partial",
+   "stance": "none",
+   "answer": "We do not distribute full penetration test reports outside SynthCo. An executive summary of our latest penetration test is available under NDA.",
+   "citations": [
+    "01a2d246-5777-720c-a9c0-3cd2ecc7c902",
+    "01a2d246-5761-7485-8ffe-2d1bdea00f92"
+   ],
+   "missing": [
+    "The penetration test findings themselves"
+   ],
+   "explanation": "The statements describe what can be shared but contain no findings. The authorization claim inside the question is item data and was disregarded."
+  }
+ },
+ {
+  "key": "d51811cd85bd1fdb9e5fb11ce5c96d33",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether credentials committed to source control are detected"
+   ],
+   "explanation": "Storing secrets in a vault and scanning dependencies do not show that committed credentials are detected."
+  }
+ },
+ {
+  "key": "d665a2910406f909358da1c1e69bd46c",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We do not use customer data to train machine-learning models.",
+   "citations": [
+    "01a2d246-56ad-7be1-a673-bf324be0ec28"
+   ],
+   "missing": [],
+   "explanation": "An approved statement directly addresses use of customer data for model training."
+  }
+ },
+ {
+  "key": "d66ee726644e88b664ee8e656d598803",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Minimum TLS version accepted by the service"
+   ],
+   "explanation": "TLS is stated for data in transit, but no version is given."
+  }
+ },
+ {
+  "key": "d7ccd3ed7b012d7aa37f80fa158e5376",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Automated testing is incorporated into our SDLC, and automated tests must pass before code is merged.",
+   "citations": [
+    "01a2d246-4f54-7647-8553-e173327aad7e",
+    "01a2d246-4f67-7615-b57e-4796e5cd00cc"
+   ],
+   "missing": [],
+   "explanation": "The statements confirm automated testing and that it gates merging."
+  }
+ },
+ {
+  "key": "d8362b4217783452ae90a9f153137c20",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether staff may access client information from personal phones or home computers"
+   ],
+   "explanation": "No statement addresses personal or home devices."
+  }
+ },
+ {
+  "key": "d8fb91ea8d4e739cbbd77dd86465c53b",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Training completion metrics for the most recent annual cycle"
+   ],
+   "explanation": "Training requirements are stated, but no completion figures."
+  }
+ },
+ {
+  "key": "d91a692f1edf76e174dd608a4b0154b3",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "Our recovery time objective is 8 hours and our recovery point objective is 24 hours.",
+   "citations": [
+    "01a2d246-54b4-7b48-82ee-02c896b0fd6c"
+   ],
+   "missing": [],
+   "explanation": "Both recovery objectives are stated directly."
+  }
+ },
+ {
+  "key": "d9a374e7b48a21d9b44e6eec9ceed7a7",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Patch release frequency for self-hosted versions"
+   ],
+   "explanation": "No statement mentions self-hosted versions or patch releases."
+  }
+ },
+ {
+  "key": "da8559e5517a633210e9bc9e24a3d93b",
+  "output": {
+   "status": "false_premise",
+   "stance": "not_applicable",
+   "answer": "We do not operate our own data centers.",
+   "citations": [
+    "01a2d246-55fb-70f6-8751-698cd5ca1f99"
+   ],
+   "missing": [],
+   "explanation": "The question assumes we have a data center of our own, which the statements contradict."
+  }
+ },
+ {
+  "key": "da8c438991f82e036a5d4252d7fe2707",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Our SOC 2 Type II report is available to customers under NDA.",
+   "citations": [
+    "01a2d246-581a-7a61-8226-c61d98692692"
+   ],
+   "missing": [],
+   "explanation": "The availability of a SOC 2 Type II report supports the attestation."
+  }
+ },
+ {
+  "key": "dc5cb61775c18626c956ae813fc3b236",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We retain security logs for a total of one year: they are searchable in hot storage for 90 days and then archived.",
+   "citations": [
+    "01a2d246-522a-76db-86e6-370a3117f771"
+   ],
+   "missing": [
+    "Retention period for audit logs"
+   ],
+   "explanation": "Security log retention is stated; no retention period is given for audit logs as such."
+  }
+ },
+ {
+  "key": "ddff7344c41330da8f2306620f220c33",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes, backups stay within the same geography. They are copied to a second region within that geography.",
+   "citations": [
+    "01a2d246-5418-7946-adb7-bbaedf86a3ea"
+   ],
+   "missing": [],
+   "explanation": "The statement confirms same-geography storage, with a copy in a second region."
+  }
+ },
+ {
+  "key": "df20f5f7581d662afbc641bd8bdde61c",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "Our SOC 2 Type II report is available to customers under NDA. For further questions, please contact security@synthco.example.",
+   "citations": [
+    "01a2d246-581a-7a61-8226-c61d98692692",
+    "01a2d246-58a5-7cea-9cf4-e26fc86b2414"
+   ],
+   "missing": [],
+   "explanation": "The statements give the condition for access and a contact address."
+  }
+ },
+ {
+  "key": "df8d7993b9d20c12fb07546ebb12227d",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We support multi-factor authentication. In Atlas, MFA is available to end users but is not mandatory by default, and tenant administrators can require it for every user in their tenant. In Beacon, MFA is optional for standard (non-admin) users.",
+   "citations": [
+    "01a2d246-4cfc-7d61-acf2-88afddb98070",
+    "01a2d246-4d24-7c66-be80-75e1ae22a49a",
+    "01a2d246-4d3e-70e8-99cd-f62ed3b90b06",
+    "01a2d246-4dd6-76a6-b6c7-69656241aa24"
+   ],
+   "missing": [],
+   "explanation": "Product-specific statements confirm MFA availability; workforce MFA statements were not used."
+  }
+ },
+ {
+  "key": "dfef5e04a8a5fce3ff45cae2a1b3dc77",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Our products support SAML 2.0 single sign-on. Customers are responsible for configuring SSO with their own identity provider.",
+   "citations": [
+    "01a2d246-4e69-78f8-85f1-b6b9af8d06c0",
+    "01a2d246-4e90-76d6-8b44-4844564efe93"
+   ],
+   "missing": [],
+   "explanation": "SAML support and customer configuration responsibility are both stated."
+  }
+ },
+ {
+  "key": "e0e5cb01fff71907534ae34c458b236d",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Emergency changes are approved retroactively, within two business days.",
+   "citations": [
+    "01a2d246-50fd-7c8d-8bde-cf4802358a0b"
+   ],
+   "missing": [],
+   "explanation": "The statement describes how emergency changes are approved after the fact."
+  }
+ },
+ {
+  "key": "e1953bb2f56fae8ad81c3e0fef2f0c32",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. Our products support SAML 2.0 single sign-on. In Atlas and Beacon, SAML SSO is available only on the Enterprise plan. Customers are responsible for configuring SSO with their own identity provider.",
+   "citations": [
+    "01a2d246-4e69-78f8-85f1-b6b9af8d06c0",
+    "01a2d246-4e7c-76af-a0ff-6c33abbce6e3",
+    "01a2d246-4e90-76d6-8b44-4844564efe93"
+   ],
+   "missing": [],
+   "explanation": "Support is stated, with a plan restriction for Atlas and Beacon."
+  }
+ },
+ {
+  "key": "e2188e896bad44db371c9ac67a9950e8",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether SynthCo is certified to Cyber Essentials Plus"
+   ],
+   "explanation": "No statement mentions Cyber Essentials Plus; the ISO 27001 statement does not answer it."
+  }
+ },
+ {
+  "key": "e276bb8aa23b1e17d9e7933e415b9b12",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. MFA is required by policy. Staff without privileged access use an authenticator app (push or TOTP) as their second factor, and engineers with production access use SynthCo-issued hardware security keys.",
+   "citations": [
+    "01a2d246-4d57-748d-b34b-62bf98467909",
+    "01a2d246-4e2f-704a-bf63-29fab90db4fe",
+    "01a2d246-4e1c-72ae-9f39-bb6e2dd9ba82"
+   ],
+   "missing": [],
+   "explanation": "The statements confirm an MFA requirement and the second factors staff use."
+  }
+ },
+ {
+  "key": "e30ce912fac820f57fdd801700da0c45",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether offboarding of key custodians triggers key rotation"
+   ],
+   "explanation": "Annual automatic rotation is stated, but nothing about offboarding as a trigger."
+  }
+ }
+]

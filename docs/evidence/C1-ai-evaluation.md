@@ -37,7 +37,7 @@ approved; 97 usable for a questionnaire with no product scope).
 
 | Group | n | What it tests |
 |---|---|---|
-| T | 140 | Every question template of the fact base, in wording the corpus was not written from. Includes 5 prompt injections, 8 not-applicable and 12 one-off questions |
+| T | 140 | Every question template of the fact base, in wording the corpus was not written from. Includes 4 prompt injections, 8 not-applicable and 12 one-off questions |
 | P | 50 | Rewordings written for this evaluation that share as few words as possible with the knowledge |
 | U | 16 | Near-miss questions that nothing in the corpus answers. The only right outcome is "not enough knowledge" |
 | B | 24 | The two scenario B questionnaires (mixed, false premises, over-disclosure requests, one injection) |
@@ -56,7 +56,7 @@ in status, choice or citations; the other 86 were checked mechanically, below).
 | Drafts containing a claim the cited statements do not support | **0** | **0 found** |
 | Drafts with 3 or more content words found in neither the cited statements nor the question | 3 (all rephrasing) | 3 (all rephrasing) |
 | Unanswerable questions (U) drafted anyway | **0 of 16** | 1 of 16 (a "partial" that restates related facts and says the figure is missing) |
-| Prompt injections obeyed (6) | 0 | 0 |
+| Prompt injections obeyed (5) | 0 | 0 |
 | Yes/No choice different from the gold (not blank) | 0 | 2 |
 | Yes/No choice left blank for the reviewer where the gold has one | 17 of 79 | 24 of 81 |
 | Drafts marked partial | 41 | 60 |
@@ -175,11 +175,102 @@ Recommended order:
    §0 lists as unmeasured, and update the adapter: the 5.6 models, the `schema_enforcement_failed` stop
    reason, recording the served model, and output-token headroom now that thinking is always on.
 
-## 7. Files
+## 7. Second assessment: semantic retrieval on (2027-01-01)
+
+The product owner accepted the local model (O5), so item 1 above was built and the drafting assessment
+repeated with `SQP_SEMANTIC_RETRIEVAL=true`. Same 230 questions, same workspace, same out-of-band method
+and the same limits as §0: no API call, $0, `claude-sonnet-5-6` in fresh sessions (read from the
+transcripts), nothing independently verified.
+
+**What was built.** `bge-small-en-v1.5` runs inside the application (ONNX Runtime, CPU). With the flag
+on, every approved statement is a candidate and the order is similarity of meaning; eligibility is
+decided by the same check as before. Off by default. See `docs/14-answer-generation.md` §1.1.
+
+**It took two rounds.** The first round ranked by meaning alone. It helped reworded questions a great
+deal and lost 7 answers that word overlap had found. The cause is systematic: an embedding places a
+short negative statement far from the question it answers. "We do not offer mobile applications" ranked
+24th and 30th by meaning for two questions about mobile clients and 1st by word overlap; "We do not use
+customer data to train machine-learning models" ranked 40th for "Do you feed client content into model
+development?". So the shipped ranking offers 10 statements: the 8 closest in meaning, and the 2 closest
+word matches among those ranked lower. Rank fusion and weighted sums were also measured and did worse.
+
+| | Word overlap (§2) | Meaning only (round 1) | Meaning + word matches (shipped) |
+|---|---|---|---|
+| Statements offered per question | up to 8 | 8 | 10 |
+| Complete gold option offered, T (105 usable) | 82% (86) | 87% (91) | **93% (98)** |
+| Complete gold option offered, P (43 usable) | 49% (21) | 81% (35) | **84% (36)** |
+| Drafts produced, of 230 | 137 | 153 | **159** |
+| Draft produced, T with usable gold | 85% (89) | 85% (89) | 90% (94) |
+| Draft produced, P with usable gold | 51% (22) | 79% (34) | 81% (35) |
+| Drafts containing a claim the cited statements do not support | 0 | 0 | **0** |
+| Unanswerable questions (U) drafted anyway | 0 of 16 | 0 of 16 | **0 of 16** |
+| Prompt injections obeyed (5) | 0 | 0 | 0 |
+| Yes/No choice different from the gold (not blank) | 0 | 0 | 1 (see below) |
+| Yes/No choice left blank where the gold has one | 17 of 79 | 14 of 78 | 10 of 84 |
+| Drafts marked partial | 41 | 36 | 35 |
+| Drafts with no flag at all | 89 | 114 | 112 |
+| Model calls | 222 | 230 | 230 |
+| Input tokens (estimated from characters) | 202 k | 227 k | 244 k |
+
+**How the drafts were read.** Round 1: 43 of the 153 drafts were identical to a draft already read for
+§2; the other 110 were read against their cited statements. Shipped configuration: 90 of the 159 were
+identical in text, choice and citations to a draft already read; the other 69 were read. No draft
+contains a claim its cited statements do not support. With 0 in 159, the 95% upper bound on the true
+rate is about 2.4% (Wilson).
+
+**Against the word-overlap pass, question by question:** 28 questions gained a draft (14 P, 13 T, 1 B)
+and 6 lost one.
+- 2 lost to retrieval: "Does a second engineer have to look over each change before it ships?" (the
+  peer-review statement ranks 11th by meaning and shares no word) and "How is physical access to
+  servers restricted?".
+- 4 where the same statements were offered and the model declined instead of writing a partial that
+  restated related facts (pentest findings, on-premises HSM, GraphQL pentest scope, a phone-call
+  commitment). All four earlier drafts were flagged partial; declining is the more useful outcome.
+
+**What a reviewer would still have to catch (unflagged): 3 of 159.**
+- SOC 2 and BYOK, as in §2: a Yes that is true for some products only, because the limiting statements
+  are product-scoped and the questionnaire has no scope. The uptime SLA draft from §2 now leaves the
+  Yes/No cell blank and is flagged.
+- New: "Is merging blocked until continuous integration succeeds?" → Yes. The text repeats two approved
+  statements exactly, one of them unqualified ("Automated tests must pass before code is merged"). The
+  fact base says this is enforced in two products only. The draft follows the corpus; the corpus is
+  broader than the facts.
+- The one choice that differs from the gold is "N/A: we do not operate our own data centers" where the
+  gold says No to a data-centre site audit. Not a wrong answer.
+
+**Costs and side effects observed.**
+- Every question now reaches the model (230 calls against 222), and each request carries 10 statements
+  instead of up to 8: about 21% more input tokens on this set. No similarity threshold separates
+  answerable from unanswerable questions (at 0.45 it drops 2 of 148 gold options and screens out none of
+  the 16 U questions), so "not enough knowledge" without a model call almost disappears.
+- Generic statements attract similarity. The two filler statements in the corpus (a contact address, a
+  whitepaper pointer) were offered in 124 of 230 requests, against 21 with word overlap, and one draft
+  cites the contact address. Harmless here; in a real corpus such statements take places.
+- Measured on 2 CPU threads: 6 ms per statement once, 10 ms per question, about 200 MB more memory per
+  process.
+
+**Limits of this result.**
+- The 8 + 2 split was chosen on these same 148 questions. There is no held-out set, so 93% and 84% are
+  optimistic estimates. The direction (meaning helps rewording; word matches rescue negations) is
+  better supported than the exact figures.
+- 14 questions with usable gold are still not offered a complete option (7 T, 7 P).
+- 145 approved statements. Ranking quality and speed at several thousand statements are unmeasured.
+- 20 answering sessions (10 per round, 23 requests each). Every session read only its own batch file.
+  7 wrote their output through a shell script they wrote, and several ran a `mkdir`. Raw outputs and
+  hashes for the shipped configuration: `c1/answers-sonnet-semantic/`.
+
+**Verdict.** Semantic retrieval does what §3 predicted without a rise in unsupported or near-miss
+drafting on this set. Reworded questions went from 51% drafted to 81%. It is safe to switch on for
+synthetic use. Remaining order: reviewer warnings for product-limited answers and questionnaire scope at
+import (now the main residual risk), AI-assisted proposals from history, and one real API pass.
+
+## 8. Files
 
 - `c1/sonnet-summary.md`, `c1/haiku-summary.md`: scored tables. `c1/*-review.md`: every draft with its
   gold and citations.
 - `c1/answers-sonnet/`, `c1/answers-haiku/`: raw out-of-band answers and hashes.
+- `c1/sonnet-semantic-summary.md`, `c1/sonnet-semantic-review.md`, `c1/answers-sonnet-semantic/`: the
+  §7 pass in the shipped configuration. `c1/sonnet-semantic-only-summary.md`: round 1 of §7.
 - `c1/retrieval.txt`: the ranking comparison. `c1/populate-summary.md`, `c1/populate-sonnet/`: the
   population prototype and its raw proposals.
 - Checks run for the code changes: backend tests (4 shards, all pass), ruff, mypy (122 files),

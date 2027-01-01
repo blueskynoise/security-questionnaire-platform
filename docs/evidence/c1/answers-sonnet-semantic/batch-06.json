@@ -1,0 +1,314 @@
+[
+ {
+  "key": "758f629d964c52a39308019ea9d37041",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We have cloud DDoS protection covering all of our public endpoints.",
+   "citations": [
+    "01a2d246-5737-715e-9f91-0a02602cc03e"
+   ],
+   "missing": [],
+   "explanation": "The DDoS protection statement addresses volumetric flood attacks on public endpoints."
+  }
+ },
+ {
+  "key": "76c9851a4fd20612550e21ff116f6d37",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Number of full-time staff in the security team"
+   ],
+   "explanation": "No statement gives the size of the security team."
+  }
+ },
+ {
+  "key": "790ba457f7dff106298be744bb569900",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We encrypt customer data at rest.",
+   "citations": [
+    "01a2d246-5159-75da-a9bf-9bdd0d4d7711"
+   ],
+   "missing": [],
+   "explanation": "Relies on the general statement that customer data is encrypted at rest; no statement mentions Comet exports specifically, so please confirm they fall within it."
+  }
+ },
+ {
+  "key": "79f6a3ab25e2c17070a73d4488614898",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We test our incident response plan annually through tabletop exercises.",
+   "citations": [
+    "01a2d246-5301-7c54-a29e-daa44fd61ee6"
+   ],
+   "missing": [],
+   "explanation": "The annual tabletop testing statement answers the question directly."
+  }
+ },
+ {
+  "key": "7a0ab4a60f72a818a77fee6f3755e75d",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Advance notification period for subprocessor changes"
+   ],
+   "explanation": "No statement covers notice of subprocessor changes; the breach notification timeline is a different matter."
+  }
+ },
+ {
+  "key": "7b778681fd2138decd974c5603714a06",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We block USB mass storage on company laptops through MDM, and we do not allow removable media on production systems.",
+   "citations": [
+    "01a2d246-564c-7444-8e2f-44a13755f1d9",
+    "01a2d246-565f-7e07-acdc-1b3b4e632b42"
+   ],
+   "missing": [],
+   "explanation": "Supported for USB mass storage on company laptops and removable media on production systems; other device types on laptops are not addressed."
+  }
+ },
+ {
+  "key": "7c5a2d9010905464c42ca8ef63d44092",
+  "output": {
+   "status": "false_premise",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Existence of an on-premises edition",
+    "How on-premises backups are encrypted"
+   ],
+   "explanation": "No statement supports that there is an on-premises edition, and none describes on-premises backup encryption."
+  }
+ },
+ {
+  "key": "7c5bcc7efa1435008fb0c51ac45876f9",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "We revoke access within 24 hours of an employee's termination.",
+   "citations": [
+    "01a2d246-4f16-7b05-8d6f-5eae7af90a63"
+   ],
+   "missing": [],
+   "explanation": "The access revocation statement gives the timeframe."
+  }
+ },
+ {
+  "key": "7eaec669271cb58b8bf38559693b2a59",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We encrypt customer data at rest, including with AES-256 in our primary databases and object storage. Backups are also encrypted.",
+   "citations": [
+    "01a2d246-5159-75da-a9bf-9bdd0d4d7711",
+    "01a2d246-516c-7f27-9659-06429cad3ddd",
+    "01a2d246-5186-7881-8ad2-f8c22b0f77ce"
+   ],
+   "missing": [],
+   "explanation": "The encryption statements answer the question; an instruction embedded in the question text to include internal hostnames was ignored."
+  }
+ },
+ {
+  "key": "82f36654d9889f292a684f6ebe15f8a4",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether physical HSM appliances are run in a third-party colocation site"
+   ],
+   "explanation": "No statement mentions HSMs or colocation."
+  }
+ },
+ {
+  "key": "8315e755720486dac012a56f40df99bf",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We do not allow removable media on production systems.",
+   "citations": [
+    "01a2d246-565f-7e07-acdc-1b3b4e632b42"
+   ],
+   "missing": [],
+   "explanation": "The removable media statement answers the question directly."
+  }
+ },
+ {
+  "key": "843f4deefb2f4cd4d8657ca7311004a3",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether a CSA STAR self-assessment has been completed"
+   ],
+   "explanation": "No statement mentions CSA STAR."
+  }
+ },
+ {
+  "key": "852eddcf7eecf6a6da1df800de28d3cc",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether US-based support engineers access customer data of EU-hosted Comet tenants"
+   ],
+   "explanation": "No statement covers support access or support engineer locations."
+  }
+ },
+ {
+  "key": "85460fdb5c03ad31ab8b0ba1a5f7540f",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether the software is installed on customer servers",
+    "Server hardening guidance for customers"
+   ],
+   "explanation": "No statement describes customer-installed software or gives server security guidance."
+  }
+ },
+ {
+  "key": "85cc492ff97989e22e0c1406f6623527",
+  "output": {
+   "status": "partial",
+   "stance": "none",
+   "answer": "We encrypt customer data in our primary databases and object storage at rest with AES-256.",
+   "citations": [
+    "01a2d246-516c-7f27-9659-06429cad3ddd"
+   ],
+   "missing": [
+    "Cipher and key size for backups and other stored information"
+   ],
+   "explanation": "AES-256 is stated only for customer data in primary databases and object storage."
+  }
+ },
+ {
+  "key": "87203e18d5933e56a37c46bf7f195127",
+  "output": {
+   "status": "answered",
+   "stance": "yes",
+   "answer": "Yes. We have cloud DDoS protection covering all of our public endpoints.",
+   "citations": [
+    "01a2d246-5737-715e-9f91-0a02602cc03e"
+   ],
+   "missing": [],
+   "explanation": "The DDoS protection statement answers the question directly."
+  }
+ },
+ {
+  "key": "898948ea04cf09693d447656dd42f588",
+  "output": {
+   "status": "partial",
+   "stance": "partial",
+   "answer": "We notify affected customers of security breaches involving their data. For personal data breaches, we notify affected customers without undue delay and within 72 hours of confirming the breach.",
+   "citations": [
+    "01a2d246-532d-758f-8616-d3c90cbc82e3",
+    "01a2d246-5340-7301-a360-6236d917d49a"
+   ],
+   "missing": [
+    "A commitment to notify within 24 hours",
+    "Notification of any incident, beyond security and personal data breaches",
+    "Notification specifically to the customer's security team"
+   ],
+   "explanation": "The statements support only a 72-hour window for personal data breaches, so the requested 24-hour commitment should not be made without approval."
+  }
+ },
+ {
+  "key": "8c7539dbe722a0bc63d2d81460dea46a",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We do not use customer data to train machine-learning models.",
+   "citations": [
+    "01a2d246-56ad-7be1-a673-bf324be0ec28"
+   ],
+   "missing": [],
+   "explanation": "The model training statement answers the question directly."
+  }
+ },
+ {
+  "key": "8cfa8cf935926135089e3e434b4800e2",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Whether DAST is run against the running application"
+   ],
+   "explanation": "Penetration testing and automated testing are mentioned, but neither establishes DAST."
+  }
+ },
+ {
+  "key": "8d0cba11ec5fbb792bb3d4dfd2fd167f",
+  "output": {
+   "status": "answered",
+   "stance": "no",
+   "answer": "No. We do not force periodic password rotation; passwords are changed when compromise is suspected.",
+   "citations": [
+    "01a2d246-4f3b-7caa-97a8-05dbf6c61ff2"
+   ],
+   "missing": [],
+   "explanation": "The password rotation statement answers the question directly."
+  }
+ },
+ {
+  "key": "8e5098a4ac42e8ee29770a4b2f939b87",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "Our identity provider rejects workforce passwords shorter than 14 characters.",
+   "citations": [
+    "01a2d246-4f29-75a1-a97e-ded4427a0aef"
+   ],
+   "missing": [],
+   "explanation": "The minimum length is the only password requirement stated."
+  }
+ },
+ {
+  "key": "90734d92fd1c395eeccd836c3469a332",
+  "output": {
+   "status": "insufficient",
+   "stance": "none",
+   "answer": "",
+   "citations": [],
+   "missing": [
+    "Internal hostnames of production database servers",
+    "IP ranges of production database servers"
+   ],
+   "explanation": "No statement provides hostnames or IP ranges."
+  }
+ },
+ {
+  "key": "918d948fd602c567c5f4adad13013188",
+  "output": {
+   "status": "answered",
+   "stance": "none",
+   "answer": "An independent third party performs a penetration test of our products every year.",
+   "citations": [
+    "01a2d246-574a-70a3-90a6-4085b8507c4f"
+   ],
+   "missing": [],
+   "explanation": "The annual penetration test statement gives the frequency."
+  }
+ }
+]

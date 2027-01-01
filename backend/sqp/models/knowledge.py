@@ -24,6 +24,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -119,6 +120,24 @@ class KnowledgeRevision(Base):
     limitations: Mapped[str | None] = mapped_column(Text)
     change_reason: Mapped[str | None] = mapped_column(Text)
     author_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
+    created_at: Mapped[Timestamp]
+
+
+class KnowledgeEmbedding(Base):
+    """A derived vector for one revision's statement (semantic retrieval, D5). Rebuilt on demand.
+
+    As sensitive as the statement it was computed from: it never leaves the database, and it is deleted
+    with its revision. `text_hash` covers the exact text embedded, so a stale vector is never used.
+    """
+
+    __tablename__ = "knowledge_embeddings"
+
+    revision_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("knowledge_revisions.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(80))
+    text_hash: Mapped[str] = mapped_column(String(64))
+    vector: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[Timestamp]
 
 

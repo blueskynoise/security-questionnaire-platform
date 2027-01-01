@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session, aliased
 from sqp.core.authz import Action, Principal, can
 from sqp.knowledge import service
 from sqp.knowledge.eligibility import Eligibility, Reason, can_view, evaluate
+from sqp.knowledge.semantic import Ranker
 from sqp.models import KnowledgeItem, KnowledgeRevision, Questionnaire
 from sqp.models._types import utcnow
 from sqp.normalization.features import token_set
@@ -43,6 +44,8 @@ log = logging.getLogger(__name__)
 # pathological corpus from exhausting memory; reaching it is reported (`Discovery.complete = False`),
 # never silent. It is far above the evaluation corpus (~3k items) and the realistic-size test.
 DISCOVERY_SAFETY_BOUND = 20_000
+# With semantic ranking, one place in this many of the offered statements goes to word matches.
+LEXICAL_SHARE = 5
 
 
 @dataclass(frozen=True, eq=False)
@@ -96,6 +99,8 @@ class Discovery:
     ranking_limit_applied: bool
     complete: bool
     safety_bound: int
+    # How the candidates were found and ordered: "lexical" (shared words) or "semantic" (meaning).
+    method: str = "lexical"
 
 
 @dataclass(frozen=True)
@@ -164,6 +169,31 @@ def _issue(
     )
 
 
+def _overlap(words: frozenset[str], statement: str) -> float:
+    """Word overlap (Jaccard) between the question's words and a statement's."""
+    other = token_set(statement)
+    return len(words & other) / len(words | other) if words and other else 0.0
+
+
+def _with_word_matches[P: tuple[KnowledgeItem, KnowledgeRevision]](
+    ranked: list[P], words: frozenset[str], limit: int
+) -> list[P]:
+    """Keep one place in `LEXICAL_SHARE` of the first `limit` for the closest word matches that
+    similarity of meaning ranked below the cut.
+
+    Measured on the C1 set: an embedding places a short negative statement ("We do not offer mobile
+    applications") far below the question it answers ("Do your mobile clients pin certificates?"),
+    while word overlap ranks it first. `ranked` is already eligible and in similarity order."""
+    keep = limit // LEXICAL_SHARE
+    if not keep or len(ranked) <= limit:
+        return ranked
+    head, rest = ranked[: limit - keep], ranked[limit - keep :]
+    scored = [(_overlap(words, pair[1].statement), n) for n, pair in enumerate(rest)]
+    picks = sorted((s for s in scored if s[0] > 0), key=lambda s: (-s[0], s[1]))[:keep]
+    chosen = {n for _, n in picks}
+    return head + [rest[n] for _, n in picks] + [p for n, p in enumerate(rest) if n not in chosen]
+
+
 def for_questionnaire(
     db: Session,
     principal: Principal,
@@ -173,10 +203,17 @@ def for_questionnaire(
     limit: int = 20,
     include_ineligible: bool = False,
     now: datetime | None = None,
+    ranker: Ranker | None = None,
 ) -> Retrieval:
-    """Approved knowledge for one live questionnaire, ranked by deterministic word overlap with `query`
-    (all approved items when `query` is empty). Only the approved revision of an approved item is ever a
-    candidate; drafts, suspended, archived and rejected items never are."""
+    """Approved knowledge for one live questionnaire, ranked against `query` (all approved items when
+    `query` is empty). Only the approved revision of an approved item is ever a candidate; drafts,
+    suspended, archived and rejected items never are.
+
+    Without a `ranker`, candidates are the items sharing a word with the query, ordered by deterministic
+    word overlap. With one (semantic retrieval, D5), every approved item is a candidate and the order is
+    similarity of meaning, with one place in five of the first `limit` kept for the closest word
+    matches (`_with_word_matches`). Either way the ranking only orders: each candidate still passes
+    `_check`."""
     _authorized(principal)
     now = now or utcnow()
     qn = db.get(Questionnaire, questionnaire_id)
@@ -189,7 +226,8 @@ def for_questionnaire(
         .where(KnowledgeItem.status == "approved")
     )
     words = token_set(query or "")
-    if query and query.strip():
+    semantic = ranker is not None and bool(query and query.strip())
+    if query and query.strip() and not semantic:
         tsq = func.websearch_to_tsquery("english", " OR ".join(sorted(words)) or query)
         stmt = stmt.where(
             or_(
@@ -201,15 +239,20 @@ def for_questionnaire(
     complete = len(rows) <= DISCOVERY_SAFETY_BOUND
     pairs = [(i, r) for i, r in rows[:DISCOVERY_SAFETY_BOUND] if _readable(db, principal, i, r)]
 
+    similar = (
+        ranker.similarities(db, query, [r for _, r in pairs], (qn.customer_name, qn.customer_ref))
+        if ranker is not None and query and semantic
+        else {}
+    )
+
     def score(r: KnowledgeRevision) -> float:
-        if not words:
-            return 0.0
-        other = token_set(r.statement)
-        return len(words & other) / len(words | other) if other else 0.0
+        return similar.get(r.id, 0.0) if semantic else _overlap(words, r.statement)
 
     pairs.sort(key=lambda p: (-score(p[1]), p[0].display_id))
     checked = _check(db, qn, pairs, now)
     all_eligible = [(i, r) for i, r, e in checked if e.eligible]
+    if semantic:
+        all_eligible = _with_word_matches(all_eligible, words, limit)
     all_ineligible = [(i, r, e) for i, r, e in checked if not e.eligible]
     eligible = [_issue(i, r, qn, now) for i, r in all_eligible[:limit]]
     ineligible = (
@@ -228,6 +271,7 @@ def for_questionnaire(
         ranking_limit_applied=len(all_eligible) > limit,
         complete=complete,
         safety_bound=DISCOVERY_SAFETY_BOUND,
+        method="semantic" if semantic else "lexical",
     )
     if not complete:
         log.warning("knowledge retrieval discovery reached its safety bound (%d)", DISCOVERY_SAFETY_BOUND)
@@ -299,5 +343,6 @@ def describe(result: Retrieval) -> dict[str, Any]:
             "ranking_limit": result.discovery.ranking_limit,
             "ranking_limit_applied": result.discovery.ranking_limit_applied,
             "complete": result.discovery.complete,
+            "method": result.discovery.method,
         },
     }

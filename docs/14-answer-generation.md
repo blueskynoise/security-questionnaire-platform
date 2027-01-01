@@ -12,7 +12,7 @@ question, the selected questions or every unresolved question. A background job 
 1. re-reads the requester's current access for every question (losing access stops the run);
 2. retrieves **governed** knowledge for the question through `knowledge.retrieval` only: approved,
    current, disclosure-eligible statements for this questionnaire's customer, NDA and scope. At most 8
-   are offered; ineligible matches are counted and explained but never sent (restricted statements are
+   are offered (10 with semantic retrieval, §1.1); ineligible matches are counted and explained but never sent (restricted statements are
    not even counted, because results are readable by everyone who can read the questionnaire);
 3. if nothing eligible matches, records **Not enough knowledge** without calling a model;
 4. otherwise asks the D27 boundary (`authorize()`) for a permit covering the question and each statement.
@@ -33,6 +33,39 @@ question, the selected questions or every unresolved question. A background job 
 Nothing is approved, exported or submitted automatically. Approval goes through the normal flow, which
 re-checks citations. Editing an AI draft produces origin `ai_draft_edited`, so metrics can distinguish
 unedited approvals from edited ones.
+
+### 1.1 Semantic retrieval (optional, off by default)
+
+By default knowledge is found by shared words: a statement is a candidate only if it shares a word with
+the question. With `SQP_SEMANTIC_RETRIEVAL=true` on the web and worker services, every approved
+statement is a candidate and the order is similarity of meaning, so a reworded question still finds its
+statement.
+
+- **The model.** `bge-small-en-v1.5` (MIT licence, 384 dimensions, quantized ONNX export, 66 MB), run
+  inside the application with ONNX Runtime on the CPU. It is an embedding model, not a language model:
+  it turns a text into numbers and writes nothing. No text leaves the deployment, so it is not a data
+  destination and needs no processing policy (D5, O5).
+- **Where it comes from.** The image build downloads two files at a pinned revision and checks their
+  SHA-256 (`ops/fetch-embedding-model.py`). The running application downloads nothing. With the flag on
+  and a file missing or altered, web and worker refuse to start.
+- **What it changes.** Only the order of candidates. Every candidate still passes the same eligibility
+  check (approval, disclosure, customer, NDA, scope), and the draft is validated as before.
+- **Word matches keep a place.** Of the 10 statements offered, 8 are the closest in meaning and 2 are the
+  closest word matches that meaning ranked lower. Measured on the C1 set, an embedding places a short
+  negative statement ("We do not offer mobile applications") far below the question it answers, while
+  word overlap ranks it first.
+- **Nothing is screened out as irrelevant.** No similarity threshold separates questions the corpus can
+  answer from those it cannot (measured), so with the flag on almost every question reaches the model,
+  which then decides whether the statements are sufficient. Expect a model call for every question.
+- **Vectors** are derived data in `knowledge_embeddings`, one per approved revision, keyed by model and
+  by a hash of the text embedded. They are built on demand and when the worker starts
+  (`python -m sqp embeddings`), and deleted with their revision.
+- **Customer names** are replaced by "the customer" in both the statement and the question before
+  anything is embedded (A10).
+- The draft's details show *Knowledge searched by: Meaning (local model)* or *Shared words*.
+
+Cost, measured on 2 CPU threads: about 6 ms per statement once, about 10 ms per question, about 200 MB
+more memory in each web and worker process, and about 280 MB more image. English only.
 
 ## 2. Outcomes (per question, per run)
 
@@ -124,8 +157,10 @@ AI** explains why it is unavailable and says manual answering continues.
 
 ## 9. Known limitations
 
-- Retrieval is lexical (word overlap). Paraphrases with no shared vocabulary may find nothing and yield
-  *Not enough knowledge*.
+- By default retrieval is lexical (word overlap). Paraphrases with no shared vocabulary may find nothing
+  and yield *Not enough knowledge*. Semantic retrieval (§1.1) addresses this and is off by default.
+- Semantic retrieval has been measured on 154 synthetic statements only. It compares the question with
+  every approved statement in memory; behaviour at several thousand statements is not yet measured.
 - One active run per questionnaire. Runs are sequential per question (no parallel requests within a
   run). A run whose worker died (crash, redeploy) is finished as *interrupted* after 15 minutes without
   progress, when someone starts a new run or cancels it; until then it shows as running.
