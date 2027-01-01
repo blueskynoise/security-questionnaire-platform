@@ -142,6 +142,13 @@ jobs:
           set +e
           docker run --rm sqp:ci python -c "from sqp.config import get_settings; get_settings()"
           test $? -ne 0
+      - name: The embedding model in the image is the pinned one and runs as the application user
+        run: |
+          docker run --rm sqp:ci python -c "
+          from sqp.knowledge.embedding import DIMENSIONS, OnnxEmbedder
+          v = OnnxEmbedder('/app/models/bge-small-en-v1.5').embed(['Customer data is encrypted at rest.'])
+          assert v.shape == (1, DIMENSIONS), v.shape
+          print('embedding model ok', v.shape)"
 
   compose:
     # Full Compose smoke test on the runner's Docker daemon: production and demo deployments, isolation,
