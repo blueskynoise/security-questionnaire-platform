@@ -25,10 +25,10 @@ export function LoginPage({ session }: { session: SessionInfo }) {
     m.mutate();
   };
   return (
-    <AuthLayout title="Sign in" subtitle={session.workspace_name ?? undefined} demo={session.environment === "demo"}>
+    <AuthLayout session={session} title="Sign in">
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Email">
-          <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+          <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoFocus />
         </Field>
         <Field label="Password">
           <Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
@@ -36,7 +36,7 @@ export function LoginPage({ session }: { session: SessionInfo }) {
         {m.error && (
           <Alert tone="danger">{m.error instanceof ApiError ? m.error.message : "Sign-in failed. Try again."}</Alert>
         )}
-        <Button type="submit" variant="primary" loading={m.isPending}>
+        <Button type="submit" variant="primary" loading={m.isPending} className="mt-1 w-full">
           Sign in
         </Button>
       </form>

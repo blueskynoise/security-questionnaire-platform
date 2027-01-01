@@ -1,4 +1,4 @@
-import { AlertTriangle, Inbox, Lock, RotateCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Inbox, Info, Lock, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import type { ApiError } from "../../lib/api";
@@ -42,13 +42,13 @@ export function EmptyState({
   icon?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center">
-      <span className="text-fg-muted" aria-hidden="true">
-        {icon ?? <Inbox size={28} />}
+    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-lg bg-accent-subtle text-accent" aria-hidden="true">
+        {icon ?? <Inbox size={22} />}
       </span>
       <h3 className="text-base font-semibold text-fg">{title}</h3>
       {description && <p className="max-w-md text-sm text-fg-muted">{description}</p>}
-      {action && <div className="mt-2">{action}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }
@@ -74,7 +74,7 @@ export function ErrorState({
           ? "We couldn't confirm whether your change was saved. Reload to check before retrying."
           : null;
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-lg border border-danger bg-danger-bg p-4">
+    <div role="alert" className="flex items-start gap-3 rounded-lg bg-danger-bg p-4">
       <AlertTriangle size={18} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
       <div className="flex-1">
         <p className="font-semibold text-fg">{title}</p>
@@ -97,7 +97,7 @@ export function ErrorState({
 export function PermissionDenied({ what = "this page" }: { what?: string }) {
   return (
     <EmptyState
-      icon={<Lock size={28} />}
+      icon={<Lock size={22} />}
       title="You don't have access"
       description={`Your role or access grants don't include ${what}. Ask an administrator if you need it.`}
     />
@@ -114,15 +114,19 @@ export function Alert({
   children?: ReactNode;
 }) {
   const tones = {
-    info: "border-info bg-info-bg",
-    warning: "border-warning bg-warning-bg",
-    danger: "border-danger bg-danger-bg",
-    success: "border-success bg-success-bg",
+    info: { Icon: Info, box: "bg-info-bg", icon: "text-info" },
+    warning: { Icon: AlertTriangle, box: "bg-warning-bg", icon: "text-warning" },
+    danger: { Icon: AlertTriangle, box: "bg-danger-bg", icon: "text-danger" },
+    success: { Icon: CheckCircle2, box: "bg-success-bg", icon: "text-success" },
   };
+  const { Icon, box, icon } = tones[tone];
   return (
-    <div role={tone === "danger" ? "alert" : "note"} className={cn("rounded-md border-l-4 p-3 text-sm text-fg", tones[tone])}>
-      {title && <p className="font-semibold">{title}</p>}
-      {children}
+    <div role={tone === "danger" ? "alert" : "note"} className={cn("flex gap-2.5 rounded-md p-3 text-sm text-fg", box)}>
+      <Icon size={16} aria-hidden="true" className={cn("mt-0.5 shrink-0", icon)} />
+      <div className="min-w-0 flex-1">
+        {title && <p className="font-semibold">{title}</p>}
+        {children}
+      </div>
     </div>
   );
 }
@@ -131,7 +135,7 @@ export function KeyboardHint({ keys }: { keys: string[] }) {
   return (
     <span className="inline-flex gap-0.5" aria-label={`Keyboard shortcut: ${keys.join(" ")}`}>
       {keys.map((k) => (
-        <kbd key={k} className="rounded-sm border border-border bg-surface-sunken px-1 font-mono text-xs text-fg-muted">
+        <kbd key={k} className="rounded-sm border border-border bg-surface px-1.5 font-sans text-2xs text-fg-muted">
           {k}
         </kbd>
       ))}

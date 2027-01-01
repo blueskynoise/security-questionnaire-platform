@@ -107,8 +107,9 @@ test("upload 50 questionnaires and every other file kind; each file is accounted
   const files = readdirSync(path.join(corpus, "files")).map((f) => path.join(corpus, "files", f));
   await page.getByLabel("Choose files to import").setInputFiles(files);
   await expect(page.getByText(`Uploaded ${files.length} of ${files.length}`)).toBeVisible({ timeout: 120_000 });
+  // The files the worker hasn't started yet show up on the next refresh, so wait for the result, not just a quiet page.
+  await expect(page.getByRole("link", { name: "Confirm structure" }).first()).toBeVisible({ timeout: 120_000 });
   await settled(page);
-  await expect(page.getByRole("link", { name: "Confirm structure" }).first()).toBeVisible();
   await bothThemes(page, "batch-waiting-for-structure");
 });
 

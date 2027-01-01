@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MetricTile } from "../../components/domain/Evidence";
 import { Badge } from "../../components/ui/Badge";
@@ -21,10 +21,12 @@ import {
   Textarea,
 } from "../../components/ui/Form";
 import { Dialog } from "../../components/ui/Overlay";
+import { PageHeader } from "../../components/ui/Page";
 import { Tabs } from "../../components/ui/Tabs";
 import { useToast } from "../../components/ui/Toast";
 import { ApiError, type SessionInfo } from "../../lib/api";
-import { formatDateTime } from "../../lib/format";
+import { cn } from "../../lib/cn";
+import { formatDateTime, formatNumber } from "../../lib/format";
 import {
   COVERAGE_LABELS,
   EXCLUSION_LABELS,
@@ -47,16 +49,6 @@ const canRead = can.readHistory;
 const canReview = can.reviewCandidates;
 const canRun = can.runNormalization;
 
-function Standing() {
-  return (
-    <p className="rounded-md border border-border bg-surface-sunken px-3 py-2 text-xs text-fg-muted">
-      Candidates come from past answers. Accepting one records that it is worth
-      turning into knowledge later. It does not verify the statement, authorize
-      it for any customer, or make it available for drafting.
-    </p>
-  );
-}
-
 function Demand({ c }: { c: Candidate }) {
   const p = c.priority;
   return (
@@ -67,7 +59,12 @@ function Demand({ c }: { c: Candidate }) {
       {p.distinct_wordings && p.distinct_wordings > 1
         ? ` · ${p.distinct_wordings} wordings`
         : ""}
-      {p.newest ? ` · newest ${p.newest}` : ""}
+      {p.newest && (
+        <>
+          {" · "}
+          <span className="whitespace-nowrap">newest {p.newest}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -154,7 +151,7 @@ function DecisionBar({
   });
   if (c.status !== "open") {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg bg-surface-sunken p-4">
         <Badge tone={c.status.includes("accepted") ? "success" : "neutral"}>
           {STATUS_LABELS[c.status]}
         </Badge>
@@ -174,7 +171,7 @@ function DecisionBar({
     );
   }
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-border p-3">
+    <div className="flex flex-col gap-4 rounded-lg bg-surface-sunken p-3">
       {editing && (
         <Field
           label="Corrected statement"
@@ -204,7 +201,7 @@ function DecisionBar({
           />
         </Field>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1">
         {editing ? (
           <>
             <Button
@@ -224,6 +221,7 @@ function DecisionBar({
         ) : (
           <>
             <Button
+              size="sm"
               variant="primary"
               onClick={() => decide.mutate({ action: "accept", reason })}
               loading={decide.isPending}
@@ -232,21 +230,24 @@ function DecisionBar({
               Accept as candidate{" "}
               {!needsReason && <KeyboardHint keys={["a"]} />}
             </Button>
-            <Button onClick={() => setEditing(true)}>
-              Correct, then accept <KeyboardHint keys={["e"]} />
+            <Button size="sm" onClick={() => setEditing(true)}>
+              Correct… <KeyboardHint keys={["e"]} />
             </Button>
             <Button
+              size="sm"
               onClick={() => decide.mutate({ action: "history_only", reason })}
             >
               Keep as history <KeyboardHint keys={["h"]} />
             </Button>
             <Button
+              size="sm"
               variant="danger"
               onClick={() => decide.mutate({ action: "reject", reason })}
             >
               Reject <KeyboardHint keys={["r"]} />
             </Button>
             <Button
+              size="sm"
               variant="ghost"
               onClick={() => decide.mutate({ action: "defer", reason })}
             >
@@ -388,9 +389,9 @@ function Detail({
   return (
     <article
       aria-label={`Candidate ${c.display_id}`}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-6"
     >
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-fg-muted">
             {c.display_id}
@@ -399,6 +400,15 @@ function Detail({
             {ROUTE_LABELS[c.route]}
           </Badge>
           <Flags flags={c.flags} />
+          <span className="flex-1" />
+          <RestrictionControl
+            session={session}
+            restricted={c.redacted || c.flags.some((f) => RESTRICTING_FLAGS.has(f))}
+            label={c.display_id}
+            mark={(reason) => historyApi.markCandidateRestricted(c.id, reason)}
+            clear={(reason) => historyApi.clearCandidateRestriction(c.id, reason)}
+            onDone={onChanged}
+          />
         </div>
         {c.redacted ? (
           <Alert tone="warning" title="Restricted content">
@@ -406,16 +416,8 @@ function Detail({
             people with restricted access can read its wording.
           </Alert>
         ) : (
-          <p className="text-lg font-medium text-fg">{c.statement}</p>
+          <p className="text-lg font-semibold text-balance text-fg">{c.statement}</p>
         )}
-        <RestrictionControl
-          session={session}
-          restricted={c.redacted || c.flags.some((f) => RESTRICTING_FLAGS.has(f))}
-          label={c.display_id}
-          mark={(reason) => historyApi.markCandidateRestricted(c.id, reason)}
-          clear={(reason) => historyApi.clearCandidateRestriction(c.id, reason)}
-          onDone={onChanged}
-        />
         <Demand c={c} />
         {c.explicit_reason && (
           <p className="text-sm text-fg-muted">Reason: {c.explicit_reason}</p>
@@ -442,7 +444,7 @@ function Detail({
           {c.related.map((r, i) => (
             <div
               key={i}
-              className="rounded-md border border-border p-3 text-sm"
+              className="rounded-md border border-border p-4 text-sm"
             >
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <Badge
@@ -522,7 +524,7 @@ function Detail({
           {shown.map((s) => (
             <li
               key={`${s.hist_id}#${s.sentence_index}`}
-              className="rounded-md border border-border p-3 text-sm"
+              className="rounded-md border border-border p-4 text-sm"
             >
               <div className="mb-1 flex flex-wrap gap-2 text-xs text-fg-muted">
                 <span className="font-mono">{s.hist_id}</span>
@@ -530,7 +532,7 @@ function Detail({
                 <span>{s.customer ?? "Customer unknown"}</span>
                 <span>{s.date ?? "Date unknown"}</span>
               </div>
-              <p className="text-xs text-fg-muted">Q: {s.question}</p>
+              <p className="mb-1 text-xs text-fg-muted">Q: {s.question}</p>
               {c.redacted ? (
                 <p className="text-fg-muted">(restricted)</p>
               ) : s.answer_redacted ? (
@@ -706,7 +708,7 @@ function QueueTab({
   const [sort, setSort] = useState(
     lane === "attention" ? "conflicts" : "demand",
   );
-  const [active, setActive] = useState<string | null>(null);
+  const [picked, setActive] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [mergeOpen, setMergeOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
@@ -716,10 +718,8 @@ function QueueTab({
     queryFn: () => historyApi.queue({ lane, status, sort }),
   });
   const items = useMemo(() => q.data?.items ?? [], [q.data]);
-  useEffect(() => {
-    if (items.length && (!active || !items.some((i) => i.id === active)))
-      setActive(items[0]!.id);
-  }, [items, active]);
+  // Falls back to the first row in the same render that drops a decided one, so no key press meets a stale row.
+  const active = items.some((i) => i.id === picked) ? picked : (items[0]?.id ?? null);
   // A selection only ever covers rows that are on screen: a decided or superseded row drops out of it.
   useEffect(() => {
     setSelected((s) => {
@@ -748,7 +748,7 @@ function QueueTab({
       refresh();
     },
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (
@@ -794,15 +794,16 @@ function QueueTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Status">
+      <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="flex items-center gap-2 text-xs text-fg-muted">
+          Status
           <Select
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
               setSelected(new Set()); // a selection never applies to rows that are no longer shown
             }}
-            className="w-48"
+            className="h-8 w-44 text-xs"
           >
             {[
               "open",
@@ -820,23 +821,24 @@ function QueueTab({
               </option>
             ))}
           </Select>
-        </Field>
-        <Field label="Order">
+        </label>
+        <label className="flex items-center gap-2 text-xs text-fg-muted">
+          Order
           <Select
             value={sort}
             onChange={(e) => {
               setSort(e.target.value);
               setSelected(new Set());
             }}
-            className="w-56"
+            className="h-8 w-52 text-xs"
           >
             <option value="demand">Most questionnaires first</option>
             <option value="conflicts">Most contradictions first</option>
             <option value="newest">Newest source first</option>
             <option value="id">ID</option>
           </Select>
-        </Field>
-        <p className="pb-2 text-xs text-fg-muted">
+        </label>
+        <p className="text-xs text-fg-muted">
           <KeyboardHint keys={["j"]} /> <KeyboardHint keys={["k"]} /> move{" "}
           {lane === "proposals" && (
             <>
@@ -904,10 +906,10 @@ function QueueTab({
         />
       )}
       {items.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(18rem,26rem)_1fr]">
-          <div className="flex flex-col gap-1">
-            <p className="text-xs text-fg-muted" aria-live="polite">
-              {q.data!.total} {lane === "attention" ? "item" : "candidate"}
+        <div className="grid items-start overflow-hidden rounded-lg border border-border bg-surface shadow-card lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
+          <div className="flex flex-col border-border max-lg:border-b lg:border-r">
+            <p className="border-b border-border px-4 py-2.5 text-xs text-fg-muted" aria-live="polite">
+              {formatNumber(q.data!.total)} {lane === "attention" ? "item" : "candidate"}
               {q.data!.total === 1 ? "" : "s"}
               {q.data!.total > items.length
                 ? ` (first ${items.length} shown)`
@@ -918,18 +920,18 @@ function QueueTab({
               aria-label={
                 lane === "attention" ? "Items needing attention" : "Candidates"
               }
-              className="flex max-h-[70vh] flex-col gap-1 overflow-y-auto pr-1"
+              className="max-h-80 divide-y divide-border overflow-y-auto lg:max-h-[max(28rem,calc(100dvh-20rem))]"
             >
               {items.map((c) => (
                 <li key={c.id} data-id={c.id}>
                   <div
-                    className={`flex gap-2 rounded-md border p-2 ${c.id === active ? "border-accent bg-accent-subtle" : "border-border bg-surface hover:bg-surface-sunken"}`}
+                    className={cn("flex gap-3 px-4 py-3", c.id === active ? "bg-accent-subtle shadow-[inset_3px_0_0_var(--sqp-accent)]" : "hover:bg-surface-sunken")}
                   >
                     {lane === "proposals" && canReview(session) && (
                       <input
                         type="checkbox"
                         aria-label={`Select ${c.display_id}`}
-                        className="mt-1 h-4 w-4 accent-[var(--sqp-accent)]"
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--sqp-accent)]"
                         checked={selected.has(c.id)}
                         onChange={(e) =>
                           setSelected((s) => {
@@ -972,10 +974,9 @@ function QueueTab({
               ))}
             </ul>
           </div>
-          <div className="min-w-0">
+          <div key={active} className="min-w-0 overflow-y-auto p-5 lg:max-h-[max(30.5rem,calc(100dvh-17.5rem))] lg:p-7" tabIndex={-1}>
             {active && (
               <Detail
-                key={active}
                 id={active}
                 session={session}
                 onChanged={refresh}
@@ -1104,13 +1105,13 @@ function RestrictionControl({
   if (!allowed) return null;
   if (!open)
     return (
-      <Button size="sm" variant="ghost" className="mt-1" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
         {restricted ? "Clear restriction…" : "Mark restricted…"}
       </Button>
     );
   return (
     <form
-      className="mt-2 flex flex-wrap items-end gap-2"
+      className="my-1 flex basis-full flex-wrap items-end gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         m.mutate();
@@ -1194,7 +1195,7 @@ function SearchTab({ session }: { session: SessionInfo }) {
       )}
       {r.data && (
         <p className="text-xs text-fg-muted" aria-live="polite">
-          {r.data.total} result{r.data.total === 1 ? "" : "s"} ·{" "}
+          {formatNumber(r.data.total)} result{r.data.total === 1 ? "" : "s"} ·{" "}
           {r.data.duration_ms} ms
         </p>
       )}
@@ -1202,7 +1203,7 @@ function SearchTab({ session }: { session: SessionInfo }) {
         {r.data?.items.map((h) => (
           <li
             key={h.answer_version_id}
-            className="rounded-md border border-border bg-surface p-3 text-sm"
+            className="rounded-lg border border-border bg-surface p-4 text-sm shadow-card"
           >
             <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
               <span className="font-mono">{h.hist_id}</span>
@@ -1217,7 +1218,7 @@ function SearchTab({ session }: { session: SessionInfo }) {
                 </Badge>
               ))}
             </div>
-            <p className="text-xs text-fg-muted">Q: {h.question}</p>
+            <p className="mb-1 text-xs text-fg-muted">Q: {h.question}</p>
             <p className="text-fg">
               {`${h.choice ? `${h.choice}. ` : ""}${h.answer ?? ""}`}
             </p>
@@ -1299,8 +1300,8 @@ function RunsTab({ session }: { session: SessionInfo }) {
     number | Record<string, number>
   >;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center gap-4">
         {canRun(session) && (
           <Button
             variant="primary"
@@ -1379,21 +1380,21 @@ function RunsTab({ session }: { session: SessionInfo }) {
             {Object.entries(c.claims_by_state ?? {}).map(([k, n]) => (
               <div
                 key={k}
-                className="flex justify-between gap-2 border-b border-border py-1"
+                className="flex justify-between gap-2 border-b border-border py-2"
               >
                 <dt className="text-fg-muted">{COVERAGE_LABELS[k] ?? k}</dt>
-                <dd className="font-medium text-fg tabular-nums">{n}</dd>
+                <dd className="font-medium text-fg tabular-nums">{formatNumber(n)}</dd>
               </div>
             ))}
             {Object.entries(c.excluded_by_reason ?? {}).map(([k, n]) => (
               <div
                 key={k}
-                className="flex justify-between gap-2 border-b border-border py-1"
+                className="flex justify-between gap-2 border-b border-border py-2"
               >
                 <dt className="text-fg-muted">
                   Answers excluded: {EXCLUSION_LABELS[k] ?? k}
                 </dt>
-                <dd className="font-medium text-fg tabular-nums">{n}</dd>
+                <dd className="font-medium text-fg tabular-nums">{formatNumber(n)}</dd>
               </div>
             ))}
           </dl>
@@ -1406,14 +1407,14 @@ function RunsTab({ session }: { session: SessionInfo }) {
       )}
       {runs.data && runs.data.length > 0 && (
         <section aria-labelledby="runs-h">
-          <h2 id="runs-h" className="mb-1 text-base font-semibold text-fg">
+          <h2 id="runs-h" className="mb-3 text-base font-semibold text-fg">
             Runs
           </h2>
-          <ul className="divide-y divide-border rounded-md border border-border text-sm">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-sm shadow-card">
             {runs.data.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-wrap items-center gap-3 px-3 py-2"
+                className="flex flex-wrap items-center gap-3 px-4 py-3"
               >
                 <span className="font-mono text-xs text-fg-muted">
                   {r.display_id}
@@ -1427,9 +1428,9 @@ function RunsTab({ session }: { session: SessionInfo }) {
                         : "info"
                   }
                 >
-                  {r.status}
+                  {r.status.charAt(0).toUpperCase() + r.status.slice(1)}
                 </Badge>
-                <span className="text-fg-muted">{r.input_count} answers</span>
+                <span className="text-fg-muted">{formatNumber(r.input_count)} answers</span>
                 {r.error && (
                   <span className="text-danger">{r.error.message}</span>
                 )}
@@ -1471,15 +1472,11 @@ export function ReviewPage({ session }: { session: SessionInfo }) {
   if (!canRead(session)) return <PermissionDenied what="the review queue" />;
   const oc = counts.data?.open_counts;
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-fg">Review queue</h1>
-        <p className="text-sm text-fg-muted">
-          Proposed reusable statements from past answers, with their sources,
-          contradictions and limits.
-        </p>
-      </div>
-      <Standing />
+    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+      <PageHeader
+        title="Review queue"
+        description="Reusable statements found in past answers. Accepting one records that it's worth turning into knowledge later. It does not verify the statement, authorize it for any customer, or make it available for drafting."
+      />
       <Tabs
         label="Review queue"
         value={tab}
@@ -1487,11 +1484,11 @@ export function ReviewPage({ session }: { session: SessionInfo }) {
         items={[
           {
             id: "proposals",
-            label: `Candidates${oc ? ` (${oc.proposals})` : ""}`,
+            label: `Candidates${oc ? ` (${formatNumber(oc.proposals)})` : ""}`,
           },
           {
             id: "attention",
-            label: `Needs attention${oc ? ` (${oc.attention})` : ""}`,
+            label: `Needs attention${oc ? ` (${formatNumber(oc.attention)})` : ""}`,
           },
           { id: "search", label: "History search" },
           { id: "runs", label: "Runs and coverage" },

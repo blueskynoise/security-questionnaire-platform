@@ -18,52 +18,28 @@ export interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
-  /** Milestone in which the area is built; until then it shows an honest placeholder. */
-  plannedFor?: string;
-  visible?: (s?: SessionInfo) => boolean;
+  /** Designed but not built (docs/09-roadmap.md). The address says so honestly; the sidebar leaves it out. */
+  planned?: boolean;
+  visible: (s: SessionInfo) => boolean;
 }
 
-export interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-const staff = (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer");
+const staff = (s: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer");
 
 // Information architecture from 04 §3. SME-only users see a minimal set.
-export const NAV: NavGroup[] = [
-  {
-    label: "Work",
-    items: [
-      { label: "Overview", to: "/", icon: LayoutDashboard, visible: staff },
-      { label: "Questionnaires", to: "/questionnaires", icon: ClipboardList, visible: staff },
-      { label: "Review queue", to: "/review", icon: ListChecks, visible: can.readHistory },
-      { label: "SME requests", to: "/sme-requests", icon: MessagesSquare, plannedFor: "M6", visible: staff },
-      { label: "My requests", to: "/my-requests", icon: Inbox, plannedFor: "M6", visible: (s) => hasRole(s, "sme") && !staff(s) },
-    ],
-  },
-  {
-    label: "Knowledge",
-    items: [
-      { label: "Corpus", to: "/corpus", icon: FileStack, plannedFor: "M4", visible: staff },
-      { label: "Imports", to: "/imports", icon: Upload, visible: can.readHistory },
-    ],
-  },
-  {
-    label: "Insights",
-    items: [{ label: "Insights", to: "/insights", icon: BarChart3, plannedFor: "M7", visible: staff }],
-  },
-  {
-    label: "System",
-    items: [
-      { label: "Integrations", to: "/integrations", icon: Plug, plannedFor: "M5", visible: (s) => hasRole(s, "admin") },
-      { label: "Settings", to: "/settings", icon: Settings },
-    ],
-  },
+export const NAV: NavItem[] = [
+  { label: "Overview", to: "/", icon: LayoutDashboard, visible: staff },
+  { label: "Questionnaires", to: "/questionnaires", icon: ClipboardList, visible: staff },
+  { label: "Review queue", to: "/review", icon: ListChecks, visible: can.readHistory },
+  { label: "Imports", to: "/imports", icon: Upload, visible: can.readHistory },
+  { label: "SME requests", to: "/sme-requests", icon: MessagesSquare, planned: true, visible: staff },
+  { label: "My requests", to: "/my-requests", icon: Inbox, planned: true, visible: (s) => hasRole(s, "sme") && !staff(s) },
+  { label: "Corpus", to: "/corpus", icon: FileStack, planned: true, visible: staff },
+  { label: "Insights", to: "/insights", icon: BarChart3, planned: true, visible: staff },
+  { label: "Integrations", to: "/integrations", icon: Plug, planned: true, visible: (s) => hasRole(s, "admin") },
+  { label: "Settings", to: "/settings", icon: Settings, visible: () => true },
 ];
 
-export function visibleNav(session?: SessionInfo): NavGroup[] {
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.visible || i.visible(session)) })).filter(
-    (g) => g.items.length > 0,
-  );
+/** What this person can open. `built` leaves out planned areas, except the one page an SME-only user has. */
+export function visibleNav(session: SessionInfo, { built }: { built: boolean }): NavItem[] {
+  return NAV.filter((i) => i.visible(session) && !(built && i.planned && i.to !== "/my-requests"));
 }

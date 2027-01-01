@@ -3,22 +3,28 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/Button";
 import { Alert, ErrorState, LoadingBlock, PermissionDenied } from "../../components/ui/Feedback";
 import { Checkbox, Field, Input } from "../../components/ui/Form";
+import { SettingsSection } from "../../components/ui/Page";
 import { useToast } from "../../components/ui/Toast";
 import { api, ApiError, type SessionInfo, type WorkspaceSettingsResponse } from "../../lib/api";
 import { can, SESSION_KEY } from "../../lib/session";
 
-type NumField = { key: string; label: string; hint: string; path: string[]; nullable?: boolean };
+type NumField = { key: string; label: string; hint?: string; path: string[]; nullable?: boolean };
 
-const NUMBERS: NumField[] = [
-  { key: "maintained", label: "Maintained knowledge: freshness (days)", hint: "Fallback review interval for maintained items.", path: ["maintained_freshness_days"] },
-  { key: "ondemand", label: "On-demand knowledge: freshness (days)", hint: "Fallback; items can override it.", path: ["on_demand_freshness_days"] },
-  { key: "rec_occ", label: "Recurrence: minimum occurrences", hint: "Default proposal threshold (D6). Operators can still promote rare items.", path: ["recurrence_min_occurrences"] },
-  { key: "rec_q", label: "Recurrence: minimum questionnaires", hint: "Occurrences must span at least this many questionnaires.", path: ["recurrence_min_questionnaires"] },
-  { key: "ret_hist", label: "Historical files retention (months)", hint: "Empty means no automatic deletion.", path: ["retention", "historical_files_months"], nullable: true },
-  { key: "ret_sme", label: "SME communications retention (months)", hint: "Empty means no automatic deletion.", path: ["retention", "sme_communications_months"], nullable: true },
-  { key: "ret_ops", label: "Operational events retention (months)", hint: "Empty means no automatic deletion.", path: ["retention", "operational_events_months"], nullable: true },
-  { key: "ret_audit", label: "Audit records retention (months)", hint: "Not set by default: your organization decides (O6).", path: ["retention", "audit_records_months"], nullable: true },
+const FRESHNESS: NumField[] = [
+  { key: "maintained", label: "Maintained knowledge: freshness (days)", path: ["maintained_freshness_days"] },
+  { key: "ondemand", label: "On-demand knowledge: freshness (days)", hint: "Single items can override it.", path: ["on_demand_freshness_days"] },
 ];
+const RECURRENCE: NumField[] = [
+  { key: "rec_occ", label: "Recurrence: minimum occurrences", path: ["recurrence_min_occurrences"] },
+  { key: "rec_q", label: "Recurrence: minimum questionnaires", path: ["recurrence_min_questionnaires"] },
+];
+const RETENTION: NumField[] = [
+  { key: "ret_hist", label: "Historical files retention (months)", path: ["retention", "historical_files_months"], nullable: true },
+  { key: "ret_sme", label: "SME communications retention (months)", path: ["retention", "sme_communications_months"], nullable: true },
+  { key: "ret_ops", label: "Operational events retention (months)", path: ["retention", "operational_events_months"], nullable: true },
+  { key: "ret_audit", label: "Audit records retention (months)", path: ["retention", "audit_records_months"], nullable: true },
+];
+const NUMBERS = [...FRESHNESS, ...RECURRENCE, ...RETENTION];
 
 function getPath(obj: Record<string, unknown>, path: string[]): unknown {
   return path.reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], obj);
@@ -68,33 +74,57 @@ export function WorkspaceSettingsPage({ session }: { session: SessionInfo }) {
     e.preventDefault();
     m.mutate();
   };
-  return (
-    <form onSubmit={submit} className="flex max-w-3xl flex-col gap-6">
-      <Alert tone="info">
-        These are configurable product defaults, not established requirements of your organization. Environment: <strong>{q.data?.environment}</strong> (fixed at setup).
-      </Alert>
-      <fieldset disabled={readOnly} className="flex flex-col gap-4">
-        <Field label="Workspace name">
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
+  const numbers = (fields: NumField[]) => (
+    <div className="grid gap-5 sm:grid-cols-2">
+      {fields.map((f) => (
+        <Field key={f.key} label={f.label} hint={f.hint} error={err?.details && JSON.stringify(err.details).includes(f.path[f.path.length - 1]!) ? "Enter a whole number of at least 1." : null}>
+          <Input
+            inputMode="numeric"
+            placeholder={f.nullable ? "Keep" : undefined}
+            value={values[f.key] ?? ""}
+            onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+          />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {NUMBERS.map((f) => (
-            <Field key={f.key} label={f.label} hint={f.hint} error={err?.details && JSON.stringify(err.details).includes(f.path[f.path.length - 1]!) ? "Enter a whole number of at least 1." : null}>
-              <Input inputMode="numeric" value={values[f.key] ?? ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-            </Field>
-          ))}
-        </div>
-        <Checkbox label="Review SME interpretations before they go back to the expert" checked={smeReview} onChange={(e) => setSmeReview(e.target.checked)} />
-        <Checkbox
-          label="Require different people for accuracy and disclosure approval"
-          description="Off by default: one authorized person may grant both, recorded separately (D7)."
-          checked={separate}
-          onChange={(e) => setSeparate(e.target.checked)}
-        />
+      ))}
+    </div>
+  );
+  return (
+    <form onSubmit={submit}>
+      <fieldset disabled={readOnly}>
+        <SettingsSection id="s-general" title="General" description={<>Environment: {q.data?.environment}, fixed at setup.</>}>
+          <Field label="Workspace name" hint="Your company's name. It appears at the top of every page and on the sign-in page.">
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="max-w-md" />
+          </Field>
+        </SettingsSection>
+        <SettingsSection id="s-fresh" title="Freshness" description="How long an answer counts as current before someone should check it again.">
+          {numbers(FRESHNESS)}
+        </SettingsSection>
+        <SettingsSection id="s-recur" title="Recurring answers" description="How often a statement must appear in past questionnaires before it's proposed for review. Rare ones can still be picked by hand.">
+          {numbers(RECURRENCE)}
+        </SettingsSection>
+        <SettingsSection id="s-review" title="Review and approval">
+          <div className="flex flex-col gap-4">
+            <Checkbox
+              label="Review SME interpretations before they go back to the expert"
+              description="Someone checks how an expert's reply was understood before the expert is asked to confirm it."
+              checked={smeReview}
+              onChange={(e) => setSmeReview(e.target.checked)}
+            />
+            <Checkbox
+              label="Require different people for accuracy and disclosure approval"
+              description="When off, one authorized person may grant both. Each is still recorded separately."
+              checked={separate}
+              onChange={(e) => setSeparate(e.target.checked)}
+            />
+          </div>
+        </SettingsSection>
+        <SettingsSection id="s-keep" title="Retention" description="Months to keep each kind of record. Empty means nothing is deleted automatically. The values here are defaults, not your organization's policy.">
+          {numbers(RETENTION)}
+        </SettingsSection>
       </fieldset>
       {err && <Alert tone="danger">{err.message}</Alert>}
       {!readOnly && (
-        <div>
+        <div className="flex justify-end border-t border-border pt-5">
           <Button type="submit" variant="primary" loading={m.isPending}>
             Save settings
           </Button>

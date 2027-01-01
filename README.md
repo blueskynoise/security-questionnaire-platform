@@ -59,13 +59,15 @@ npm ci && npm run dev
 
 The dev server proxies `/api` to port 8000.
 
+**Your company's look:** an administrator can set the logo, colors, typeface and more under Settings → Branding, without touching code. See the [branding guide](docs/branding.md).
+
 **Backups:** [docs/operations/backup-restore.md](docs/operations/backup-restore.md).
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `backend/sqp/` | FastAPI app: `api/` (routes, dependencies), `auth/` (identity providers, sessions), `core/` (authorization policy, events, environment guard, settings), `models/`, `migrations/` (Alembic), `jobs/` (procrastinate worker), `cli.py` |
+| `backend/sqp/` | FastAPI app: `api/` (routes, dependencies), `auth/` (identity providers, sessions), `branding/` (theme engine, logo and font validation), `core/` (authorization policy, events, environment guard, settings), `models/`, `migrations/` (Alembic), `jobs/` (procrastinate worker), `cli.py` |
 | `backend/tests/` | Authorization matrix, auth, events, environment guard, OIDC seam, people and scopes, maintenance |
 | `backend/spikes/job_queue/` | Job queue spike (ADR 0001) |
 | `frontend/src/` | React SPA: `components/ui` (base), `components/domain`, `components/layout` (shell), `pages/` |

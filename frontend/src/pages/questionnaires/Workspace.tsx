@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  ArrowLeft,
   Check,
   CheckCheck,
   Copy,
@@ -11,25 +10,31 @@ import {
   Keyboard,
   Lock,
   MinusCircle,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as RKE } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Badge, type Tone } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonClass, IconButton } from "../../components/ui/Button";
 import { Alert, EmptyState, ErrorState, KeyboardHint, LoadingBlock, PermissionDenied, Spinner } from "../../components/ui/Feedback";
 import { Checkbox, Field, Input, Textarea } from "../../components/ui/Form";
 import { Dialog } from "../../components/ui/Overlay";
+import { BackLink, ProgressBar } from "../../components/ui/Page";
 import { useToast } from "../../components/ui/Toast";
 import { api, ApiError, newIdempotencyKey, type SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatNumber } from "../../lib/format";
+import { MOD_KEY } from "../../lib/platform";
 import type { AnswerVersion, Question, QuestionStatus, Questionnaire } from "../../lib/questionnaires";
 import { can } from "../../lib/session";
 import { ExportDialog } from "./ExportDialog";
+import { usePageTitle } from "../../lib/title";
+import { EditDetailsDialog } from "./EditDetails";
 import { QUESTIONNAIRES_KEY } from "./List";
+import { DueDate } from "./summary";
 import { missingChoice, useDrafts, validate, type Draft } from "./useDrafts";
 
 const STATUS: Record<QuestionStatus, { label: string; tone: Tone }> = {
@@ -52,7 +57,7 @@ const FILTERS: { id: Filter; label: string; test: (q: Question) => boolean }[] =
   { id: "closed", label: "N/A or restricted", test: (q) => q.status === "not_applicable" || q.status === "restricted" },
 ];
 
-const ROW_H = 68;
+const ROW_H = 84;
 
 function isTyping(el: EventTarget | null): boolean {
   const t = el as HTMLElement | null;
@@ -100,7 +105,7 @@ const HELP: [string[], string][] = [
   [["Enter"], "Edit the answer"],
   [["Esc"], "Back to the list"],
   [["1–9"], "Pick an allowed value"],
-  [["Ctrl", "Enter"], "Approve"],
+  [[MOD_KEY, "Enter"], "Approve"],
   [["x"], "Select for bulk approval"],
   [["Shift", "A"], "Approve selected"],
   [["n"], "Mark not applicable"],
@@ -123,7 +128,7 @@ function VersionsPanel({ question, onRestore, canRestore }: { question: Question
   return (
     <ol className="flex flex-col gap-3">
       {versions.data.map((v) => (
-        <li key={v.id} className="rounded-md border border-border p-2 text-sm">
+        <li key={v.id} className="rounded-md border border-border p-3 text-sm">
           <div className="mb-1 flex flex-wrap items-center gap-1.5">
             <span className="font-medium text-fg">v{v.version}</span>
             {v.origin === "prefilled" ? <Badge tone="neutral">From the file</Badge> : <Badge tone="neutral">Manual</Badge>}
@@ -226,9 +231,9 @@ function AnswerEditor({
   const choiceIssue = issues.find((i) => i.slot === "choice");
   const textIssue = issues.find((i) => i.slot === "text");
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {draft?.state === "conflict" && (
-        <div role="alert" className="rounded-md border border-warning bg-warning-bg p-3 text-sm">
+        <div role="alert" className="rounded-md bg-warning-bg p-4 text-sm">
           <p className="font-semibold text-fg">Someone else saved a different answer while you were editing.</p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             <div>
@@ -253,7 +258,7 @@ function AnswerEditor({
         </div>
       )}
       {draft?.state === "error" && (
-        <div role="alert" className="flex items-start justify-between gap-3 rounded-md border border-danger bg-danger-bg p-3 text-sm">
+        <div role="alert" className="flex items-start justify-between gap-3 rounded-md bg-danger-bg p-4 text-sm">
           <p>
             <span className="font-semibold">Not saved.</span> {draft.error} Your text is kept here.
           </p>
@@ -265,7 +270,11 @@ function AnswerEditor({
       {q.current?.origin === "prefilled" && q.status === "open" && !draft && (
         <Alert tone="info">This value was already in the customer's file. It isn't approved: approve it as it is, or edit it.</Alert>
       )}
-      {locked && <p className="flex items-center gap-1.5 text-sm text-fg-muted"><Lock size={14} aria-hidden="true" /> {locked}</p>}
+      {locked && (
+        <p className="flex items-center gap-2 text-sm text-fg-muted">
+          <Lock size={14} aria-hidden="true" className="shrink-0" /> {locked}
+        </p>
+      )}
 
       {q.slots.includes("choice") && (
         <fieldset className="flex flex-col gap-1.5">
@@ -292,11 +301,11 @@ function AnswerEditor({
                       (e.currentTarget.parentElement?.children[(i + d + allowed.length) % allowed.length] as HTMLElement | undefined)?.focus();
                     }}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60",
-                      on ? "border-accent bg-accent-subtle font-medium text-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-sunken",
+                      "inline-flex h-9 items-center gap-2 rounded-md border px-3.5 text-sm disabled:cursor-not-allowed",
+                      on ? "border-accent bg-accent-subtle font-medium text-fg" : "border-border-strong bg-surface text-fg enabled:hover:bg-surface-sunken disabled:text-fg-muted",
                     )}
                   >
-                    {i < 9 && <kbd className="font-mono text-xs text-fg-muted">{i + 1}</kbd>}
+                    {i < 9 && <kbd className="font-sans text-2xs text-fg-muted">{i + 1}</kbd>}
                     {a}
                   </button>
                 );
@@ -312,7 +321,7 @@ function AnswerEditor({
         </fieldset>
       )}
       {q.slots.includes("text") && (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <label htmlFor={`answer-${q.id}`} className="text-sm font-medium text-fg">
             {q.slots.includes("choice") ? "Explanation" : "Answer"}
           </label>
@@ -323,13 +332,13 @@ function AnswerEditor({
             disabled={disabled}
             onChange={(e) => onEdit({ text: e.target.value })}
             aria-invalid={!!textIssue || undefined}
-            className="min-h-40 font-[inherit] leading-relaxed"
+            className={cn("field-sizing-content min-h-40 leading-relaxed", disabled && "min-h-0! border-border! bg-transparent! text-fg!")}
           />
           <div className="flex justify-between text-xs text-fg-muted">
             {textIssue ? <span className="text-danger" role="alert">{textIssue.message}</span> : <span />}
             <span className="tabular-nums">
-              {text.length}
-              {tmax ? ` / ${tmax}` : ""} characters
+              {formatNumber(text.length)}
+              {tmax ? ` / ${formatNumber(tmax)}` : ""} characters
             </span>
           </div>
         </div>
@@ -340,7 +349,7 @@ function AnswerEditor({
         </p>
       )}
       {q.slots.length === 0 && (
-        <Textarea aria-label="Answer" value={text} disabled={disabled} onChange={(e) => onEdit({ text: e.target.value })} className="min-h-32" />
+        <Textarea aria-label="Answer" value={text} disabled={disabled} onChange={(e) => onEdit({ text: e.target.value })} className={cn("field-sizing-content min-h-32 leading-relaxed", disabled && "min-h-0! border-border! bg-transparent! text-fg!")} />
       )}
     </div>
   );
@@ -362,6 +371,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   const [help, setHelp] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
   const filter = (params.get("filter") as Filter) || "all";
   // Selection lives in state (updated synchronously) and is mirrored to the URL for reloads and links.
   // Router updates run as transitions, so reading it back from the URL lags behind fast keys.
@@ -369,6 +379,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
 
   const qn = useQuery({ queryKey: ["questionnaire", questionnaireId], queryFn: () => api<Questionnaire>(`/api/questionnaires/${questionnaireId}`) });
   const questions = useQuery({ queryKey: ["questions", questionnaireId], queryFn: () => api<Question[]>(`/api/questionnaires/${questionnaireId}/questions`) });
+  usePageTitle(qn.data?.title ?? "Questionnaire");
   const { drafts, draftOf, edit, flush, discard, keepMine, unsaved, putQuestion, blocker } = useDrafts(questionnaireId);
 
   const editAllowed = can.editAnswers(session);
@@ -644,36 +655,43 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
   };
 
   return (
-    <div className="-mx-2 flex flex-col gap-3">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link to="/questionnaires" className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
-          <ArrowLeft size={14} aria-hidden="true" /> Questionnaires
-        </Link>
-        <h1 className="min-w-0 truncate text-lg font-semibold text-fg">{qn.data.title}</h1>
-        <span className="text-sm text-fg-muted">{qn.data.display_id}</span>
-        {qn.data.customer_name && <span className="text-sm text-fg-muted">· {qn.data.customer_name}</span>}
-        {open ? <Badge tone="info">Open</Badge> : <Badge tone="success">Completed</Badge>}
-        <span className="text-sm text-fg-muted tabular-nums" aria-live="polite">
-          {p.resolved} of {p.total} resolved
-        </span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {unsaved && <span className="text-xs text-fg-muted" role="status">Unsaved changes…</span>}
+    <div className="flex flex-col gap-4 md:-mx-3 md:-mt-3">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-96">
+          <BackLink to="/questionnaires" label="Questionnaires" />
+          <div className="flex items-center gap-2">
+            <h1 className="min-w-0 truncate text-lg font-semibold text-fg">{qn.data.title}</h1>
+            {can.manageQuestionnaires(session) && (
+              <IconButton label="Edit details" icon={<Pencil size={14} aria-hidden="true" />} onClick={() => setEditing(true)} className="h-7 w-7 shrink-0" />
+            )}
+            {!open && <Badge tone="success">Completed</Badge>}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
+            <ProgressBar value={p.resolved} total={p.total} className="w-28" />
+            <span className="tabular-nums" aria-live="polite">
+              {p.resolved} of {p.total} resolved
+            </span>
+            {open && qn.data.due_at && <DueDate q={qn.data} />}
+            <span className="truncate">{[qn.data.customer_name, qn.data.display_id].filter(Boolean).join(" · ")}</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {unsaved && (
+            <span className="text-xs text-fg-muted" role="status">
+              Unsaved changes…
+            </span>
+          )}
           <Button size="sm" variant="ghost" icon={<Keyboard size={14} aria-hidden="true" />} onClick={() => setHelp(true)}>
             Shortcuts
           </Button>
-          {editAllowed && open && (
-            <Button size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setAdding(true)}>
-              Add question
-            </Button>
-          )}
           {can.exportQuestionnaires(session) && qn.data.has_template && (
-            <a href={`/api/questionnaires/${questionnaireId}/original`} className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 text-xs font-medium text-fg hover:bg-surface-sunken">
+            <a href={`/api/questionnaires/${questionnaireId}/original`} className={buttonClass("ghost", "sm")}>
               <Download size={14} aria-hidden="true" /> Original
             </a>
           )}
-          {can.exportQuestionnaires(session) && qn.data.has_template && (
-            <Button size="sm" variant="primary" icon={<FileOutput size={14} aria-hidden="true" />} onClick={() => setExporting(true)}>
-              Export
+          {editAllowed && open && (
+            <Button size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setAdding(true)}>
+              Add question
             </Button>
           )}
           {can.manageQuestionnaires(session) &&
@@ -686,50 +704,50 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                 Reopen
               </Button>
             ))}
+          {can.exportQuestionnaires(session) && qn.data.has_template && (
+            <Button size="sm" variant="primary" icon={<FileOutput size={14} aria-hidden="true" />} onClick={() => setExporting(true)}>
+              Export
+            </Button>
+          )}
         </div>
       </header>
-      {qn.data.source && (
-        <p className="-mt-2 text-xs text-fg-muted">
-          {qn.data.source.filename} · {qn.data.source.template_label} (structure v{qn.data.source.mapping_version}) · {qn.data.source.encoding_label}
-        </p>
-      )}
 
-      <div ref={fillRef} style={{ height: h }} className="grid min-h-0 grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden rounded-lg border border-border bg-surface xl:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)_18rem]">
+      <div ref={fillRef} style={{ height: h }} className="grid min-h-0 overflow-hidden rounded-lg border border-border bg-surface shadow-card max-md:h-auto! md:grid-cols-[minmax(15rem,21rem)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)_17rem]">
         {/* List */}
-        <section aria-label="Question list" className="flex min-h-0 flex-col border-r border-border">
-          <div className="flex flex-col gap-2 border-b border-border p-2">
+        <section aria-label="Question list" className="flex min-h-0 flex-col border-border max-md:h-80 max-md:border-b md:border-r">
+          <div className="flex flex-col gap-2.5 border-b border-border p-3">
             <div className="relative">
-              <Search size={14} aria-hidden="true" className="absolute top-1/2 left-2 -translate-y-1/2 text-fg-muted" />
-              <Input ref={searchRef} type="search" aria-label="Search questions" placeholder="Search  /" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-7" />
+              <Search size={14} aria-hidden="true" className="absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-muted" />
+              <Input ref={searchRef} type="search" aria-label="Search questions" placeholder="Search, or press /" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8" />
             </div>
-            <div role="group" aria-label="Filter" className="flex flex-wrap gap-1">
-              {FILTERS.map((f) => (
+            <div role="group" aria-label="Filter" className="-mx-1 flex flex-wrap gap-x-0.5 gap-y-1">
+              {FILTERS.filter((f) => f.id === "all" || f.id === filter || counts[f.id]).map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   aria-pressed={filter === f.id}
                   onClick={() => setFilter(f.id)}
                   className={cn(
-                    "rounded-sm border px-1.5 py-0.5 text-xs",
-                    filter === f.id ? "border-accent bg-accent-subtle font-medium text-fg" : "border-border text-fg-muted hover:text-fg",
+                    "rounded-sm px-2 py-0.5 text-xs",
+                    filter === f.id ? "bg-accent-subtle font-medium text-accent" : "text-fg-muted hover:bg-surface-sunken hover:text-fg",
                   )}
                 >
-                  {f.label} <span className="tabular-nums">{counts[f.id]}</span>
+                  {f.label} <span className="tabular-nums">{formatNumber(counts[f.id] ?? 0)}</span>
                 </button>
               ))}
             </div>
             {approveAllowed && open && (
-              <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex h-8 items-center justify-between gap-2 border-t border-border pt-2 text-xs">
                 <button
                   type="button"
-                  className="text-fg-muted underline hover:text-fg disabled:no-underline disabled:opacity-60"
+                  className="font-medium text-accent hover:underline disabled:font-normal disabled:text-fg-muted disabled:no-underline"
                   disabled={!selectableVisible.length}
                   onClick={() => setSelected(selected.size ? new Set() : new Set(selectableVisible.map((x) => x.id)))}
                 >
-                  {selected.size ? "Clear selection" : `Select ${selectableVisible.length} awaiting approval`}
+                  {selected.size ? "Clear selection" : selectableVisible.length ? `Select ${selectableVisible.length} awaiting approval` : "Nothing awaiting approval"}
                 </button>
                 {selected.size > 0 && (
-                  <Button size="sm" variant="primary" icon={<CheckCheck size={12} aria-hidden="true" />} loading={bulk.isPending} onClick={() => bulk.mutate([...selected])}>
+                  <Button size="sm" variant="primary" className="h-7" icon={<CheckCheck size={12} aria-hidden="true" />} loading={bulk.isPending} onClick={() => bulk.mutate([...selected])}>
                     Approve {selected.size}
                   </Button>
                 )}
@@ -766,8 +784,8 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                       onClick={() => select(item.id)}
                       style={{ position: "absolute", top: 0, left: 0, right: 0, height: ROW_H, transform: `translateY(${vi.start}px)` }}
                       className={cn(
-                        "flex cursor-pointer gap-2 border-b border-border px-2 py-1.5",
-                        isCur ? "bg-accent-subtle" : "hover:bg-surface-sunken",
+                        "flex cursor-pointer gap-2.5 border-b border-border px-3 py-2.5",
+                        isCur ? "bg-accent-subtle shadow-[inset_3px_0_0_var(--sqp-accent)]" : "hover:bg-surface-sunken",
                       )}
                     >
                       {approveAllowed && (
@@ -785,9 +803,9 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                             });
                           }}
                           className={cn(
-                            "mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border",
+                            "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
                             selected.has(item.id) ? "border-accent bg-accent text-accent-fg" : "border-border-strong",
-                            (!approvable(item) || !open) && "opacity-40",
+                            (!approvable(item) || !open) && "invisible",
                           )}
                         >
                           {selected.has(item.id) && <Check size={10} />}
@@ -800,7 +818,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                           {item.status === "open" && item.current?.origin === "prefilled" && <Badge tone="neutral">From file</Badge>}
                           {d && <span className={cn("ml-auto", d.state === "error" || d.state === "conflict" ? "font-medium text-danger" : "text-fg-muted")}>{d.state === "saving" ? "Saving" : d.state === "dirty" ? "Edited" : "Not saved"}</span>}
                         </div>
-                        <p className="line-clamp-2 text-sm text-fg">{item.text}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-fg">{item.text}</p>
                       </div>
                     </div>
                   );
@@ -811,11 +829,11 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
         </section>
 
         {/* Editor */}
-        <section aria-label="Answer" className="min-h-0 overflow-auto p-4">
+        <section aria-label="Answer" className="min-h-0 overflow-auto p-5 md:p-8">
           {!q ? (
             <EmptyState title="Select a question" />
           ) : (
-            <div className="mx-auto flex max-w-3xl flex-col gap-4">
+            <div className="mx-auto flex max-w-2xl flex-col gap-5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
                 <span className="font-medium">{q.display_id}</span>
                 {q.vendor_question_id && <span>· Customer ID {q.vendor_question_id}</span>}
@@ -826,8 +844,8 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                   <SaveStatus draft={draft} />
                 </span>
               </div>
-              <h2 className="text-base leading-relaxed font-medium whitespace-pre-wrap text-fg">{q.text}</h2>
-              {q.guidance && <p className="rounded-md bg-surface-sunken p-2 text-sm whitespace-pre-wrap text-fg-muted">{q.guidance}</p>}
+              <h2 className="-mt-1 text-base leading-relaxed font-semibold whitespace-pre-wrap text-fg">{q.text}</h2>
+              {q.guidance && <p className="rounded-md bg-surface-sunken p-3 text-sm whitespace-pre-wrap text-fg-muted">{q.guidance}</p>}
               <AnswerEditor
                 q={q}
                 draft={draft}
@@ -840,7 +858,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                 textRef={textRef}
                 choiceRef={choiceRef}
               />
-              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-5">
                 {approveAllowed && open && !RESOLVED.includes(q.status) && (
                   <Button
                     variant="primary"
@@ -855,29 +873,30 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                     }
                     aria-describedby={choiceMissing ? "choice-needed" : undefined}
                   >
-                    {q.current?.origin === "prefilled" && !draft ? "Approve value from file" : "Approve"} <KeyboardHint keys={["Ctrl", "Enter"]} />
+                    {q.current?.origin === "prefilled" && !draft ? "Approve value from file" : "Approve"} <KeyboardHint keys={[MOD_KEY, "Enter"]} />
                   </Button>
                 )}
                 {approveAllowed && open && !RESOLVED.includes(q.status) && choiceMissing && (approvable(q) || draft) && (
-                  <span id="choice-needed" className="text-sm text-text-muted">
+                  <span id="choice-needed" className="text-sm text-fg-muted">
                     Pick a response to approve.
                   </span>
                 )}
                 {editAllowed && open && !RESOLVED.includes(q.status) && (
                   <>
-                    <Button size="sm" icon={<MinusCircle size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "not_applicable" })}>
+                    <Button icon={<MinusCircle size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "not_applicable" })}>
                       Not applicable
                     </Button>
-                    <Button size="sm" icon={<Lock size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "restricted" })}>
+                    <Button icon={<Lock size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "restricted" })}>
                       Restricted
                     </Button>
                   </>
                 )}
                 {approveAllowed && open && RESOLVED.includes(q.status) && (
-                  <Button size="sm" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "reopen" })} loading={statusAction.isPending}>
+                  <Button icon={<RotateCcw size={14} aria-hidden="true" />} onClick={() => statusAction.mutate({ q, action: "reopen" })} loading={statusAction.isPending}>
                     Reopen
                   </Button>
                 )}
+                <span className="flex-1" />
                 <Button size="sm" variant="ghost" icon={<Copy size={14} aria-hidden="true" />} onClick={() => copy(q)}>
                   Copy
                 </Button>
@@ -892,17 +911,17 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
         </section>
 
         {/* Details */}
-        <aside aria-label="Question details" className="hidden min-h-0 overflow-auto border-l border-border p-3 xl:block">
+        <aside aria-label="Question details" className="hidden min-h-0 overflow-auto border-l border-border p-5 xl:block">
           {q && (
             <div className="flex flex-col gap-3">
-              <div role="group" aria-label="Panel" className="flex gap-1">
+              <div role="group" aria-label="Panel" className="-mx-2 flex gap-1">
                 {(["details", "versions"] as const).map((x) => (
                   <button
                     key={x}
                     type="button"
                     aria-pressed={panel === x}
                     onClick={() => setPanel(x)}
-                    className={cn("rounded-sm px-2 py-0.5 text-xs", panel === x ? "bg-accent-subtle font-medium text-fg" : "text-fg-muted hover:text-fg")}
+                    className={cn("rounded-sm px-2 py-1 text-xs", panel === x ? "bg-accent-subtle font-medium text-accent" : "text-fg-muted hover:bg-surface-sunken hover:text-fg")}
                   >
                     {x === "details" ? "Details" : "Versions"}
                   </button>
@@ -911,7 +930,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
               {panel === "versions" ? (
                 <VersionsPanel question={q} canRestore={editAllowed && open && !RESOLVED.includes(q.status)} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />
               ) : (
-                <dl className="flex flex-col gap-2 text-sm">
+                <dl className="flex flex-col gap-4 text-sm [&_dt]:mb-0.5">
                   <div>
                     <dt className="text-xs text-fg-muted">Written into the file</dt>
                     <dd className="text-fg">{q.slots.length ? q.slots.map((s) => (s === "choice" ? "Response" : "Explanation")).join(" and ") : "Nothing (no authorized column)"}</dd>
@@ -937,8 +956,19 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
                   </div>
                   <div>
                     <dt className="text-xs text-fg-muted">Row in the file</dt>
-                    <dd className="text-fg">{q.ordinal >= 1_000_000 ? "Added in the app" : q.ordinal + 1}</dd>
+                    <dd className="text-fg">{q.ordinal >= 1_000_000 ? "Added in the app" : formatNumber(q.ordinal + 1)}</dd>
                   </div>
+                  {qn.data.source && (
+                    <div className="border-t border-border pt-4">
+                      <dt className="text-xs text-fg-muted">Source file</dt>
+                      <dd className="break-words text-fg">
+                        {qn.data.source.filename}
+                        <span className="block text-xs text-fg-muted">
+                          {qn.data.source.template_label} · structure v{qn.data.source.mapping_version} · {qn.data.source.encoding_label}
+                        </span>
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               )}
             </div>
@@ -965,7 +995,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
         <p className="text-sm text-fg-muted">Questions with the edit: {Object.entries(drafts).filter(([, d]) => d.state === "error" || d.state === "conflict").map(([id]) => all.find((x) => x.id === id)?.display_id ?? "").join(", ")}</p>
       </Dialog>
       <Dialog open={help} onOpenChange={setHelp} title="Keyboard shortcuts">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2 text-sm">
           {HELP.map(([keys, label]) => (
             <div key={label} className="contents">
               <dt>
@@ -977,6 +1007,16 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
         </dl>
       </Dialog>
       {exporting && <ExportDialog questionnaire={qn.data} session={session} open={exporting} onOpenChange={setExporting} onGoTo={(id) => { setExporting(false); setFilter("all"); select(id); }} />}
+      {editing && (
+        <EditDetailsDialog
+          questionnaire={qn.data}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            invalidate();
+          }}
+        />
+      )}
       <AddQuestionDialog
         questionnaireId={questionnaireId}
         open={adding}

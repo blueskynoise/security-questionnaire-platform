@@ -7,7 +7,10 @@ import { TooltipProvider } from "./components/ui/Overlay";
 import { ToastProvider } from "./components/ui/Toast";
 import { ApiError } from "./lib/api";
 import { SESSION_KEY } from "./lib/session";
+import { watchSystemTheme } from "./lib/theme";
 import "./styles/index.css";
+
+watchSystemTheme();
 
 // When the server says the session is gone (idle expiry, revocation, rotation elsewhere), refresh the
 // session query so the app returns to sign-in instead of showing "Sign in to continue" on every page.

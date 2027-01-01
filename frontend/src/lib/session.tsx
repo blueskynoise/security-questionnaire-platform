@@ -7,6 +7,11 @@ export function useSession() {
   return useQuery({ queryKey: SESSION_KEY, queryFn: () => api<SessionInfo>("/api/auth/session"), staleTime: 30_000 });
 }
 
+/** What this deployment calls itself: the branded product name, else the workspace name. */
+export function productName(s: SessionInfo): string {
+  return s.branding.product_name ?? s.workspace_name ?? "Security questionnaires";
+}
+
 export function useSetSession() {
   const qc = useQueryClient();
   return (s: SessionInfo) => qc.setQueryData(SESSION_KEY, s);

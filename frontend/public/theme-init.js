@@ -1,10 +1,15 @@
-// Applies the saved or system theme before first paint (external file: CSP forbids inline scripts).
+// Applies the color mode before first paint (external file: CSP forbids inline scripts). The person's choice
+// wins, then the workspace default from /api/branding/theme.css, then the system setting. Mirrors src/lib/theme.ts.
 (function () {
+  var root = document.documentElement;
+  var mode = "system";
   try {
-    var saved = localStorage.getItem("sqp-theme");
-    var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    var css = getComputedStyle(root);
+    mode = css.getPropertyValue("--sqp-default-mode").trim() || "system";
+    if (css.getPropertyValue("--sqp-mode-switch").trim() !== "off") mode = localStorage.getItem("sqp-theme") || mode;
   } catch (e) {
-    document.documentElement.dataset.theme = "light";
+    /* storage may be unavailable */
   }
+  if (mode !== "light" && mode !== "dark") mode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  root.dataset.theme = mode;
 })();

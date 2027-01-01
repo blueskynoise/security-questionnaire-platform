@@ -7,6 +7,27 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+const number = new Intl.NumberFormat();
+/** 2405 → 2,405 (in the reader's own format). */
+export const formatNumber = (n: number): string => number.format(n);
+
+export const plural = (n: number, one: string, many = `${one}s`): string => `${formatNumber(n)} ${n === 1 ? one : many}`;
+
+export interface Due {
+  text: string;
+  tone: "danger" | "warning" | "neutral";
+}
+
+/** How far away a due date is, in calendar days where the reader is. */
+export function dueIn(iso: string, now = new Date()): Due {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+  const days = day(new Date(iso)) - day(now);
+  if (days < 0) return { text: days === -1 ? "1 day overdue" : `${-days} days overdue`, tone: "danger" };
+  if (days === 0) return { text: "Due today", tone: "warning" };
+  if (days === 1) return { text: "Due tomorrow", tone: "warning" };
+  return { text: `Due in ${days} days`, tone: days <= 3 ? "warning" : "neutral" };
+}
+
 export const ROLE_LABELS: Record<string, string> = {
   admin: "Administrator",
   compliance: "Compliance",

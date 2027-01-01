@@ -49,7 +49,7 @@ function AckForm({ issue, questionnaireId, onDone }: { issue: ExportIssue; quest
         placeholder={exclude ? "Why it doesn't need to go in the file" : "Why this exact text must be sent"}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        className="h-7 max-w-xs text-xs"
+        className="h-8 max-w-xs text-xs"
       />
       <Button size="sm" type="submit" loading={ack.isPending} disabled={!reason.trim()}>
         {exclude ? "Leave out of the file" : "Allow this value"}
@@ -74,13 +74,13 @@ function Issues({ plan, session, questionnaireId, onGoTo, onAcked }: { plan: Exp
         const ackable = first.check in ACK_KIND && first.severity === "block";
         const questions = (first.detail?.questions as string[] | undefined) ?? [];
         return (
-          <li key={k} className="rounded-md border border-border p-2 text-sm">
+          <li key={k} className="rounded-md border border-border p-3 text-sm">
             <div className="flex items-start gap-2">
               <S.icon size={16} aria-hidden="true" className={cn("mt-0.5 shrink-0", S.tone)} />
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-fg">
+                <p className="font-medium text-fg" title={`Check ${first.check}`}>
                   <span className="sr-only">{S.label}: </span>
-                  {CHECK_LABELS[first.check] ?? first.check} <span className="text-xs text-fg-muted">({first.check})</span>
+                  {CHECK_LABELS[first.check] ?? first.check}
                   {items.length > 1 && <span className="text-fg-muted"> · {items.length}</span>}
                 </p>
                 {items.length === 1 && !first.question && <p className="text-fg-muted">{first.message}</p>}
@@ -137,7 +137,7 @@ function PastExports({ questionnaireId }: { questionnaireId: string }) {
       <h3 id="past-h" className="text-sm font-semibold text-fg">Previous exports</h3>
       <ul className="flex flex-col gap-1 text-sm">
         {list.data.slice(0, 8).map((e) => (
-          <li key={e.id} className="flex flex-wrap items-center gap-2 border-b border-border py-1">
+          <li key={e.id} className="flex flex-wrap items-center gap-2 border-b border-border py-1.5 last:border-0">
             <a href={`/api/exports/${e.id}/download`} className="font-medium text-accent underline">
               {e.filename}
             </a>
@@ -148,7 +148,7 @@ function PastExports({ questionnaireId }: { questionnaireId: string }) {
               aria-label={`Did ${e.filename} import back into the customer's system?`}
               value={e.reimport_outcome ?? ""}
               onChange={(ev) => ev.target.value && outcome.mutate({ id: e.id, value: ev.target.value })}
-              className="ml-auto h-7 w-44 text-xs"
+              className="ml-auto h-8 w-48 text-xs"
             >
               <option value="">Reimport: not recorded</option>
               <option value="accepted">Reimport accepted</option>
@@ -208,19 +208,19 @@ export function ExportDialog({
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <RD.Content className="fixed top-[6vh] left-1/2 z-50 flex max-h-[88vh] w-[calc(100vw-2rem)] max-w-3xl -translate-x-1/2 flex-col rounded-lg border border-border bg-surface-raised shadow-raised">
-          <div className="flex items-start justify-between gap-4 border-b border-border p-4">
+        <RD.Overlay className="animate-fade fixed inset-0 z-40 bg-black/50" />
+        <RD.Content className="animate-pop fixed top-[6vh] left-1/2 z-50 flex max-h-[88vh] w-[calc(100vw-2rem)] max-w-3xl -translate-x-1/2 flex-col rounded-xl border border-border bg-surface-raised shadow-raised">
+          <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
             <div>
-              <RD.Title className="text-lg font-semibold text-fg">Export into the customer's template</RD.Title>
+              <RD.Title className="text-base font-semibold text-fg">Export into the customer's template</RD.Title>
               <RD.Description className="text-sm text-fg-muted">Only approved answers are written, and only into authorized columns. Everything else stays exactly as received.</RD.Description>
             </div>
             <RD.Close aria-label="Close" className="rounded-md p-1 text-fg-muted hover:bg-surface-sunken hover:text-fg">
               <X size={16} aria-hidden="true" />
             </RD.Close>
           </div>
-          <div className="flex-1 overflow-auto p-4">
-            <div className="flex flex-col gap-4">
+          <div className="flex-1 overflow-auto px-6 py-5">
+            <div className="flex flex-col gap-6">
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 text-sm font-medium text-fg">What to export</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -230,7 +230,7 @@ export function ExportDialog({
                       ["completed", "Completed", "Every question resolved. Ready to send."],
                     ] as const
                   ).map(([value, label, hint]) => (
-                    <label key={value} className={cn("flex cursor-pointer gap-2 rounded-md border p-2 text-sm", kind === value ? "border-accent bg-accent-subtle" : "border-border")}>
+                    <label key={value} className={cn("flex cursor-pointer items-start gap-2.5 rounded-md border p-3 text-sm", kind === value ? "border-accent bg-accent-subtle" : "border-border")}>
                       <input
                         type="radio"
                         name="export-kind"
@@ -240,7 +240,7 @@ export function ExportDialog({
                           setKind(value);
                           setDone(null);
                         }}
-                        className="mt-0.5 accent-[var(--sqp-accent)]"
+                        className="mt-0.5 shrink-0 accent-[var(--sqp-accent)]"
                       />
                       <span>
                         <span className="block font-medium text-fg">{label}</span>
@@ -248,8 +248,8 @@ export function ExportDialog({
                       </span>
                     </label>
                   ))}
-                  <a href={`/api/questionnaires/${id}/original`} className="flex gap-2 rounded-md border border-border p-2 text-sm hover:bg-surface-sunken">
-                    <Download size={14} aria-hidden="true" className="mt-0.5" />
+                  <a href={`/api/questionnaires/${id}/original`} className="flex items-start gap-2.5 rounded-md border border-border p-3 text-sm hover:bg-surface-sunken">
+                    <Download size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
                     <span>
                       <span className="block font-medium text-fg">Original</span>
                       <span className="block text-xs text-fg-muted">The file as received, byte for byte.</span>
@@ -366,7 +366,7 @@ export function ExportDialog({
               <PastExports questionnaireId={id} />
             </div>
           </div>
-          <div className="flex items-center justify-end gap-2 border-t border-border p-4">
+          <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-4">
             <Button onClick={() => onOpenChange(false)}>Close</Button>
             <Button variant="primary" onClick={() => generate.mutate()} loading={generate.isPending} disabled={!p?.can_export || plan.isFetching}>
               {kind === "working" ? "Generate working copy" : "Generate completed file"}

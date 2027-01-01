@@ -43,7 +43,8 @@ idempotency_keys, jobs     (infrastructure)
 ## 2. Tables (key columns)
 
 ### Workspace, people and scopes
-- `workspace`: `name`, `environment ∈ {production, demo}` (immutable), `settings JSONB` (freshness window, recurrence threshold, budgets, approval policy, retention).
+- `workspace`: `name`, `environment ∈ {production, demo}` (immutable), `settings JSONB` (freshness window, recurrence threshold, budgets, approval policy, retention), `branding JSONB` (colors per mode, logo and font references, typeface, corners, names; [branding guide](branding.md)).
+- `brand_assets`: validated logos and fonts, keyed by `sha256`, with `kind ∈ {image, font}`, `media_type`, `filename`, `size_bytes`. Only assets the saved branding refers to are served.
 - `answer_restrictions` (M3.1, migration 0006): one row per historical `answer_version_id`.
   - Columns: `flags text[]` (sticky), `cleared_flags text[]` (cleared by an authorized person), `manual` (null or `restricted`), `restricted bool` (effective), `classifier_version`, `content_digest`, `reason`, `log jsonb` (append-only marks and clears with reasons), `updated_by`, `updated_at`.
   - A missing row means restricted.

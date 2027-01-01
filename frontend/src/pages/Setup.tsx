@@ -9,7 +9,7 @@ import { useSetSession } from "../lib/session";
 import { AuthLayout } from "./AuthLayout";
 
 /** Collects only the workspace name and the first administrator (M1 acceptance). Nothing else is created. */
-export function SetupPage({ environment }: { environment: "production" | "demo" }) {
+export function SetupPage({ session }: { session: SessionInfo }) {
   const [form, setForm] = useState({ workspace_name: "", admin_display_name: "", admin_email: "", admin_password: "", confirm: "" });
   const [localError, setLocalError] = useState<string | null>(null);
   const setSession = useSetSession();
@@ -35,9 +35,9 @@ export function SetupPage({ environment }: { environment: "production" | "demo" 
     err?.code === "validation_error" ? (err.details as { loc: string[]; msg: string }[] | undefined)?.find((d) => d.loc.includes(name))?.msg : undefined;
 
   return (
-    <AuthLayout title="Set up your workspace" subtitle="This creates an empty workspace and its first administrator." demo={environment === "demo"}>
+    <AuthLayout session={session} title="Set up your workspace" subtitle="This creates an empty workspace and its first administrator.">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        {environment === "production" && (
+        {session.environment === "production" && (
           <Alert tone="warning" title="Not yet approved for real data">
             This build uses local sign-in for development and evaluation. Don't import real questionnaires until the production-readiness gate is met.
           </Alert>
@@ -58,7 +58,7 @@ export function SetupPage({ environment }: { environment: "production" | "demo" 
           <Input required type="password" value={form.confirm} onChange={set("confirm")} autoComplete="new-password" />
         </Field>
         {err && !["validation_error", "password_policy"].includes(err.code) && <ErrorState title="Setup failed" error={err} saved="nothing" />}
-        <Button type="submit" variant="primary" loading={m.isPending}>
+        <Button type="submit" variant="primary" loading={m.isPending} className="mt-1 w-full">
           Create workspace
         </Button>
       </form>

@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, FileWarning } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Alert, ErrorState, LoadingBlock, PermissionDenied } from "../../components/ui/Feedback";
 import { Checkbox, Field, Input, Select } from "../../components/ui/Form";
+import { PageHeader } from "../../components/ui/Page";
 import { api, newIdempotencyKey, type SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import {
@@ -111,7 +111,7 @@ function Counts({ counts, questions, prefilled }: { counts?: Record<string, numb
       {items
         .filter(([, n]) => n !== undefined)
         .map(([label, n]) => (
-          <div key={label} className="flex justify-between gap-2 border-b border-border py-1">
+          <div key={label} className="flex justify-between gap-2 border-b border-border py-2">
             <dt className="text-fg-muted">{label}</dt>
             <dd className="font-medium text-fg tabular-nums">{n ?? 0}</dd>
           </div>
@@ -273,15 +273,15 @@ const KIND_LABEL: Record<string, string> = {
 
 function RecordsPreview({ records, headerRow, width }: { records: PreviewRecord[]; headerRow: number; width: number }) {
   return (
-    <div className="max-h-80 overflow-auto rounded-md border border-border">
+    <div className="max-h-80 overflow-auto rounded-lg border border-border bg-surface">
       <table className="w-full text-xs">
         <caption className="sr-only">First rows of the file and how each is read</caption>
         <thead className="sticky top-0 bg-surface-sunken">
           <tr>
-            <th scope="col" className="px-2 py-1 text-left font-medium text-fg-muted">Row</th>
-            <th scope="col" className="px-2 py-1 text-left font-medium text-fg-muted">Read as</th>
+            <th scope="col" className="px-3 py-1.5 text-left font-medium text-fg-muted">Row</th>
+            <th scope="col" className="px-3 py-1.5 text-left font-medium text-fg-muted">Read as</th>
             {Array.from({ length: width }, (_, i) => (
-              <th key={i} scope="col" className="px-2 py-1 text-left font-medium text-fg-muted">
+              <th key={i} scope="col" className="px-3 py-1.5 text-left font-medium text-fg-muted">
                 {String.fromCharCode(65 + (i % 26))}
                 {i >= 26 ? Math.floor(i / 26) : ""}
               </th>
@@ -293,10 +293,10 @@ function RecordsPreview({ records, headerRow, width }: { records: PreviewRecord[
             const kind = r.ordinal === headerRow ? "header" : r.ordinal < headerRow ? "preamble" : (r.kind ?? "");
             return (
               <tr key={r.ordinal} className={cn("border-t border-border", r.ordinal === headerRow && "bg-accent-subtle font-medium")}>
-                <td className="px-2 py-1 text-fg-muted tabular-nums">{r.ordinal + 1}</td>
-                <td className="px-2 py-1 whitespace-nowrap text-fg-muted">{KIND_LABEL[kind] ?? kind}</td>
+                <td className="px-3 py-1.5 text-fg-muted tabular-nums">{r.ordinal + 1}</td>
+                <td className="px-3 py-1.5 whitespace-nowrap text-fg-muted">{KIND_LABEL[kind] ?? kind}</td>
                 {Array.from({ length: width }, (_, i) => (
-                  <td key={i} className="max-w-48 truncate px-2 py-1 text-fg" title={r.values[i]}>
+                  <td key={i} className="max-w-48 truncate px-3 py-1.5 text-fg" title={r.values[i]}>
                     {r.values[i] ?? ""}
                   </td>
                 ))}
@@ -414,7 +414,7 @@ export function ConfirmStructure({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
+    <form onSubmit={submit} className="flex flex-col gap-8">
       {result.state === "revalidation_required" && result.header_diff && (
         <Alert tone="warning" title={`This looks like a changed version of “${result.template?.label}”`}>
           <p>The columns differ from the approved structure, so it has to be confirmed again. The suggestion below is aligned by column name, then position.</p>
@@ -510,16 +510,16 @@ export function ConfirmStructure({
 
       <section aria-labelledby="cols-h" className="flex flex-col gap-3">
         <h2 id="cols-h" className="text-base font-semibold text-fg">Columns</h2>
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
           <table className="w-full text-sm">
             <caption className="sr-only">Column roles</caption>
-            <thead className="bg-surface-sunken text-left text-xs text-fg-muted">
+            <thead className="text-left text-xs text-fg-muted">
               <tr>
-                <th scope="col" className="px-3 py-2 font-medium">Column</th>
-                <th scope="col" className="px-3 py-2 font-medium">Sample values</th>
-                <th scope="col" className="px-3 py-2 font-medium">Used as</th>
-                <th scope="col" className="px-3 py-2 font-medium">Basis</th>
-                {!history && <th scope="col" className="px-3 py-2 font-medium">Write answers here</th>}
+                <th scope="col" className="px-4 py-3 font-medium">Column</th>
+                <th scope="col" className="px-4 py-3 font-medium">Sample values</th>
+                <th scope="col" className="px-4 py-3 font-medium">Used as</th>
+                <th scope="col" className="px-4 py-3 font-medium">Basis</th>
+                {!history && <th scope="col" className="px-4 py-3 font-medium">Write answers here</th>}
               </tr>
             </thead>
             <tbody>
@@ -530,18 +530,18 @@ export function ConfirmStructure({
                 const conf = confidenceLabel(columns[i]?.confidence);
                 return (
                   <tr key={i} className="border-t border-border align-top">
-                    <th scope="row" className="px-3 py-2 text-left font-medium text-fg">
+                    <th scope="row" className="px-4 py-3 text-left font-medium text-fg">
                       <span className="mr-1 text-fg-muted">{i + 1}.</span>
                       {label}
                     </th>
-                    <td className="max-w-56 px-3 py-2 text-xs text-fg-muted">
+                    <td className="max-w-56 px-4 py-3 text-xs text-fg-muted">
                       {samples(i).map((s, k) => (
                         <div key={k} className="truncate" title={s}>
                           {s}
                         </div>
                       ))}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-3">
                       <Select aria-label={`Use of column ${label}`} value={role} onChange={(e) => setRole(i, e.target.value as Role)} className="w-60">
                         {ROLE_OPTIONS.map((o) => (
                           <option key={o.value} value={o.value}>
@@ -551,10 +551,10 @@ export function ConfirmStructure({
                       </Select>
                       <p className="mt-1 w-60 text-xs text-fg-muted">{ROLE_HELP[role]}</p>
                     </td>
-                    <td className="px-3 py-2 text-xs">
+                    <td className="px-4 py-3 text-xs">
                       {basis?.[i] ? <span className="text-fg-muted">{BASIS[basis[i]!] ?? basis[i]}</span> : <Badge tone={conf.tone}>{conf.text}</Badge>}
                     </td>
-                    {!history && <td className="px-3 py-2">
+                    {!history && <td className="px-4 py-3">
                       {writable ? (
                         <div className="flex flex-col gap-2">
                           <Checkbox
@@ -665,18 +665,8 @@ export function ImportPage({ session }: { session: SessionInfo }) {
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <Link to="/questionnaires" className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
-        <ArrowLeft size={14} aria-hidden="true" /> Questionnaires
-      </Link>
-      <div className="flex items-center gap-2">
-        {result && (result.state === "unsupported" || result.state === "failed") ? (
-          <FileWarning size={20} aria-hidden="true" className="text-danger" />
-        ) : (
-          <CheckCircle2 size={20} aria-hidden="true" className="text-fg-muted" />
-        )}
-        <h1 className="text-xl font-semibold text-fg">{result?.document.filename ?? "Import"}</h1>
-      </div>
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <PageHeader back={{ to: "/questionnaires", label: "Questionnaires" }} title={result?.document.filename ?? "Import"} />
       {body}
     </div>
   );

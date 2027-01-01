@@ -24,29 +24,28 @@ export function Dialog({
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <RD.Overlay className="animate-fade fixed inset-0 z-40 bg-black/50" />
         <RD.Content
-          aria-describedby={description ? undefined : undefined}
           className={cn(
-            "fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border border-border bg-surface-raised p-5 shadow-raised",
+            "animate-pop fixed top-[max(1rem,10vh)] left-1/2 z-50 flex max-h-[calc(100dvh-max(1rem,10vh)-1rem)] w-[calc(100vw-2rem)] -translate-x-1/2 flex-col rounded-xl border border-border bg-surface-raised shadow-raised",
             wide ? "max-w-2xl" : "max-w-md",
           )}
         >
-          <div className="mb-3 flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4">
             <div>
-              <RD.Title className="text-lg font-semibold text-fg">{title}</RD.Title>
+              <RD.Title className="text-base font-semibold text-fg">{title}</RD.Title>
               {description ? (
                 <RD.Description className="text-sm text-fg-muted">{description}</RD.Description>
               ) : (
                 <RD.Description className="sr-only">{title}</RD.Description>
               )}
             </div>
-            <RD.Close aria-label="Close" className="rounded-md p-1 text-fg-muted hover:bg-surface-sunken hover:text-fg">
+            <RD.Close aria-label="Close" className="-mr-1.5 rounded-md p-1.5 text-fg-muted hover:bg-surface-sunken hover:text-fg">
               <X size={16} aria-hidden="true" />
             </RD.Close>
           </div>
-          {children}
-          {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+          {children && <div className="min-h-0 overflow-auto px-6 pt-1 pb-6">{children}</div>}
+          {footer && <div className="flex justify-end gap-2 border-t border-border px-6 py-4">{footer}</div>}
         </RD.Content>
       </RD.Portal>
     </RD.Root>
@@ -67,12 +66,12 @@ export function Sheet({
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-40 bg-black/30" />
+        <RD.Overlay className="animate-fade fixed inset-0 z-40 bg-black/50" />
         <RD.Content className="fixed top-0 right-0 z-50 flex h-full w-full max-w-md flex-col border-l border-border bg-surface-raised shadow-raised">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <RD.Title className="text-base font-semibold text-fg">{title}</RD.Title>
             <RD.Description className="sr-only">{title}</RD.Description>
-            <RD.Close aria-label="Close" className="rounded-md p-1 text-fg-muted hover:bg-surface-sunken hover:text-fg">
+            <RD.Close aria-label="Close" className="-mr-1.5 rounded-md p-1.5 text-fg-muted hover:bg-surface-sunken hover:text-fg">
               <X size={16} aria-hidden="true" />
             </RD.Close>
           </div>
@@ -90,7 +89,7 @@ export function Tooltip({ content, children }: { content: ReactNode; children: R
       <RT.Portal>
         <RT.Content
           sideOffset={4}
-          className="z-50 max-w-xs rounded-md border border-border bg-surface-raised px-2 py-1 text-xs text-fg shadow-raised"
+          className="z-50 max-w-xs rounded-md border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-fg shadow-raised"
         >
           {content}
         </RT.Content>
