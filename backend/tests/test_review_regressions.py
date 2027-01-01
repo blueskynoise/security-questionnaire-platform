@@ -323,3 +323,54 @@ def test_worker_health_reflects_heartbeat(db, monkeypatch, database_url) -> None
         db.execute(text("delete from procrastinate_workers"))
         db.commit()
         get_settings.cache_clear()
+
+
+# Deployment: `sqp migrate` must work on a database that is behind the code -----------------------------
+def test_migrate_upgrades_a_database_whose_workspace_table_is_older_than_the_model(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The environment check runs before migrations. It once loaded the whole workspace row, so a
+    migration that added a workspace column could never be applied to an existing deployment."""
+    import psycopg
+    from alembic import command
+    from alembic.config import Config
+
+    from sqp.config import get_settings
+    from tests.conftest import ADMIN_DSN, TEST_DB
+
+    name = f"{TEST_DB}_behind"
+    dsn = ADMIN_DSN.rsplit("/", 1)[0] + f"/{name}"
+    url = dsn.replace("postgresql://", "postgresql+psycopg://", 1)
+    with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
+        conn.execute(f'drop database if exists "{name}" with (force)')
+        conn.execute(f'create database "{name}"')
+    try:
+        cfg = Config()
+        cfg.set_main_option("script_location", "sqp:migrations")
+        cfg.attributes["database_url"] = url
+        cfg.attributes["configure_logger"] = False
+        command.upgrade(cfg, "0009")  # the revision before `workspace.branding`
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            conn.execute(
+                "insert into workspace (id, name, environment, settings, created_at)"
+                " values (1, 'W', 'demo', '{}', now())"
+            )
+        for k, v in {
+            "SQP_ENVIRONMENT": "demo",
+            "SQP_DATABASE_URL": url,
+            "SQP_SECRET_KEY": "s" * 40,
+            "SQP_ENCRYPTION_KEY": "e" * 40,
+        }.items():
+            monkeypatch.setenv(k, v)
+        get_settings.cache_clear()
+        assert cli_main(["migrate"]) == 0
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            assert conn.execute("select branding from workspace").fetchone() == ({},)
+            head = conn.execute("select version_num from alembic_version").fetchone()
+        assert head is not None and head[0] >= "0010"
+        # The guard itself still refuses the other environment.
+        monkeypatch.setenv("SQP_ENVIRONMENT", "production")
+        get_settings.cache_clear()
+        assert cli_main(["migrate"]) == 2
+    finally:
+        get_settings.cache_clear()
+        with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
+            conn.execute(f'drop database if exists "{name}" with (force)')
