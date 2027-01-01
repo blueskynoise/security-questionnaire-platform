@@ -47,6 +47,8 @@ from sqp.questionnaires import answers
 from sqp.questionnaires.common import Ctx, ServiceError
 
 MAX_STATEMENTS = 8
+# With semantic retrieval: eight by meaning and two by word overlap (retrieval.LEXICAL_SHARE).
+MAX_STATEMENTS_SEMANTIC = 10
 _BOILERPLATE = re.compile(
     r"^\s*(please\s+(describe|explain|confirm|provide|state|indicate)|describe|explain|confirm|"
     r"can you|could you|do you|does your (company|organization|organisation))\b[\s:,]*",
@@ -147,14 +149,15 @@ def generate_question(
             return Outcome("skipped", "question_resolved", "The question is already resolved.")
         cfg = ai_settings(db)
         try:
+            ranker = semantic.ranker(settings)
             found = retrieval.for_questionnaire(
                 db,
                 principal,
                 qn.id,
                 query=interpret(q),
-                limit=MAX_STATEMENTS,
+                limit=MAX_STATEMENTS_SEMANTIC if ranker else MAX_STATEMENTS,
                 include_ineligible=True,
-                ranker=semantic.ranker(settings),
+                ranker=ranker,
             )
         except retrieval.RetrievalDenied as exc:
             raise StopRun("requester_not_authorized") from exc

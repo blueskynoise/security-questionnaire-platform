@@ -53,7 +53,7 @@ The pure modules are where the specification asks for "independently testable" s
 | ORM and migrations | **SQLAlchemy 2** + Alembic | Django ORM, raw SQL | Explicit queries; good PostgreSQL feature support (JSONB, tsvector) | — |
 | Database | **PostgreSQL 16** | SQLite | Concurrency, FTS, `pg_trgm`, JSONB, optional `pgvector`, `SKIP LOCKED` queue | — |
 | Search | **PostgreSQL FTS + `pg_trgm`**, fused with reciprocal rank fusion | Elasticsearch/OpenSearch | Corpus size is tens of thousands of rows. No new infrastructure | p95 search above 500 ms at expected volume |
-| Semantic retrieval | **Optional `pgvector`**, active only when an embedding provider is configured | Separate vector database | Same database. Off without a provider, so the app works without AI | Evaluation shows no gain → leave it off |
+| Semantic retrieval | **Optional local embedding model** (`bge-small-en-v1.5`, ONNX Runtime, in-process), behind `SQP_SEMANTIC_RETRIEVAL`; vectors in a plain table, compared in memory | `pgvector`; a separate vector database; hosted embeddings | No new infrastructure and no new data destination. Off by default, so the app works without it. A few thousand 384-number vectors need no index | Approved statements in the tens of thousands, or p95 retrieval above 500 ms → `pgvector` |
 | Background jobs | **PostgreSQL-backed queue** (`procrastinate`, or a minimal in-house `SKIP LOCKED` table if that library doesn't fit) | Celery+Redis, RQ, Dramatiq | No broker. Durable, transactional enqueue in the same transaction as the state change | Throughput needs beyond a single database (not expected) |
 | Object storage | **Local volume** behind `BlobStore` | MinIO, S3 | No new infrastructure for single-host deployment | Multi-host deployment |
 | Frontend | **React + TypeScript + Vite** SPA | Next.js | No SSR or SEO need. Simpler deployment: static files served by the API | — |
@@ -198,7 +198,7 @@ class EmbeddingProvider(Protocol):
   - Handle `refusal` and `max_tokens` stop reasons explicitly; they route to manual handling, never to a retry loop.
   - The model ID comes from configuration, not code.
   - Retention and zero-data-retention eligibility differ by model and account, so the destination record must state the retention terms the administrator approved.
-  - Embeddings use a separate `EmbeddingProvider`. A **local ONNX** model is preferred if semantic retrieval passes evaluation (D5). Hosted embeddings are not offered by default. Lexical hybrid retrieval is the baseline, and the system works fully without embeddings.
+  - Embeddings do not go through a provider. A **local ONNX** model runs in-process (`sqp.knowledge.embedding`, adopted after the C1 evaluation: D5, O5), so no text leaves the deployment and no destination or policy is involved. Hosted embeddings are not offered. Lexical retrieval is the default, and the system works fully without embeddings.
 
 ## 8. Authentication and authorization boundaries
 

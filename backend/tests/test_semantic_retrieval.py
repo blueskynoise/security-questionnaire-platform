@@ -14,6 +14,7 @@ import math
 import os
 import re
 import shutil
+import uuid
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -151,6 +152,39 @@ def test_eligibility_still_decides_what_is_offered(admin_client: Any, monkeypatc
     assert reasons[scoped["id"]] == ["questionnaire_scope_unknown"]
     # A draft is never a candidate, however close its wording.
     assert draft["id"] not in reasons and draft["id"] not in {e["item_id"] for e in found["eligible"]}
+
+
+def test_a_close_word_match_keeps_a_place_when_meaning_ranks_it_low(
+    admin_client: Any, db: Session, monkeypatch: Any
+) -> None:
+    """A short negative statement sits far from its question in meaning but shares its rare words."""
+    from sqp.core.authz import Principal, Role
+    from sqp.knowledge import retrieval
+    from sqp.models import Person
+
+    c = admin_client
+    near = [external(c, f"Data store number {n} is protected with AES.") for n in range(6)]
+    mobile = external(c, "We do not offer a mobile application.")
+    qn, _ = live_qn(c)
+    fake = turn_on(monkeypatch)
+    me = db.scalars(select(Person)).one()
+    admin = Principal(person_id=me.id, display_name="a", roles=frozenset({Role.ADMIN}))
+    question = "Is the mobile application scrambled with a cipher?"
+
+    def offered(limit: int) -> list[str]:
+        found = retrieval.for_questionnaire(
+            db, admin, uuid.UUID(qn), query=question, limit=limit, ranker=semantic.Ranker(fake)
+        )
+        db.rollback()
+        return [str(e.item_id) for e in found.eligible]
+
+    by_meaning = {n["id"] for n in near}
+    # Five places: four by meaning, and the fifth for the closest word match below that cut.
+    five = offered(5)
+    assert set(five[:4]) < by_meaning and five[4] == mobile["id"]
+    # Fewer than five places leaves none to reserve, and a list that is not cut needs no rescue.
+    assert mobile["id"] not in offered(4)
+    assert offered(20)[-1] == mobile["id"] and len(offered(20)) == 7
 
 
 # --------------------------------------------------------------------------------------- the vectors
