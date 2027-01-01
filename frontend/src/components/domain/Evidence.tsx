@@ -1,6 +1,7 @@
 import { AlertTriangle, Flag, History, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { formatNumber } from "../../lib/format";
 import { Badge } from "../ui/Badge";
 import { Tooltip } from "../ui/Overlay";
 
@@ -77,8 +78,8 @@ export function ValidationFlags({ flags }: { flags: ValidationFlag[] }) {
         <li
           key={f.id}
           className={cn(
-            "flex items-start gap-2 rounded-md border-l-4 px-2 py-1.5 text-sm text-fg",
-            f.severity === "hard" ? "border-danger bg-danger-bg" : "border-info bg-info-bg",
+            "flex items-start gap-2 rounded-md px-3 py-2 text-sm text-fg",
+            f.severity === "hard" ? "bg-danger-bg" : "bg-info-bg",
           )}
         >
           {f.severity === "hard" ? (
@@ -119,7 +120,7 @@ export function MetricTile({
 }) {
   const unavailable = value === null || value === undefined || !!unavailableReason;
   return (
-    <section aria-label={label} className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4">
+    <section aria-label={label} className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-5 shadow-card">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-medium text-fg-muted">{label}</h3>
         <Tooltip content={definition}>
@@ -133,11 +134,12 @@ export function MetricTile({
           <span className="font-semibold text-fg">Unavailable</span> — {unavailableReason ?? "not enough data yet."}
         </p>
       ) : (
-        <p className="text-xl font-semibold text-fg tabular-nums">{value}</p>
+        <p className="text-xl font-semibold text-fg tabular-nums">{typeof value === "number" ? formatNumber(value) : value}</p>
       )}
       <div className="flex items-center gap-2 text-xs text-fg-muted">
-        {!unavailable && n !== undefined && <span>n = {n}</span>}
-        {!unavailable && <Badge tone={evidence === "validated" ? "success" : evidence === "inferred" ? "warning" : "neutral"}>{evidence === "observed" ? "Observed" : evidence === "inferred" ? "Inferred" : "Validated"}</Badge>}
+        {!unavailable && n !== undefined && <span>n = {formatNumber(n)}</span>}
+        {/* Counted values are the norm; only the other kinds of evidence are called out. */}
+        {!unavailable && evidence !== "observed" && <Badge tone={evidence === "validated" ? "success" : "warning"}>{evidence === "validated" ? "Validated" : "Inferred"}</Badge>}
         {drillDown}
       </div>
     </section>

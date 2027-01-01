@@ -1,4 +1,5 @@
 import { Badge } from "../../components/ui/Badge";
+import { SettingsSection } from "../../components/ui/Page";
 import type { SessionInfo } from "../../lib/api";
 import { ROLE_LABELS } from "../../lib/format";
 import { PasswordForm } from "../PasswordForm";
@@ -6,10 +7,9 @@ import { PasswordForm } from "../PasswordForm";
 export function AccountPage({ session }: { session: SessionInfo }) {
   const p = session.person!;
   return (
-    <div className="flex flex-col gap-8">
-      <section aria-labelledby="profile-h">
-        <h2 id="profile-h" className="text-base font-semibold text-fg">Profile</h2>
-        <dl className="mt-3 grid max-w-md grid-cols-[8rem_1fr] gap-y-2 text-sm">
+    <div>
+      <SettingsSection id="profile-h" title="Profile" description="An administrator can change these.">
+        <dl className="grid max-w-md grid-cols-[6rem_1fr] gap-y-3 text-sm">
           <dt className="text-fg-muted">Name</dt>
           <dd className="text-fg">{p.display_name}</dd>
           <dt className="text-fg-muted">Email</dt>
@@ -23,11 +23,10 @@ export function AccountPage({ session }: { session: SessionInfo }) {
             {!p.curation_access && !p.restricted_access && <span className="text-fg-muted">Standard</span>}
           </dd>
         </dl>
-      </section>
-      <section aria-labelledby="pw-h">
-        <h2 id="pw-h" className="mb-3 text-base font-semibold text-fg">Change password</h2>
+      </SettingsSection>
+      <SettingsSection id="pw-h" title="Change password" description="You stay signed in here and are signed out everywhere else.">
         <PasswordForm />
-      </section>
+      </SettingsSection>
     </div>
   );
 }

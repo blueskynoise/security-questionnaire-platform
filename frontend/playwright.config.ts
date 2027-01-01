@@ -8,7 +8,13 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: "off", screenshot: "off" },
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    trace: "off",
+    screenshot: "off",
+    // Otherwise axe can measure contrast while a dialog is still fading in.
+    contextOptions: { reducedMotion: "reduce" },
+  },
   webServer: {
     command: "bash e2e/start-server.sh",
     url: `http://127.0.0.1:${port}/api/health`,

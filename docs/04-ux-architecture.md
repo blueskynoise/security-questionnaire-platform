@@ -6,14 +6,14 @@ Status: **Planning**.
 
 **Calm, dense and precise.** This is a tool for people who spend hours a day in it.
 
-- Dense information with generous line-height. Neutral surfaces. Color reserved for *meaning*: status, eligibility, risk.
+- Dense information with generous line-height. Neutral surfaces. Color is used sparingly: the workspace's brand color for the main action, the current place and progress; status colors only for status, eligibility and risk.
 - Text first. Every badge has a text label; color is never the only signal.
 - Provenance is always one click away. Any statement on screen can answer "where did this come from and is it approved?"
 - Restraint in the interface too: no decorative charts, no vanity counters, no gamification.
 
 ## 2. Design system (built in M1, before any feature screens)
 
-- **Tokens.** CSS variables consumed by Tailwind: color roles (`bg`, `surface`, `surface-raised`, `border`, `text`, `text-muted`, `accent`, `success`, `warning`, `danger`, `info`), spacing (4 px base), radius, type scale (13/14/16/20/24), elevation, motion (≤150 ms, honors `prefers-reduced-motion`). Light and dark themes are defined as token sets. Both are validated for AA contrast in CI.
+- **Tokens.** CSS variables consumed by Tailwind: color roles (`bg`, `surface`, `surface-raised`, `border`, `text`, `text-muted`, `accent`, `success`, `warning`, `danger`, `info`), spacing (4 px base), radius, type scale (13/14/16/20/24), elevation, motion (≤150 ms, honors `prefers-reduced-motion`). Light and dark themes are defined as token sets. Both are validated for AA contrast in CI. The default set lives in `tokens.css`; a workspace's own colors, logos, typeface and corners replace it at run time (see the [branding guide](branding.md)).
 - **Base components** (shadcn/ui, owned in the repository): Button, IconButton, Input, Textarea, Select, Combobox (with inline "create new"), Checkbox, Tabs, Dialog, Sheet, Popover, Tooltip, Toast, Command palette, Badge, Skeleton, EmptyState, ErrorState, KeyboardHint.
 - **Domain components:**
   - `StatusBadge`: knowledge status, answer status, request status.
@@ -38,7 +38,8 @@ INSIGHTS      Health · Analytics · Recommendations          (one area, three t
 SYSTEM        Integrations · Settings
 ```
 
-- The **top bar** has global search (`/`) across questions, knowledge and history, plus the command palette (`⌘K`/`Ctrl+K`), the theme toggle and the user menu.
+- **As built, the sidebar lists only areas that exist**, without group headings, which would outnumber the links. Planned areas can be found in the command palette, marked "Not built yet". Headings return when there are enough areas to need them.
+- **There is no top bar.** The sidebar holds the logo, search with the command palette (`⌘K`/`Ctrl+K`), Settings at the bottom, and the account menu, which includes the light and dark mode choice. Pages get the full height. Below 768 px the sidebar becomes a drawer.
 - **Demo deployments** show a non-dismissible banner, "SYNTHETIC DEMONSTRATION DATA — not a real organization", in a dedicated color that production never uses.
 - **SME role users** see only "My requests" and a minimal profile.
 

@@ -15,7 +15,7 @@ export function ChangePasswordPage({ session }: { session: SessionInfo }) {
     }
   }
   return (
-    <AuthLayout title="Choose a new password" subtitle="Your administrator set a temporary password. Replace it to continue." demo={session.environment === "demo"}>
+    <AuthLayout session={session} title="Choose a new password" subtitle="Your administrator set a temporary password. Replace it to continue.">
       <PasswordForm />
       <div className="mt-4 border-t border-border pt-3 text-right">
         <Button variant="ghost" size="sm" onClick={() => void signOut()}>

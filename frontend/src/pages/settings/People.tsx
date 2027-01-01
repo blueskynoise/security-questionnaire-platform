@@ -36,7 +36,7 @@ export function PeoplePage({ session }: { session: SessionInfo }) {
         accessorKey: "display_name",
         cell: ({ row }) =>
           manage ? (
-            <button type="button" className="font-medium text-accent hover:underline" onClick={() => setEditing(row.original)}>
+            <button type="button" className="font-medium text-fg hover:underline" onClick={() => setEditing(row.original)}>
               {row.original.display_name}
             </button>
           ) : (
@@ -58,7 +58,7 @@ export function PeoplePage({ session }: { session: SessionInfo }) {
         header: "Sign-in",
         id: "login",
         accessorFn: (p) => (p.login_enabled ? "enabled" : "none"),
-        cell: ({ row }) => (row.original.login_enabled ? <Badge tone="info">Can sign in</Badge> : <span className="text-fg-muted">No sign-in</span>),
+        cell: ({ row }) => (row.original.login_enabled ? <span>Can sign in</span> : <span className="text-fg-muted">No sign-in</span>),
       },
       {
         header: "Access",
@@ -87,6 +87,7 @@ export function PeoplePage({ session }: { session: SessionInfo }) {
   if (!can.readPeople(session)) return <PermissionDenied what="people" />;
   return (
     <>
+      <p className="mb-5 max-w-2xl text-sm text-fg-muted">Everyone who answers, approves or advises. Experts who never sign in can be listed too.</p>
       <DataTable
         label="People"
         data={people.data}
@@ -96,6 +97,7 @@ export function PeoplePage({ session }: { session: SessionInfo }) {
         columns={columns}
         getRowId={(p) => p.id}
         viewsKey="sqp-views-people"
+        onOpen={manage ? setEditing : undefined}
         empty={<EmptyState title="No people yet" description="Add the people who answer, approve and advise." />}
         toolbar={
           manage && (
@@ -187,7 +189,7 @@ function PersonDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenCh
           <Field label="Email" hint="Required for sign-in.">
             <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </Field>
-          <Field label="Slack user ID" hint="Optional. Used when Slack is connected (M6).">
+          <Field label="Slack user ID" hint="Optional. For reaching them in Slack once it's connected.">
             <Input value={form.slack_user_id} onChange={(e) => setForm({ ...form, slack_user_id: e.target.value })} />
           </Field>
           <Checkbox label="Can sign in" checked={form.login_enabled} onChange={(e) => setForm({ ...form, login_enabled: e.target.checked })} />

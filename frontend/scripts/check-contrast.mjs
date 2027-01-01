@@ -36,6 +36,9 @@ checks.push(["fg", "accent-subtle", TEXT]);
 for (const k of ["success", "warning", "danger", "info"]) {
   checks.push([k, `${k}-bg`, TEXT], [k, "surface", TEXT], ["fg", `${k}-bg`, TEXT]);
 }
+checks.push(["brand-fg", "brand", TEXT], ["brand-fg", "brand-hover", TEXT], ["nav-mark-fg", "nav-mark", TEXT]);
+checks.push(["nav-fg", "nav-bg", TEXT], ["nav-fg", "nav-hover", TEXT], ["nav-muted", "nav-bg", TEXT], ["nav-muted", "nav-hover", TEXT]);
+checks.push(["nav-active-fg", "nav-active", TEXT], ["nav-focus", "nav-bg", UI]);
 checks.push(["demo-fg", "demo", TEXT]);
 
 let failed = 0;

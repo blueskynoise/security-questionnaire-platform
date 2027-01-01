@@ -36,8 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={t.id}
               role={t.tone === "danger" ? "alert" : "status"}
               className={cn(
-                "flex items-start gap-2 rounded-md border bg-surface-raised p-3 text-sm text-fg shadow-raised",
-                t.tone === "danger" ? "border-danger" : t.tone === "success" ? "border-success" : "border-info",
+                "flex items-start gap-2 animate-pop rounded-lg border border-border bg-surface-raised p-3 text-sm text-fg shadow-raised",
               )}
             >
               <Icon size={16} aria-hidden="true" className={cn("mt-0.5 shrink-0", iconTone[t.tone])} />

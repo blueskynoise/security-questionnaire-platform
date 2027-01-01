@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -39,6 +39,7 @@ class SessionOut(BaseModel):
     csrf_token: str | None = None
     must_change_password: bool = False
     readiness_notice: str | None = None
+    branding: dict[str, Any] = Field(default_factory=dict)
 
 
 class SetupIn(BaseModel):

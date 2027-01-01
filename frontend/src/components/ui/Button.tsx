@@ -6,11 +6,22 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg hover:bg-accent-hover border border-transparent",
-  secondary: "bg-surface text-fg border border-border-strong hover:bg-surface-sunken",
+  primary: "bg-brand text-brand-fg border border-brand-border shadow-card hover:bg-brand-hover",
+  secondary: "bg-surface text-fg border border-border shadow-card hover:border-border-strong hover:bg-surface-sunken",
   ghost: "bg-transparent text-fg border border-transparent hover:bg-surface-sunken",
-  danger: "bg-surface text-danger border border-danger hover:bg-danger-bg",
+  danger: "bg-surface text-danger border border-border shadow-card hover:border-danger hover:bg-danger-bg",
 };
+
+/** For links that look like buttons. */
+export function buttonClass(variant: Variant = "secondary", size: Size = "md", className?: string): string {
+  return cn(
+    "inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap select-none",
+    "disabled:cursor-not-allowed disabled:opacity-50",
+    size === "sm" ? "h-8 px-3 text-xs" : "h-9 px-4 text-sm",
+    variants[variant],
+    className,
+  );
+}
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -29,13 +40,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors",
-        "disabled:cursor-not-allowed disabled:opacity-60",
-        size === "sm" ? "h-7 min-w-6 px-2.5 text-xs" : "h-9 px-3.5 text-sm",
-        variants[variant],
-        className,
-      )}
+      className={buttonClass(variant, size, className)}
       {...rest}
     >
       {loading ? <Spinner size={14} label="" /> : icon}

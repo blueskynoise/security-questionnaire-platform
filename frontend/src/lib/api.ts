@@ -1,5 +1,7 @@
 // Thin API client. Mutations send the SPA client header and echo the CSRF cookie (02 §8).
 
+import type { BrandingView } from "./branding";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -24,7 +26,15 @@ export function newIdempotencyKey(): string {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; idempotencyKey?: string; signal?: AbortSignal; headers?: Record<string, string> } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    /** A file sent as it is. */
+    raw?: Blob;
+    idempotencyKey?: string;
+    signal?: AbortSignal;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -43,7 +53,7 @@ export async function api<T>(
       method,
       headers,
       credentials: "same-origin",
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       signal: init.signal,
     });
   } catch {
@@ -85,6 +95,7 @@ export interface SessionInfo {
   csrf_token: string | null;
   must_change_password: boolean;
   readiness_notice: string | null;
+  branding: BrandingView;
 }
 
 export type ScopeKind = "product" | "team" | "business_unit" | "service" | "other";

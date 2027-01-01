@@ -11,7 +11,7 @@ import { Field, Input, Select } from "../../components/ui/Form";
 import { Dialog } from "../../components/ui/Overlay";
 import { useToast } from "../../components/ui/Toast";
 import { api, ApiError, newIdempotencyKey, type Scope, type ScopeKind, type SessionInfo } from "../../lib/api";
-import { SCOPE_KIND_LABELS } from "../../lib/format";
+import { plural, SCOPE_KIND_LABELS } from "../../lib/format";
 import { can } from "../../lib/session";
 
 export function ScopesPage({ session }: { session: SessionInfo }) {
@@ -24,7 +24,7 @@ export function ScopesPage({ session }: { session: SessionInfo }) {
   const archive = useMutation({
     mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api(`/api/scopes/${id}`, { method: "PATCH", body: { status: "archived" } }))),
     onSuccess: (_d, ids) => {
-      toast(`${ids.length} scope(s) archived.`);
+      toast(`${plural(ids.length, "scope")} archived.`);
       void qc.invalidateQueries({ queryKey: ["scopes"] });
     },
     onError: (e) => toast(e.message, "danger"),
@@ -48,7 +48,7 @@ export function ScopesPage({ session }: { session: SessionInfo }) {
   if (!can.readScopes(session)) return <PermissionDenied what="scopes" />;
   return (
     <>
-      <p className="mb-4 max-w-2xl text-sm text-fg-muted">
+      <p className="mb-5 max-w-2xl text-sm text-fg-muted">
         Products, teams and services that knowledge can apply to. Add them as you meet them; nothing is pre-filled.
       </p>
       <DataTable

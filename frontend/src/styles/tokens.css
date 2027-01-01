@@ -1,51 +1,68 @@
 /*
- * Design tokens (04 §2). Color is reserved for meaning; every status also has a text label.
- * The contrast check (scripts/check-contrast.mjs) reads this file: keep values as 6-digit hex.
- * The `demo` color is used only by the synthetic-data banner and never in production UI.
+ * Design tokens (04 §2): the neutral default look. Workspaces override them through /api/branding/theme.css.
+ * Color is reserved for meaning; every status also has a text label.
+ *
+ * Two roles come from the brand color: `brand` is the exact color, for fills such as primary buttons, and
+ * `accent` is the version that is readable as text, icons and focus rings. Don't use `brand` for text.
+ *
+ * The values equal what backend/sqp/branding/theme.py builds without any branding (a backend test compares
+ * them), and scripts/check-contrast.mjs checks this file: keep values as 6-digit hex.
+ * The `demo` color is used only by the synthetic-data banner and is never branded.
  */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --sqp-bg: #f6f7f9;
+  --sqp-bg: #f7f8fa;
   --sqp-surface: #ffffff;
   --sqp-surface-raised: #ffffff;
-  --sqp-surface-sunken: #eef0f3;
-  --sqp-border: #d8dbe1;
-  --sqp-border-strong: #7c828c;
-  --sqp-fg: #1a1d22;
-  --sqp-fg-muted: #555c67;
-  --sqp-accent: #2754c5;
-  --sqp-accent-hover: #1f46a8;
-  --sqp-accent-fg: #ffffff;
-  --sqp-accent-subtle: #e9effc;
+  --sqp-surface-sunken: #f0f2f5;
+  --sqp-border: #e1e4ea;
+  --sqp-border-strong: #848a95;
+  --sqp-fg: #16191f;
+  --sqp-fg-muted: #596070;
   --sqp-success: #1b6e40;
-  --sqp-success-bg: #e5f3eb;
+  --sqp-success-bg: #e7f5ed;
   --sqp-warning: #7f5200;
-  --sqp-warning-bg: #fcf1d9;
+  --sqp-warning-bg: #fdf3dc;
   --sqp-danger: #b3261e;
-  --sqp-danger-bg: #fcebe9;
+  --sqp-danger-bg: #fdeeec;
   --sqp-info: #1d5a9e;
-  --sqp-info-bg: #e7f0fa;
+  --sqp-info-bg: #e8f1fb;
+  --sqp-brand: #2f5bd7;
+  --sqp-accent-subtle: #e9f0ff;
+  --sqp-accent: #2f5bd7;
+  --sqp-accent-fg: #ffffff;
+  --sqp-accent-hover: #2149c4;
+  --sqp-focus: #2f5bd7;
+  --sqp-brand-fg: #ffffff;
+  --sqp-brand-hover: #2149c4;
+  --sqp-brand-border: #2f5bd7;
+  --sqp-nav-bg: #ffffff;
+  --sqp-nav-fg: #16191f;
+  --sqp-nav-muted: #596070;
+  --sqp-nav-hover: #f0f2f5;
+  --sqp-nav-active: #e9f0ff;
+  --sqp-nav-active-fg: #16191f;
+  --sqp-nav-border: #e1e4ea;
+  --sqp-nav-focus: #2f5bd7;
+  --sqp-nav-mark: #2f5bd7;
+  --sqp-nav-mark-fg: #ffffff;
   --sqp-demo: #6b21a8;
   --sqp-demo-fg: #ffffff;
-  --sqp-focus: #2754c5;
-  --sqp-shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 4px 12px rgb(16 24 40 / 0.08);
+  --sqp-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px -6px rgb(16 24 40 / 0.14);
+  --sqp-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --sqp-bg: #111318;
-  --sqp-surface: #181b21;
-  --sqp-surface-raised: #1f232a;
-  --sqp-surface-sunken: #0c0e12;
-  --sqp-border: #2f343d;
-  --sqp-border-strong: #767d89;
-  --sqp-fg: #e7e9ed;
-  --sqp-fg-muted: #a4abb6;
-  --sqp-accent: #7ea4ff;
-  --sqp-accent-hover: #9bb8ff;
-  --sqp-accent-fg: #0b1324;
-  --sqp-accent-subtle: #1b2640;
+  --sqp-bg: #0e1014;
+  --sqp-surface: #15181d;
+  --sqp-surface-raised: #1c2026;
+  --sqp-surface-sunken: #0a0c0f;
+  --sqp-border: #282d35;
+  --sqp-border-strong: #6f7683;
+  --sqp-fg: #eceef2;
+  --sqp-fg-muted: #a2a9b6;
   --sqp-success: #63c98f;
   --sqp-success-bg: #12291d;
   --sqp-warning: #e5b553;
@@ -54,8 +71,27 @@
   --sqp-danger-bg: #3a1714;
   --sqp-info: #82b9ff;
   --sqp-info-bg: #10233b;
+  --sqp-brand: #7ea4ff;
+  --sqp-accent-subtle: #1c2741;
+  --sqp-accent: #7ea4ff;
+  --sqp-accent-fg: #0b0d12;
+  --sqp-accent-hover: #98b7ff;
+  --sqp-focus: #7ea4ff;
+  --sqp-brand-fg: #0b0d12;
+  --sqp-brand-hover: #98b7ff;
+  --sqp-brand-border: #7ea4ff;
+  --sqp-nav-bg: #15181d;
+  --sqp-nav-fg: #eceef2;
+  --sqp-nav-muted: #a2a9b6;
+  --sqp-nav-hover: #0a0c0f;
+  --sqp-nav-active: #1c2741;
+  --sqp-nav-active-fg: #eceef2;
+  --sqp-nav-border: #282d35;
+  --sqp-nav-focus: #7ea4ff;
+  --sqp-nav-mark: #7ea4ff;
+  --sqp-nav-mark-fg: #0b0d12;
   --sqp-demo: #c99bff;
   --sqp-demo-fg: #1d0b33;
-  --sqp-focus: #7ea4ff;
-  --sqp-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 16px rgb(0 0 0 / 0.35);
+  --sqp-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -6px rgb(0 0 0 / 0.6);
+  --sqp-shadow-card: 0 0 0 rgb(0 0 0 / 0);
 }

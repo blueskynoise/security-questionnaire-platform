@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FileArchive, RotateCcw, Upload } from "lucide-react";
+import { ChevronLeft, FileArchive, RotateCcw, Upload } from "lucide-react";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { MetricTile } from "../../components/domain/Evidence";
@@ -7,8 +7,9 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Alert, EmptyState, ErrorState, LoadingBlock, PermissionDenied } from "../../components/ui/Feedback";
 import { Field, Input } from "../../components/ui/Form";
+import { PageHeader } from "../../components/ui/Page";
 import { api, type SessionInfo } from "../../lib/api";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatNumber, plural } from "../../lib/format";
 import {
   HISTORY_KEY,
   historyApi,
@@ -44,17 +45,21 @@ function NewBatch({ onCreated }: { onCreated: (id: string) => void }) {
     create.mutate();
   };
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4">
-      <Field label="Name of this import" className="min-w-64 flex-1">
+    <form onSubmit={submit} className="grid items-start gap-4 rounded-lg border border-border bg-surface p-5 shadow-card sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <Field label="Name of this import">
         <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. 2024–2025 questionnaires" maxLength={300} />
       </Field>
       <Field label="Customer for every file (optional)" hint="Leave empty when files are from different customers. Unknown stays unknown.">
-        <Input value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={300} className="w-64" />
+        <Input value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={300} />
       </Field>
-      <Button type="submit" variant="primary" loading={create.isPending}>
+      <Button type="submit" variant="primary" loading={create.isPending} className="sm:mt-7">
         Start an import
       </Button>
-      {create.error && <ErrorState title="Couldn't start the import" error={create.error} saved="nothing" />}
+      {create.error && (
+        <div className="sm:col-span-3">
+          <ErrorState title="Couldn't start the import" error={create.error} saved="nothing" />
+        </div>
+      )}
     </form>
   );
 }
@@ -64,31 +69,26 @@ export function HistoryImportsPage({ session }: { session: SessionInfo }) {
   const batches = useQuery({ queryKey: [...HISTORY_KEY, "batches"], queryFn: historyApi.batches, enabled: canRead(session) });
   if (!canRead(session)) return <PermissionDenied what="historical imports" />;
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-fg">Historical imports</h1>
-        <p className="text-sm text-fg-muted">
-          Past questionnaires become searchable history. Nothing imported here is treated as verified, approved or usable for drafting.
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <PageHeader title="Historical imports" description="Past questionnaires become searchable history. Nothing imported here is treated as verified, approved or usable for drafting." />
       {canImport(session) && <NewBatch onCreated={(id) => navigate(`/imports/${id}`)} />}
       {batches.isLoading && <LoadingBlock label="Loading imports" />}
       {batches.error && <ErrorState title="Couldn't load imports" error={batches.error} onRetry={() => batches.refetch()} />}
       {batches.data && batches.data.length === 0 && (
-        <EmptyState title="No historical imports yet" description="Start an import, then add CSV files or ZIP archives of past questionnaires." icon={<FileArchive size={28} />} />
+        <EmptyState title="No historical imports yet" description="Start an import, then add CSV files or ZIP archives of past questionnaires." icon={<FileArchive size={22} />} />
       )}
       {batches.data && batches.data.length > 0 && (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface shadow-card">
           {batches.data.map((b) => {
             const total = Object.values(b.file_states).reduce((a, n) => a + (n ?? 0), 0);
             return (
               <li key={b.id}>
-                <Link to={`/imports/${b.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-surface-sunken">
-                  <span className="font-mono text-xs text-fg-muted">{b.display_id}</span>
+                <Link to={`/imports/${b.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 -outline-offset-2 hover:bg-surface-sunken">
                   <span className="font-medium text-fg">{b.label}</span>
+                  <span className="text-xs text-fg-muted">{b.display_id}</span>
                   <BatchStatus status={b.status} />
                   <span className="ml-auto text-xs text-fg-muted">
-                    {total} file{total === 1 ? "" : "s"} · {formatDateTime(b.created_at)}
+                    {plural(total, "file")} · {formatDateTime(b.created_at)}
                   </span>
                 </Link>
               </li>
@@ -143,10 +143,10 @@ function Dropzone({ batchId, onDone }: { batchId: string; onDone: () => void }) 
       }}
       onDragLeave={() => setOver(false)}
       onDrop={drop}
-      className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center ${over ? "border-accent bg-accent-subtle" : "border-border"}`}
+      className={`flex flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-center ${over ? "border-accent bg-accent-subtle" : "border-border-strong bg-surface"}`}
     >
-      <Upload size={22} aria-hidden="true" className="text-fg-muted" />
-      <p className="text-sm text-fg">Drop CSV files or ZIP archives here, or</p>
+      <Upload size={22} aria-hidden="true" className="text-accent" />
+      <p className="text-sm font-medium text-fg">Drop CSV files or ZIP archives here, or</p>
       <input
         ref={input}
         type="file"
@@ -191,16 +191,16 @@ function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile
   const parent = f.parent_document_id ? all.find((x) => x.id === f.parent_document_id) : null;
   return (
     <tr className="border-t border-border align-top">
-      <th scope="row" className="max-w-72 px-3 py-2 text-left font-medium text-fg">
+      <th scope="row" className="max-w-72 px-4 py-2.5 text-left font-medium text-fg">
         <div className="truncate" title={fileLabel(f)}>
           {fileLabel(f)}
         </div>
         {parent && <div className="text-xs font-normal text-fg-muted">in {parent.filename}</div>}
       </th>
-      <td className="px-3 py-2">
+      <td className="px-4 py-2.5">
         <StateBadge state={f.state} />
       </td>
-      <td className="px-3 py-2 text-sm text-fg-muted">
+      <td className="px-4 py-2.5 text-sm text-fg-muted">
         {f.state === "extracted" && (
           <span>
             {f.answers} answer{f.answers === 1 ? "" : "s"} · {f.questions} question{f.questions === 1 ? "" : "s"}
@@ -230,7 +230,7 @@ function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile
             </div>
           ))}
       </td>
-      <td className="px-3 py-2 text-xs text-fg-muted">
+      <td className="px-4 py-2.5 text-xs text-fg-muted">
         {Object.entries(f.metadata).length === 0 ? (
           <span>Unknown</span>
         ) : (
@@ -241,7 +241,7 @@ function FileRow({ f, all, canAct, onRetry }: { f: HistoryFile; all: HistoryFile
           ))
         )}
       </td>
-      <td className="px-3 py-2 text-right">
+      <td className="px-4 py-2.5 text-right">
         {f.questionnaire && <span className="font-mono text-xs text-fg-muted">{f.questionnaire.display_id}</span>}
         {canAct && f.state === "awaiting_mapping" && (
           <Link to={`/imports/files/${f.id}`} className="text-sm font-medium text-accent underline">
@@ -262,7 +262,7 @@ function Summary({ r }: { r: Reconciliation }) {
   const s = r.summary;
   const st = s.files_by_state;
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
       <MetricTile label="Files" value={s.files} definition="Every uploaded file and every file taken out of an archive. Each is in exactly one state below." />
       <MetricTile label="Imported files" value={st.extracted ?? 0} definition="Files whose answers were extracted into history." />
       <MetricTile label="Historical answers" value={s.historical_answers} definition="Non-empty answers extracted, each with a HIST ID and its original wording and location." />
@@ -294,19 +294,20 @@ export function HistoryBatchPage({ session }: { session: SessionInfo }) {
   const s = r?.summary;
   const active = r ? r.files.filter((f) => ACTIVE.includes(f.state)).length : 0;
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <Link to="/imports" className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
-        <ArrowLeft size={14} aria-hidden="true" /> Historical imports
-      </Link>
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
       {rep.isLoading && <LoadingBlock label="Loading import" />}
       {rep.error && <ErrorState title="Couldn't load this import" error={rep.error} onRetry={() => rep.refetch()} />}
       {r && s && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-semibold text-fg">{r.batch.label}</h1>
-            <span className="font-mono text-xs text-fg-muted">{r.batch.display_id}</span>
-            <BatchStatus status={r.batch.status} />
-          </div>
+          <PageHeader
+            back={{ to: "/imports", label: "Historical imports" }}
+            title={r.batch.label}
+            description={
+              <span className="flex items-center gap-2">
+                {r.batch.display_id} <BatchStatus status={r.batch.status} />
+              </span>
+            }
+          />
           {canImport(session) && <Dropzone batchId={batchId} onDone={() => qc.invalidateQueries({ queryKey: key })} />}
           {s.files > 0 && <Summary r={r} />}
           {active > 0 && (
@@ -315,14 +316,14 @@ export function HistoryBatchPage({ session }: { session: SessionInfo }) {
             </p>
           )}
           {s.files > 0 && (
-            <section aria-labelledby="recon-h" className="flex flex-col gap-2">
+            <section aria-labelledby="recon-h" className="flex flex-col gap-4">
               <h2 id="recon-h" className="text-base font-semibold text-fg">
                 Reconciliation
               </h2>
               {r.ingestion_complete ? (
                 (s.files_by_state.failed ?? 0) + (s.files_by_state.awaiting_mapping ?? 0) === 0 ? (
                   <Alert tone="success" title="Every file is accounted for">
-                    {s.historical_answers} answers from {s.files_by_state.extracted ?? 0} files are in history. Duplicates, unsupported files and skipped archive entries are listed below with their reasons.
+                    {formatNumber(s.historical_answers)} answers from {s.files_by_state.extracted ?? 0} files are in history. Duplicates, unsupported files and skipped archive entries are listed below with their reasons.
                   </Alert>
                 ) : (
                   <Alert tone="warning" title="Some files still need you">Confirm the structure of waiting files, or retry failed ones.</Alert>
@@ -354,22 +355,22 @@ export function HistoryBatchPage({ session }: { session: SessionInfo }) {
                     ["Copies or revisions", s.copies_or_revisions],
                   ] as [string, number][]
                 ).map(([label, n]) => (
-                  <div key={label} className="flex justify-between gap-2 border-b border-border py-1">
+                  <div key={label} className="flex justify-between gap-2 border-b border-border py-2">
                     <dt className="text-fg-muted">{label}</dt>
-                    <dd className="font-medium text-fg tabular-nums">{n}</dd>
+                    <dd className="font-medium text-fg tabular-nums">{formatNumber(n)}</dd>
                   </div>
                 ))}
               </dl>
-              <div className="overflow-x-auto rounded-md border border-border">
+              <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
                 <table className="w-full text-sm">
                   <caption className="sr-only">Files in this import</caption>
-                  <thead className="bg-surface-sunken text-left text-xs text-fg-muted">
+                  <thead className="text-left text-xs text-fg-muted">
                     <tr>
-                      <th scope="col" className="px-3 py-2 font-medium">File</th>
-                      <th scope="col" className="px-3 py-2 font-medium">State</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Outcome</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Context</th>
-                      <th scope="col" className="px-3 py-2 font-medium">
+                      <th scope="col" className="px-4 py-2.5 font-medium">File</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">State</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Outcome</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Context</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>
@@ -413,11 +414,13 @@ export function HistoryFilePage({ session }: { session: SessionInfo }) {
     navigate(-1);
   };
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1 self-start text-sm text-fg-muted hover:text-fg">
-        <ArrowLeft size={14} aria-hidden="true" /> Back to the import
-      </button>
-      <h1 className="text-xl font-semibold text-fg">Confirm the structure of {(data?.document as unknown as HistoryFile | undefined)?.entry_name ?? data?.document?.filename ?? "this file"}</h1>
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <div>
+        <button type="button" onClick={() => navigate(-1)} className="-ml-1 mb-1 inline-flex items-center gap-0.5 rounded-sm text-xs text-fg-muted hover:text-fg">
+          <ChevronLeft size={14} aria-hidden="true" /> Back to the import
+        </button>
+        <PageHeader title={`Confirm the structure of ${(data?.document as unknown as HistoryFile | undefined)?.entry_name ?? data?.document?.filename ?? "this file"}`} />
+      </div>
       {w.isLoading && <LoadingBlock label="Loading file" />}
       {w.error && <ErrorState title="Couldn't load this file" error={w.error} onRetry={() => w.refetch()} />}
       {data && !data.proposal && !data.template && (

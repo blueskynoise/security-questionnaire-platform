@@ -68,9 +68,11 @@ test("fresh workspace overview is empty, with the readiness notice", async () =>
 });
 
 test("planned areas say so honestly", async () => {
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Insights/ }).click();
+  // Not in the sidebar, so nobody runs into it; reachable from search, where it's marked.
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Insights/ })).toHaveCount(0);
+  await page.goto("/insights");
   await expect(page.getByText("Not built yet")).toBeVisible();
-  await expect(page.getByText(/planned for milestone M7/)).toBeVisible();
+  await expect(page.getByText(/is designed and on the roadmap/)).toBeVisible();
 });
 
 test("command palette opens with Ctrl+K and navigates", async () => {
@@ -128,7 +130,7 @@ test("scopes: add with inline parent creation, then archive in bulk", async () =
   await expect(page.getByRole("cell", { name: "Platform BU" }).first()).toBeVisible();
   await page.getByRole("checkbox", { name: /Select row/ }).first().check();
   await page.getByRole("region", { name: "Bulk actions" }).getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("1 scope(s) archived.")).toBeVisible();
+  await expect(page.getByText("1 scope archived.")).toBeVisible();
 });
 
 test("audit log records the setup and changes", async () => {

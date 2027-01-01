@@ -36,7 +36,7 @@ export function Field({
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
   return (
     <FieldContext.Provider value={{ id, describedBy, invalid: !!error }}>
-      <div className={cn("flex flex-col gap-1", className)}>
+      <div className={cn("flex flex-col gap-1.5", className)}>
         <label htmlFor={id} className="text-sm font-medium text-fg">
           {label}
         </label>
@@ -66,7 +66,7 @@ function useFieldProps(id?: string) {
 }
 
 const control =
-  "w-full rounded-md border border-border-strong bg-surface px-2.5 text-sm text-fg placeholder:text-fg-muted " +
+  "w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-fg placeholder:text-fg-muted " +
   "aria-invalid:border-danger disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-fg-muted";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(

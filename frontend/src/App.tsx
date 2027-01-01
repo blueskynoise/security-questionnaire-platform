@@ -3,7 +3,8 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell";
 import { NAV } from "./components/layout/nav";
 import { ErrorState, LoadingBlock } from "./components/ui/Feedback";
-import { useSession } from "./lib/session";
+import { can, hasRole, productName, useSession } from "./lib/session";
+import { useProductTitle } from "./lib/title";
 import { ChangePasswordPage } from "./pages/ChangePassword";
 import { LoginPage } from "./pages/Login";
 import { OverviewPage } from "./pages/Overview";
@@ -22,13 +23,14 @@ import { PeoplePage } from "./pages/settings/People";
 import { ScopesPage } from "./pages/settings/Scopes";
 import { SettingsLayout } from "./pages/settings/SettingsLayout";
 import { WorkspaceSettingsPage } from "./pages/settings/Workspace";
-import { can, hasRole } from "./lib/session";
 
-// The gallery is a design-system reference page; load it on demand.
+// Few people open these two; load them on demand.
+const BrandingSettingsPage = lazy(() => import("./pages/settings/branding").then((m) => ({ default: m.BrandingSettingsPage })));
 const GalleryPage = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.GalleryPage })));
 
 export function App() {
   const { data: session, isLoading, error, refetch } = useSession();
+  useProductTitle(session ? productName(session) : "");
   if (isLoading) {
     return (
       <div className="mx-auto mt-24 max-w-sm">
@@ -46,7 +48,7 @@ export function App() {
   if (session.setup_required) {
     return (
       <Routes>
-        <Route path="*" element={<SetupPage environment={session.environment} />} />
+        <Route path="*" element={<SetupPage session={session} />} />
       </Routes>
     );
   }
@@ -60,7 +62,7 @@ export function App() {
   if (session.must_change_password) return <ChangePasswordPage session={session} />;
 
   const staff = hasRole(session, "admin", "compliance", "approver", "viewer");
-  const planned = NAV.flatMap((g) => g.items).filter((i) => i.plannedFor);
+  const planned = NAV.filter((i) => i.planned);
   const settingsHome = can.readSettings(session) ? "workspace" : can.readPeople(session) ? "people" : "account";
   return (
     <Routes>
@@ -76,11 +78,12 @@ export function App() {
         <Route path="/review" element={<ReviewPage session={session} />} />
         <Route path="/corpus" element={<CorpusPage session={session} />} />
         {planned.map((i) => (
-          <Route key={i.to} path={i.to} element={<PlannedPage title={i.label} milestone={i.plannedFor!} />} />
+          <Route key={i.to} path={i.to} element={<PlannedPage title={i.label} />} />
         ))}
         <Route path="/settings" element={<SettingsLayout session={session} />}>
           <Route index element={<Navigate to={settingsHome} replace />} />
           <Route path="workspace" element={<WorkspaceSettingsPage session={session} />} />
+          <Route path="branding" element={<Suspense fallback={<LoadingBlock label="Loading branding" />}><BrandingSettingsPage session={session} /></Suspense>} />
           <Route path="people" element={<PeoplePage session={session} />} />
           <Route path="scopes" element={<ScopesPage session={session} />} />
           <Route path="ai" element={<AIProcessingPage session={session} />} />
