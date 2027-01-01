@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from sqp.api.deps import verify_route_actions
 from sqp.api.errors import ApiError, api_error_handler, error_body, validation_error_handler
-from sqp.api.routes import admin, auth, health, history, people, questionnaires, scopes, setup
+from sqp.api.routes import admin, auth, branding, health, history, people, questionnaires, scopes, setup
 from sqp.auth.sessions import SessionService
 from sqp.config import Settings, get_settings
 from sqp.core.environment import check_environment
@@ -60,19 +60,19 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         response = await call_next(request)
-        response.headers["Content-Security-Policy"] = CSP
+        response.headers.setdefault("Content-Security-Policy", CSP)  # brand assets set a stricter one
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         if request.url.path.startswith("/api"):
-            response.headers["Cache-Control"] = "no-store"
+            response.headers.setdefault("Cache-Control", "no-store")
         if settings.cookie_secure:
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
-    for module in (health, setup, auth, people, scopes, admin, questionnaires, history):
+    for module in (health, setup, auth, people, scopes, admin, branding, questionnaires, history):
         app.include_router(module.router)
 
     @app.api_route(

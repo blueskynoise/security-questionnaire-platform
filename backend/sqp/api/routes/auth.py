@@ -12,6 +12,7 @@ from sqp.auth.linker import NoLinkedPerson
 from sqp.auth.local import LocalPasswordProvider, LoginRejected
 from sqp.auth.passwords import PasswordPolicyError, check_policy, hash_password, verify_password
 from sqp.auth.sessions import SESSION_COOKIE, SessionService
+from sqp.branding.config import Branding, public_view
 from sqp.config import Environment, Settings
 from sqp.core.authz import Action, Principal, Role
 from sqp.core.events import record_event
@@ -40,6 +41,7 @@ def session_payload(
         environment=settings.environment.value,
         setup_required=ws is None,
         workspace_name=ws.name if ws else None,
+        branding=public_view(Branding.model_validate(ws.branding if ws else {})),
     )
     if person is None:
         return out

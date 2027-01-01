@@ -1427,7 +1427,7 @@ def coverage(ctx: Ctx) -> dict[str, Any]:
         "reconciles": answers_with_claims + int(run.stats.get("records_excluded", 0)) == total_answers
         and sum(buckets.values()) == len(members),
         "note": (
-            "Accepted means accepted as a candidate for M4 review: not verified and not authorized for "
+            "Accepted means accepted as a candidate for later review: not verified and not authorized for "
             "disclosure."
         ),
     }

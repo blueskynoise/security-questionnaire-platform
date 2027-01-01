@@ -27,7 +27,7 @@ from sqp.models.questionnaires import (
     ValueAcknowledgment,
 )
 from sqp.models.scopes import ScopeEntity
-from sqp.models.workspace import Workspace
+from sqp.models.workspace import BrandAsset, Workspace
 
 __all__ = [
     "Cluster",
@@ -58,5 +58,6 @@ __all__ = [
     "Person",
     "ScopeEntity",
     "UserSession",
+    "BrandAsset",
     "Workspace",
 ]
