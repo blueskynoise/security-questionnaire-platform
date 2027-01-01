@@ -575,6 +575,34 @@ def test_ac05_expired_items_follow_the_freshness_policy(admin_client: Any, db: S
     assert {i["id"] for i in listed["items"]} == {maintained["id"], custom["id"]}
 
 
+# ------------------------------------------------------------ questionnaire scope decides scoped knowledge
+
+
+def test_scoped_knowledge_becomes_usable_once_the_questionnaire_scope_is_set(admin_client: Any) -> None:
+    c = admin_client
+    atlas = c.post("/api/scopes", json={"kind": "product", "name": "Atlas"}).json()["id"]
+    beacon = c.post("/api/scopes", json={"kind": "product", "name": "Beacon"}).json()["id"]
+    item = mk(
+        c,
+        "Atlas offers customer-managed encryption keys.",
+        applicability="scoped",
+        scope_ids=[atlas],
+        disclosure="external",
+    )
+    approve(c, item)
+    qn, _ = live_qn(c)
+    assert reasons_for(c, qn, item) == ["questionnaire_scope_unknown"]
+    r = c.patch(f"/api/questionnaires/{qn}", json={"scope_ids": [atlas, atlas]})
+    assert r.status_code == 200 and r.json()["scope_ids"] == [atlas]
+    assert item["id"] in eligible_ids(c, qn)
+    # A questionnaire about two products cannot use a statement that covers only one of them.
+    assert c.patch(f"/api/questionnaires/{qn}", json={"scope_ids": [atlas, beacon]}).status_code == 200
+    assert reasons_for(c, qn, item) == ["scope_mismatch"]
+    assert c.patch(f"/api/questionnaires/{qn}", json={"scope_ids": []}).json()["scope_ids"] == []
+    r = c.patch(f"/api/questionnaires/{qn}", json={"scope_ids": [str(uuid.uuid4())]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "scope_not_found"
+
+
 # ------------------------------------------------------------ AC 6: customer-specific stays scoped
 
 

@@ -182,6 +182,7 @@ export interface Questionnaire {
   received_at: string | null;
   completed_at: string | null;
   nda_in_place: string;
+  scope_ids?: string[];
   created_at: string;
   has_template: boolean;
   progress: { total: number; resolved: number; by_status: Partial<Record<QuestionStatus, number>> };

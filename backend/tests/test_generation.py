@@ -440,6 +440,19 @@ def test_validation_unit_cases() -> None:
     assert validate.choice_for("not_applicable", ["Y", "N", "NA"], True) == ("NA", False)
     assert validate.choice_for("partial", ["Yes", "No"], True) == (None, True)
     assert validate.choice_for("yes", None, False) == (None, False)
+    # A customer pseudonym is restored wherever the reviewer will read it, not only in the answer.
+    p = validate.parse(
+        answer_json(
+            status="partial",
+            answer="We notify Customer-0a1b2c3d within 30 days.",
+            citations=["a"],
+            missing=["A 24-hour commitment to Customer-0a1b2c3d"],
+            explanation="Nothing commits to Customer-0a1b2c3d specifically.",
+        )
+    )
+    c = p and validate.check(p, offered, customer_pseudonyms={"Customer-0a1b2c3d": "Northwind"})
+    assert c and "Customer-" not in c.answer + c.explanation + " ".join(c.missing)
+    assert c.missing == ["A 24-hour commitment to Northwind"]
 
 
 # ------------------------------------------------------------------------------ failures and limits
