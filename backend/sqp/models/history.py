@@ -231,6 +231,8 @@ class Proposal(Base):
     decided_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
     decided_at: Mapped[OptTimestamp]
     revision: Mapped[int] = mapped_column(Integer, default=0)
+    # M4: the knowledge item drafted from this candidate. Drafting is not approval (INV-5 still holds).
+    knowledge_item_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     created_at: Mapped[Timestamp]
 
 

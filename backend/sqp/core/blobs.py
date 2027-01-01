@@ -11,6 +11,12 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+from sqlalchemy import text
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 KEY_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -65,3 +71,51 @@ class BlobStore:
 
     def exists(self, key: str) -> bool:
         return self._path(key).exists()
+
+
+class PostgresBlobStore(BlobStore):
+    """The same write-once, hash-verified contract, in the `blobs` table, on the caller's session.
+
+    Writing on the caller's session means a blob is committed exactly when the record that references
+    it is (no orphaned or missing originals after a failure), and both are in one database backup. The
+    API and the worker share it without a shared volume."""
+
+    def __init__(self, db: Session) -> None:
+        super().__init__("/nonexistent")
+        self._db = db
+
+    def put(self, data: bytes) -> str:
+        key = hashlib.sha256(data).hexdigest()
+        self._db.execute(
+            text(
+                "insert into blobs (key, data, size, created_at) values (:k, :d, :n, now()) "
+                "on conflict (key) do nothing"
+            ),
+            {"k": key, "d": data, "n": len(data)},
+        )
+        self.get(key)  # an existing row must still match its name
+        return key
+
+    def get(self, key: str) -> bytes:
+        if not KEY_RE.match(key):
+            raise ValueError("invalid blob key")
+        row = self._db.execute(text("select data from blobs where key = :k"), {"k": key}).first()
+        if row is None:
+            raise BlobIntegrityError(f"blob {key[:12]}… is missing")
+        data = bytes(row[0])
+        if hashlib.sha256(data).hexdigest() != key:
+            raise BlobIntegrityError(f"blob {key[:12]}… does not match its hash")
+        return data
+
+    def exists(self, key: str) -> bool:
+        if not KEY_RE.match(key):
+            raise ValueError("invalid blob key")
+        return self._db.execute(text("select 1 from blobs where key = :k"), {"k": key}).first() is not None
+
+
+def blob_store(backend: str, path: str, db: Session) -> BlobStore:
+    if backend == "postgres":
+        return PostgresBlobStore(db)
+    if backend == "filesystem":
+        return BlobStore(path)
+    raise ValueError(f"unknown blob backend '{backend}'")

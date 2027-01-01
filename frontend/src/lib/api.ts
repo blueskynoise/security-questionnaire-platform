@@ -26,7 +26,15 @@ export function newIdempotencyKey(): string {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; /** A file sent as it is. */ raw?: Blob; idempotencyKey?: string; signal?: AbortSignal } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    /** A file sent as it is. */
+    raw?: Blob;
+    idempotencyKey?: string;
+    signal?: AbortSignal;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -37,6 +45,7 @@ export async function api<T>(
   }
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   if (init.idempotencyKey) headers["Idempotency-Key"] = init.idempotencyKey;
+  if (init.headers) Object.assign(headers, init.headers);
 
   let res: Response;
   try {
@@ -71,6 +80,8 @@ export interface Person {
   restricted_access: boolean;
   /** Explicit grant: historical sources and unverified candidates. No role implies it. */
   curation_access: boolean;
+  /** Explicit grant: administer external AI processing policy (D27). No role implies it. */
+  processing_access: boolean;
   status: "active" | "deactivated";
   created_at: string;
 }

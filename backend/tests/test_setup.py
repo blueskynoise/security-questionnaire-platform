@@ -9,7 +9,11 @@ from tests.conftest import do_setup
 
 
 def test_setup_status_before_and_after(client) -> None:  # type: ignore[no-untyped-def]
-    assert client.get("/api/setup").json() == {"setup_required": True, "environment": "production"}
+    assert client.get("/api/setup").json() == {
+        "setup_required": True,
+        "environment": "production",
+        "setup_token_required": True,
+    }
     do_setup(client)
     assert client.get("/api/setup").json()["setup_required"] is False
 
@@ -92,3 +96,52 @@ def test_workspace_settings_default_and_events(admin_client, db) -> None:  # typ
         db.scalar(select(func.count()).select_from(text("events")).where(text("type='settings.changed'")))
         == 1
     )
+
+
+def _body() -> dict[str, str]:
+    return {
+        "workspace_name": "W",
+        "admin_display_name": "A",
+        "admin_email": "a@example.test",
+        "admin_password": "a long enough passphrase 1",
+    }
+
+
+def test_setup_refuses_a_wrong_or_missing_token(client, db) -> None:  # type: ignore[no-untyped-def]
+    for token in ("", "wrong-token-wrong-token-wrong"):
+        r = client.post("/api/setup", headers={"x-sqp-setup-token": token}, json=_body())
+        assert r.status_code == 403
+        assert r.json()["error"]["code"] == "setup_token_invalid"
+        assert token == "" or token not in r.text
+    assert db.scalar(text("select count(*) from workspace")) == 0
+
+
+def test_without_configured_token_a_generated_one_is_required_even_from_loopback(
+    database_url, db, caplog
+) -> None:  # type: ignore[no-untyped-def]
+    """Without SQP_SETUP_TOKEN the server generates a one-time token and logs it. Network position is
+    never trusted: loopback, proxied and remote visitors all need that token."""
+    import logging
+
+    from sqp.app import create_app
+    from tests.conftest import Client, make_settings
+
+    with caplog.at_level(logging.WARNING, logger="sqp.setup"):
+        app = create_app(make_settings(database_url, setup_token=None))
+    try:
+        token = app.state.setup_token
+        assert len(token) >= 24
+        assert any(token in r.getMessage() for r in caplog.records)
+        for peer in (("127.0.0.1", 5000), ("203.0.113.9", 5000)):
+            c = Client(app, client=peer)
+            assert c.get("/api/setup").json()["setup_token_required"] is True
+            r = c.post("/api/setup", headers={"x-sqp-setup-token": ""}, json=_body())
+            assert r.status_code == 403
+            assert r.json()["error"]["code"] == "setup_token_invalid"
+        assert db.scalar(text("select count(*) from workspace")) == 0
+        local = Client(app, client=("127.0.0.1", 5000))
+        r = local.post("/api/setup", headers={"x-sqp-setup-token": token}, json=_body())
+        assert r.status_code == 201
+        assert local.get("/api/setup").json()["setup_token_required"] is False
+    finally:
+        app.state.engine.dispose()

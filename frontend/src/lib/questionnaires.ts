@@ -199,7 +199,7 @@ export interface AnswerVersion {
   version: number;
   choice: string | null;
   text: string;
-  origin: "manual" | "prefilled";
+  origin: "manual" | "prefilled" | "knowledge_insert" | "ai_draft" | "ai_draft_edited";
   author_id: string | null;
   parent_version_id: string | null;
   created_at: string | null;
@@ -224,6 +224,9 @@ export interface Question {
   revision: number;
   current: AnswerVersion | null;
   approved_version_id: string | null;
+  /** M4: knowledge revisions the current answer cites, and the derived disposition. */
+  citations?: import("./knowledge").Citation[];
+  disposition?: string | null;
 }
 
 export interface ValidationIssue {

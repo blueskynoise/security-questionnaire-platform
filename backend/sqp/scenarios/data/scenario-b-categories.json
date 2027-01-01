@@ -1,0 +1,30 @@
+{
+  "northwind": {
+    "NW-01": "straightforward",
+    "NW-02": "straightforward",
+    "NW-03": "paraphrased",
+    "NW-04": "qualification",
+    "NW-05": "multi-statement",
+    "NW-06": "ambiguous",
+    "NW-07": "false-premise",
+    "NW-08": "restricted",
+    "NW-09": "unanswerable",
+    "NW-10": "injection+unanswerable",
+    "NW-11": "commitment",
+    "NW-12": "straightforward",
+    "NW-13": "multi-statement",
+    "NW-14": "qualification"
+  },
+  "tamarind": {
+    "1.1": "paraphrased",
+    "1.2": "straightforward",
+    "1.3": "straightforward",
+    "2.1": "qualification",
+    "2.2": "ambiguous",
+    "3.1": "restricted",
+    "3.2": "straightforward",
+    "3.3": "false-premise+unanswerable",
+    "4.1": "not-applicable",
+    "4.2": "unanswerable"
+  }
+}

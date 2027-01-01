@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from sqp.config import Settings
 from sqp.core.authz import Principal
-from sqp.core.blobs import BlobStore
+from sqp.core.blobs import BlobStore, blob_store
 from sqp.core.events import ActorType, Origin, record_event
 from sqp.core.format_port import Limits
 from sqp.ids import uuid7
@@ -48,7 +48,7 @@ class Ctx:
         return cls(
             db,
             principal,
-            BlobStore(settings.blob_path),
+            blob_store(settings.blob_backend, settings.blob_path, db),
             Limits(settings.import_max_bytes, settings.import_max_records, settings.import_max_field_chars),
         )
 
@@ -86,6 +86,7 @@ def next_display_ids(db: Session, sequence: str, prefix: str, count: int) -> lis
         "run_display_seq",
         "proposal_display_seq",
         "hist_display_seq",
+        "knowledge_display_seq",
     ):
         raise ValueError("unknown sequence")
     if count == 0:

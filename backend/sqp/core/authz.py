@@ -41,6 +41,17 @@ class Action(StrEnum):
     CANDIDATE_REVIEW = "candidate.review"
     RESTRICTION_MARK = "history.restriction_mark"
     RESTRICTION_CLEAR = "history.restriction_clear"
+    PROCESSING_READ = "processing.read"
+    PROCESSING_MANAGE = "processing.manage"
+    PROCESSING_RESTRICT = "processing.restrict"
+    PROCESSING_HOLD = "processing.hold"
+    PROCESSING_DESTINATION_MANAGE = "processing.destination_manage"
+    KNOWLEDGE_READ = "knowledge.read"
+    KNOWLEDGE_EDIT = "knowledge.edit"
+    KNOWLEDGE_APPROVE = "knowledge.approve"
+    KNOWLEDGE_SUSPEND = "knowledge.suspend"
+    KNOWLEDGE_RETIRE = "knowledge.retire"
+    AI_GENERATE = "ai.generate"
 
 
 ANY_AUTHENTICATED = frozenset(Role)
@@ -78,6 +89,34 @@ POLICY: dict[Action, frozenset[Role]] = {
     Action.RESTRICTION_MARK: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
     # Clearing a restriction widens access: it needs restricted access as well (GRANTS) and a reason.
     Action.RESTRICTION_CLEAR: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # D27 (docs/12). Administering external processing needs the explicit processing grant (GRANTS).
+    Action.PROCESSING_READ: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    Action.PROCESSING_MANAGE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # Restricting (suspending processing, rejecting a pending expansion, revoking a source or record
+    # authorization) only narrows what may leave the deployment, so it needs no processing-specific
+    # grant. It still needs an administrative role; reversing it needs PROCESSING_MANAGE (12 §6).
+    Action.PROCESSING_RESTRICT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # A hold narrows processing of records the person can see (curation grant).
+    Action.PROCESSING_HOLD: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    # Configuring a destination (provider, model, credential reference) authorizes nothing: any change
+    # lapses the policy's authorization of that destination.
+    Action.PROCESSING_DESTINATION_MANAGE: frozenset({Role.ADMIN}),
+    # M4 (docs/13). Reading approved knowledge is staff-wide; `restricted` statements additionally need the
+    # restricted-access grant, and historical provenance the curation grant (checked in the service).
+    Action.KNOWLEDGE_READ: STAFF,
+    # Creating and revising drafts, metadata, consolidation, relations, flags. Drafting from historical
+    # material also needs the curation grant (service).
+    Action.KNOWLEDGE_EDIT: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # Factual-accuracy and disclosure decisions, reconfirmation, reinstatement and disclosure grants. The
+    # same person may make both decisions unless separation is configured (D7).
+    Action.KNOWLEDGE_APPROVE: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    # Suspension only narrows use, so approvers may do it at once; reinstatement needs KNOWLEDGE_APPROVE.
+    Action.KNOWLEDGE_SUSPEND: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
+    # Retiring (archive) and bringing items back.
+    Action.KNOWLEDGE_RETIRE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
+    # M5. Starting AI drafting for a live questionnaire: the people who edit answers. Whether anything
+    # may be sent to a provider is decided separately, per request, by the D27 boundary.
+    Action.AI_GENERATE: frozenset({Role.ADMIN, Role.COMPLIANCE}),
 }
 
 assert set(POLICY) == set(Action), "every action needs an explicit policy"
@@ -88,6 +127,7 @@ class Grant(StrEnum):
 
     CURATION = "curation"  # see historical source material and unverified candidates
     RESTRICTED = "restricted"  # see content marked or classified as restricted
+    PROCESSING = "processing"  # administer external AI processing authorization (D27)
 
 
 # Actions that need grants in addition to a role. A classifier never grants anything: it can only
@@ -98,6 +138,9 @@ GRANTS: dict[Action, frozenset[Grant]] = {
     Action.CANDIDATE_REVIEW: frozenset({Grant.CURATION}),
     Action.RESTRICTION_MARK: frozenset({Grant.CURATION}),
     Action.RESTRICTION_CLEAR: frozenset({Grant.CURATION, Grant.RESTRICTED}),
+    Action.PROCESSING_READ: frozenset({Grant.PROCESSING}),
+    Action.PROCESSING_MANAGE: frozenset({Grant.PROCESSING}),
+    Action.PROCESSING_HOLD: frozenset({Grant.CURATION}),
 }
 
 
@@ -108,6 +151,7 @@ class Principal:
     roles: frozenset[Role]
     restricted_access: bool = False
     curation_access: bool = False
+    processing_access: bool = False
     session_id: uuid.UUID | None = None
     provider: str = "local"
     must_change_password: bool = False
@@ -131,6 +175,8 @@ def held_grants(principal: Principal) -> frozenset[Grant]:
         held.add(Grant.CURATION)
     if principal.restricted_access:
         held.add(Grant.RESTRICTED)
+    if principal.processing_access:
+        held.add(Grant.PROCESSING)
     return frozenset(held)
 
 

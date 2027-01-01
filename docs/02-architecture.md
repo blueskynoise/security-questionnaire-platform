@@ -179,13 +179,16 @@ class EmbeddingProvider(Protocol):
 ```
 
 - **Workloads and model assignment** (D4): `normalization`, `embeddings`, `interpretation`, `generation` (sufficiency and composition), `validation` (optional; off unless evaluation justifies an AI check beyond the deterministic validators), `sme_translation`. Each workload is assigned independently to a provider destination and model ID in configuration. One real provider is enough for the MVP.
-- **Purposes** are an enumeration: `interpret`, `sufficiency`, `compose`, `normalize_consolidate`, `sme_interpretation`, `validate`. Each purpose has a fixed system prompt (versioned in code), a fixed output schema and an allowed **data class**:
-  - `external_eligible`: only knowledge eligible for external use (compose, sufficiency).
-  - `internal`: may include historical answers and SME wording (normalization, SME interpretation).
-  - **`restricted` content is never sent to any provider.** This is enforced in the adapter by checking the data class of every record attached to the call.
-- **Data-destination authorization** (D4, A5). An administrator records, per destination: the provider, region, retention terms, the organizational authorization reference (free text: who authorized, when), and **which workloads** it may serve. Authorizing a destination for generation does **not** authorize it for embeddings or any other workload. Nothing is sent until an authorization covers the workload. A demo deployment may use a configured provider with synthetic data; a production deployment shows each authorization on the Integrations screen.
-- **Customer identifiers** are replaced with placeholders in prompts and never sent to embedding models (A10).
-- **Call log.** Every call emits an `ai.call.completed` event with provider, model, purpose, latency, token counts, input record IDs and outcome. Prompt and completion text are **not** stored by default. A short-retention debug mode can be enabled.
+- **Purposes** are an enumeration: `interpret`, `sufficiency`, `compose`, `normalize_consolidate`, `sme_interpretation`, `validate`. Each purpose has a fixed system prompt (versioned in code) and a fixed output schema. Purposes add their own *content* rules on top of processing authorization (for example, compose accepts only `EligibleStatement`, `03` §4).
+- **Processing authorization (D27, `12-data-processing-policy.md`).** *Superseded text:* an earlier version of this section gave normalization a data class `internal` meaning "anything not `restricted`", which made the absence of a lexicon match sufficient for transmission and contradicted §8. That rule is withdrawn. Every provider call goes through one boundary (`sqp.processing.boundary` → `sqp.ai.gateway.AIGateway.invoke`), which requires, for every item in the request and every source it derives from:
+  - a workspace processing policy whose mode is not `disabled` (the default);
+  - the destination authorized by that policy, at its current configuration digest, for the workload;
+  - source authorization (`authorized_sources` mode, batch or questionnaire level) or record authorization (`explicit_records` mode);
+  - no hold at any level and no manual restricted mark; in `authorized_sources` with `withhold_flagged`, no uncleared restricting flag.
+  Sensitivity classification only ever subtracts. Re-authorization happens on every attempt, immediately before transmission.
+- **Data-destination configuration vs authorization** (D4, A5, D27). Administrators configure destinations (provider, model, region, retention terms, credential reference). Configuration authorizes nothing. The processing policy authorizes a destination per workload, pinned to the configuration digest, so any configuration change requires a new, confirmed authorization. Authorizing a destination for generation does **not** authorize it for embeddings or any other workload.
+- **Customer identifiers** known from questionnaire metadata are replaced with stable keyed pseudonyms by default (`12` §4); the policy may allow original identifiers. This is substitution of known identifiers, not anonymization.
+- **Call log.** Every authorization writes a `processing_decisions` row (ids, digests, policy version, reason codes; no text). Every call emits an `ai.call.completed` event with provider, model, purpose, latency, token counts, input record IDs, the decision id and outcome. Prompt and completion text are **not** stored by default. A short-retention debug mode can be enabled.
 - **Implementations:**
   - `FakeProvider`: deterministic and scriptable; used in tests and the default for evaluation replay.
   - One hosted provider adapter first.
@@ -269,7 +272,7 @@ Operators and SMEs do not receive historical sources or unverified candidates au
 
 **Model transmission and disclosure do not depend on sensitivity classification.**
 
-- Whether data may be sent to a hosted model is a separate organizational authorization: provider approval plus the source's access authorization.
+- Whether data may be sent to a hosted model is a separate processing authorization (`12-data-processing-policy.md`): workspace policy, destination and workload authorization, and source or record authorization.
 - Whether data may be disclosed externally is a separate authorized workflow.
 - Neither is ever decided by the lexical classifier, and an "unrestricted" classification grants neither.
 - Development and evaluation transmit synthetic data only.

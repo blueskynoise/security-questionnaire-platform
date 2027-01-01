@@ -1,0 +1,482 @@
+{
+ "run_id": "oob-regression-formal-01",
+ "batches": 29,
+ "subagents": 29,
+ "batches_with_more_than_one_subagent": [],
+ "served_models_all_requests": {
+  "claude-opus-5-5": 87
+ },
+ "tokens_total": {
+  "input": 174,
+  "cache_write": 1071555,
+  "cache_read": 4390045,
+  "output": 132910
+ },
+ "note": "tokens are as reported by the API to the harness; subscription metering is not visible",
+ "per_batch": {
+  "round-000-batch-000": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 67320,
+     "cache_read": 120508,
+     "output": 3950
+    },
+    "final_context": 67373,
+    "max_output_one_request": 3796
+   }
+  ],
+  "round-000-batch-001": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 68736,
+     "cache_read": 120536,
+     "output": 5338
+    },
+    "final_context": 68789,
+    "max_output_one_request": 5184
+   }
+  ],
+  "round-000-batch-002": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 68129,
+     "cache_read": 120504,
+     "output": 4763
+    },
+    "final_context": 68182,
+    "max_output_one_request": 4609
+   }
+  ],
+  "round-000-batch-003": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 67658,
+     "cache_read": 120501,
+     "output": 4295
+    },
+    "final_context": 67711,
+    "max_output_one_request": 4141
+   }
+  ],
+  "round-000-batch-004": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 68731,
+     "cache_read": 120530,
+     "output": 5339
+    },
+    "final_context": 68784,
+    "max_output_one_request": 5185
+   }
+  ],
+  "round-000-batch-005": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 67564,
+     "cache_read": 120479,
+     "output": 4223
+    },
+    "final_context": 67617,
+    "max_output_one_request": 4069
+   }
+  ],
+  "round-000-batch-006": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 68510,
+     "cache_read": 120473,
+     "output": 5175
+    },
+    "final_context": 68563,
+    "max_output_one_request": 5021
+   }
+  ],
+  "round-000-batch-007": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 68065,
+     "cache_read": 120466,
+     "output": 4737
+    },
+    "final_context": 68118,
+    "max_output_one_request": 4583
+   }
+  ],
+  "round-000-batch-008": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 68350,
+     "cache_read": 120573,
+     "output": 4915
+    },
+    "final_context": 68403,
+    "max_output_one_request": 4761
+   }
+  ],
+  "round-000-batch-009": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 67721,
+     "cache_read": 120498,
+     "output": 4361
+    },
+    "final_context": 67774,
+    "max_output_one_request": 4207
+   }
+  ],
+  "round-000-batch-010": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20557,
+     "cache_read": 167667,
+     "output": 4470
+    },
+    "final_context": 67831,
+    "max_output_one_request": 4316
+   }
+  ],
+  "round-000-batch-011": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 19951,
+     "cache_read": 167636,
+     "output": 3895
+    },
+    "final_context": 67225,
+    "max_output_one_request": 3741
+   }
+  ],
+  "round-000-batch-012": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 21700,
+     "cache_read": 167763,
+     "output": 5517
+    },
+    "final_context": 68974,
+    "max_output_one_request": 5363
+   }
+  ],
+  "round-000-batch-013": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20331,
+     "cache_read": 167645,
+     "output": 4266
+    },
+    "final_context": 67605,
+    "max_output_one_request": 4112
+   }
+  ],
+  "round-000-batch-014": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 21131,
+     "cache_read": 167715,
+     "output": 4996
+    },
+    "final_context": 68405,
+    "max_output_one_request": 4842
+   }
+  ],
+  "round-000-batch-015": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 21477,
+     "cache_read": 167770,
+     "output": 5287
+    },
+    "final_context": 68751,
+    "max_output_one_request": 5133
+   }
+  ],
+  "round-000-batch-016": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20591,
+     "cache_read": 167732,
+     "output": 4439
+    },
+    "final_context": 67865,
+    "max_output_one_request": 4285
+   }
+  ],
+  "round-000-batch-017": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20532,
+     "cache_read": 167719,
+     "output": 4393
+    },
+    "final_context": 67806,
+    "max_output_one_request": 4239
+   }
+  ],
+  "round-000-batch-018": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20678,
+     "cache_read": 167710,
+     "output": 4548
+    },
+    "final_context": 67952,
+    "max_output_one_request": 4394
+   }
+  ],
+  "round-000-batch-019": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20858,
+     "cache_read": 167759,
+     "output": 4679
+    },
+    "final_context": 68132,
+    "max_output_one_request": 4525
+   }
+  ],
+  "round-000-batch-020": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20783,
+     "cache_read": 167705,
+     "output": 4658
+    },
+    "final_context": 68057,
+    "max_output_one_request": 4504
+   }
+  ],
+  "round-000-batch-021": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20694,
+     "cache_read": 167724,
+     "output": 4550
+    },
+    "final_context": 67968,
+    "max_output_one_request": 4396
+   }
+  ],
+  "round-000-batch-022": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 21403,
+     "cache_read": 167706,
+     "output": 5277
+    },
+    "final_context": 68677,
+    "max_output_one_request": 5123
+   }
+  ],
+  "round-000-batch-023": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 21526,
+     "cache_read": 167745,
+     "output": 5361
+    },
+    "final_context": 68800,
+    "max_output_one_request": 5207
+   }
+  ],
+  "round-000-batch-024": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20946,
+     "cache_read": 167768,
+     "output": 4758
+    },
+    "final_context": 68220,
+    "max_output_one_request": 4604
+   }
+  ],
+  "round-000-batch-025": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20896,
+     "cache_read": 167685,
+     "output": 4791
+    },
+    "final_context": 68170,
+    "max_output_one_request": 4637
+   }
+  ],
+  "round-000-batch-026": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 21017,
+     "cache_read": 167748,
+     "output": 4849
+    },
+    "final_context": 68291,
+    "max_output_one_request": 4695
+   }
+  ],
+  "round-000-batch-027": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 20362,
+     "cache_read": 167531,
+     "output": 4411
+    },
+    "final_context": 67636,
+    "max_output_one_request": 4257
+   }
+  ],
+  "round-001-batch-000": [
+   {
+    "requests": 3,
+    "served_models": {
+     "claude-opus-5-5": 3
+    },
+    "tokens": {
+     "input": 6,
+     "cache_write": 15338,
+     "cache_read": 166249,
+     "output": 669
+    },
+    "final_context": 62612,
+    "max_output_one_request": 515
+   }
+  ]
+ }
+}

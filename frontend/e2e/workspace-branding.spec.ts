@@ -50,6 +50,7 @@ test("sign in (or set up a fresh workspace)", async () => {
   const login = page.getByRole("button", { name: "Sign in" });
   await expect(setup.or(login)).toBeVisible();
   if (await setup.isVisible()) {
+    await page.getByLabel("Setup token").fill("e2e-setup-token-not-a-secret-0123");
     await page.getByLabel("Workspace name").fill("E2E Workspace");
     await page.getByLabel("Your name").fill(ADMIN.name);
     await page.getByLabel("Your email").fill(ADMIN.email);

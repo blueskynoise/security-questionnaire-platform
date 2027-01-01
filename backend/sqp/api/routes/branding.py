@@ -17,7 +17,7 @@ from sqp.branding.assets import MAX_BYTES, AssetRejected, Kind, inspect
 from sqp.branding.config import Branding, asset_url, default_icon, preview, stylesheet
 from sqp.config import Settings
 from sqp.core.authz import Action, Principal
-from sqp.core.blobs import BlobIntegrityError, BlobStore
+from sqp.core.blobs import BlobIntegrityError, blob_store
 from sqp.core.events import record_event
 from sqp.ids import uuid7
 from sqp.models import BrandAsset, Workspace
@@ -89,7 +89,7 @@ def _serve(request: Request, db: Session, sha256: str, *, cache: str) -> Respons
         raise not_found("Asset")
     settings: Settings = request.app.state.settings
     try:
-        data = BlobStore(settings.blob_path).get(sha256)
+        data = blob_store(settings.blob_backend, settings.blob_path, db).get(sha256)
     except BlobIntegrityError as exc:
         raise not_found("Asset") from exc
     return Response(
@@ -166,7 +166,7 @@ async def upload_asset(
     settings: Settings = request.app.state.settings
 
     def work() -> dict[str, Any]:
-        sha = BlobStore(settings.blob_path).put(data)
+        sha = blob_store(settings.blob_backend, settings.blob_path, db).put(data)
         db.execute(
             insert(BrandAsset)
             .values(

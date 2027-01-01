@@ -1,0 +1,303 @@
+"""The only way questionnaire answering obtains knowledge (M4 → M5 interface; INV-2).
+
+`EligibleStatement` can be constructed only here, after the full check for one questionnaire:
+- the item is approved and this is its approved (current) revision;
+- factual accuracy and disclosure are both approved for that revision, with separation if required;
+- disclosure, NDA, customer, scope and grant conditions hold for *this* questionnaire;
+- the item is fresh, has no open reverification flag and no confirmed contradiction;
+- the caller may read the questionnaire and knowledge (internal access).
+
+Processing authorization is separate: `EligibleStatement.content_item()` gives the reference an AI
+feature passes to `AIGateway.invoke`, where the D27 boundary decides independently whether the
+statement (and its sources) may be sent to a provider. Disclosure eligibility never implies processing
+authorization, and processing authorization never implies disclosure eligibility.
+
+The future answering pipeline must use `for_questionnaire` / `recheck` and must not query knowledge
+tables or history directly (import-linter contract "Answering reads knowledge only through retrieval").
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, aliased
+
+from sqp.core.authz import Action, Principal, can
+from sqp.knowledge import service
+from sqp.knowledge.eligibility import Eligibility, Reason, can_view, evaluate
+from sqp.models import KnowledgeItem, KnowledgeRevision, Questionnaire
+from sqp.models._types import utcnow
+from sqp.normalization.features import token_set
+from sqp.processing.boundary import Ref
+
+_ISSUER = object()
+log = logging.getLogger(__name__)
+
+# Candidate discovery reads every approved item matching the query. This bound exists only to keep a
+# pathological corpus from exhausting memory; reaching it is reported (`Discovery.complete = False`),
+# never silent. It is far above the evaluation corpus (~3k items) and the realistic-size test.
+DISCOVERY_SAFETY_BOUND = 20_000
+
+
+@dataclass(frozen=True, eq=False)
+class EligibleStatement:
+    item_id: uuid.UUID
+    display_id: str
+    revision_id: uuid.UUID
+    rev: int
+    statement: str = field(repr=False)
+    limitations: str | None
+    disclosure: str
+    applicability: str
+    questionnaire_id: uuid.UUID
+    checked_at: datetime
+    _issuer: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._issuer is not _ISSUER:
+            raise TypeError("EligibleStatement can only be created by sqp.knowledge.retrieval")
+
+    def content_item(self) -> Ref:
+        """The processing-boundary reference for this statement (D27 decides separately)."""
+        return Ref("knowledge_revision", self.revision_id)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A matching approved item that is *not* eligible here, with the reasons (for the interface)."""
+
+    item_id: uuid.UUID
+    display_id: str
+    revision_id: uuid.UUID
+    statement: str
+    eligibility: Eligibility
+    disclosure: str = ""
+
+
+@dataclass(frozen=True)
+class Discovery:
+    """How complete candidate discovery was, separately from the intentional ranking limit.
+
+    `candidates` is every approved, readable item the query matched (no silent cap: discovery either
+    covers the whole approved corpus or `complete` is False and `safety_bound` says why). `ranking_limit`
+    is the number of results the caller asked for; `eligible_total` / `ineligible_total` show whether
+    that limit actually dropped anything (`ranking_limit_applied`)."""
+
+    candidates: int
+    eligible_total: int
+    ineligible_total: int
+    ranking_limit: int
+    ranking_limit_applied: bool
+    complete: bool
+    safety_bound: int
+
+
+@dataclass(frozen=True)
+class Retrieval:
+    eligible: list[EligibleStatement]
+    ineligible: list[Candidate]
+    discovery: Discovery | None = None
+
+
+class RetrievalDenied(Exception):
+    pass
+
+
+def _authorized(principal: Principal) -> None:
+    if not (can(principal, Action.QUESTIONNAIRE_READ) and can(principal, Action.KNOWLEDGE_READ)):
+        raise RetrievalDenied("not authorized to read questionnaires and knowledge")
+
+
+def _readable(db: Session, principal: Principal, item: KnowledgeItem, rev: KnowledgeRevision) -> bool:
+    """The same rule as the corpus: an item whose latest or approved revision is restricted is not
+    disclosed to readers without restricted access, even through its other revision."""
+    if not can_view(rev.disclosure, principal.restricted_access):
+        return False
+    if item.latest_revision_id is None or item.latest_revision_id == rev.id:
+        return True
+    latest = db.get(KnowledgeRevision, item.latest_revision_id)
+    return latest is None or can_view(latest.disclosure, principal.restricted_access)
+
+
+def _check(
+    db: Session, qn: Questionnaire, pairs: Sequence[tuple[KnowledgeItem, KnowledgeRevision]], now: datetime
+) -> list[tuple[KnowledgeItem, KnowledgeRevision, Eligibility]]:
+    fresh, approval_policy = service.policies(db)
+    qfacts = service.questionnaire_facts(db, qn)
+    appr = service.approvers(db, [r.id for _, r in pairs])
+    flags = service.open_flag_counts(db, [i.id for i, _ in pairs])
+    out = []
+    for item, rev in pairs:
+        result = evaluate(
+            service.revision_facts(rev, appr.get(rev.id)),
+            service.item_facts(db, item, rev, flags.get(item.id, 0)),
+            qfacts,
+            now,
+            fresh,
+            approval_policy,
+        )
+        out.append((item, rev, result))
+    return out
+
+
+def _issue(
+    item: KnowledgeItem, rev: KnowledgeRevision, qn: Questionnaire, now: datetime
+) -> EligibleStatement:
+    return EligibleStatement(
+        item.id,
+        item.display_id,
+        rev.id,
+        rev.rev,
+        rev.statement,
+        rev.limitations,
+        rev.disclosure,
+        rev.applicability,
+        qn.id,
+        now,
+        _ISSUER,
+    )
+
+
+def for_questionnaire(
+    db: Session,
+    principal: Principal,
+    questionnaire_id: uuid.UUID,
+    *,
+    query: str | None = None,
+    limit: int = 20,
+    include_ineligible: bool = False,
+    now: datetime | None = None,
+) -> Retrieval:
+    """Approved knowledge for one live questionnaire, ranked by deterministic word overlap with `query`
+    (all approved items when `query` is empty). Only the approved revision of an approved item is ever a
+    candidate; drafts, suspended, archived and rejected items never are."""
+    _authorized(principal)
+    now = now or utcnow()
+    qn = db.get(Questionnaire, questionnaire_id)
+    if qn is None or qn.origin != "live":
+        raise RetrievalDenied("not a live questionnaire")
+    rev = aliased(KnowledgeRevision)
+    stmt = (
+        select(KnowledgeItem, rev)
+        .join(rev, rev.id == KnowledgeItem.approved_revision_id)
+        .where(KnowledgeItem.status == "approved")
+    )
+    words = token_set(query or "")
+    if query and query.strip():
+        tsq = func.websearch_to_tsquery("english", " OR ".join(sorted(words)) or query)
+        stmt = stmt.where(
+            or_(
+                func.to_tsvector("english", rev.statement).op("@@")(tsq),
+                rev.statement.ilike(f"%{query.strip()[:200]}%"),
+            )
+        )
+    rows = db.execute(stmt.limit(DISCOVERY_SAFETY_BOUND + 1)).all()
+    complete = len(rows) <= DISCOVERY_SAFETY_BOUND
+    pairs = [(i, r) for i, r in rows[:DISCOVERY_SAFETY_BOUND] if _readable(db, principal, i, r)]
+
+    def score(r: KnowledgeRevision) -> float:
+        if not words:
+            return 0.0
+        other = token_set(r.statement)
+        return len(words & other) / len(words | other) if other else 0.0
+
+    pairs.sort(key=lambda p: (-score(p[1]), p[0].display_id))
+    checked = _check(db, qn, pairs, now)
+    all_eligible = [(i, r) for i, r, e in checked if e.eligible]
+    all_ineligible = [(i, r, e) for i, r, e in checked if not e.eligible]
+    eligible = [_issue(i, r, qn, now) for i, r in all_eligible[:limit]]
+    ineligible = (
+        [
+            Candidate(i.id, i.display_id, r.id, r.statement, e, r.disclosure)
+            for i, r, e in all_ineligible[:limit]
+        ]
+        if include_ineligible
+        else []
+    )
+    discovery = Discovery(
+        candidates=len(pairs),
+        eligible_total=len(all_eligible),
+        ineligible_total=len(all_ineligible),
+        ranking_limit=limit,
+        ranking_limit_applied=len(all_eligible) > limit,
+        complete=complete,
+        safety_bound=DISCOVERY_SAFETY_BOUND,
+    )
+    if not complete:
+        log.warning("knowledge retrieval discovery reached its safety bound (%d)", DISCOVERY_SAFETY_BOUND)
+    return Retrieval(eligible, ineligible, discovery)
+
+
+def recheck(
+    db: Session,
+    principal: Principal,
+    questionnaire_id: uuid.UUID,
+    revision_ids: Sequence[uuid.UUID],
+    now: datetime | None = None,
+) -> dict[uuid.UUID, EligibleStatement | Eligibility]:
+    """Re-evaluate specific revisions for one questionnaire, right before they are used (insertion,
+    answer approval). A revision that is no longer the approved revision is reported ineligible."""
+    _authorized(principal)
+    now = now or utcnow()
+    qn = db.get(Questionnaire, questionnaire_id)
+    if qn is None or qn.origin != "live":
+        raise RetrievalDenied("not a live questionnaire")
+    out: dict[uuid.UUID, EligibleStatement | Eligibility] = {}
+    pairs = []
+    for rid in dict.fromkeys(revision_ids):
+        r = db.get(KnowledgeRevision, rid)
+        item = db.get(KnowledgeItem, r.item_id) if r else None
+        if r is None or item is None:
+            out[rid] = Eligibility((Reason.NOT_APPROVED,))
+        elif not _readable(db, principal, item, r):
+            out[rid] = Eligibility((Reason.NOT_EXTERNAL,))
+        else:
+            pairs.append((item, r))
+    for item, r, e in _check(db, qn, pairs, now):
+        out[r.id] = _issue(item, r, qn, now) if e.eligible else e
+    return out
+
+
+def describe(result: Retrieval) -> dict[str, Any]:
+    return {
+        "eligible": [
+            {
+                "item_id": str(s.item_id),
+                "display_id": s.display_id,
+                "revision_id": str(s.revision_id),
+                "rev": s.rev,
+                "statement": s.statement,
+                "limitations": s.limitations,
+                "disclosure": s.disclosure,
+                "applicability": s.applicability,
+            }
+            for s in result.eligible
+        ],
+        "ineligible": [
+            {
+                "item_id": str(c.item_id),
+                "display_id": c.display_id,
+                "revision_id": str(c.revision_id),
+                "statement": c.statement,
+                "reasons": [r.value for r in c.eligibility.reasons],
+                "labels": c.eligibility.labels,
+            }
+            for c in result.ineligible
+        ],
+        "discovery": None
+        if result.discovery is None
+        else {
+            "candidates": result.discovery.candidates,
+            "eligible_total": result.discovery.eligible_total,
+            "ineligible_total": result.discovery.ineligible_total,
+            "ranking_limit": result.discovery.ranking_limit,
+            "ranking_limit_applied": result.discovery.ranking_limit_applied,
+            "complete": result.discovery.complete,
+        },
+    }

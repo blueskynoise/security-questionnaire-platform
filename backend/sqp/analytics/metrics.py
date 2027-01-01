@@ -128,6 +128,8 @@ def _disposition(e: Ev) -> str:
         return "not_applicable"
     if e.type == "question.marked_restricted":
         return "restricted"
+    if e.payload.get("disposition"):  # M4: derived at approval from the citations and the text
+        return str(e.payload["disposition"])
     cites = int(e.payload.get("citations") or 0)
     if cites == 0:
         return "answered_manually"
@@ -433,6 +435,115 @@ def f9_format_demand(events: Sequence[Ev], window: Window) -> Metric:
     return Metric("F9", _split(prepare(events), compute))
 
 
+# ---------------------------------------------------------------------------- knowledge (M4, live only)
+
+
+def _approved_items(events: Sequence[Ev], until: datetime) -> set[str]:
+    """Items whose status is `approved` just before `until`, from status-change events alone."""
+    state: dict[str, str] = {}
+    for e in events:
+        if e.recorded_at >= until:
+            break
+        if e.type == "knowledge.status_changed":
+            state[e.subject_id] = str(e.payload.get("to"))
+    return {i for i, s in state.items() if s == "approved"}
+
+
+def k3_knowledge_reuse(events: Sequence[Ev], window: Window) -> Metric:
+    """Uses (a cited item in an approved answer) per item, and the share of approved items used."""
+    ev = _live(prepare(events))
+    uses = Counter(
+        str(e.payload.get("item_id")) for e in ev if e.type == "knowledge.used" and e.recorded_at in window
+    )
+    approved = _approved_items(ev, window.end)
+    if not approved and not uses:
+        return Metric("K3", None, n=0, unavailable_reason="no_approved_knowledge")
+    used_approved = approved & set(uses)
+    return Metric(
+        "K3",
+        {"uses": sum(uses.values()), "items_used": len(uses)},
+        n=len(approved),
+        detail={
+            "uses_per_item": dict(sorted(uses.items())),
+            "share_of_approved_used": len(used_approved) / len(approved) if approved else None,
+        },
+        drill=sorted(uses),
+    )
+
+
+def k6_corpus_growth(events: Sequence[Ev], window: Window) -> Metric:
+    ev = _live(prepare(events))
+    before, after = _approved_items(ev, window.start), _approved_items(ev, window.end)
+    inside = [e for e in ev if e.recorded_at in window]
+    created = Counter(str(e.payload.get("from")) for e in inside if e.type == "knowledge.item_created")
+    archived = {
+        e.subject_id
+        for e in inside
+        if e.type == "knowledge.status_changed" and e.payload.get("to") == "archived"
+    }
+    consolidated = sum(int(e.payload.get("count") or 0) for e in inside if e.type == "knowledge.consolidated")
+    return Metric(
+        "K6",
+        {
+            "approved_net_change": len(after) - len(before),
+            "approved_at_end": len(after),
+            "created": dict(sorted(created.items())),
+            "consolidated": consolidated,
+            "archived": len(archived),
+        },
+        n=sum(created.values()),
+    )
+
+
+def k7_review_latency(events: Sequence[Ev], window: Window) -> Metric:
+    """Elapsed time from a revision's creation to its approval (both approvals present), for revisions
+    approved in the window. Elapsed, not effort: nobody tracks time manually."""
+    ev = _live(prepare(events))
+    created = {
+        str(e.payload.get("revision_id")): e.recorded_at for e in ev if e.type == "knowledge.revision_created"
+    }
+    hours = [
+        (e.recorded_at - created[rid]).total_seconds() / 3600
+        for e in ev
+        if e.type == "knowledge.revision_approved"
+        and e.recorded_at in window
+        and (rid := str(e.payload.get("revision_id"))) in created
+    ]
+    if not hours:
+        return Metric("K7", None, n=0, unavailable_reason="no_approvals_in_window")
+    return Metric("K7", _durations(hours), n=len(hours), detail={"unit": "hours"})
+
+
+def k8_persistence_mix(events: Sequence[Ev], window: Window) -> Metric:
+    """How completed answers were kept: archive-only (the default) or proposed to the corpus."""
+    ev = _live(prepare(events))
+    latest: dict[str, Ev] = {}
+    for e in ev:
+        if e.type == "answer.persistence_decided" and e.recorded_at in window:
+            latest[str(e.payload.get("answer_version_id") or e.subject_id)] = e
+    if not latest:
+        return Metric("K8", None, n=0, unavailable_reason="no_completed_answers")
+    mix = Counter(str(e.payload.get("decision")) for e in latest.values())
+    return Metric("K8", dict(sorted(mix.items())), n=len(latest))
+
+
+def h6_review_outcomes(events: Sequence[Ev], window: Window) -> Metric:
+    ev = _live(prepare(events))
+    opened = {str(e.payload.get("flag_id")): e.recorded_at for e in ev if e.type == "reverification.opened"}
+    resolved = [e for e in ev if e.type == "reverification.resolved" and e.recorded_at in window]
+    if not resolved:
+        return Metric("H6", None, n=0, unavailable_reason="no_resolved_reviews")
+    mix = Counter(str(e.payload.get("resolution")) for e in resolved)
+    hours = [
+        (e.recorded_at - opened[f]).total_seconds() / 3600
+        for e in resolved
+        if (f := str(e.payload.get("flag_id"))) in opened
+    ]
+    return Metric(
+        "H6", dict(sorted(mix.items())), n=len(resolved), detail={"latency_hours": _durations(hours)}
+    )
+
+
 ALL = (
     q1_questions_completed,
     q4_resolution_mix,
@@ -447,6 +558,11 @@ ALL = (
     f7_processing_duration,
     f8_reimport_outcomes,
     f9_format_demand,
+    k3_knowledge_reuse,
+    k6_corpus_growth,
+    k7_review_latency,
+    k8_persistence_mix,
+    h6_review_outcomes,
 )
 
 

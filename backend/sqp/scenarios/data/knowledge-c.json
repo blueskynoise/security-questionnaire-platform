@@ -1,0 +1,1399 @@
+[
+ {
+  "ref": "A-MFA-SUPPORTED",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "statement": "Multi-factor authentication is supported."
+ },
+ {
+  "ref": "A-MFA-ATLAS-OPTIONAL",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "limitations": "Applies to: population: end_users; product: atlas",
+  "statement": "In Atlas, MFA is available to end users but is not mandatory by default."
+ },
+ {
+  "ref": "A-MFA-ATLAS-TENANT-REQUIRE",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "limitations": "Applies to: population: customer_admins; product: atlas",
+  "statement": "Atlas tenant administrators can require MFA for every user in their tenant."
+ },
+ {
+  "ref": "A-MFA-REQUIRED-POLICY",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "MFA is required by policy."
+ },
+ {
+  "ref": "A-MFA-ENFORCED",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "MFA is enforced."
+ },
+ {
+  "ref": "A-MFA-ENFORCED-PRIV",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: privileged_users",
+  "statement": "MFA is enforced for all privileged and administrative access."
+ },
+ {
+  "ref": "A-MFA-ENFORCED-WORKFORCE",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "MFA is enforced for all employees and contractors through our identity provider."
+ },
+ {
+  "ref": "A-MFA-WF-REQUIRED-POLICY",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "Our access control policy requires all employees and contractors to use MFA."
+ },
+ {
+  "ref": "A-MFA-BEACON-ADMIN",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "limitations": "Applies to: population: admins; product: beacon",
+  "statement": "Beacon enforces MFA for all administrator accounts."
+ },
+ {
+  "ref": "A-MFA-BEACON-STD-OPTIONAL",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "limitations": "Applies to: population: end_users; product: beacon",
+  "statement": "MFA is optional for standard (non-admin) Beacon users."
+ },
+ {
+  "ref": "A-MFA-COMET-NO-NATIVE",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "scoped",
+  "scopes": [
+   "Comet"
+  ],
+  "statement": "Comet does not provide built-in MFA; authentication is delegated to the customer's SAML identity provider."
+ },
+ {
+  "ref": "A-MFA-COMET-CUSTOMER-IDP",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "scoped",
+  "scopes": [
+   "Comet"
+  ],
+  "statement": "For Comet, customers are responsible for enforcing MFA in their own identity provider."
+ },
+ {
+  "ref": "A-MFA-HW-KEYS-PRIV",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: privileged_users",
+  "statement": "Engineers with production access use SynthCo-issued hardware security keys as their second factor."
+ },
+ {
+  "ref": "A-MFA-AUTHENTICATOR-APPS",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: non_privileged_workforce",
+  "statement": "Staff without privileged access use an authenticator app (push or TOTP) as their second factor rather than a hardware key."
+ },
+ {
+  "ref": "A-SSO-WF-REQUIRED",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "Employees must use SSO to access company applications."
+ },
+ {
+  "ref": "A-SSO-LEGACY-LOCAL",
+  "topic": "access_control",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: service: billing-legacy",
+  "statement": "The legacy billing admin console still uses local accounts instead of SSO."
+ },
+ {
+  "ref": "A-SSO-PRODUCT-SAML",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "statement": "Our products support SAML 2.0 single sign-on."
+ },
+ {
+  "ref": "A-SSO-ATLAS-BEACON-ENTERPRISE",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "limitations": "Applies to: plan: enterprise; product: atlas, beacon",
+  "statement": "In Atlas and Beacon, SAML SSO is available only on the Enterprise plan."
+ },
+ {
+  "ref": "A-SSO-CUSTOMER-CONFIG",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "Customers are responsible for configuring SSO with their own identity provider."
+ },
+ {
+  "ref": "A-RBAC-LEAST-PRIV",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Access is granted on a least-privilege basis according to job role."
+ },
+ {
+  "ref": "A-AR-POLICY",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "Our access control policy requires periodic reviews of user access."
+ },
+ {
+  "ref": "A-AR-PROD-QUARTERLY",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "Production and privileged access is reviewed quarterly."
+ },
+ {
+  "ref": "A-AR-CORP-ANNUAL",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: corporate_apps",
+  "statement": "Access to non-production corporate applications is reviewed annually."
+ },
+ {
+  "ref": "A-JIT-PROD-DB",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production_databases",
+  "statement": "Direct production database access requires just-in-time approval and expires automatically after 8 hours."
+ },
+ {
+  "ref": "A-LEGACY-STANDING-ACCESS",
+  "topic": "access_control",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: service: billing-legacy",
+  "statement": "Two engineers keep standing SSH access to the legacy billing hosts."
+ },
+ {
+  "ref": "A-OFFBOARD-24H",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "Access is revoked within 24 hours of an employee's termination."
+ },
+ {
+  "ref": "A-PW-MIN-14",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "The identity provider rejects workforce passwords shorter than 14 characters."
+ },
+ {
+  "ref": "A-PW-NO-ROTATION",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "We do not force periodic password rotation; passwords are changed when compromise is suspected."
+ },
+ {
+  "ref": "A-SHARED-PROHIBITED-BREAKGLASS",
+  "topic": "access_control",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "Shared accounts are prohibited, apart from vaulted break-glass accounts."
+ },
+ {
+  "ref": "A-CI-AUTOMATED-TESTING-SDLC",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Automated testing is incorporated into our SDLC."
+ },
+ {
+  "ref": "A-CI-TESTS-MUST-PASS",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "Automated tests must pass before code is merged."
+ },
+ {
+  "ref": "A-CI-ATLAS-REQUIRED-CHECKS",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: product: atlas; team: orion",
+  "statement": "Atlas repositories require passing CI status checks before any pull request can be merged."
+ },
+ {
+  "ref": "A-CI-COMET-REQUIRED-CHECKS",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: product: comet; team: vega",
+  "statement": "Comet pull requests cannot be merged until the required CI checks pass."
+ },
+ {
+  "ref": "A-CI-PR-TESTS-PRODUCTS",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Beacon",
+   "Comet"
+  ],
+  "statement": "Automated unit tests run on every pull request for Atlas, Beacon and Comet."
+ },
+ {
+  "ref": "A-CI-BEACON-NOT-REQUIRED",
+  "topic": "sdlc",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: product: beacon; team: lyra",
+  "statement": "In Beacon, CI runs the tests on each pull request, but passing them is not a required merge check."
+ },
+ {
+  "ref": "A-CI-LEGACY-NONE",
+  "topic": "sdlc",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: service: billing-legacy",
+  "statement": "The legacy billing service has no CI pipeline at all."
+ },
+ {
+  "ref": "A-CI-TOOLS-INTERNAL",
+  "topic": "sdlc",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: product: beacon; team: lyra",
+  "statement": "Beacon builds run on our self-hosted Hangar CI 3.2 cluster at ci-01.build.int.synthco.example."
+ },
+ {
+  "ref": "A-CR-POLICY",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "All production code changes require peer review under our SDLC policy."
+ },
+ {
+  "ref": "A-CR-ATLAS-COMET-ENFORCED",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Comet"
+  ],
+  "statement": "For Atlas and Comet, branch protection blocks merges until a reviewer approves the pull request."
+ },
+ {
+  "ref": "A-CR-BEACON-NOT-ENFORCED",
+  "topic": "sdlc",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon"
+  ],
+  "statement": "In Beacon repositories, peer review is expected by policy but not enforced by branch protection."
+ },
+ {
+  "ref": "A-SAST-ATLAS-COMET",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Comet"
+  ],
+  "statement": "Static application security testing runs in CI for Atlas and Comet."
+ },
+ {
+  "ref": "A-SAST-BEACON-ABSENT",
+  "topic": "sdlc",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon"
+  ],
+  "statement": "Beacon is not currently covered by SAST scanning."
+ },
+ {
+  "ref": "A-SCA-ALL-REPOS",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Third-party dependencies in all repositories are scanned for known vulnerabilities."
+ },
+ {
+  "ref": "A-SECRET-SCAN-ALL",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Secret scanning is enabled on all of our source code repositories."
+ },
+ {
+  "ref": "A-SECRETS-VAULT",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Application secrets are stored in a central secrets vault, not in source code."
+ },
+ {
+  "ref": "A-SECRETS-VAULT-INTERNAL",
+  "topic": "sdlc",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Secrets are stored in Keystone Vault 1.14 at vault.sec.int.synthco.example."
+ },
+ {
+  "ref": "A-SDLC-POLICY-DOC",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "We maintain a documented secure SDLC policy that is reviewed annually."
+ },
+ {
+  "ref": "A-SECURE-CODING-TRAINING",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: developers",
+  "statement": "Developers complete secure coding training every year."
+ },
+ {
+  "ref": "A-CHG-PIPELINE-PRODUCTS",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Beacon",
+   "Comet"
+  ],
+  "statement": "Production changes for Atlas, Beacon and Comet are deployed through automated pipelines."
+ },
+ {
+  "ref": "A-CHG-LEGACY-MANUAL",
+  "topic": "sdlc",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: service: billing-legacy",
+  "statement": "Legacy billing deployments are done manually by an engineer over SSH."
+ },
+ {
+  "ref": "A-CHG-EMERGENCY",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "Emergency changes are approved retroactively within two business days."
+ },
+ {
+  "ref": "A-ENV-SEPARATION",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Production and non-production environments are separated into different cloud accounts."
+ },
+ {
+  "ref": "A-NO-PROD-DATA-IN-TEST",
+  "topic": "sdlc",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Production customer data is not used in development or test environments."
+ },
+ {
+  "ref": "A-TLS-IN-TRANSIT",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Data in transit is encrypted using TLS."
+ },
+ {
+  "ref": "A-TLS12-MIN",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: external_endpoints",
+  "statement": "All external endpoints require TLS 1.2 or higher."
+ },
+ {
+  "ref": "A-EAR-UNQUAL",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Customer data is encrypted at rest."
+ },
+ {
+  "ref": "A-EAR-PRIMARY-AES256",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: primary_databases_and_object_storage",
+  "statement": "Customer data in our primary databases and object storage is encrypted at rest with AES-256."
+ },
+ {
+  "ref": "A-EAR-ALL-DATASTORES",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "All customer data is encrypted at rest in every datastore, with no exceptions."
+ },
+ {
+  "ref": "A-EAR-BACKUPS",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: backups",
+  "statement": "Backups are encrypted."
+ },
+ {
+  "ref": "A-KMS-MANAGED",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Encryption keys are managed in our cloud provider's key management service."
+ },
+ {
+  "ref": "A-KMS-ROTATION-ANNUAL",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Encryption keys are rotated automatically every year."
+ },
+ {
+  "ref": "A-BYOK-ATLAS",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "general",
+  "limitations": "Applies to: plan: enterprise; product: atlas",
+  "statement": "Customer-managed encryption keys (BYOK) are available for Atlas Enterprise customers."
+ },
+ {
+  "ref": "A-BYOK-NOT-BEACON-COMET",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon",
+   "Comet"
+  ],
+  "statement": "Beacon and Comet do not offer customer-managed keys."
+ },
+ {
+  "ref": "A-FDE-LAPTOPS",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: laptops",
+  "statement": "Full-disk encryption is enforced on all company laptops through MDM."
+ },
+ {
+  "ref": "A-NO-BYOD-PROD",
+  "topic": "encryption",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "Personal devices cannot be used to access production; only company-managed laptops are allowed."
+ },
+ {
+  "ref": "A-LOG-RET-365",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: log type: security",
+  "statement": "Security logs are retained for 365 days."
+ },
+ {
+  "ref": "A-LOG-RET-HOT90-ARCHIVE",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: log type: security",
+  "statement": "Security logs stay searchable in hot storage for 90 days and are archived for a total retention of one year."
+ },
+ {
+  "ref": "A-LOG-CENTRAL-PRODUCTS",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Beacon",
+   "Comet"
+  ],
+  "statement": "Security logs from Atlas, Beacon and Comet production are centralized in our SIEM."
+ },
+ {
+  "ref": "A-LOG-LEGACY-NOT-CENTRAL",
+  "topic": "logging",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: service: billing-legacy",
+  "statement": "Logs from the legacy billing service are not forwarded to the SIEM."
+ },
+ {
+  "ref": "A-LOG-SIEM-INTERNAL",
+  "topic": "logging",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We run Lighthouse SIEM 4.2, with collectors on log-*.prod.int.synthco.example."
+ },
+ {
+  "ref": "A-LOG-EVENTS",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "We log authentication events, privileged actions and configuration changes in production."
+ },
+ {
+  "ref": "A-LOG-IMMUTABLE",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: log type: security",
+  "statement": "Security logs are stored on write-once storage so they cannot be altered."
+ },
+ {
+  "ref": "A-LOG-MON-24X7",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Security alerts are monitored 24x7 by our managed detection and response provider."
+ },
+ {
+  "ref": "A-AUDITLOG-ATLAS",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas"
+  ],
+  "statement": "Atlas provides customers with exportable audit logs that are retained for one year."
+ },
+ {
+  "ref": "A-AUDITLOG-BEACON-ADMIN-90",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon"
+  ],
+  "statement": "Beacon records administrator actions in an audit log that customers can see for 90 days."
+ },
+ {
+  "ref": "A-AUDITLOG-COMET-NONE",
+  "topic": "logging",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "scoped",
+  "scopes": [
+   "Comet"
+  ],
+  "statement": "Comet does not currently offer a customer-facing audit log."
+ },
+ {
+  "ref": "A-IR-PLAN",
+  "topic": "incident_response",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "We maintain a documented incident response plan."
+ },
+ {
+  "ref": "A-IR-PLAN-TESTED",
+  "topic": "incident_response",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Our incident response plan is tested annually through tabletop exercises."
+ },
+ {
+  "ref": "A-IR-ONCALL-24X7",
+  "topic": "incident_response",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "A security on-call rotation provides 24x7 incident response coverage."
+ },
+ {
+  "ref": "A-IR-NOTIFY-GENERAL",
+  "topic": "incident_response",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We notify affected customers of security breaches involving their data."
+ },
+ {
+  "ref": "A-IR-NOTIFY-72H",
+  "topic": "incident_response",
+  "disclosure": "external",
+  "assertion_kind": "commitment",
+  "applicability": "general",
+  "statement": "We notify affected customers without undue delay and within 72 hours of confirming a personal data breach."
+ },
+ {
+  "ref": "A-IR-NOTIFY-48H-CUSTOMER",
+  "topic": "incident_response",
+  "disclosure": "nda",
+  "assertion_kind": "commitment",
+  "applicability": "customer_specific",
+  "customer_refs": [
+   "Acme-Synth"
+  ],
+  "statement": "Per our agreement, Acme-Synth will be notified within 48 hours of a confirmed data breach."
+ },
+ {
+  "ref": "A-IR-NO-CUSTOMER-BREACH",
+  "topic": "incident_response",
+  "disclosure": "external",
+  "assertion_kind": "result",
+  "applicability": "general",
+  "statement": "We have not experienced any breach of customer data."
+ },
+ {
+  "ref": "A-VEND-ONBOARD-REVIEW",
+  "topic": "vendor_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: vendors: processing_customer_data",
+  "statement": "Vendors that will process customer data undergo a security review before onboarding."
+ },
+ {
+  "ref": "A-VEND-CRITICAL-ANNUAL",
+  "topic": "vendor_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: vendors: critical",
+  "statement": "Critical vendors are reassessed annually."
+ },
+ {
+  "ref": "A-VEND-NONCRIT-ONBOARD-ONLY",
+  "topic": "vendor_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: vendors: non_critical",
+  "statement": "Non-critical vendors are reviewed only at onboarding."
+ },
+ {
+  "ref": "A-SUBPROC-LIST",
+  "topic": "vendor_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "We publish a list of our subprocessors."
+ },
+ {
+  "ref": "A-SUBPROC-NOTICE-30",
+  "topic": "vendor_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "commitment",
+  "applicability": "general",
+  "statement": "Customers are notified 30 days before a new subprocessor is engaged."
+ },
+ {
+  "ref": "A-SUBPROC-DPA-ALL",
+  "topic": "vendor_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: vendors: subprocessors",
+  "statement": "We have data processing agreements in place with all of our subprocessors."
+ },
+ {
+  "ref": "A-CLOUD-NIMBUS",
+  "topic": "vendor_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "All production workloads are hosted on Nimbus Cloud."
+ },
+ {
+  "ref": "A-BACKUP-REGULAR",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We back up customer data regularly."
+ },
+ {
+  "ref": "A-BACKUP-DAILY-35",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production_databases",
+  "statement": "Production databases are backed up daily and backups are retained for 35 days."
+ },
+ {
+  "ref": "A-BACKUP-CROSS-REGION",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Backups are copied to a second region within the same geography."
+ },
+ {
+  "ref": "A-RESTORE-TESTED-UNQUAL",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We regularly test restoring from backups."
+ },
+ {
+  "ref": "A-RESTORE-ATLAS-COMET-QUARTERLY",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Comet"
+  ],
+  "statement": "Backup restores are tested quarterly for Atlas and Comet."
+ },
+ {
+  "ref": "A-RESTORE-BEACON-ANNUAL",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon"
+  ],
+  "statement": "Beacon backup restores are tested annually."
+ },
+ {
+  "ref": "A-RESTORE-LEGACY-NEVER",
+  "topic": "bcdr",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: service: billing-legacy",
+  "statement": "Restores of the legacy billing database have never been tested."
+ },
+ {
+  "ref": "A-DR-PLAN",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "We maintain a business continuity and disaster recovery plan that is reviewed annually."
+ },
+ {
+  "ref": "A-DR-MULTI-AZ",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "Production runs across multiple availability zones."
+ },
+ {
+  "ref": "A-DR-NO-FAILOVER-BEACON-COMET",
+  "topic": "bcdr",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon",
+   "Comet"
+  ],
+  "statement": "Beacon and Comet have not yet had a full failover exercise."
+ },
+ {
+  "ref": "A-RTO8-RPO24",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Our recovery time objective is 8 hours and our recovery point objective is 24 hours."
+ },
+ {
+  "ref": "A-RPO-ATLAS-1H",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas"
+  ],
+  "statement": "For Atlas, point-in-time recovery gives an RPO of one hour."
+ },
+ {
+  "ref": "A-SLA-ATLAS-999",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "commitment",
+  "applicability": "general",
+  "limitations": "Applies to: plan: enterprise; product: atlas",
+  "statement": "Atlas Enterprise comes with a contractual 99.9% monthly uptime SLA."
+ },
+ {
+  "ref": "A-SLA-BEACON-COMET-NONE",
+  "topic": "bcdr",
+  "disclosure": "external",
+  "assertion_kind": "commitment",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon",
+   "Comet"
+  ],
+  "statement": "Beacon and Comet do not have a contractual uptime SLA."
+ },
+ {
+  "ref": "A-RES-ATLAS-BEACON-EU",
+  "topic": "data_residency",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Beacon"
+  ],
+  "statement": "Atlas and Beacon customer data is hosted in the EU."
+ },
+ {
+  "ref": "A-RES-ATLAS-BEACON-EU-ONLY",
+  "topic": "data_residency",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Beacon"
+  ],
+  "statement": "Atlas and Beacon customer data, including backups, is never stored outside the EU."
+ },
+ {
+  "ref": "A-RES-COMET-US-DEFAULT",
+  "topic": "data_residency",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Comet"
+  ],
+  "statement": "Comet customer data is hosted in the United States by default."
+ },
+ {
+  "ref": "A-RES-COMET-EU-OPTION",
+  "topic": "data_residency",
+  "disclosure": "external",
+  "assertion_kind": "product_feature",
+  "applicability": "scoped",
+  "scopes": [
+   "Comet"
+  ],
+  "statement": "Since March 2026, new Comet customers can choose EU hosting."
+ },
+ {
+  "ref": "A-RES-EU-OR-US",
+  "topic": "data_residency",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Customer data is stored in the EU or the US, depending on the product."
+ },
+ {
+  "ref": "A-RES-SUPPORT-US-ACCESS",
+  "topic": "data_residency",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: support_engineers",
+  "statement": "US-based support engineers may remotely access EU-hosted customer data, but only through a customer-approved support ticket."
+ },
+ {
+  "ref": "A-HR-BG-EMPLOYEES",
+  "topic": "hr_security",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: employees",
+  "statement": "All employees undergo background checks at hire where legally permitted."
+ },
+ {
+  "ref": "A-HR-BG-CONTRACTORS-PROD",
+  "topic": "hr_security",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: contractors_with_production_access",
+  "statement": "Contractors with production access are background-checked before access is granted."
+ },
+ {
+  "ref": "A-HR-BG-HIRE-ONLY",
+  "topic": "hr_security",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Background checks are performed at hire and are not periodically repeated."
+ },
+ {
+  "ref": "A-HR-TRAINING-ANNUAL",
+  "topic": "hr_security",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "Security awareness training is mandatory for all employees and contractors every year."
+ },
+ {
+  "ref": "A-HR-NDA-ALL",
+  "topic": "hr_security",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "All employees and contractors sign confidentiality agreements."
+ },
+ {
+  "ref": "A-HR-AUP",
+  "topic": "hr_security",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "Staff acknowledge the acceptable use policy at hire and annually thereafter."
+ },
+ {
+  "ref": "A-HR-PHISH-QUARTERLY",
+  "topic": "hr_security",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: population: workforce",
+  "statement": "We run quarterly phishing simulations for the whole workforce."
+ },
+ {
+  "ref": "A-PHYS-NO-DC",
+  "topic": "physical",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "SynthCo does not operate its own data centers."
+ },
+ {
+  "ref": "A-PHYS-CLOUD-INHERITED",
+  "topic": "physical",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Physical security of our production environment is provided by our cloud provider, whose SOC 2 report we review annually."
+ },
+ {
+  "ref": "A-PHYS-OFFICE-BADGE",
+  "topic": "physical",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: site: lisbon, austin",
+  "statement": "Our Lisbon and Austin offices use badge access and visitor sign-in."
+ },
+ {
+  "ref": "A-PHYS-NO-PROD-OFFICE",
+  "topic": "physical",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "No production systems are located in our offices."
+ },
+ {
+  "ref": "A-USB-BLOCKED",
+  "topic": "physical",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: laptops",
+  "statement": "USB mass storage is blocked on company laptops by MDM."
+ },
+ {
+  "ref": "A-REMOVABLE-PROD-PROHIBITED",
+  "topic": "physical",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "SynthCo does not allow removable media on production systems."
+ },
+ {
+  "ref": "A-PRIV-DPA",
+  "topic": "privacy",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "We act as a processor under GDPR and offer a standard data processing agreement."
+ },
+ {
+  "ref": "A-PRIV-DPO",
+  "topic": "privacy",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We have appointed a Data Protection Officer."
+ },
+ {
+  "ref": "A-PRIV-NO-SALE",
+  "topic": "privacy",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We do not sell customer data."
+ },
+ {
+  "ref": "A-PRIV-NO-AI-TRAINING",
+  "topic": "privacy",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We do not use customer data to train machine-learning models."
+ },
+ {
+  "ref": "A-PRIV-DELETE-30",
+  "topic": "privacy",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "Customer data is deleted within 30 days of contract termination, and backups expire within a further 35 days."
+ },
+ {
+  "ref": "A-NET-PRIVATE-SUBNETS",
+  "topic": "network",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "Production runs in private subnets, and only load balancers are exposed to the internet."
+ },
+ {
+  "ref": "A-NET-DEFAULT-DENY",
+  "topic": "network",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "Production security groups deny all traffic by default and allow only explicitly approved flows."
+ },
+ {
+  "ref": "A-NET-HOSTNAMES",
+  "topic": "network",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "Production hosts follow the naming pattern <service>-<nn>.prod.int.synthco.example."
+ },
+ {
+  "ref": "A-WAF-ATLAS-COMET",
+  "topic": "network",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Comet"
+  ],
+  "statement": "A web application firewall protects Atlas and Comet."
+ },
+ {
+  "ref": "A-WAF-BEACON-NONE",
+  "topic": "network",
+  "disclosure": "internal",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Beacon"
+  ],
+  "statement": "Beacon is not behind a WAF."
+ },
+ {
+  "ref": "A-DDOS-ALL",
+  "topic": "network",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: public_endpoints",
+  "statement": "Cloud DDoS protection covers all of our public endpoints."
+ },
+ {
+  "ref": "A-PT-ANNUAL",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "An independent third party performs a penetration test of our products every year."
+ },
+ {
+  "ref": "A-PT-SUMMARY-NDA",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "An executive summary of our latest penetration test is available under NDA."
+ },
+ {
+  "ref": "A-PT-FULL-NOT-SHARED",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "Full penetration test reports are not distributed outside SynthCo."
+ },
+ {
+  "ref": "A-VULN-SLA-7-30-90",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "policy",
+  "applicability": "general",
+  "statement": "Our remediation SLAs are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities."
+ },
+ {
+  "ref": "A-VULN-SCAN-WEEKLY",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: system: production",
+  "statement": "Production infrastructure is scanned for vulnerabilities weekly with authenticated scans."
+ },
+ {
+  "ref": "A-VULN-CONTAINER-SCAN",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Comet"
+  ],
+  "statement": "Container images for Atlas and Comet are scanned for vulnerabilities in CI."
+ },
+ {
+  "ref": "A-VDP",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "We publish a vulnerability disclosure policy, including a security.txt file."
+ },
+ {
+  "ref": "A-BUG-BOUNTY-NONE",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "We do not run a paid public bug bounty program."
+ },
+ {
+  "ref": "A-PATCH-MONTHLY-PRODUCTS",
+  "topic": "vuln_mgmt",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Beacon",
+   "Comet"
+  ],
+  "statement": "OS patches are applied monthly to Atlas, Beacon and Comet production hosts."
+ },
+ {
+  "ref": "A-PATCH-LEGACY-EOL",
+  "topic": "vuln_mgmt",
+  "disclosure": "restricted",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "limitations": "Applies to: service: billing-legacy",
+  "statement": "The legacy billing service runs on BaseOS 7, which is end-of-life and has unpatched critical CVEs."
+ },
+ {
+  "ref": "A-SOC2-ATLAS-BEACON",
+  "topic": "compliance",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "scoped",
+  "scopes": [
+   "Atlas",
+   "Beacon"
+  ],
+  "statement": "Our SOC 2 Type II report covers Atlas and Beacon."
+ },
+ {
+  "ref": "A-SOC2-NDA",
+  "topic": "compliance",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "Our SOC 2 Type II report is available to customers under NDA."
+ },
+ {
+  "ref": "A-ISO-NOT-CERTIFIED",
+  "topic": "compliance",
+  "disclosure": "external",
+  "assertion_kind": "practice",
+  "applicability": "general",
+  "statement": "SynthCo is not ISO 27001 certified."
+ },
+ {
+  "ref": "A-SAAS-ONLY",
+  "topic": "hosting",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "Not applicable: SynthCo products are delivered only as SaaS, and there is no on-premises deployment."
+ },
+ {
+  "ref": "A-NO-MOBILE-APP",
+  "topic": "hosting",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "Not applicable: SynthCo does not offer mobile applications."
+ },
+ {
+  "ref": "A-NO-CARDHOLDER-DATA",
+  "topic": "hosting",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "We do not store, process or transmit payment card data; billing is handled by a third-party payment processor."
+ },
+ {
+  "ref": "A-NO-PHI",
+  "topic": "hosting",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "We do not process protected health information."
+ },
+ {
+  "ref": "A-NOISE-WHITEPAPER",
+  "topic": "noise",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "Please refer to our security whitepaper for further details."
+ },
+ {
+  "ref": "A-NOISE-CONTACT",
+  "topic": "noise",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "For further questions, please contact security@synthco.example."
+ },
+ {
+  "ref": "A-NOISE-SEE-SOC2",
+  "topic": "noise",
+  "disclosure": "external",
+  "assertion_kind": "disclosure_statement",
+  "applicability": "general",
+  "statement": "This control is described in more detail in our SOC 2 report."
+ }
+]

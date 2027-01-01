@@ -13,6 +13,7 @@ x-app: &app
     SQP_DATABASE_URL: postgresql+psycopg://sqp:${DEMO_POSTGRES_PASSWORD:-demo-only-password}@postgres:5432/sqp_demo
     SQP_SECRET_KEY: ${DEMO_SECRET_KEY:?set DEMO_SECRET_KEY (32+ chars)}
     SQP_ENCRYPTION_KEY: ${DEMO_ENCRYPTION_KEY:?set DEMO_ENCRYPTION_KEY (32+ chars)}
+    SQP_SETUP_TOKEN: ${DEMO_SETUP_TOKEN:-}
     SQP_COOKIE_SECURE: "false"
     SQP_FORWARDED_ALLOW_IPS: ${DEMO_FORWARDED_ALLOW_IPS:-127.0.0.1}
   volumes:

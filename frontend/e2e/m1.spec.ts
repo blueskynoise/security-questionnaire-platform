@@ -49,12 +49,13 @@ test("setup wizard collects only workspace name and administrator", async () => 
   await expect(page.getByText("Not yet approved for real data")).toBeVisible();
   await bothThemes(page, "setup");
   const inputs = page.locator("form input");
-  await expect(inputs).toHaveCount(5); // name, your name, email, password, confirm
+  await expect(inputs).toHaveCount(6); // name, your name, email, password, confirm, setup token
   await page.getByLabel("Workspace name").fill("E2E Workspace");
   await page.getByLabel("Your name").fill(ADMIN.name);
   await page.getByLabel("Your email").fill(ADMIN.email);
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await page.getByLabel("Confirm password").fill(ADMIN.password);
+  await page.getByLabel("Setup token").fill("e2e-setup-token-not-a-secret-0123");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
@@ -68,8 +69,8 @@ test("fresh workspace overview is empty, with the readiness notice", async () =>
 
 test("planned areas say so honestly", async () => {
   // Not in the sidebar, so nobody runs into it; reachable from search, where it's marked.
-  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Corpus/ })).toHaveCount(0);
-  await page.goto("/corpus");
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Insights/ })).toHaveCount(0);
+  await page.goto("/insights");
   await expect(page.getByText("Not built yet")).toBeVisible();
   await expect(page.getByText(/is designed and on the roadmap/)).toBeVisible();
 });

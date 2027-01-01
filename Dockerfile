@@ -22,6 +22,7 @@ RUN mkdir -p /data/blobs && chown -R sqp:sqp /data
 ENV PATH="/app/.venv/bin:$PATH" SQP_FRONTEND_DIST=/app/frontend SQP_BLOB_PATH=/data/blobs
 USER sqp
 EXPOSE 8000
+# PORT is set by hosts such as Railway; 8000 otherwise.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status==200 else 1)"
-CMD ["sh", "-c", "python -m sqp migrate && exec uvicorn --factory sqp.app:create_app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=${SQP_FORWARDED_ALLOW_IPS:-127.0.0.1}"]
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%s/api/health' % os.environ.get('PORT','8000')).status==200 else 1)"
+CMD ["sh", "-c", "python -m sqp migrate && exec uvicorn --factory sqp.app:create_app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=${SQP_FORWARDED_ALLOW_IPS:-127.0.0.1}"]

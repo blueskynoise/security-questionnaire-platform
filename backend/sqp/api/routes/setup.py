@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -24,12 +26,33 @@ from sqp.models import IdentityLink, LocalCredential, Person, Workspace
 
 router = APIRouter(prefix="/api/setup", tags=["setup"])
 
+SETUP_TOKEN_HEADER = "x-sqp-setup-token"  # noqa: S105 (a header name, not a secret)
+
+
+def _check_token(request: Request) -> None:
+    """First-run setup always needs the setup token: SQP_SETUP_TOKEN, or the one-time token the server
+    generated and logged at startup when none was configured. Network position (loopback, proxies,
+    tunnels) is never trusted, so a public deployment cannot be claimed by a visitor."""
+    expected: str = request.app.state.setup_token
+    given = request.headers.get(SETUP_TOKEN_HEADER, "")
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        raise ApiError(
+            403,
+            "setup_token_invalid",
+            "The setup token is missing or wrong. Use SQP_SETUP_TOKEN, or the one-time token in the "
+            "server log.",
+        )
+
 
 @router.get("", dependencies=[public("the SPA must know whether first-run setup is needed")])
 def setup_status(request: Request, db: Session = Depends(get_db)) -> dict[str, object]:
     settings: Settings = request.app.state.settings
     exists = db.scalar(select(Workspace.id).where(Workspace.id == 1)) is not None
-    return {"setup_required": not exists, "environment": settings.environment.value}
+    return {
+        "setup_required": not exists,
+        "environment": settings.environment.value,
+        "setup_token_required": not exists,
+    }
 
 
 @router.post(
@@ -41,6 +64,7 @@ def run_setup(
     settings: Settings = request.app.state.settings
     if db.scalar(select(Workspace.id).where(Workspace.id == 1)) is not None:
         raise ApiError(409, "already_set_up", "This workspace has already been set up.")
+    _check_token(request)
     email = normalize_email(str(body.admin_email))
     try:
         check_policy(body.admin_password, email=email)

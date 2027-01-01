@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   ListChecks,
   MessagesSquare,
-  Plug,
   Settings,
   Upload,
   type LucideIcon,
@@ -30,12 +29,11 @@ export const NAV: NavItem[] = [
   { label: "Overview", to: "/", icon: LayoutDashboard, visible: staff },
   { label: "Questionnaires", to: "/questionnaires", icon: ClipboardList, visible: staff },
   { label: "Review queue", to: "/review", icon: ListChecks, visible: can.readHistory },
+  { label: "Corpus", to: "/corpus", icon: FileStack, visible: staff },
   { label: "Imports", to: "/imports", icon: Upload, visible: can.readHistory },
   { label: "SME requests", to: "/sme-requests", icon: MessagesSquare, planned: true, visible: staff },
   { label: "My requests", to: "/my-requests", icon: Inbox, planned: true, visible: (s) => hasRole(s, "sme") && !staff(s) },
-  { label: "Corpus", to: "/corpus", icon: FileStack, planned: true, visible: staff },
   { label: "Insights", to: "/insights", icon: BarChart3, planned: true, visible: staff },
-  { label: "Integrations", to: "/integrations", icon: Plug, planned: true, visible: (s) => hasRole(s, "admin") },
   { label: "Settings", to: "/settings", icon: Settings, visible: () => true },
 ];
 

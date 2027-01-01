@@ -68,3 +68,13 @@ async def run_normalization(run_id: str) -> str:
     from sqp.history.jobs import run_normalization_job
 
     return await asyncio.to_thread(run_normalization_job, run_id)
+
+
+# --- M5: answer generation ---------------------------------------------------------------------------
+
+
+@app.task(queue="generation")
+async def generate_answers(run_id: str) -> str:
+    from sqp.generation.jobs import run_generation_job
+
+    return await asyncio.to_thread(run_generation_job, run_id)

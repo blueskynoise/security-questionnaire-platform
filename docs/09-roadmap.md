@@ -19,7 +19,12 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 | M1 Foundation | Tested, with known limitations (`docs/evidence/M1.md`). Reviewed in a separate agent context with no access to the implementation conversation (`docs/evidence/M1-review.md`); material findings fixed with regression tests. Not Independently verified in the D19 sense (that needs the product owner or another reviewer) |
 | M2 Manual questionnaire operations | Tested, with known limitations (`docs/evidence/M2.md`). Code-reviewed in a separate agent context; not Independently verified in the D19 sense. No assessment-platform compatibility is claimed ("Structure preserved" only) |
 | M3 Historical ingestion and normalization | Tested on synthetic data only, with known limitations (`docs/evidence/M3.md`); paraphrase grouping is weak. Code-reviewed in a separate agent context; not Independently verified in the D19 sense. No real-world effectiveness is claimed |
-| M4–M9 | Planned |
+| M3.1 Normalization research | Tested, with known limitations (`docs/evidence/M3.1-completion.md`, `M3.1-D-oob.md`). Exact grouping stays the product default. Approach D is experimental: criterion 2 failed, holdout2 sealed, no rerun planned |
+| D27 Processing authorization | Tested and reviewed by a separate agent (`docs/12-data-processing-policy.md` Appendix C); closeout 2026-12-08 (12 §5.7, §6, R-PROV). No product feature calls a model yet |
+| M4 Governed knowledge | In progress |
+| M5 | Planned |
+| **C1 Product-owner acceptance and real AI validation** | Planned, **mandatory**, immediately after M5. Feature development stops until the product owner approves |
+| M6–M9 | Planned; not started before C1 is approved |
 | Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
 | Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |
 
@@ -105,6 +110,12 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 
 ## M4 — Governed knowledge management
 
+> **Status (2026-12-08):**
+> - Implemented and tested on synthetic data, with an independent automated review whose findings were fixed: `docs/evidence/M4.md`.
+> - **Not human-verified.**
+> - Awaiting the product owner's review before M5.
+> - Automatic opening of reverification flags is deferred (see the evidence note).
+
 **Scope:**
 - Knowledge items and revisions, the two approval kinds and the approval policy.
 - Disclosure, applicability and scope. The eligibility function.
@@ -144,6 +155,52 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - First evaluation run: B2, B3 and B4 on the development split, report committed.
 
 **Events introduced:** generation.*, retrieval.performed, ai.call.completed.
+
+**Additional M5 scope (roadmap amendment of 2026-12-08):**
+- The first **hosted provider adapter**, under `sqp.ai.providers`, reachable only through `AIGateway.invoke` and the processing boundary.
+- **API key configuration** supplied by the product owner: stored server-side only (an environment variable or secret referenced by `credential_ref`, or encrypted at rest). Never committed, hard-coded, returned to the browser or written to logs.
+- The **minimum processing-authorization UI** needed to operate this without editing database records or calling internal APIs:
+  - provider and model selection (destinations);
+  - provider and workload authorization (policy);
+  - source processing authorization;
+  - suspension;
+  - usage limits.
+  Not a comprehensive governance interface.
+- **Execution safeguards, verified before real model execution is enabled:**
+  - authorization enforced through the real adapter;
+  - synthetic sources authorized explicitly;
+  - unauthorized requests denied;
+  - customer identifiers handled as designed;
+  - graceful handling of failures, timeouts and refusals;
+  - token usage and cost recorded where reliably available;
+  - configurable spending and usage limits enforced as documented;
+  - background retries re-authorized (12 §5.5).
+  (The amendment text received was cut off after "Background retries"; any further safeguards will be added when the full text is supplied.)
+- **No provider cost** is incurred without the product owner's explicit authorization.
+
+## C1 — Product-owner acceptance and real AI validation (mandatory checkpoint)
+
+**Why.** Automated tests and independent automated reviews establish technical correctness. They do not establish usability, workflow efficiency or practical value. The product owner exercises the application personally before development continues into integrations and advanced functionality.
+
+**Timing.** After M4 (and its review gate) and M5. Feature development then **stops**. M6 does not start automatically. Missing Slack, advanced SME collaboration, analytics, optimization recommendations or SSO must not delay this checkpoint.
+
+**This is not a production-readiness gate** (10 §5 still governs real data):
+- **Synthetic data only.** No real questionnaires, customer information or confidential records before production readiness.
+- **Local authentication** is acceptable for this isolated, access-controlled deployment.
+- **No production overlap.** The evaluation deployment and its credentials cannot reach any future production environment: separate project, database, secrets and provider key, and `SQP_ENVIRONMENT` set so the environment guard (INV-11) refuses cross-use.
+
+**Deliverables:**
+- An **isolated Railway deployment** for hands-on testing. It is assessed and documented against: application deployment, background worker, PostgreSQL, persistent storage for original questionnaire files, migrations, environment configuration, secret management, HTTPS, health checks, backup and restore, application and worker logs, resource requirements, and synthetic-environment isolation. The existing API, worker and PostgreSQL architecture is adapted; new infrastructure is added only on demonstrated need.
+- **No paid infrastructure or provider cost** without the product owner's explicit authorization.
+- A test guide for the product owner, with synthetic data loaded and the real provider configured with the product owner's key.
+
+**Preliminary deployment finding (2026-12-08; to be confirmed during C1 preparation).**
+- **The issue:** `compose.yaml` mounts one `blobs` volume into both `api` and `worker`, and the worker reads uploaded originals. A hosted platform volume normally attaches to one service, so this does not translate directly.
+- **Smallest candidate change:** a PostgreSQL-backed implementation of the existing `BlobStore` interface (content-addressed, write-once, hash-verified). Both services already share the database, and database backups then cover originals too. Expected volumes (envelope: 100 files, 50,000 answers; CSV originals) are small.
+- **Alternatives:** an object-storage bucket (a new dependency), or running API and worker in one service (couples their scaling and restarts).
+- The decision is made, with tradeoffs, when C1 preparation starts.
+
+**Exit.** The product owner records an explicit decision: proceed to M6, revise earlier milestones first, or change direction. Their findings feed the roadmap.
 
 ## M6 — SME collaboration and Slack
 
@@ -200,6 +257,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - Dependency audit, CSP and header review, retention and deletion jobs.
 - **Restore and deletion reconciliation (D25):** `ops/restore.sh` replays `deletion_log` entries newer than the backup before reopening; until then a restore with a `deletion_log` present fails closed.
 - A separate database role for retention deletion, so the application role cannot DELETE or TRUNCATE events or disable their trigger (T13; M1 review F14).
+- The same separation for the processing-authorization tables (12 §5.7): the application role does not own them; retention deletion of decision rows (T14) runs as the maintenance role, permitted by the trigger functions, and is written to `deletion_log`.
 - OIDC SSO (if decision D3 = yes).
 - Documentation for deployment and operations.
 
@@ -218,4 +276,4 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 - The CSV format subsystem is in M2 (it is the critical path for live work). M3 adds bulk import, ZIP, history and normalization over the same adapter.
 - XLSX, DOCX and PDF adapters and the browser-extension adapter are **not scheduled**. They enter the roadmap when metric F9 shows demand (00 S15, 11 §8).
 - Evaluation fixtures (the SynthCo generator) start in M3, because they are needed as import test data. The full evaluation is M9, with an interim run in M5.
-- M6 and M7 can proceed in parallel after M5. M7 only needs events from M2 to M5 to exist.
+- M6 and M7 can proceed in parallel after **C1 is approved**. M7 only needs events from M2 to M5 to exist.
