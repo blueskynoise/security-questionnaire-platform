@@ -766,6 +766,7 @@ def _statement(
         spoken = [r.stances[i] for i in p if ws[i].choice is None]
         partly = {d for n, a in enumerate(spoken) for b in spoken[n + 1 :] for d in differences.minor(a, b)}
         partly |= _unsaid(r, p)
+        partly = partly or _uneven([ws[i].text for i in p if ws[i].choice is None])
         # A limit or a time the model read from all sentences together may belong to another part.
         limit = scope if len(p) == len(ids) or _about(scope, members) else ""
         when = time if len(p) == len(ids) or not spoken else _TIME_OF[spoken[0].time]
@@ -809,6 +810,38 @@ def _statement(
     return out
 
 
+# Words that add nothing to a claim.
+_FILL = frozenset(content_stems("using used use via also currently current keep kept retain retained"))
+# Numbers and periods are compared as figures: "annually" and "every year" are not two different words.
+_FIGURES = frozenset(
+    content_stems(
+        "every each once per hourly hour hours daily day days weekly week weeks monthly month months "
+        "quarterly quarter yearly annually annual year years one two three four five six ten twelve"
+    )
+)
+
+
+def _uneven(texts: Sequence[str]) -> set[str]:
+    """What to tell a reader about sentences that differ in words no rule knows: one says all that another
+    says and more, or they are nearly the same but for a word. People who mean the same thing seldom write
+    like that, and a model that merged them may have missed what the words add."""
+    each = [frozenset(w.rstrip("e") for w in content_stems(t) if w not in _FILL) for t in texts]
+    bare = [frozenset(w for w in x if w not in _FIGURES and not w.isdigit()) for x in each]
+    found = {
+        d
+        for n in range(len(texts))
+        for k in range(n + 1, len(texts))
+        if _gap(bare[n], bare[k]) and (d := _gap(each[n], each[k]))
+    }
+    return {"more"} if "more" in found else found
+
+
+def _gap(a: frozenset[str], b: frozenset[str]) -> str:
+    if a < b or b < a:
+        return "more"
+    return "detail" if a != b and len(a & b) >= max(3, 0.6 * len(a | b)) else ""
+
+
 def _unsaid(r: Reading, members: Sequence[int]) -> set[str]:
     """What to tell a reader about a bare "yes" beside a sentence that says something does not happen."""
     yes = [r.stances[i] for i in members if r.ws[i].choice == "yes"]
@@ -821,25 +854,33 @@ NEW_SINCE = (
 )
 
 
-def later(ws: Sequence[Wording], members: Sequence[int], decided: str) -> Statement | None:
-    """What past answers found after `decided` was decided say differently, as a statement of its own."""
-    names = differences.names([decided, *(t for i in members for t in (ws[i].text, ws[i].question))])
-    r, known = read(ws, members, names), stance(decided, names)
+def later(
+    ws: Sequence[Wording], members: Sequence[int], decided: Sequence[str]
+) -> tuple[list[Statement], set[str]]:
+    """What past answers found after `decided` was decided say differently from all of it: statements of
+    their own, checked against each other like any others, and how those relate."""
+    names = differences.names([*decided, *(t for i in members for t in (ws[i].text, ws[i].question))])
+    r = read(ws, members, names)
 
-    def differs(i: int) -> bool:
+    def differs(i: int, text: str) -> bool:
+        known = stance(text, names)
         if ws[i].choice == "no":
             return not (known.denies or known.hinders)
         if ws[i].choice:
             return bool(differences.rival(r.stances[i], known)) or known.denies and not r.stances[i].denies
         return bool(differences.news(r.stances[i], known)) or disagree(
-            ws[i], Wording("", decided, "", extract(decided))
+            ws[i], Wording("", text, "", extract(text))
         )
 
-    found = sorted(i for i in members if differs(i))
-    if not found:
-        return None
-    text = as_sentence(_fair_source(r, found) or _usual_source(r, found))
-    return Statement(text, found, time=_TIME_OF[r.stances[found[0]].time], check=NEW_SINCE)
+    new = sorted(i for i in members if all(differs(i, text) for text in decided))
+    if not new:
+        return [], set()
+    relations: set[str] = set()
+    out = _statement({}, new, r, {}, Counter(), relations)
+    for s in out:
+        s.text, s.check, s.share = as_sentence(s.text), NEW_SINCE, "unsure"
+        s.time = _TIME_OF[r.stances[s.members[0]].time]
+    return out, relations
 
 
 def _relates(why: str, a: Stance, b: Stance) -> str:

@@ -19,7 +19,7 @@ from sqp.processing import admin
 from sqp.processing.boundary import Ref, digest, filter_eligible
 from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
 from tests.conftest import create_login_person, grant, login_ready, new_client
-from tests.test_generation import ENCRYPTED
+from tests.test_generation import ENCRYPTED, Env, citing_first
 from tests.test_generation import settings as settings  # noqa: PLC0414 - fixture
 from tests.test_knowledge import approve, external, mk, revise
 from tests.test_processing_boundary import World
@@ -386,10 +386,10 @@ def test_confirming_counts_only_for_what_was_shown(w: World, c: Any) -> None:
     asked = setup(c, library=True, confirm=False, status=409)["error"]["details"]
     assert any("Names of customers are replaced" in x for x in asked["summary"]) and not asked["changed"]
     advanced(c, identifiers="original")  # somebody else, meanwhile
-    again = setup(c, library=True, confirmed_version=asked["version"], status=409)["error"]["details"]
+    again = setup(c, library=True, shown=asked["shown"], status=409)["error"]["details"]
     assert any("sent as they are" in x for x in again["summary"]) and again["changed"]
     assert not state(c)["purposes"]["library"]
-    setup(c, library=True, confirmed_version=again["version"])
+    setup(c, library=True, shown=again["shown"])
     assert state(c)["purposes"]["library"]
 
 
@@ -612,3 +612,134 @@ def test_the_provider_check_reports_codes_only(monkeypatch: Any) -> None:
     missing = anthropic.NotFoundError("x", response=httpx.Response(404, request=request), body=None)
     assert check(denied) == "permission_denied"
     assert check(missing) == "model_not_found"
+
+
+# --- what the last independent review found ---------------------------------------------------------------
+
+
+def _old_nda(w: World, c: Any) -> str:
+    nda = approve(c, mk(c, "Penetration tests are run every year.", applicability="general", **NDA))
+    rev = nda["approved_revision_id"]
+    with w.db() as db:
+        admin.authorize_record(db, w.actor, "knowledge_revision", uuid.UUID(rev), confirm=True)
+        db.commit()
+    setup(c, include_nda=False)
+    assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
+    return rev
+
+
+def test_one_by_one_does_not_bring_back_a_class_left_out(w: World, c: Any) -> None:
+    """Switching to the stricter 'One by one' asks nothing, so it must not let more be sent."""
+    rev = _old_nda(w, c)
+    advanced(c, standing={}, confirm_expansion=False)
+    assert state(c)["include_nda"] is False
+    assert reasons(w, G, "knowledge_revision", rev) != set()
+
+
+def test_single_records_does_not_bring_back_a_class_left_out(w: World, c: Any) -> None:
+    rev = _old_nda(w, c)
+    advanced(c, mode="explicit_records")
+    assert state(c)["include_nda"] is False
+    assert reasons(w, G, "knowledge_revision", rev) != set()
+
+
+def test_second_person_is_told_that_the_two_person_rule_ends(w: World, c: Any) -> None:
+    setup(c)
+    advanced(c, dual_approval=True)
+    advanced(c, dual_approval=False)
+    text = " ".join(state(c)["pending"]["summary"]).lower()
+    assert "second person" in text or "two-person" in text or "approve" in text.replace("approved", "")
+
+
+def test_second_person_sees_what_is_general(w: World, c: Any) -> None:
+    """Answers general, library item by item: the summary must not say statements are allowed one by one."""
+    setup(c)
+    advanced(c, dual_approval=True)
+    now = c.get("/api/processing/policy").json()["current"]
+    dests = {k: [*v["workloads"], "normalization"] for k, v in now["destinations"].items()}
+    advanced(c, destinations=dests)
+    text = " ".join(state(c)["pending"]["summary"])
+    assert "every approved statement" in text, text
+
+
+def test_turning_one_purpose_off_works_at_once_with_two_people_one_by_one(w: World, c: Any) -> None:
+    setup(c, library=True)
+    advanced(c, standing={}, dual_approval=True)
+    setup(c, answers=True, library=False, confirm=False)
+    assert state(c)["purposes"] == {"answers": True, "library": False} and state(c)["pending"] is None
+
+
+def test_confirming_counts_only_for_the_connection_shown(w: World, c: Any) -> None:
+    first = w.destination(provider="deterministic", model="deterministic-v1", cred=None)
+    second = w.destination(provider="anthropic", model="claude-haiku-5-5", cred="env:ANTHROPIC_API_KEY")
+    answers, library = ["generation"], ["normalization"]
+    body = {
+        "mode": "authorized_sources",
+        "destinations": {first: answers, second: library},
+        "standing": {"knowledge": answers, "questionnaire": answers, "import_batch": [*answers, *library]},
+        "knowledge_excluded": ["internal", "nda"],
+        "confirm_expansion": True,
+    }
+    assert c.post("/api/processing/policy", json=body).status_code == 201
+    asked = setup(c, library=True, include_nda=True, confirm=False, status=409)["error"]["details"]
+    assert any("To build the answer library, claude-haiku-5-5 at Anthropic" in x for x in asked["summary"])
+    # Somebody else changes the second connection meanwhile.
+    r = c.put(
+        f"/api/processing/destinations/{second}",
+        json={
+            "name": "second",
+            "provider": "anthropic",
+            "model": "claude-sonnet-5-6",
+            "credential_ref": "env:ANTHROPIC_API_KEY",
+            "status": "enabled",
+        },
+    )
+    assert r.status_code == 200, r.text
+    c.put(
+        "/api/processing/setup",
+        json={
+            "provider": "deterministic",
+            "model": "deterministic-v1",
+            "credential_ref": None,
+            "answers": True,
+            "library": True,
+            "include_nda": True,
+            "confirm": True,
+            "shown": asked["shown"],
+        },
+    )
+    grants = c.get("/api/processing/policy").json()["current"]["destinations"]
+    assert "normalization" not in grants[first]["workloads"], (
+        "the library went to a provider nobody was shown"
+    )
+
+
+def test_a_hold_can_be_taken_back_in_single_records_mode(w: World, c: Any) -> None:
+    setup(c)
+    advanced(c, mode="explicit_records")
+    qn, _ = live(c)
+    with w.db() as db:
+        admin.set_hold(db, w.actor, "questionnaire", uuid.UUID(qn), True, "x")
+        db.commit()
+    assert c.get(f"/api/processing/access/questionnaire/{qn}").json()["state"] == "stopped"
+    r = c.post("/api/processing/access/allow", json={"kind": "questionnaire", "id": qn, "confirm": True})
+    assert r.status_code == 200, r.text
+
+
+def test_nda_text_stays_here_after_choosing_one_by_one(w: World, c: Any) -> None:
+    """End to end, with what the provider received."""
+
+    said = "Customer data is encrypted at rest with keys held in our Alder Root vault."
+    rec = RecordingProvider(respond=citing_first())
+    env = Env(w, c, rec, ("Is customer data encrypted at rest?",))
+    item = approve(c, mk(c, said, applicability="general", **NDA))
+    env.authorize_knowledge()  # how the release before did it: every approved statement, one by one
+    env.authorize_questionnaire()
+    assert c.patch(f"/api/questionnaires/{env.qn}", json={"nda_in_place": "yes"}).status_code == 200
+    setup(c, include_nda=False)
+    env.run()
+    assert said not in str([i.text for q in rec.requests for i in q.items])
+    advanced(c, standing={}, confirm_expansion=False)  # Advanced, Permission: One by one
+    assert state(c)["include_nda"] is False and item["id"]
+    env.run()
+    assert said not in str([i.text for q in rec.requests for i in q.items])

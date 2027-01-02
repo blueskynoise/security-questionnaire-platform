@@ -786,8 +786,18 @@ def _reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> LibraryTopic:
             403, "restricted_content", "Part of this is restricted. Ask someone with restricted access."
         )
     made = {uuid.UUID(x["id"]): str(x["revision_id"]) for x in t.outcome.get("items", [])}
+    # What had been decided by itself, before or beside this decision, is not part of it and stays, with
+    # its statement in the library. "Later" was about what it put off; older outcomes don't say.
+    if t.status == "deferred":
+        mine = {str(p.id) for p in members if p.status == "deferred"}
+    else:
+        mine = set(t.outcome.get(DECIDED) or (str(p.id) for p in members))
     # Drafts written from these suggestions later, outside the review, belong to the decision as well.
-    later = [p.knowledge_item_id for p in members if p.knowledge_item_id and p.knowledge_item_id not in made]
+    later = [
+        p.knowledge_item_id
+        for p in members
+        if p.knowledge_item_id and p.knowledge_item_id not in made and str(p.id) in mine
+    ]
     for item_id, rev_id in db.execute(
         select(KnowledgeRevision.item_id, KnowledgeRevision.id).where(
             KnowledgeRevision.item_id.in_(later), KnowledgeRevision.rev == 1
@@ -808,12 +818,10 @@ def _reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> LibraryTopic:
                 {"item_id": str(item.id), "display_id": item.display_id},
             )
         service.archive(ctx, item_id, f"Undone in review ({t.display_id})")
-    # What had been decided by itself before is not part of this decision. Older ones don't say.
-    mine = set(t.outcome.get(DECIDED) or ()) & {str(p.id) for p in members}
     for p in members:
         if p.knowledge_item_id in made:
             p.knowledge_item_id = None
-        if p.status != "open" and (not mine or str(p.id) in mine):
+        if p.status != "open" and str(p.id) in mine:
             normalize.decide(ctx, p.id, "reopen", revision=p.revision)
     before = t.status
     _back(ctx, t, t.outcome.get(BEFORE) or {})

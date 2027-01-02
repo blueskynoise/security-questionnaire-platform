@@ -277,12 +277,14 @@ def arranged(
                 new = {ws[i].key for i in s.members if uses[i] == 1} - known.digests
                 new -= {k for k in new if k in by_digest}
                 at = [i for i in s.members if ws[i].key in new]
-                fresh = topics.later(ws, at, known.statement) if at and not known.closed else None
-                if fresh is not None:
-                    new -= {ws[i].key for i in fresh.members}
-                    g.drafts.append(
-                        _draft(result, ws, clusters, fresh, t, claims_of(fresh.members), used_keys)
-                    )
+                if at and not known.closed:
+                    texts = list(dict.fromkeys(d.statement for d in hits if not d.closed))
+                    fresh, relate = topics.later(ws, at, texts)
+                    if len(fresh) > 1:
+                        g.relation = next((r for r in _WORST if r in {g.relation, *relate}), g.relation)
+                    for x in fresh:
+                        new -= {ws[i].key for i in x.members}
+                        g.drafts.append(_draft(result, ws, clusters, x, t, claims_of(x.members), used_keys))
                 if new:
                     out.absorbed[first] |= new
                 g.context = list(dict.fromkeys([*g.context, *(d.id for d in hits)]))

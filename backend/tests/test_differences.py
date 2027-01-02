@@ -359,6 +359,40 @@ def test_a_condition_first_or_last_is_one_claim_and_is_kept() -> None:
 
 
 @pytest.mark.parametrize(
+    ("a", "b", "told"),
+    [
+        ("We will sign a customer's DPA.", "We may consider signing a customer's DPA.", True),
+        (
+            "Disks of company laptops are encrypted.",
+            "Disks of company laptops issued to sales are encrypted.",
+            True,
+        ),
+        (
+            "We process names and emails of users.",
+            "We process names, emails and card details of users.",
+            True,
+        ),
+        (
+            "Hosts are scanned with authenticated scans.",
+            "Hosts are scanned with unauthenticated scans.",
+            True,
+        ),
+        (
+            "We encrypt customer data at rest using AES-256.",
+            "Customer data at rest is encrypted with AES-256.",
+            False,
+        ),
+        ("Backups are kept for thirty days.", "We retain backups for 30 days.", False),
+    ],
+)
+def test_a_sentence_that_says_more_gets_a_remark_even_if_no_rule_knows_the_words(
+    a: str, b: str, told: bool
+) -> None:
+    assert not apart(a, b, a)
+    assert bool(noted(a, b, a)) is told
+
+
+@pytest.mark.parametrize(
     ("a", "b", "both"),
     [
         ("Access logs are kept for 12 months.", "We keep access logs for 6 months.", False),
@@ -387,4 +421,4 @@ def test_which_statements_cannot_both_be_approved_without_a_word(a: str, b: str,
 )
 def test_what_a_later_answer_has_to_say_about_something_decided(later: str, told: bool) -> None:
     said = topics.Wording("k", later, "Tell us about training?", topics.extract(later))
-    assert bool(topics.later([said], [0], "Employees complete security training.")) is told
+    assert bool(topics.later([said], [0], ["Employees complete security training."])[0]) is told

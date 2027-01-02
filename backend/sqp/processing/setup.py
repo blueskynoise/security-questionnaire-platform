@@ -9,6 +9,7 @@ confirmed, dual approval applies, revocations and holds win, and every request i
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
@@ -112,7 +113,7 @@ def describe(
     limit_usd: float | None,
     *,
     elsewhere: Mapping[str, AIDestination] | None = None,
-    single: bool = False,
+    single: Mapping[str, bool] | None = None,
     excluded: Collection[str] = ("internal",),
     sensitivity: Sensitivity = Sensitivity.WITHHOLD_FLAGGED,
     identifiers: Identifiers = Identifiers.PSEUDONYMIZE,
@@ -121,12 +122,13 @@ def describe(
     apply, including what was chosen in Advanced, never just the usual one."""
     by = {k: _who(d.provider, d.model) for k, d in (elsewhere or {}).items()}
     who = _who(provider, model)
+    alone = {k for k, v in (single or {}).items() if v and on.get(k)}  # only what was allowed one by one
     out = []
     if on.get("answers"):
         nda = "except those for customers under NDA" if "nda" in excluded else "also those under NDA"
         statements = (
             f"approved statements that someone allowed one by one, {nda}."
-            if single
+            if "answers" in alone
             else f"every approved statement that answers may use, {nda}, whether it was written here or from "
             "past answers."
         )
@@ -136,7 +138,7 @@ def describe(
             "setting does."
         )
     if on.get("library"):
-        imports = "the imports that someone allowed one by one" if single else "every import"
+        imports = "the imports that someone allowed one by one" if "library" in alone else "every import"
         out.append(
             f"To build the answer library, {by.get('library', who)} may read: past questions and answers "
             f"from {imports}."
@@ -149,7 +151,16 @@ def describe(
         )
         kinds = "Internal-only and restricted" if "internal" in excluded else "Restricted"
         flagged = sensitivity is Sensitivity.WITHHOLD_FLAGGED
-        later = "What is added later is not covered." if single else "This covers what you add later too."
+        general = {k for k, v in on.items() if v} - alone
+        later = (
+            "This covers what you add later too."
+            if not alone
+            else "What is added later is not covered."
+            if not general
+            else "What you add later is covered for drafting answers only."
+            if "answers" in general
+            else "What you add later is covered for building the answer library only."
+        )
         out.append(
             f"{later} {names} {kinds} statements, answers a person restricted, "
             f"{'answers flagged as sensitive, ' if flagged else ''}and anything you stop are never sent."
@@ -175,9 +186,9 @@ class SetupInput:
     library: bool
     # Whether approved statements for customers under NDA are included. None keeps the current choice.
     include_nda: bool | None = None
-    # The version of the settings that the person was shown when asked to confirm. Confirming counts only
-    # for that one: if somebody changed them since, the question is asked again with what applies now.
-    confirmed_version: int | None = None
+    # What the person was shown when asked to confirm, as `apply` gave it out. Confirming counts only for
+    # that: if anything about it changed since, a connection included, the question is asked again.
+    shown: str | None = None
 
 
 def leaves_out(policy: ProcessingPolicy | None) -> list[str]:
@@ -194,8 +205,6 @@ def apply(
     limit_usd: float | None,
 ) -> ProcessingPolicy | None:
     policy = current_policy(db)
-    version = policy.version if policy else 0
-    moved_on = confirm and body.confirmed_version is not None and body.confirmed_version != version
     dest = primary_destination(db, policy)
     used = serving(db, policy)
     was = {name: name in used for name in PURPOSES}
@@ -248,25 +257,51 @@ def apply(
             grants[dest_id] = (set(g.get("workloads", [])) - simple) | stays
     current = (((policy.destinations or {}) if policy else {}).get(str(dest.id)) or {}).get("workloads", [])
     grants[str(dest.id)] = (set(current) - simple) | wanted
+    # Only turning a purpose off leaves alone how the other one is allowed, so that it needs no confirmation
+    # and no second person, and works at once.
+    less = policy is not None and not changed and same and on != was and all(was[k] for k in on if on[k])
     standing = {k: set(v) for k, v in ((policy.standing or {}) if policy else {}).items()}
     for name, purpose in PURPOSES.items():
         for kind in purpose.reads:
             cell = standing.setdefault(kind, set())
-            (cell.add if on[name] else cell.discard)(purpose.workload)
+            if not on[name]:
+                cell.discard(purpose.workload)
+            elif not less:
+                cell.add(purpose.workload)
     active = any(grants.values())
+    mode = Mode(policy.mode) if policy is not None and less else Mode.AUTHORIZED_SOURCES
     sensitivity = Sensitivity(policy.sensitivity) if policy else Sensitivity.WITHHOLD_FLAGGED
     identifiers = Identifiers(policy.identifiers) if policy else Identifiers.PSEUDONYMIZE
+    summary = describe(
+        body.provider,
+        body.model,
+        on,
+        limit_usd,
+        elsewhere=kept,
+        excluded=excluded,
+        sensitivity=sensitivity,
+        identifiers=identifiers,
+    )
+    reached = [
+        [d.provider, d.model, d.credential_ref, d.region, *sorted(v)]
+        for k, v in grants.items()
+        if v and (d := db.get(AIDestination, uuid.UUID(k))) is not None
+    ]
+    covers = {k: sorted(v) for k, v in standing.items()}
+    asked = [policy.version if policy else 0, summary, sorted(reached, key=str), covers, sorted(excluded)]
+    shown = digest(json.dumps(asked, sort_keys=True))
+    moved_on = confirm and body.shown is not None and body.shown != shown
     try:
         return admin.propose_policy(
             db,
             actor,
             PolicyInput(
-                mode=Mode.AUTHORIZED_SOURCES if active else Mode.DISABLED,
+                mode=mode if active else Mode.DISABLED,
                 sensitivity=sensitivity,
                 identifiers=identifiers,
                 dual_approval=policy.dual_approval if policy else False,
                 destinations={k: sorted(v) for k, v in grants.items() if v},
-                standing={k: sorted(v) for k, v in standing.items()},
+                standing=covers,
                 knowledge_excluded=sorted(excluded),
                 note="Changed in AI settings",
             ),
@@ -274,17 +309,7 @@ def apply(
         )
     except AdminError as exc:
         if exc.code == "expansion_requires_confirmation":
-            summary = describe(
-                body.provider,
-                body.model,
-                on,
-                limit_usd,
-                elsewhere=kept,
-                excluded=excluded,
-                sensitivity=sensitivity,
-                identifiers=identifiers,
-            )
-            exc.details = {**exc.details, "summary": summary, "version": version, "changed": moved_on}
+            exc.details = {**exc.details, "summary": summary, "shown": shown, "changed": moved_on}
         raise
 
 
@@ -294,17 +319,21 @@ def describe_policy(db: Session, row: ProcessingPolicy, limit_usd: float | None)
     main = primary_destination(db, row)
     if main is None:
         return []
-    return describe(
+    on = {name: name in used for name in PURPOSES}
+    now = current_policy(db)
+    ends = now is not None and now.dual_approval and not row.dual_approval
+    said = describe(
         main.provider,
         main.model,
-        {name: name in used for name in PURPOSES},
+        on,
         limit_usd,
         elsewhere=used,
-        single=any(one_by_one(row, {name: name in used for name in PURPOSES}).values()),
+        single=one_by_one(row, on),
         excluded=row.knowledge_excluded,
         sensitivity=Sensitivity(row.sensitivity),
         identifiers=Identifiers(row.identifiers),
     )
+    return [*said, *(["After this, changes like this one no longer need a second person."] if ends else [])]
 
 
 def _free_name(db: Session, provider: str) -> str:
@@ -340,15 +369,12 @@ def _statement_rule(db: Session, policy: ProcessingPolicy | None, rev: Knowledge
         and policy.mode == Mode.AUTHORIZED_SOURCES.value
         and "generation" in (policy.standing or {}).get("knowledge", [])
     )
-    if rec is not None and rec.status == "authorized" and rec.content_digest == digest(rev.statement):
-        since = excluded_since(db, policy) if covers else {}
-        if is_exception(rev.disclosure, rec.created_at, since):
-            return "allowed_itself"
-    if not covers:
-        return "one_by_one"
-    if left_out(rev.disclosure, frozenset(leaves_out(policy))) is None:
-        return "policy"
-    return rev.disclosure
+    itself = rec is not None and rec.status == "authorized" and rec.content_digest == digest(rev.statement)
+    if itself and is_exception(rev.disclosure, rec.created_at, excluded_since(db, policy)):
+        return "allowed_itself"
+    if left_out(rev.disclosure, frozenset(leaves_out(policy))) is not None:
+        return rev.disclosure
+    return "policy" if covers else "one_by_one"
 
 
 def _reads(
@@ -531,7 +557,8 @@ def allow(db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID, *, co
     if kind in ("import_batch", "questionnaire"):
         row = _latest_one(db, ProcessingSourceAuthorization, kind, subject_id)
         policy = current_policy(db)
-        stopped = row is not None and row.status == "revoked"  # undoing a stop is always possible
+        # Undoing a stop is always possible.
+        stopped = (row is not None and row.status == "revoked") or (hold is not None and hold.active)
         if policy is not None and policy.mode == Mode.EXPLICIT_RECORDS.value and not stopped:
             raise AdminError(
                 409,

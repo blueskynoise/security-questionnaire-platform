@@ -376,7 +376,7 @@ export const AI_KEY = ["ai-admin"] as const;
 
 export const aiAdminApi = {
   setup: () => api<Setup>("/api/processing/setup"),
-  saveSetup: (body: { provider: string; model: string; credential_ref: string | null; answers: boolean; library: boolean; include_nda: boolean; confirm: boolean; confirmed_version?: number }) =>
+  saveSetup: (body: { provider: string; model: string; credential_ref: string | null; answers: boolean; library: boolean; include_nda: boolean; confirm: boolean; shown?: string }) =>
     api<{ status: string; version: number | null }>("/api/processing/setup", { method: "PUT", body }),
   testConnection: () => api<{ ok: boolean; message: string }>("/api/processing/setup/test", { method: "POST" }),
   access: () => api<Access>("/api/processing/access"),

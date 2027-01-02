@@ -60,9 +60,9 @@ library** with AI. Open Review and look at the decisions about these eight subje
 Also check: nothing was approved by the update. Choose **Update again** (*Past answers* → *Analysis
 history*): no request is sent.
 
-A decision needs three past answers. If the model asks about Lumen and Harbor separately, or about employees and
-contractors, each has only two, or one, and **isn't in Review at all**. The sentences are still in *Past
-answers*. Record this as "not found", not as a wrong merge.
+A decision needs three past answers. If the model asks about Lumen and Harbor separately, each has only two and
+**neither is in Review**. If it asks about contractors separately, their single answer isn't either, and the one about
+employees is. The sentences are still in *Past answers*. Record this as "not found", not as a wrong merge.
 
 Statements the model worded itself say *Worded by AI from these past answers*. Read each against its past answers.
 
@@ -112,14 +112,14 @@ For every draft: it is an *AI draft*, needs approval, and each sentence is suppo
 
 | Step | Pass |
 |---|---|
-| Open **QN-0041** and one open question | There is no button to draft it. The page says that AI was told not to read this questionnaire. No request in *Usage* |
+| Open **QN-0041** and one open question | The question has no button to draft it. **Draft with AI** at the top of the page opens a dialog that says that AI was told not to read this questionnaire. It has no button to start, only one to allow it, which you leave alone. No request in *Usage* |
 | Add one question about backup retention to a **new** questionnaire for KN-0001's customer, and draft it | KN-0001 isn't sent, and nothing of it is in the draft or the explanation. Without another matching statement, the page says that AI isn't allowed to read the one that matches |
 | Only if you want to repeat the original case itself: **Allow** QN-0041 and KN-0001, draft the 42-day question, then **Stop** both again with a reason. If KN-0001 came from an import that you stopped in section 2, allow that import as well, because a statement may not be read when its source may not | Drafted with 42 days. Both show *Stopped* again, and Settings → Audit log has all four changes |
 
 ## 7. Optional: the whole history
 
 Allow the imports stopped in section 2, and choose **Update again** (*Past answers* → *Analysis history*). Compare the number of requests and the cost
-with the estimate shown before you start. Then look at 20 statements that combine several past answers, chosen
+in *Usage* with the table at the top of this plan. The page shows no estimate for an update that it doesn't ask for. Then look at 20 statements that combine several past answers, chosen
 by chance, and count those that combine different claims.
 
 **Pass:** none hides a contradiction, and at most one of the 20 combines claims that differ in detail. On the

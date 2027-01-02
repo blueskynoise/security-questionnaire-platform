@@ -95,8 +95,12 @@ decided once for the workspace, in the policy, by whoever may authorize processi
   left for the API, and the pages don't say that a whole questionnaire is allowed while it is on.
 - A restricted or undecided statement is refused in every mode, also when a record authorization for it
   exists.
-- A confirmation counts only for the settings it described. If somebody changed them in between, the page
-  asks again with what applies now. With two-person approval, the second person sees the same description.
+- A kind that is left out is left out in every mode, also for statements that were allowed one by one before
+  it was left out.
+- A confirmation counts only for what it described, connections included. If somebody changed any of it in
+  between, the page asks again with what applies now. With two-person approval, the second person sees the
+  same description, and is told if the change also ends the need for a second person.
+- Turning one use off takes effect at once, without a second person, and changes nothing about the other.
 
 ## 3. What every model input must satisfy (decision 2)
 

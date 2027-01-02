@@ -506,8 +506,8 @@ class SetupIn(_In):
     # Approved statements for customers under NDA. Omitted: kept as it is.
     include_nda: bool | None = None
     confirm: bool = False
-    # From the question that is being confirmed (`details.version`).
-    confirmed_version: int | None = None
+    # From the question that is being confirmed (`details.shown`).
+    shown: str | None = Field(None, max_length=64)
 
 
 class AccessIn(_In):
@@ -651,7 +651,7 @@ def put_setup(
             body.answers,
             body.library,
             body.include_nda,
-            body.confirmed_version,
+            body.shown,
         ),
         confirm=body.confirm,
         may_change_connection=can(principal, Action.PROCESSING_DESTINATION_MANAGE),

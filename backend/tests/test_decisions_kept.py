@@ -15,11 +15,12 @@ from sqp.models import LibraryResult, LibraryTopic, Proposal, Questionnaire
 from sqp.normalization.topics import NEW_SINCE
 from tests.conftest import create_curator
 from tests.m3_helpers import add_file, confirm_waiting, csv_bytes, drain, new_batch, report
+from tests.test_knowledge import approve
 from tests.test_library import MFA, MFA_2, PARAPHRASES, PEN_QUARTER, PEN_YEAR, REST, Library, Model
 from tests.test_library import lib as lib  # noqa: PLC0414
 from tests.test_library import settings as settings  # noqa: PLC0414
 from tests.test_library import three as three  # noqa: PLC0414
-from tests.test_review import Review, mark, signed_in
+from tests.test_review import ANYONE, Review, mark, signed_in
 from tests.test_review import rv as rv  # noqa: PLC0414
 
 
@@ -362,3 +363,247 @@ def test_undo_leaves_alone_what_was_decided_before(rv: Review) -> None:
     t = rv.settle(t, *[rv.choice(s, "history") for s in left]).json()
     t = rv.post(t, "reopen").json()
     assert {s["text"]: s["status"] for s in t["statements"]} == {PEN_YEAR: "rejected", PEN_QUARTER: "open"}
+
+
+# --- what the last independent review found ---------------------------------------------------------------
+
+
+def _approved_alone(rv: Review, text: str) -> str:
+    """Accepted and added to the library by itself, outside the decision (older release, or the API)."""
+    p = next(p for p in rv.lib.statements() if p.proposed_statement == text)
+    rv.lib.decide(p, "accept")
+    r = rv.c.post(
+        "/api/knowledge/from-candidate",
+        json={"proposal_id": str(p.id), "revision": {"statement": text, **ANYONE}},
+    )
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def test_undo_keeps_the_library_statement_of_a_suggestion_decided_before(rv: Review) -> None:
+    item = _approved_alone(rv, PEN_YEAR)
+    t = rv.about(PEN_QUARTER)
+    left = [s for s in t["statements"] if s["status"] == "open"]
+    r = rv.settle(t, *[rv.choice(s, "history") for s in left])
+    assert r.status_code == 200, r.text
+    r = rv.post(r.json(), "reopen")
+    assert r.status_code == 200, r.text
+    with rv.lib.app.state.sessionmaker() as db:
+        p = db.scalars(select(Proposal).where(Proposal.proposed_statement == PEN_YEAR)).first()
+        got = (p.status, str(p.knowledge_item_id), rv.item(item)["status"])
+    assert got == ("accepted", item, "draft"), got
+
+
+@pytest.mark.parametrize("how", ["later", "settled"])
+def test_undo_keeps_an_approval_given_before(rv: Review, how: str) -> None:
+    """The same with an approved statement: undoing another decision must not take it out of the library."""
+    item = _approved_alone(rv, PEN_YEAR)
+    approve(rv.c, rv.item(item))
+    assert rv.item(item)["status"] == "approved"
+    t = rv.about(PEN_QUARTER)
+    if how == "later":
+        t = rv.post(t, "defer").json()
+    else:
+        t = rv.settle(t, *[rv.choice(s, "history") for s in t["statements"] if s["status"] == "open"]).json()
+    assert rv.post(t, "reopen").status_code == 200
+    assert rv.item(item)["status"] == "approved", rv.item(item)["status"]
+
+
+def test_undo_of_later_leaves_alone_what_was_decided_before(rv: Review) -> None:
+    p = next(p for p in rv.lib.statements() if p.proposed_statement == PEN_YEAR)
+    rv.lib.decide(p, "reject")
+    t = rv.post(rv.about(PEN_QUARTER), "defer").json()
+    t = rv.post(t, "reopen").json()
+    assert {s["text"]: s["status"] for s in t["statements"]} == {PEN_YEAR: "rejected", PEN_QUARTER: "open"}
+
+
+def test_undo_of_an_outcome_from_before_the_change(rv: Review) -> None:
+    """No DECIDED key: everything opens, as it did."""
+    t = rv.about(PEN_QUARTER)
+    t = rv.settle(t, *[rv.choice(s, "history") for s in t["statements"]]).json()
+    with rv.lib.app.state.sessionmaker() as db:
+        row = db.scalars(select(LibraryTopic).where(LibraryTopic.status == "settled")).one()
+        db.execute(
+            update(LibraryTopic)
+            .where(LibraryTopic.id == row.id)
+            .values(outcome={k: v for k, v in row.outcome.items() if k != "decided"})
+        )
+        db.commit()
+    t = rv.post(t, "reopen").json()
+    assert {s["status"] for s in t["statements"]} == {"open"}
+
+
+def _trained(lib: Library) -> tuple[Review, Model]:
+    lib.setup_ai()
+    for n, more in (("2024-a", PEN_YEAR), ("2025-b", REST), ("2025-c", MFA)):
+        lib.add(n, more, TRAIN)
+    lib.build(Model())
+    rv = Review(lib)
+    t = rv.about(TRAIN)
+    assert (
+        rv.settle(t, *[rv.choice(s, accurate=True, shareable=True) for s in t["statements"]]).status_code
+        == 200
+    )
+    return rv, Model()
+
+
+def test_what_was_decided_about_a_later_answer_covers_its_paraphrases(lib: Library) -> None:
+    rv, _ = _trained(lib)
+    lib.add("2026-c", MFA_2, TRAIN_ALL)
+    lib.add("2026-d", PEN_YEAR, TRAIN_ALL)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL}]))
+    now = rv.about(TRAIN_ALL)
+    assert (
+        rv.settle(
+            now, *[rv.choice(s, accurate=True, shareable=True) for s in now["statements"]], both_hold=True
+        ).status_code
+        == 200
+    )
+    # The same claim again, in other words.
+    again = "Employees and contractors take security training."
+    lib.add("2027-a", REST, again)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL, again}]))
+    open_ = [s["text"] for x in rv.rows()["items"] for s in x["statements"]]
+    assert again not in open_, "asked again although the same claim was decided"
+
+
+def test_two_later_answers_that_disagree_are_not_one_statement_without_a_remark(lib: Library) -> None:
+    rv, _ = _trained(lib)
+    only = "Only employees complete security training."
+    lib.add("2026-c", MFA_2, TRAIN_ALL)
+    lib.add("2026-d", PEN_YEAR, only)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL, only}]))
+    found = [
+        s
+        for x in rv.rows()["items"]
+        for s in rv.open(x["id"])["statements"]
+        if {TRAIN_ALL, only} <= {w["text"] for w in s["wordings"]}
+    ]
+    assert not found or any("only" in n or "contractors" in n for s in found for n in s["notes"])
+
+
+def test_lifting_a_mark_restores_every_decision_it_touched(lib: Library) -> None:
+    """A mark on a decided sentence now also closes later answers; lifting it has to undo all of that."""
+    lib.setup_ai()
+    for n, more in (("2025-b", PEN_YEAR), ("2025-c", PEN_QUARTER), ("2025-d", MFA_2)):
+        lib.add(n, MFA, more)
+    lib.build(Model())
+    rv = Review(lib)
+    t = rv.about(MFA)
+    assert rv.settle(t, *(rv.choice(s, "history") for s in t["statements"])).status_code == 200
+    both = f"{MFA} {REST}"
+    for n, more in (
+        ("2026-e", "Visitors sign in."),
+        ("2026-f", "Doors are locked."),
+        ("2026-g", "Keys are kept."),
+    ):
+        lib.add(n, both, more)
+    lib.build(Model())
+    before = rv.about(REST)
+    mark(rv, MFA)
+    assert rv.about(REST)["category"] == "kept_out"
+    mark(rv, MFA, on=False)
+    after = rv.about(REST)
+    assert (after["category"], after["status"]) == (before["category"], before["status"])
+
+
+def test_later_is_stable_while_nobody_decides(lib: Library) -> None:
+    rv, _ = _trained(lib)
+    lib.add("2026-c", MFA_2, TRAIN_ALL)
+    m = Model(merge=[{TRAIN, TRAIN_ALL}])
+    lib.build(m)
+    first = rv.about(TRAIN_ALL)
+    for _ in range(2):
+        lib.add(f"2026-x{_}", REST)
+        lib.build(m)
+    now = rv.about(TRAIN_ALL)
+    assert now["id"] == first["id"] and len([x for x in rv.rows()["items"] if TRAIN_ALL in str(x)]) == 1
+
+
+def test_undo_of_a_later_answer_keeps_the_approval_it_was_compared_with(lib: Library) -> None:
+    """Only buttons of this release: approve, import, update, decide the later answer, undo that."""
+    rv, _ = _trained(lib)
+    with lib.app.state.sessionmaker() as db:
+        item = str(
+            db.scalars(
+                select(Proposal.knowledge_item_id).where(
+                    Proposal.proposed_statement == TRAIN, Proposal.knowledge_item_id.is_not(None)
+                )
+            ).one()
+        )
+    if rv.item(item)["status"] != "approved":
+        approve(rv.c, rv.item(item))
+    lib.add("2026-c", MFA_2, TRAIN_ALL)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL}]))
+    now = rv.about(TRAIN_ALL)
+    left = [s for s in now["statements"] if s["status"] == "open"]
+    r = rv.settle(now, *[rv.choice(s, accurate=True, shareable=True) for s in left], both_hold=True)
+    assert r.status_code == 200, r.text
+    r = rv.post(r.json(), "reopen")
+    assert r.status_code == 200, r.text
+    assert rv.item(item)["status"] == "approved", rv.item(item)["status"]
+
+
+def test_undo_after_the_upgrade_keeps_what_the_earlier_release_approved(rv: Review) -> None:
+    """The earlier release had no decisions: every suggestion was accepted, drafted and approved by itself.
+    The first update puts such a suggestion and open ones under one decision; undoing that takes it out."""
+    item = _approved_alone(rv, PEN_YEAR)
+    approve(rv.c, rv.item(item))
+    with rv.lib.app.state.sessionmaker() as db:  # as migration 0012 and later leave it: no topics yet
+        db.execute(update(Proposal).values(topic_id=None))
+        db.query(LibraryTopic).delete()
+        db.commit()
+    rv.lib.add("2026-z", PEN_QUARTER)
+    rv.lib.build(Model(together=[{PEN_YEAR, PEN_QUARTER}]))
+    t = rv.about(PEN_QUARTER)
+    left = [s for s in t["statements"] if s["status"] == "open"]
+    r = rv.settle(t, *[rv.choice(s, "history") for s in left])
+    assert r.status_code == 200, r.text
+    r = rv.post(r.json(), "reopen")
+    assert rv.item(item)["status"] == "approved", rv.item(item)["status"]
+
+
+def test_undo_after_going_back_and_forward_keeps_the_approval(rv: Review) -> None:
+    """railway.md 2b: on the earlier release a suggestion is accepted, drafted and approved by itself;
+    after going forward and updating, the rest of its decision is settled, and that is undone."""
+    item = _approved_alone(rv, PEN_YEAR)
+    approve(rv.c, rv.item(item))
+    rv.lib.add("2026-z", REST)
+    rv.lib.build(Model(together=[{PEN_YEAR, PEN_QUARTER}]))
+    t = rv.about(PEN_QUARTER)
+    r = rv.settle(t, *[rv.choice(s, "history") for s in t["statements"] if s["status"] == "open"])
+    assert r.status_code == 200, r.text
+    r = rv.post(r.json(), "reopen")
+    assert rv.item(item)["status"] == "approved", rv.item(item)["status"]
+
+
+def test_undo_after_a_mark_was_lifted_keeps_the_approval(rv: Review) -> None:
+    """Only buttons of this release: settle, mark one side restricted, lift that, settle it again, undo."""
+    t = rv.about(PEN_QUARTER)
+    r = rv.settle(
+        t,
+        *[
+            rv.choice(s, accurate=True, shareable=True) if s["text"] == PEN_YEAR else rv.choice(s, "history")
+            for s in t["statements"]
+        ],
+    )
+    assert r.status_code == 200, r.text
+    with rv.lib.app.state.sessionmaker() as db:
+        item = str(
+            db.scalars(
+                select(Proposal.knowledge_item_id).where(
+                    Proposal.proposed_statement == PEN_YEAR, Proposal.knowledge_item_id.is_not(None)
+                )
+            ).one()
+        )
+    if rv.item(item)["status"] != "approved":
+        approve(rv.c, rv.item(item))
+    mark(rv, PEN_QUARTER)
+    mark(rv, PEN_QUARTER, on=False)
+    t = rv.about(PEN_QUARTER)
+    left = [s for s in t["statements"] if s["status"] == "open"]
+    if left:
+        t = rv.settle(t, *[rv.choice(s, "history") for s in left]).json()
+        r = rv.post(t, "reopen")
+        print("after the undo:", [(s["text"], s["status"]) for s in r.json()["statements"]])
+        assert rv.item(item)["status"] == "approved", rv.item(item)["status"]

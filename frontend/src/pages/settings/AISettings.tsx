@@ -80,7 +80,7 @@ function SetupSection({ s }: { s: Setup }) {
   const dirty = connectionChanged ? !!c || v.answers || v.library : v.answers !== saved.answers || v.library !== saved.library || (v.answers && v.nda !== saved.nda);
   const save = useMutation({
     mutationFn: (confirmed: boolean) =>
-      aiAdminApi.saveSetup({ provider: v.provider, model: v.model, credential_ref: v.provider === "deterministic" ? null : v.ref.trim(), answers: v.answers, library: v.library, include_nda: v.nda, confirm: confirmed, confirmed_version: confirmed ? confirm?.version : undefined }),
+      aiAdminApi.saveSetup({ provider: v.provider, model: v.model, credential_ref: v.provider === "deterministic" ? null : v.ref.trim(), answers: v.answers, library: v.library, include_nda: v.nda, confirm: confirmed, shown: confirmed ? confirm?.shown : undefined }),
     onSuccess: (r) => {
       setConfirm(null);
       refresh();
@@ -250,10 +250,10 @@ function SetupSection({ s }: { s: Setup }) {
   );
 }
 
-/** What was asked, and for which version of the settings: confirming counts only for that one. */
+/** What was asked. Confirming counts only for what was shown. */
 interface Asked {
   summary: string[];
-  version?: number;
+  shown?: string;
   changed?: boolean;
 }
 

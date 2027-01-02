@@ -800,6 +800,7 @@ NOTES = {
     "told": "These past answers don't all say the same about who is notified.",
     "parts": "Some of these past answers speak of one kind only, such as production or critical systems.",
     "bound": "Some of these past answers say \u201cat least\u201d or \u201cup to\u201d, others don't.",
+    "more": "Some of these past answers say more than others. Compare them before you use this wording.",
     "detail": "These past answers differ in detail. Compare them before you use this wording.",
     "denies": "One of these past answers says what does not happen, another what does. Do they agree?",
 }

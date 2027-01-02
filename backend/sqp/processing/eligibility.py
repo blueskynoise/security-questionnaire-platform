@@ -298,16 +298,15 @@ def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Rea
         if left_out(b.disclosure, frozenset()) is not None:
             out.append(Reason.RECORD_UNAUTHORIZED)  # restricted or undecided: no permission covers it
             return out
-        gap = left_out(b.disclosure, p.knowledge_excluded) if standing else Reason.RECORD_UNAUTHORIZED
-        if gap is None and (ra is None or ra.authorized):
-            return out
-        if ra is None or (
-            ra.authorized
-            and gap is Reason.EXCLUDED_BY_POLICY
-            and not is_exception(b.disclosure, ra.at, p.excluded_since)
-        ):
-            out.append(gap or Reason.RECORD_UNAUTHORIZED)
-        elif not ra.authorized:
+        # A kind that is left out is left out in every mode, also where statements are allowed one by one.
+        excluded = left_out(b.disclosure, p.knowledge_excluded)
+        if ra is not None and not ra.authorized:
+            out.append(Reason.RECORD_UNAUTHORIZED)
+        elif excluded is not None and (ra is None or not is_exception(b.disclosure, ra.at, p.excluded_since)):
+            out.append(excluded)
+        elif standing and excluded is None:
+            pass
+        elif ra is None:
             out.append(Reason.RECORD_UNAUTHORIZED)
         elif ra.content_digest != b.digest:
             out.append(Reason.RECORD_CHANGED)
