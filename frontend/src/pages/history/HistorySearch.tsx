@@ -14,7 +14,7 @@ import { cn } from "../../lib/cn";
 import { formatMonth, formatNumber, plural } from "../../lib/format";
 import { marked } from "../../lib/highlight";
 import { HISTORY_KEY, historyApi, pastText, type PastGroup, type SearchHit } from "../../lib/history";
-import { isTyping } from "../../lib/keys";
+import { isTyping, useKeys } from "../../lib/keys";
 import { KNOWLEDGE_KEY, knowledgeApi, knowledgeCan } from "../../lib/knowledge";
 import { decisionLabel, decisionLink } from "../../lib/search";
 import { can } from "../../lib/session";
@@ -117,15 +117,11 @@ export function HistorySearch({ session, state, onChange }: { session: SessionIn
   const [text, setText] = useTyped(query, (v) => onChange("q", v.trim() || null));
   const [act, setAct] = useState<{ h: PastGroup; what: "draft" | "suggest" | "restrict" } | null>(null);
   const q = useDeferredValue(query.trim());
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || isTyping(e.target) || e.metaKey || e.ctrlKey) return;
-      e.preventDefault();
-      box.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys((e) => {
+    if (e.key !== "/" || isTyping(e.target) || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    box.current?.focus();
+  });
   const r = useInfiniteQuery({
     queryKey: [...HISTORY_KEY, "search", q, rare, from],
     queryFn: ({ pageParam }) => historyApi.grouped({ q, rare, questionnaire: from, limit: PAGE, offset: pageParam }),

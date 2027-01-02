@@ -4,21 +4,22 @@ import type { Page } from "@playwright/test";
 export async function hold(page: Page, url: RegExp) {
   let release = () => {};
   const gate = new Promise<void>((r) => (release = r));
-  let done = () => {};
-  const finished = new Promise<void>((r) => (done = r));
+  const reply = page.waitForResponse((r) => url.test(r.url()));
+  reply.catch(() => null); // reported where it is waited for
   await page.route(
     url,
     async (route) => {
       const response = await route.fetch();
       await gate;
       await route.fulfill({ response });
-      done();
     },
     { times: 1 },
   );
+  // The browser may still be turning interception on, and a request sent in that moment slips through unseen.
+  await page.evaluate(() => fetch("/api/health").then((r) => r.text()));
   return async () => {
     release();
-    await finished;
+    await (await reply).finished();
     await page.waitForLoadState("networkidle");
   };
 }

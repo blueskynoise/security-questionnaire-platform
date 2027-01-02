@@ -426,7 +426,7 @@ export const historyApi = {
   markCandidateRestricted: (id: string, reason: string) =>
     api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "POST", body: { reason } }),
   clearCandidateRestriction: (id: string, reason: string) =>
-    api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "DELETE", body: { reason } }),
+    api<{ decision: { id: string; status: string } | null }>(`/api/history/candidates/${id}/restriction`, { method: "DELETE", body: { reason } }),
   /** Past answers, equal wordings once. */
   grouped: (p: { q?: string; rare?: boolean; questionnaire?: string | null; closest?: boolean; limit?: number; offset?: number }) => {
     const s = new URLSearchParams({ q: (p.q ?? "").slice(0, 1000), limit: String(p.limit ?? 20), offset: String(p.offset ?? 0) });

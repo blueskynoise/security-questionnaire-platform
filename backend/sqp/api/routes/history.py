@@ -653,10 +653,8 @@ def clear_answer_restriction(
 ) -> JSONResponse:
     ctx = _ctx(request, db, principal)
     others = history_search.same_wording(ctx, answer_version_id) if body.same_wording else []
-    out = restriction.clear_answer(ctx, answer_version_id, body.reason)
-    for other in restriction.restricted_answer_ids(db, others) - {answer_version_id}:
-        restriction.clear_answer(ctx, other, body.reason)
-    return _done(db, out)
+    rest = restriction.restricted_answer_ids(db, others) - {answer_version_id}
+    return _done(db, review.clear_answers(ctx, [answer_version_id, *sorted(rest)], body.reason))
 
 
 @router.post("/candidates/{proposal_id}/restriction")

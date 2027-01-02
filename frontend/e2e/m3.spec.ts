@@ -273,6 +273,40 @@ test("statements that disagree can't both be added for the same thing", async ()
   await movedFrom(before);
 });
 
+test("a statement marked as restricted leaves its decision, and comes back beside what it disagrees with", async () => {
+  await page.getByLabel("Kind of decision").selectOption("conflict");
+  await expect(page.locator("article").getByText("Conflicting answers")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const statements = page.getByRole("button", { name: /^More for statement \d+$/ });
+  const all = await statements.count();
+  expect(all).toBeGreaterThan(1);
+  await statements.first().click();
+  await page.getByRole("menuitem", { name: "Mark as restricted…" }).click();
+  const marked = page.waitForResponse((r) => r.url().endsWith("/restriction"));
+  await page.getByRole("dialog").getByRole("button", { name: "Mark as restricted" }).click();
+  const apart = ((await (await marked).json()) as { decision: { id: string } }).decision.id;
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // With it goes whatever else rests on the same past answer, and comes back with it below.
+  await expect.poll(() => statements.count()).toBeLessThan(all);
+  expect(await statements.count()).toBeGreaterThan(0);
+  const decision = new URL(page.url()).searchParams.get("topic"); // still the same one, wherever it ranks now
+
+  await page.goto(`/review?view=kept_out&topic=${apart}`);
+  await statements.first().click();
+  await page.getByRole("menuitem", { name: "Not restricted after all…" }).click();
+  await page.getByRole("dialog").getByLabel("Why is it safe?").fill("It is on the public web site.");
+  await page.getByRole("dialog").getByRole("button", { name: "Lift the restriction" }).click();
+  await expect(statements).toHaveCount(all);
+  await expect(page.locator("article").getByText("Conflicting answers")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("topic")).toBe(decision);
+
+  // The decision it had meanwhile is gone, and an old link to it says so.
+  await page.goto(`/review?topic=${apart}`);
+  await expect(page.getByRole("heading", { name: "This decision was replaced" })).toBeVisible();
+  await page.getByRole("button", { name: "Go to the next one" }).click();
+  await expect(question()).toBeVisible();
+});
+
 test("several answers to one question are one decision, and none of them is picked for the person", async () => {
   await page.getByLabel("Kind of decision").selectOption("choice");
   await expect(decisions().getByRole("option").first()).toContainText("Several answers");
@@ -453,7 +487,7 @@ test("while answering, what was said before is one tab away and becomes a draft,
   await undo.click();
   await expect(page.getByText("This question has been decided since, so nothing was taken out.")).toBeVisible();
   await page.getByRole("button", { name: "Reopen", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Approve/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reopen", exact: true })).toHaveCount(0);
   const q = ((await (await page.request.get(`/api/questionnaires/${qn.id}/questions`)).json()) as { status: string; current: { text: string; citations?: unknown[] } }[])[0]!;
   expect(q.status).toBe("drafted");
   // Back in the palette, this is where to continue.

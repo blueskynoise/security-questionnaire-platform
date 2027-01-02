@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Copy, CornerUpLeft, Lock, MoreHorizontal, Scissors } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { RestrictedNotice } from "../../components/GrantGate";
 import { Badge, type Tone } from "../../components/ui/Badge";
@@ -58,8 +58,8 @@ export function Topic({
   onDefer: () => void;
   onAsk: (person: string | null, note: string | null) => void;
   onReopen: () => void;
-  /** Statements were split or restricted: read everything again. */
-  onChanged: () => void;
+  /** Statements were split or restricted: read everything again, and go along if the statement moved. */
+  onChanged: (now?: { id: string; status: string } | null) => void;
 }) {
   const [draft, setDraft] = useDecision(t);
   const [editing, setEditing] = useState<Set<string>>(new Set());
@@ -82,10 +82,10 @@ export function Topic({
     requestAnimationFrame(() => fields.current[id]?.focus());
   };
   const commit = () => {
-    if (mayDecide && !busy && !plan.blocked && (t.can.add || !plan.used)) onSettle(draft);
+    if (mayDecide && !plan.blocked && (t.can.add || !plan.used)) onSettle(draft);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     keys.current = {
       pick: (n) => {
         const s = t.statements[n - 1];
@@ -286,9 +286,9 @@ export function Topic({
       {restricting && (
         <RestrictDialog
           on={restricting.on}
-          run={(reason) => (restricting.on ? historyApi.markCandidateRestricted(restricting.id, reason) : historyApi.clearCandidateRestriction(restricting.id, reason))}
+          run={(reason) => (restricting.on ? historyApi.markCandidateRestricted(restricting.id, reason).then(() => null) : historyApi.clearCandidateRestriction(restricting.id, reason).then((r) => r.decision))}
           onClose={() => setRestricting(null)}
-          onDone={() => (setRestricting(null), onChanged())}
+          onDone={(now) => (setRestricting(null), onChanged(now))}
         />
       )}
     </>

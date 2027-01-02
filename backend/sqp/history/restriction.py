@@ -302,6 +302,41 @@ def _clear(ctx: Ctx, row: AnswerRestriction, reason: str, via: str | None = None
     return cleared
 
 
+def _still_marked(row: AnswerRestriction) -> bool:
+    """Whether someone's mark on this answer stands. A mark made on a suggestion is lifted only there; one
+    made on the answer itself by any decision that the answer isn't restricted."""
+    standing: set[str | None] = set()
+    for entry in row.log or []:
+        if entry["action"] == "marked":
+            standing.add(entry.get("via"))
+        else:
+            standing -= {entry.get("via"), None}
+    return row.manual == "restricted" or bool(standing)
+
+
+def _lift_spread(ctx: Ctx, answers: Iterable[uuid.UUID]) -> list[Proposal]:
+    """Marking spreads to every suggestion that shares an answer. Once the marks on all its answers are
+    lifted, such a suggestion loses its own too. One that was marked itself keeps it, and so does one whose
+    mark can't be traced; what the classifier found always stays. The caller holds their decisions."""
+    db = ctx.db
+    lifted = []
+    for p in db.scalars(
+        select(Proposal)
+        .join(ProposalSource, ProposalSource.proposal_id == Proposal.id)
+        .where(ProposalSource.answer_version_id.in_(list(answers)), Proposal.status.notin_(INACTIVE_STATUSES))
+        .distinct()
+        .order_by(Proposal.id)
+    ).all():
+        if "manual" not in p.flags:
+            continue
+        rows = [db.get(AnswerRestriction, a) for a in _source_answers(db, p.id)]
+        traced = any(e["action"] == "marked" for r in rows if r is not None for e in r.log or [])
+        if traced and not any(r is None or _still_marked(r) for r in rows):
+            p.flags = sorted(set(p.flags) - {"manual"})
+            lifted.append(p)
+    return lifted
+
+
 def mark_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
     """Mark a historical answer restricted. Narrows access, so any curator may do it; it propagates to
     every active candidate that rests on the answer, and later runs re-apply it to their successors."""
@@ -324,7 +359,7 @@ def mark_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
 def clear_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
     """Clear an answer's restriction as incorrect. Widens access: needs restricted access (checked by
     the action's grants) and a reason; the cleared flags are recorded and never re-added by a run.
-    Candidates keep their own flags until they are reviewed and cleared themselves."""
+    Candidates keep what was found in their wording or marked on them until they are cleared themselves."""
     if not reason.strip():
         raise ServiceError(422, "reason_required", "Say why the restriction is incorrect.")
     db = ctx.db
@@ -335,14 +370,20 @@ def clear_answer(ctx: Ctx, av_id: uuid.UUID, reason: str) -> dict[str, Any]:
             409, "not_classified", "This answer has not been classified yet, so there is nothing to clear."
         )
     cleared = _clear(ctx, row, reason)
+    db.flush()
+    lifted = _lift_spread(ctx, [av_id])
     ctx.event(
         "history.restriction_cleared",
         "answer_version",
         av_id,
         category="audit",
-        payload={"cleared_flags": cleared},
+        payload={"cleared_flags": cleared, "candidates_cleared": len(lifted)},
     )
-    return {"answer_version_id": str(av_id), **state_out(row, True)}
+    return {
+        "answer_version_id": str(av_id),
+        **state_out(row, True),
+        "candidates_cleared": [str(p.id) for p in lifted],
+    }
 
 
 def _source_answers(db: Session, proposal_id: uuid.UUID) -> list[uuid.UUID]:
@@ -394,7 +435,8 @@ def clear_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, 
     if p is None or p.status in INACTIVE_STATUSES:
         raise not_found("Candidate")
     cleared_answers = unclassified = 0
-    for av_id in _source_answers(db, p.id):
+    answers = _source_answers(db, p.id)
+    for av_id in answers:
         row = db.get(AnswerRestriction, av_id, with_for_update=True)
         if row is None or row.classifier_version is None:
             unclassified += 1
@@ -405,6 +447,8 @@ def clear_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, 
     p.flags = sorted(set(p.flags) - RESTRICTED_FLAGS)
     p.cleared_flags = sorted(set(p.cleared_flags) | set(removed))
     p.revision += 1
+    db.flush()
+    lifted = _lift_spread(ctx, answers)
     ctx.event(
         "candidate.restriction_cleared",
         "proposal",
@@ -414,9 +458,11 @@ def clear_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, 
             "cleared_flags": removed,
             "answers_cleared": cleared_answers,
             "answers_still_unclassified": unclassified,
+            "candidates_cleared": len(lifted),
         },
     )
     return {
+        "candidates_cleared": [str(x.id) for x in lifted],
         "id": str(p.id),
         "flags": p.flags,
         "cleared_flags": p.cleared_flags,

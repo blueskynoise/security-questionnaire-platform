@@ -15,7 +15,7 @@ import { Tabs } from "../../components/ui/Tabs";
 import { useToast } from "../../components/ui/Toast";
 import { useAddress } from "../../lib/address";
 import { api, peopleQuery, type Scope, type SessionInfo } from "../../lib/api";
-import { covered, isTyping } from "../../lib/keys";
+import { covered, isTyping, useKeys } from "../../lib/keys";
 import { cn } from "../../lib/cn";
 import { formatDate, formatDateTime, formatNumber, plural } from "../../lib/format";
 import {
@@ -453,17 +453,13 @@ function ApprovalRow({
 }
 
 function KeyBind({ keys, enabled, run }: { keys: string; enabled: boolean; run: () => void }) {
-  useEffect(() => {
+  useKeys((e) => {
     if (!enabled) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (covered() || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === keys) {
-        e.preventDefault();
-        run();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    if (covered() || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === keys) {
+      e.preventDefault();
+      run();
+    }
   });
   return null;
 }
@@ -896,16 +892,12 @@ function Detail({ id, session, onChanged }: { id: string; session: SessionInfo; 
   });
   const r = roles(session);
   const item = d.data;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (covered() || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || !item) return;
-      if (e.key === "e" && knowledgeCan.edit(r) && item.status !== "archived") {
-        e.preventDefault();
-        setEditing(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  useKeys((e) => {
+    if (covered() || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || !item) return;
+    if (e.key === "e" && knowledgeCan.edit(r) && item.status !== "archived") {
+      e.preventDefault();
+      setEditing(true);
+    }
   });
   if (d.isLoading) return <LoadingBlock label="Loading the statement" rows={6} />;
   if (d.error || !item) return <ErrorState title="Couldn't load this statement" error={d.error} onRetry={() => d.refetch()} />;
@@ -1148,39 +1140,35 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
       setView("waiting");
     },
   });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (covered()) return;
-      if (e.key === "/" && !isTyping(e.target)) {
-        e.preventDefault();
-        searchRef.current?.focus();
-        return;
-      }
-      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const cur = activeRef.current;
-      const i = items.findIndex((x) => x.id === cur);
-      if (e.key === "j" || e.key === "ArrowDown") {
-        e.preventDefault();
-        const n = items[Math.min(items.length - 1, i + 1)];
-        if (n) setActive(n.id);
-      } else if (e.key === "k" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const n = items[Math.max(0, i - 1)];
-        if (n) setActive(n.id);
-      } else if (e.key === "x" && cur) {
-        setSelected((s) => {
-          const n = new Set(s);
-          if (n.has(cur)) n.delete(cur);
-          else n.add(cur);
-          return n;
-        });
-      } else if (e.key === "n" && knowledgeCan.edit(r)) {
-        e.preventDefault();
-        setCreating(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  useKeys((e) => {
+    if (covered()) return;
+    if (e.key === "/" && !isTyping(e.target)) {
+      e.preventDefault();
+      searchRef.current?.focus();
+      return;
+    }
+    if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const cur = activeRef.current;
+    const i = items.findIndex((x) => x.id === cur);
+    if (e.key === "j" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const n = items[Math.min(items.length - 1, i + 1)];
+      if (n) setActive(n.id);
+    } else if (e.key === "k" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = items[Math.max(0, i - 1)];
+      if (n) setActive(n.id);
+    } else if (e.key === "x" && cur) {
+      setSelected((s) => {
+        const n = new Set(s);
+        if (n.has(cur)) n.delete(cur);
+        else n.add(cur);
+        return n;
+      });
+    } else if (e.key === "n" && knowledgeCan.edit(r)) {
+      e.preventDefault();
+      setCreating(true);
+    }
   });
   useEffect(() => {
     listRef.current?.querySelector(`[data-id="${active}"]`)?.scrollIntoView({ block: "nearest" });

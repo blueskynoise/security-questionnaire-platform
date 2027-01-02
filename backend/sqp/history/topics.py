@@ -150,6 +150,12 @@ def _score(relation: str, area: str, questionnaires: int) -> int:
     return 10 * questionnaires + 15 * (relation in ("conflict", "strength")) + 10 * (area in HIGH_RISK)
 
 
+def _still_asked(question: str, asked: Counter[str]) -> str:
+    """The question of a decision after restricted wording left it: the same one when what is left was said in
+    answer to it too, otherwise the one asked most. It never comes from the restricted wording alone."""
+    return question if question in asked or not asked else min(asked, key=lambda q: (-asked[q], q))
+
+
 def set_apart(groups: Sequence[Group], questions: dict[str, str]) -> list[Group]:
     """Wording that someone marked as restricted stands alone, like wording the engine recognizes. What was
     written about all statements of a decision goes with it, because it can tell what the wording says."""
@@ -164,7 +170,9 @@ def set_apart(groups: Sequence[Group], questions: dict[str, str]) -> list[Group]
         if rest:
             home = replace(
                 g,
-                question=questions.get(rest[0].wording.record, ""),
+                question=_still_asked(
+                    g.question, Counter(questions.get(c.record, "") for d in rest for c in d.claims)
+                ),
                 drafts=rest,
                 relation="single" if len(rest) == 1 else g.relation,
                 decide="",
@@ -608,12 +616,16 @@ def part(db: Session, topic_id: uuid.UUID) -> None:
         if p.status == "deferred":
             own.status, own.decided_by, own.decided_at = "deferred", row.decided_by, row.decided_at
     row.note, row.decide = None, ""
-    asked = db.scalar(
-        select(Question.text)
-        .join(AnswerVersion, AnswerVersion.question_id == Question.id)
-        .where(AnswerVersion.id == rest[0].wording_source_id)
+    asked = Counter(
+        q[:500]
+        for q in db.scalars(
+            select(Question.text)
+            .join(AnswerVersion, AnswerVersion.question_id == Question.id)
+            .join(ProposalSource, ProposalSource.answer_version_id == AnswerVersion.id)
+            .where(ProposalSource.proposal_id.in_([p.id for p in rest]))
+        )
     )
-    row.question = (asked or rest[0].edited_statement or rest[0].proposed_statement)[:500]
+    row.question = _still_asked(row.question, asked)
     row.relation = "single" if len(rest) == 1 else row.relation
     row.category = _kind(row.relation, len(rest), row.category)
     _remeasure(db, row, rest)
@@ -641,6 +653,7 @@ def rejoin(db: Session, p: Proposal) -> None:
     alone = len(_live(db, own.id)) == 1
     if not apart or home is None or home.status == "superseded" or not alone:
         own.category = _kind(own.relation, own.priority.get("statements", 1), "ready")
+        part(db, own.id)  # others in it may still be restricted
     elif home.status == "settled":
         # Decided without it. It is judged beside what was decided.
         own.relation = apart["relation"]

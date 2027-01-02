@@ -1,10 +1,10 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, ChevronDown, ChevronUp, History, Keyboard, MoreHorizontal } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { GrantGate } from "../../components/GrantGate";
 import { LibraryBuild } from "../../components/LibraryBuild";
-import { IconButton } from "../../components/ui/Button";
+import { Button, IconButton } from "../../components/ui/Button";
 import { EmptyState, ErrorState, KeyboardHint, LoadingBlock } from "../../components/ui/Feedback";
 import { Menu } from "../../components/ui/Menu";
 import { Dialog } from "../../components/ui/Overlay";
@@ -14,7 +14,7 @@ import { useAddress } from "../../lib/address";
 import { ApiError, peopleQuery, type SessionInfo } from "../../lib/api";
 import { formatNumber, plural } from "../../lib/format";
 import { HISTORY_KEY, LIBRARY_KEY, historyApi, type TopicCategory } from "../../lib/history";
-import { covered, isTyping } from "../../lib/keys";
+import { covered, isTyping, useKeys } from "../../lib/keys";
 import { KNOWLEDGE_KEY } from "../../lib/knowledge";
 import { REVIEW_KEY, reviewApi, settleBody, VIEW_LABELS, type BulkResult, type Draft, type Seen, type TopicDetail, type TopicPage, type View } from "../../lib/review";
 import { can } from "../../lib/session";
@@ -25,6 +25,8 @@ import { Topic, type TopicKeys } from "./Topic";
 const VIEWS: View[] = ["open", "waiting", "deferred", "settled", "kept_out"];
 // Places that moved out of the review queue keep working.
 const MOVED: Record<string, string> = { search: "/past-answers", history: "/past-answers", runs: "/past-answers/analysis" };
+
+const DECIDING = ["review", "deciding"];
 
 const SHORTCUTS: [string[], string][] = [
   [["j"], "Next decision"],
@@ -110,7 +112,7 @@ function Review({ session }: { session: SessionInfo }) {
 
   // Where the keyboard is. The address follows a moment later, so quick presses count from here.
   const pos = useRef(currentId);
-  useEffect(() => {
+  useLayoutEffect(() => {
     pos.current = currentId;
   }, [currentId]);
   const pick = useCallback(
@@ -146,6 +148,7 @@ function Review({ session }: { session: SessionInfo }) {
   };
 
   const undo = useMutation({
+    mutationKey: DECIDING,
     mutationFn: (d: { id: string; revision: number }) => reviewApi.reopen(d.id, d.revision),
     onMutate: () => window.location.href,
     onSuccess: (t, _, from) => {
@@ -164,6 +167,7 @@ function Review({ session }: { session: SessionInfo }) {
     onError: (e) => toast(e.message, "danger"),
   });
   const act = useMutation({
+    mutationKey: DECIDING,
     mutationFn: ({ t, run }: { t: TopicDetail; name: string; run: () => Promise<TopicDetail>; what: (t: TopicDetail) => string }) => run().then((r) => ({ was: t, now: r })),
     onSuccess: ({ now }, v) => {
       qc.setQueryData([...REVIEW_KEY, "one", now.id], now);
@@ -179,15 +183,19 @@ function Review({ session }: { session: SessionInfo }) {
     },
   });
   const t = detail.data;
+  const replaced = detail.error instanceof ApiError && detail.error.status === 404;
+  /** For keys: known at once, also to a second press before the page is drawn again. */
+  const deciding = () => qc.isMutating({ mutationKey: DECIDING }) > 0;
   const busy = act.isPending ? act.variables.name : undo.isPending ? "reopen" : null;
   const error = act.error && act.variables?.t.id === currentId ? act.error : null;
   const settle = (d: Draft) =>
-    t && act.mutate({ t, name: "settle", run: () => reviewApi.settle(t.id, settleBody(t, d)), what: (n) => said(n) });
+    t && !deciding() && act.mutate({ t, name: "settle", run: () => reviewApi.settle(t.id, settleBody(t, d)), what: (n) => said(n) });
   const defer = () => t && reviewer && t.status !== "deferred" && act.mutate({ t, name: "defer", run: () => reviewApi.defer(t.id, t.revision), what: () => "Moved to Later." });
   const ask = (person: string | null, note: string | null) =>
     t && act.mutate({ t, name: "ask", run: () => reviewApi.ask(t.id, t.revision, person, note), what: (n) => (n.asked ? `Waiting for ${n.asked}.` : "Moved to Waiting.") });
 
   const bulk = useMutation({
+    mutationKey: DECIDING,
     mutationFn: ({ topics, action }: { topics: Seen[]; action: "defer" | "history" | "reopen" }) => reviewApi.bulk(topics, action),
     onSuccess: (r, v) => {
       const n = plural(r.done.length, "decision");
@@ -216,42 +224,38 @@ function Review({ session }: { session: SessionInfo }) {
     anchor.current = id;
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (covered()) return;
-      // Keys decide only what is on screen: after a quick move, not until the next one has loaded.
-      const shown = t?.id === pos.current;
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-        e.preventDefault();
-        if (shown) keys.current?.commit();
-        return;
-      }
-      if (e.key === "Escape" && isTyping(e.target)) {
-        (e.target as HTMLElement).blur();
-        listRef.current?.focus({ preventScroll: true });
-        return;
-      }
-      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const k = e.key;
-      const inList = e.target === listRef.current;
-      const run = (f: () => void) => (e.preventDefault(), f());
-      if (k === "j" || (k === "ArrowDown" && inList)) run(() => step(1));
-      else if (k === "k" || (k === "ArrowUp" && inList)) run(() => step(-1));
-      else if (k === "/") run(() => searchRef.current?.focus());
-      else if (k === "?") run(() => setHelp(true));
-      else if (!reviewer) return;
-      else if (k === "x" && pos.current) run(() => toggle(pos.current!));
-      else if (k === "u" && last && !busy) run(() => (last.length === 1 ? undo.mutate(last[0]!) : bulk.mutate({ topics: last, action: "reopen" })));
-      else if (!shown) return;
-      else if (/^[1-9]$/.test(k)) run(() => keys.current?.pick(Number(k)));
-      else if (k === "a") run(() => keys.current?.toggle("accurate"));
-      else if (k === "s") run(() => keys.current?.toggle("shareable"));
-      else if (k === "e") run(() => keys.current?.edit());
-      else if (k === "q") run(() => keys.current?.ask());
-      else if (k === "l" && !busy && t && t.status !== "settled") run(defer);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  useKeys((e) => {
+    if (covered()) return;
+    // Keys decide only what is on screen: after a quick move, not until the next one has loaded.
+    const shown = t?.id === pos.current;
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      if (shown) keys.current?.commit();
+      return;
+    }
+    if (e.key === "Escape" && isTyping(e.target)) {
+      (e.target as HTMLElement).blur();
+      listRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    const inList = e.target === listRef.current;
+    const run = (f: () => void) => (e.preventDefault(), f());
+    if (k === "j" || (k === "ArrowDown" && inList)) run(() => step(1));
+    else if (k === "k" || (k === "ArrowUp" && inList)) run(() => step(-1));
+    else if (k === "/") run(() => searchRef.current?.focus());
+    else if (k === "?") run(() => setHelp(true));
+    else if (!reviewer) return;
+    else if (k === "x" && pos.current) run(() => toggle(pos.current!));
+    else if (k === "u" && last && !deciding()) run(() => (last.length === 1 ? undo.mutate(last[0]!) : bulk.mutate({ topics: last, action: "reopen" })));
+    else if (!shown) return;
+    else if (/^[1-9]$/.test(k)) run(() => keys.current?.pick(Number(k)));
+    else if (k === "a") run(() => keys.current?.toggle("accurate"));
+    else if (k === "s") run(() => keys.current?.toggle("shareable"));
+    else if (k === "e") run(() => keys.current?.edit());
+    else if (k === "q") run(() => keys.current?.ask());
+    else if (k === "l" && !deciding() && t && t.status !== "settled") run(defer);
   });
 
   if (list.error && !list.data) return <ErrorState title="Couldn't load the decisions" error={list.error} onRetry={() => list.refetch()} />;
@@ -351,9 +355,13 @@ function Review({ session }: { session: SessionInfo }) {
                     }
                   />
                 </div>
-              ) : detail.error && !t ? (
+              ) : detail.error && (!t || replaced) ? (
                 <div className="p-8">
-                  <ErrorState title="Couldn't load this decision" error={detail.error} onRetry={() => detail.refetch()} />
+                  {replaced ? (
+                    <EmptyState title="This decision was replaced" description="The library was updated, or its statements moved to another decision." action={<Button onClick={() => go({ topic: null })}>Go to the next one</Button>} />
+                  ) : (
+                    <ErrorState title="Couldn't load this decision" error={detail.error} onRetry={() => detail.refetch()} />
+                  )}
                 </div>
               ) : !t || t.id !== currentId ? (
                 <div className="p-8">
@@ -371,7 +379,12 @@ function Review({ session }: { session: SessionInfo }) {
                   onDefer={defer}
                   onAsk={ask}
                   onReopen={() => undo.mutate({ id: t.id, revision: t.revision })}
-                  onChanged={() => void qc.invalidateQueries({ queryKey: HISTORY_KEY })}
+                  onChanged={(now) => {
+                    if (now) go({ view: now.status === "open" ? null : now.status, kind: null, topic: now.id });
+                    // What is left of it may rank lower now, and is still what the person is working on.
+                    else if (t.statements.length > 1) go({ topic: t.id });
+                    void qc.invalidateQueries({ queryKey: HISTORY_KEY });
+                  }}
                   position={
                     <span className="flex items-center gap-1 text-xs text-fg-muted">
                       <button type="button" className="inline-flex items-center gap-1 rounded-sm px-1 hover:text-fg md:hidden" onClick={() => go({ topic: null })}>

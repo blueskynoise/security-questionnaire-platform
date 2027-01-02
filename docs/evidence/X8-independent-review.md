@@ -57,11 +57,32 @@ Eleven findings, eight of them reproduced by the reviewer. All are changed.
 | 10 | A late *Undo* in Review pulled people back | They stay, and the message offers *Show* |
 | 11 | A published migration had been changed | It is as it was, and a new one follows it |
 
-The build server found two more, because it is slower than the machine this was written on: the field for
+The build server found two more in the app, because it is slower than the machine this was written on: the field for
 whom to ask turned from a text field into a list while someone could be typing in it, and a selection in the
 library was lost while the list was loading again. Single keys in the library also worked behind an open
-dialog, where they changed what it was about. All three are fixed. The browser tests have since also passed
-on a machine kept busy on purpose.
+dialog, where they changed what it was about. All three are fixed. One browser test took the filter *Approved* for
+the button *Approve* and looked too early; that was the test.
+
+Repeating the browser tests on a machine kept busy on purpose made one of them fail in 3 of 21 runs.
+The app was right: the server had the request, and the test tool had missed it while it was still turning its
+interception on. The test now waits for that. Looking for the cause showed a small gap in the app all the same:
+keys were attached a moment after the screen was drawn, and "still saving" was read from the drawing before, so
+a very quick press could be lost. Keys now always fit what is on screen, in Review, the library and the
+questionnaire editor.
+
+Trying the first and third of these in the browser showed more, all fixed:
+
+- After a restriction was lifted, the page stood on a decision that no longer existed. It goes along with the
+  statement, and an old link says that the decision was replaced.
+- After a statement was marked, the list was ranked anew and the person found themselves in another decision.
+  They stay.
+- A decision took its question from a single past answer after a statement had left it. It keeps the question
+  it had when what is left was said in answer to it too.
+- Marking spreads to every statement that rests on the same past answer, but lifting brought back only one, so
+  a mark made by mistake could not be undone. The others now come back with it. One that was marked itself
+  stays restricted, and so does one whose mark can't be traced to this one.
+- A decision of which everything was restricted came back to *To decide* when one statement was lifted, with a
+  restricted one still in it. It is divided.
 
 ## 2. Walking through a new workspace
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 import uuid
+from collections import Counter
 from typing import Any
 
 import pytest
@@ -15,8 +16,10 @@ from psycopg.errors import DeadlockDetected
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
+from sqp.history import topics
 from sqp.library.review import _limit
 from sqp.models import (
+    AnswerRestriction,
     AnswerVersion,
     Event,
     KnowledgeApproval,
@@ -24,6 +27,7 @@ from sqp.models import (
     KnowledgeRelation,
     LibraryTopic,
     Proposal,
+    ProposalSource,
 )
 from tests.conftest import create_curator, login_ready, new_client
 from tests.m3_helpers import add_file, confirm_waiting, csv_bytes, drain, new_batch, report
@@ -31,6 +35,7 @@ from tests.test_knowledge import set_settings
 from tests.test_library import (
     COMMIT,
     MFA,
+    MFA_2,
     PARAPHRASES,
     PEN_QUARTER,
     PEN_YEAR,
@@ -484,7 +489,9 @@ def mark(rv: Review, text: str, on: bool = True) -> dict[str, Any]:
     url = f"/api/history/candidates/{s['id']}/restriction"
     r = rv.c.request("POST" if on else "DELETE", url, json={"reason": "Synthetic"})
     assert r.status_code == 200, r.text
-    return rv.about(text)
+    now = rv.about(text)
+    assert r.json()["decision"] == {"id": now["id"], "status": now["status"]}  # where the page goes next
+    return now
 
 
 def test_a_restriction_set_by_hand_moves_the_decision_and_can_be_taken_back(rv: Review) -> None:
@@ -513,8 +520,16 @@ def test_what_was_written_about_a_restricted_statement_goes_with_it(rv: Review) 
         "ready",
     )
     assert (left["questionnaires"], left["sources"], both["questionnaires"]) == (2, 2, 3)
+    assert left["question"] == "How often are penetration tests performed?"  # asked in the answers left too
     seen = other.open(moved["id"])
     assert seen["note"] is None and seen["decide"] is None and "uarterly" not in str(seen)
+
+
+def test_the_question_that_stays_was_asked_in_the_answers_that_stay() -> None:
+    asked = Counter({"How often is staff trained?": 5, "Are developers trained?": 1})
+    assert topics._still_asked("How often is staff trained?", asked) == "How often is staff trained?"
+    assert topics._still_asked("Are developers trained?", asked) == "Are developers trained?"
+    assert topics._still_asked("What does v3.2.1 lack?", asked) == "How often is staff trained?"
 
 
 def test_clearing_a_restriction_puts_the_disagreement_back(rv: Review) -> None:
@@ -547,6 +562,66 @@ def test_clearing_after_the_rest_was_decided_shows_that_decision_beside_it(rv: R
     now = mark(rv, PEN_YEAR, False)
     assert now["id"] != left["id"] and now["category"] == "conflict"
     assert [x["text"] for x in now["earlier"]] == [PEN_QUARTER]
+
+
+@pytest.fixture
+def shared(lib: Library) -> Review:
+    """Two statements that rest on the same past answer."""
+    lib.add("2024-a", f"{REST} {MFA}")
+    for n, more in (("2025-b", PEN_YEAR), ("2025-c", PEN_QUARTER), ("2025-d", MFA_2)):
+        lib.add(n, REST, MFA, more)
+    lib.build()
+    return Review(lib)
+
+
+def flags(rv: Review, text: str) -> list[str]:
+    return list(next(s for s in rv.about(text)["statements"] if s["text"] == text)["flags"])
+
+
+def test_a_mark_that_only_spread_goes_with_the_one_it_came_from(shared: Review) -> None:
+    before = {x: shared.about(x)["category"] for x in (REST, MFA)}
+    mark(shared, REST)
+    assert {shared.about(x)["category"] for x in (REST, MFA)} == {"kept_out"}
+    mark(shared, REST, False)
+    assert {x: shared.about(x)["category"] for x in (REST, MFA)} == before
+    assert "manual" not in flags(shared, MFA)
+
+
+def test_a_statement_that_was_marked_itself_stays_restricted(shared: Review) -> None:
+    mark(shared, MFA)
+    mark(shared, REST)
+    mark(shared, REST, False)
+    assert shared.about(MFA)["category"] == "kept_out" and "manual" in flags(shared, MFA)
+    assert "manual" not in flags(shared, REST)
+    mark(shared, MFA, False)
+    assert shared.about(MFA)["category"] != "kept_out"
+
+
+def test_a_mark_that_cannot_be_traced_stays(shared: Review) -> None:
+    mark(shared, MFA)
+    with shared.lib.app.state.sessionmaker() as db:  # as it is after a rebuild: made on a predecessor
+        for row in db.scalars(select(AnswerRestriction)):
+            row.log = [{**e, "via": "P-9999"} if e.get("via") else e for e in row.log or []]
+        db.commit()
+    mark(shared, REST, False)
+    assert "manual" in flags(shared, MFA) and shared.about(MFA)["category"] == "kept_out"
+
+
+def test_lifting_it_from_a_past_answer_brings_back_what_rests_on_it(shared: Review) -> None:
+    with shared.lib.app.state.sessionmaker() as db:
+        answer = db.scalar(
+            select(ProposalSource.answer_version_id)
+            .join(Proposal, Proposal.id == ProposalSource.proposal_id)
+            .where(Proposal.proposed_statement.in_([REST, MFA]))
+            .group_by(ProposalSource.answer_version_id)
+            .having(func.count() == 2)
+        )
+    url, body = f"/api/history/answers/{answer}/restriction", {"reason": "Synthetic"}
+    assert shared.c.post(url, json=body).status_code == 200
+    assert {shared.about(x)["category"] for x in (REST, MFA)} == {"kept_out"}
+    r = shared.c.request("DELETE", url, json=body)
+    assert r.status_code == 200 and len(r.json()["candidates_cleared"]) == 2
+    assert "kept_out" not in {shared.about(x)["category"] for x in (REST, MFA)}
 
 
 def test_marking_a_past_answer_sets_apart_what_rests_on_it(rv: Review) -> None:

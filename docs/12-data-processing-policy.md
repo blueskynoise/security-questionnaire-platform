@@ -172,6 +172,9 @@ Missing or unknown inputs always fail closed.
 ### 5.4 Relation to the other authorizations
 
 - **A manual `restricted` mark** (an explicit human restriction of internal access) **blocks processing.**
+  It spreads to every suggestion that rests on a marked answer. Lifting it takes restricted access and a
+  reason, and takes the spread marks along only where no other mark on their answers stands. A suggestion that
+  was marked itself, or whose mark can't be traced, stays blocked until someone lifts it there.
 - **Clearing a lexicon flag** removes one subtraction (`withhold_flagged`). It never authorizes processing: authorization still comes only from the source or record authorization.
 - **Processing authorization grants no internal access and no disclosure.**
 

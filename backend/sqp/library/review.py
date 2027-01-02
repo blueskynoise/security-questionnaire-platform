@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Any, Literal
@@ -816,6 +816,13 @@ def _topic_id(db: Session, proposal_id: uuid.UUID) -> uuid.UUID | None:
     return db.scalar(select(Proposal.topic_id).where(Proposal.id == proposal_id))
 
 
+def _decision(db: Session, proposal_id: uuid.UUID) -> dict[str, str] | None:
+    """Where a suggestion is now: marking and clearing move it."""
+    own = _topic_id(db, proposal_id)
+    t = db.get(LibraryTopic, own) if own else None
+    return {"id": str(t.id), "status": t.status} if t is not None else None
+
+
 def mark_restricted(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
     """Marks the suggestion and the answers it rests on, and with them every suggestion that shares one."""
     answers = select(ProposalSource.answer_version_id).where(ProposalSource.proposal_id == proposal_id)
@@ -824,7 +831,7 @@ def mark_restricted(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, 
     out = restriction.mark_candidate(ctx, proposal_id, reason)
     for i in held:
         topics.part(ctx.db, i)
-    return out
+    return {**out, "decision": _decision(ctx.db, proposal_id)}
 
 
 def mark_answers(ctx: Ctx, answers: Sequence[uuid.UUID], reason: str) -> dict[str, Any]:
@@ -837,13 +844,32 @@ def mark_answers(ctx: Ctx, answers: Sequence[uuid.UUID], reason: str) -> dict[st
 
 
 def clear_restriction(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
-    own = _topic_id(ctx.db, proposal_id)
-    topics.hold(ctx.db, [own, topics.origin(ctx.db, own)])
+    """Lifts it from the suggestion and its answers, and from others that only had it from them."""
+    answers = select(ProposalSource.answer_version_id).where(ProposalSource.proposal_id == proposal_id)
+    near = topics.resting_on(ctx.db, list(ctx.db.scalars(answers)))
+    _hold_with_origins(ctx.db, [*near, _topic_id(ctx.db, proposal_id)])
     out = restriction.clear_candidate(ctx, proposal_id, reason)
-    p = ctx.db.get(Proposal, proposal_id)
-    if p is not None:
-        topics.rejoin(ctx.db, p)
-    return out
+    _rejoin(ctx.db, [str(proposal_id), *out["candidates_cleared"]])
+    return {**out, "decision": _decision(ctx.db, proposal_id)}
+
+
+def clear_answers(ctx: Ctx, answers: Sequence[uuid.UUID], reason: str) -> dict[str, Any]:
+    """Lifts the restriction from past answers with the same wording. Returns the state of the first."""
+    _hold_with_origins(ctx.db, topics.resting_on(ctx.db, answers))
+    out = [restriction.clear_answer(ctx, a, reason) for a in answers]
+    _rejoin(ctx.db, [p for o in out for p in o["candidates_cleared"]])
+    return out[0]
+
+
+def _hold_with_origins(db: Session, ids: Collection[uuid.UUID | None]) -> None:
+    topics.hold(db, [*ids, *(topics.origin(db, i) for i in ids)])
+
+
+def _rejoin(db: Session, proposals: Sequence[str]) -> None:
+    for i in proposals:
+        p = db.get(Proposal, uuid.UUID(i))
+        if p is not None:
+            topics.rejoin(db, p)
 
 
 def _event(ctx: Ctx, type_: str, t: LibraryTopic, payload: dict[str, Any]) -> None:
@@ -861,6 +887,7 @@ __all__ = [
     "Choice",
     "ask",
     "bulk",
+    "clear_answers",
     "clear_restriction",
     "counts",
     "defer",

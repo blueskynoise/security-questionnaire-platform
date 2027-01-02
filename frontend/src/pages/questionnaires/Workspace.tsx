@@ -31,7 +31,7 @@ import { useToast } from "../../components/ui/Toast";
 import { useAddress } from "../../lib/address";
 import { api, ApiError, type SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { covered, isTyping } from "../../lib/keys";
+import { covered, isTyping, useKeys } from "../../lib/keys";
 import type { Run } from "../../lib/generation";
 import { beginWith, takeBack, type PastGroup } from "../../lib/history";
 import { knowledgeApi, knowledgeCan, type Persistence } from "../../lib/knowledge";
@@ -81,6 +81,8 @@ const HELP: [string, [string[], string][]][] = [
 
 const TABS = { knowledge: "Library", past: "Past answers", details: "Details" } as const;
 type Tab = keyof typeof TABS;
+
+const APPROVING = ["answers", "approving"];
 
 export function WorkspacePage({ session }: { session: SessionInfo }) {
   const { questionnaireId = "" } = useParams();
@@ -239,6 +241,7 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   };
 
   const approve = useMutation({
+    mutationKey: APPROVING,
     mutationFn: async (x: Question) => {
       const f = await settled(x, "Approve again");
       if (!f.current) throw new ApiError(422, "no_answer", "There's no answer to approve yet.");
@@ -384,63 +387,59 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   };
 
   // Keyboard map. Single keys act only when not typing; Ctrl/⌘+Enter and Esc work everywhere.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (covered()) return;
-      const typing = isTyping(e.target);
-      const x = current;
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-        if (x && approveAllowed && open && !isResolved(x) && !approve.isPending && (approvable(x) || drafts[x.id])) {
-          e.preventDefault();
-          approve.mutate(x);
-        }
-        return;
+  useKeys((e) => {
+    if (covered()) return;
+    const typing = isTyping(e.target);
+    const x = current;
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      if (x && approveAllowed && open && !isResolved(x) && !qc.isMutating({ mutationKey: APPROVING }) && (approvable(x) || drafts[x.id])) {
+        e.preventDefault();
+        approve.mutate(x);
       }
-      if (e.key === "Escape" && typing) {
-        (e.target as HTMLElement).blur();
-        listRef.current?.focus();
-        return;
-      }
-      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-      const go = (d: number) => {
-        e.preventDefault();
-        const at = Math.max(0, visible.findIndex((y) => y.id === posRef.current));
-        select(visible[Math.min(visible.length - 1, Math.max(0, at + d))]?.id);
-      };
-      const k = e.key;
-      const inList = e.target === listRef.current;
-      const canEdit = !!x && editAllowed && open && !isResolved(x);
-      if (k === "j" || (k === "ArrowDown" && inList)) go(1);
-      else if (k === "k" || (k === "ArrowUp" && inList)) go(-1);
-      else if (k === "/") {
-        e.preventDefault();
-        setListOpen(true);
-        requestAnimationFrame(() => searchRef.current?.focus());
-      } else if (k === "?") {
-        e.preventDefault();
-        setDialog("help");
-      } else if (k === "[") setListOpen(!listOpen);
-      else if (k === "]") setPanelOpen(!panelOpen);
-      else if (k === "u" && last && approveAllowed && open) reopen.mutate(last.id);
-      else if (!x) return;
-      else if (k === "Enter" && !takesEnter(e.target)) {
-        e.preventDefault();
-        focusEditor();
-      } else if (k === "v") (panelOpen && tab === "details" ? setPanelOpen(false) : showPanel("details"));
-      else if (k === "c") copy(x);
-      else if (k === "x" && open && (approveAllowed || editAllowed) && !isResolved(x)) toggle(x.id);
-      else if (k === "A" && e.shiftKey && approveAllowed && chosen.length && open) bulk.mutate(chosen);
-      else if (k === "d" && canEdit) draftWithAi(x);
-      else if (k === "n" && canEdit) mark.mutate({ x, status: "not_applicable" });
-      else if (k === "t" && canEdit) mark.mutate({ x, status: "restricted" });
-      else if (k === "r" && approveAllowed && open && isResolved(x)) reopen.mutate(x.id);
-      else if (/^[1-9]$/.test(k) && canEdit) {
-        const a = x.constraints.choice?.allowed_values?.[Number(k) - 1];
-        if (a && x.slots.includes("choice")) edit(x, { choice: a });
-      }
+      return;
+    }
+    if (e.key === "Escape" && typing) {
+      (e.target as HTMLElement).blur();
+      listRef.current?.focus();
+      return;
+    }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    const go = (d: number) => {
+      e.preventDefault();
+      const at = Math.max(0, visible.findIndex((y) => y.id === posRef.current));
+      select(visible[Math.min(visible.length - 1, Math.max(0, at + d))]?.id);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const k = e.key;
+    const inList = e.target === listRef.current;
+    const canEdit = !!x && editAllowed && open && !isResolved(x);
+    if (k === "j" || (k === "ArrowDown" && inList)) go(1);
+    else if (k === "k" || (k === "ArrowUp" && inList)) go(-1);
+    else if (k === "/") {
+      e.preventDefault();
+      setListOpen(true);
+      requestAnimationFrame(() => searchRef.current?.focus());
+    } else if (k === "?") {
+      e.preventDefault();
+      setDialog("help");
+    } else if (k === "[") setListOpen(!listOpen);
+    else if (k === "]") setPanelOpen(!panelOpen);
+    else if (k === "u" && last && approveAllowed && open) reopen.mutate(last.id);
+    else if (!x) return;
+    else if (k === "Enter" && !takesEnter(e.target)) {
+      e.preventDefault();
+      focusEditor();
+    } else if (k === "v") (panelOpen && tab === "details" ? setPanelOpen(false) : showPanel("details"));
+    else if (k === "c") copy(x);
+    else if (k === "x" && open && (approveAllowed || editAllowed) && !isResolved(x)) toggle(x.id);
+    else if (k === "A" && e.shiftKey && approveAllowed && chosen.length && open) bulk.mutate(chosen);
+    else if (k === "d" && canEdit) draftWithAi(x);
+    else if (k === "n" && canEdit) mark.mutate({ x, status: "not_applicable" });
+    else if (k === "t" && canEdit) mark.mutate({ x, status: "restricted" });
+    else if (k === "r" && approveAllowed && open && isResolved(x)) reopen.mutate(x.id);
+    else if (/^[1-9]$/.test(k) && canEdit) {
+      const a = x.constraints.choice?.allowed_values?.[Number(k) - 1];
+      if (a && x.slots.includes("choice")) edit(x, { choice: a });
+    }
   });
 
   if (!can.readQuestionnaires(session)) return <PermissionDenied what="questionnaires" />;

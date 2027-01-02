@@ -120,7 +120,7 @@ export function SplitDialog({ id, onClose, onDone }: { id: string; onClose: () =
 }
 
 /** Restricting is open to every reviewer. Lifting a restriction needs restricted access and a reason. */
-export function RestrictDialog({ on, run, onClose, onDone }: { on: boolean; run: (reason: string) => Promise<unknown>; onClose: () => void; onDone: () => void }) {
+export function RestrictDialog<R>({ on, run, onClose, onDone }: { on: boolean; run: (reason: string) => Promise<R>; onClose: () => void; onDone: (r: R) => void }) {
   const [reason, setReason] = useState("");
   const m = useMutation({ mutationFn: () => run(reason.trim()), onSuccess: onDone });
   return (
