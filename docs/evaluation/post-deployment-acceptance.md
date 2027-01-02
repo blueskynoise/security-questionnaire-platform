@@ -4,6 +4,8 @@ Purpose: confirm that the two AI capabilities work against the real Anthropic AP
 called. Everything is synthetic. About 90 minutes for one person; section 4 needs a second account only if
 your workspace asks for two approvers.
 
+The short version for the workspace deployed on 2027-01-02, with a column for the results: `stage-1-handoff.md`.
+
 **It costs money, so it starts only when the product owner says so.** Estimates at list price, with the
 token use assumed in `library/build.py`:
 
