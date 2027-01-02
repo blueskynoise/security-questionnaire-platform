@@ -44,7 +44,7 @@ function AppScreen({ marks, company, product, navIsDark }: Marks & { navIsDark: 
             <ClipboardList size={13} /> Questionnaires
           </span>
           <span className={cn(item, "text-nav-muted")}>
-            <ListChecks size={13} /> Review queue
+            <ListChecks size={13} /> Review
           </span>
         </div>
         <span className={cn(item, "mt-auto text-nav-muted")}>

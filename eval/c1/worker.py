@@ -11,7 +11,8 @@ eligibility, the processing boundary, the usage ledger, validation, citation re-
 
 <key> is the SHA-256 of the prompt id, its digest and the user message, so a request that changes in
 any way (a different question, statement set or prompt) never reuses an old answer. A request with no
-answer yet gets "insufficient", which stores nothing, so the question can be drafted by a later run.
+answer yet gets "insufficient", which stores nothing, so the question can be drafted by a later run. For
+building the library it gets an unusable reply, which is not stored either.
 """
 
 from __future__ import annotations
@@ -30,8 +31,9 @@ from sqp.ai.gateway import AIGateway
 from sqp.ai.providers.anthropic import items_message
 from sqp.ai.providers.base import OutboundRequest, ProviderError, ProviderResult
 from sqp.config import Settings
-from sqp.generation.jobs import set_gateway_factory
+from sqp.ai.access import set_gateway_factory
 from sqp.generation.prompts import PROMPTS
+from sqp.library.prompts import ARRANGE
 
 PENDING = {
     "status": "insufficient", "stance": "none", "answer": "", "citations": [], "missing": [],
@@ -56,6 +58,9 @@ class FileProvider:
         record = {"key": key, "prompt_id": prompt.id, "system": request.system, "schema": request.schema, "message": message}
         (self.requests / f"{key}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1))
         answer = self.answers / f"{key}.json"
+        if not answer.exists() and prompt.id == ARRANGE.id:
+            # Not a usable arrangement, so the product stores nothing and asks again in the next build.
+            return ProviderResult(output={}, input_tokens=0, output_tokens=0, stop_reason="end_turn")
         if not answer.exists():
             return ProviderResult(output=PENDING, input_tokens=0, output_tokens=0, stop_reason="end_turn")
         try:
@@ -75,7 +80,7 @@ def main() -> int:
     register_adapters()
 
     def gateway(sessions: sessionmaker[Session], settings: Settings) -> AIGateway:
-        return AIGateway(sessions, settings, {"deterministic": FileProvider(root)}, PROMPTS, usage=UsageLedger(sessions, settings))
+        return AIGateway(sessions, settings, {"deterministic": FileProvider(root)}, [*PROMPTS, ARRANGE], usage=UsageLedger(sessions, settings))
 
     set_gateway_factory(gateway)
 

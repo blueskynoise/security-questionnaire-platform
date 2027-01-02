@@ -1,0 +1,4596 @@
+{
+ "organization": {
+  "name": "Brindlewick Software",
+  "products": [
+   "Tallowgrid",
+   "Ferncast",
+   "Ostermint"
+  ],
+  "customers": [
+   "Corvane Mutual Bank",
+   "Pembrent Health Trust",
+   "Skelbrook Energy",
+   "Larkmoor Building Society",
+   "Tessaly Freight",
+   "Dunmarrow Borough Council",
+   "Vellacott Pharma",
+   "Nightjar Airways",
+   "Quenby Retail Group",
+   "Ardmoss University",
+   "Fairlough Credit Union",
+   "Zephrine Telecom"
+  ],
+  "truth": [
+   "Brindlewick Software sells three products: Tallowgrid (scheduling and billing), Ferncast (document exchange) and Ostermint (reporting and analytics).",
+   "Backups of all products have always been kept for 35 days.",
+   "A trial restore from backup is done every quarter.",
+   "Customer data is encrypted at rest with AES-256 everywhere except the Ostermint query cache, which sits on the unencrypted host ost-scratch-03.bw.internal.",
+   "All products accept TLS 1.2 and TLS 1.3 and refuse anything older.",
+   "Customer-managed keys were introduced for Ferncast in September 2024 and exist in no other product.",
+   "Policy requires MFA for all employees and for all privileged accounts.",
+   "MFA is technically enforced on the single sign-on portal, but the older payroll and expenses systems accept a password alone.",
+   "MFA is technically enforced for privileged access except on the jump host jmp-kestrel-01.bw.internal.",
+   "MFA is optional for customers' own users, and a customer's administrator can make it mandatory for that customer.",
+   "A SOC 2 Type I report was held from April 2023; the first Type II report was issued in May 2024 and covered Tallowgrid only.",
+   "Ferncast was added to the SOC 2 Type II report in May 2025; Ostermint has never been covered.",
+   "ISO 27001 certification was obtained in March 2025; before that, controls were aligned with the standard without a certificate.",
+   "An external firm performs one penetration test a year; nobody has checked whether extra tests follow major releases.",
+   "Customers under NDA may have a summary of the penetration test; the full report is never given out.",
+   "The standard commitment is to notify affected customers of a personal data breach within 72 hours after confirmation.",
+   "Corvane Mutual Bank negotiated 24-hour breach notification in February 2024.",
+   "Tallowgrid data moved from the Netherlands to Germany in July 2024; Ferncast data is in Ireland; Ostermint data is in the United States.",
+   "Security log retention went from 6 months to 12 months on 1 February 2025, with the latest three months immediately searchable.",
+   "All staff must take security awareness training every year; 91% completed it in 2024 and 97% in 2025.",
+   "Fix deadlines are 7 days for critical, 30 days for high and 90 days for medium vulnerabilities.",
+   "A critical vulnerability on tg-rpt-legacy.bw.internal has been open for more than 60 days.",
+   "The staff password minimum rose from 10 to 14 characters in October 2024; customers' users need at least 12.",
+   "Production access is reviewed quarterly and corporate system access yearly; the Ostermint production reviews for Q2 and Q3 2025 were missed.",
+   "Leavers' access is removed within 24 hours, weekends included.",
+   "Since April 2024 the recovery time objective is 4 hours and the recovery point objective 1 hour; before that they were 8 hours and 4 hours.",
+   "Ostermint has its own recovery time objective of 24 hours.",
+   "Disaster recovery is tested once a year, and Ostermint has never been included.",
+   "Subprocessor notice went from 14 days to 30 days in December 2023; Pembrent Health Trust has 60 days by contract since September 2024.",
+   "The subprocessor list is published on the company website.",
+   "Customer data is deleted from live systems within 30 days after termination (60 days until March 2024) and leaves backups within a further 35 days.",
+   "A written deletion certificate is issued when the customer asks for one.",
+   "The standard contract commits to 99.9% monthly uptime; Skelbrook Energy has 99.95%.",
+   "Measured uptime for 2025 was 99.96%.",
+   "An external managed security provider has monitored systems 24/7 since September 2023; before that, monitoring ran in business hours only.",
+   "The cyber insurance limit rose from EUR 5 million to EUR 10 million in July 2025.",
+   "Since June 2025 Ostermint trains AI models on the data of customers who opt in; no other customer data is used for AI training.",
+   "Policy requires peer review of every code change, and the source repository blocks unreviewed merges.",
+   "All employees are background checked before they start.",
+   "There is a documented incident response plan.",
+   "A Data Protection Officer is appointed.",
+   "The standard data processing agreement includes the EU Standard Contractual Clauses.",
+   "All three products support SAML single sign-on.",
+   "All company laptops have full-disk encryption.",
+   "An information security risk assessment is done every year.",
+   "All products run in data centres operated by an outside cloud provider.",
+   "Support staff need the customer's approval before they can access customer data."
+  ]
+ },
+ "claims": [
+  {
+   "id": "backup-ret-35d",
+   "subject": "backup-retention",
+   "meaning": "Backups are kept for 35 days and then removed.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Backups are retained for 35 days.",
+    "We keep each backup for thirty-five days and then delete it.",
+    "Backup copies are held on a rolling 35-day basis.",
+    "Retention for backups: 35d."
+   ]
+  },
+  {
+   "id": "backup-ret-90d",
+   "subject": "backup-retention",
+   "meaning": "Backups are kept for 90 days and then removed.",
+   "accuracy": "false",
+   "restricted": false,
+   "wordings": [
+    "Backups are retained for 90 days.",
+    "Yes, we do keep backups, and each one is held for 90 days.",
+    "Any given backup is destroyed once it is 90 days old."
+   ]
+  },
+  {
+   "id": "backup-ret-3mo",
+   "subject": "backup-retention",
+   "meaning": "Backups are kept for three calendar months and then removed.",
+   "accuracy": "false",
+   "restricted": false,
+   "wordings": [
+    "Backups are retained for three months.",
+    "We hold on to our backups for 3 months.",
+    "Backup copies are deleted when they reach three months of age."
+   ]
+  },
+  {
+   "id": "backup-restore-quarterly",
+   "subject": "backup-restore-test",
+   "meaning": "Restoring from backup is tested once every quarter.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Backup restoration is tested quarterly.",
+    "Yes, we test restores from backup once a quarter.",
+    "Each quarter we carry out a trial restore from our backups.",
+    "Restore tests of backups are performed 4x per year, one in every quarter."
+   ]
+  },
+  {
+   "id": "enc-rest-all",
+   "subject": "encryption-at-rest",
+   "meaning": "All customer data is encrypted at rest in every system, with no exceptions.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Yes, all customer data is encrypted at rest.",
+    "Customer data is encrypted at rest in every system that stores it.",
+    "We encrypt 100% of customer data at rest.",
+    "There is no place where we store customer data without encryption at rest."
+   ]
+  },
+  {
+   "id": "enc-rest-except-cache",
+   "subject": "encryption-at-rest",
+   "meaning": "Customer data is encrypted at rest in every system except the Ostermint query cache, which is not encrypted.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "All customer data is encrypted at rest except in the Ostermint query cache.",
+    "With the exception of Ostermint's query cache, customer data is encrypted at rest in every system that stores it.",
+    "Encryption at rest applies everywhere we store customer data, the one gap being the Ostermint query cache, which is not encrypted."
+   ]
+  },
+  {
+   "id": "enc-rest-cache-host",
+   "subject": "encryption-at-rest",
+   "meaning": "The internal host ost-scratch-03.bw.internal holds the Ostermint query cache on unencrypted disks.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "Known gap: ost-scratch-03.bw.internal holds the Ostermint query cache on unencrypted disks.",
+    "The Ostermint query cache lives on ost-scratch-03.bw.internal, whose disks are not encrypted."
+   ]
+  },
+  {
+   "id": "enc-rest-aes256",
+   "subject": "encryption-at-rest-algorithm",
+   "meaning": "AES with 256-bit keys is the algorithm used for encryption at rest.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We use AES-256 for encryption at rest.",
+    "Where data is encrypted at rest, AES with 256-bit keys is the cipher.",
+    "Encryption at rest: AES-256.",
+    "The algorithm applied to stored data is AES, key length 256 bits."
+   ]
+  },
+  {
+   "id": "tls-12-min",
+   "subject": "encryption-in-transit",
+   "meaning": "Connections to the products must use TLS 1.2 or a newer version; older versions are refused.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "All connections to our products require TLS 1.2 or higher.",
+    "Yes, data in transit is protected with TLS 1.2 as a minimum and older versions are refused.",
+    "TLS 1.2+ is mandatory for every connection to our services.",
+    "Our services reject any client that cannot negotiate at least TLS 1.2."
+   ]
+  },
+  {
+   "id": "tls-13-min",
+   "subject": "encryption-in-transit",
+   "meaning": "Connections to the products must use TLS 1.3 or a newer version; older versions, including TLS 1.2, are refused.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "All connections to our products require TLS 1.3 or higher.",
+    "Yes, and we accept nothing older than TLS 1.3 for data in transit.",
+    "TLS 1.3 is the minimum version on every connection to our services; 1.2 is switched off."
+   ]
+  },
+  {
+   "id": "cmk-ferncast-only",
+   "subject": "customer-managed-keys",
+   "meaning": "Customer-managed encryption keys are available in Ferncast and in no other product.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Customer-managed encryption keys are available in Ferncast only.",
+    "BYOK is supported for Ferncast but not for Tallowgrid or Ostermint.",
+    "Ferncast is the only product in which customers can manage their own encryption keys."
+   ]
+  },
+  {
+   "id": "cmk-all-products",
+   "subject": "customer-managed-keys",
+   "meaning": "Customer-managed encryption keys are available in all products.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Customer-managed encryption keys are available in all our products.",
+    "Yes, customers can manage their own encryption keys in every Brindlewick product.",
+    "BYOK is supported right across the product range."
+   ]
+  },
+  {
+   "id": "cmk-none",
+   "subject": "customer-managed-keys",
+   "meaning": "Customer-managed encryption keys are not available in any product.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "We do not support customer-managed encryption keys in any product.",
+    "No, BYOK is not offered for any of our products.",
+    "None of the products lets a customer manage its own encryption keys."
+   ]
+  },
+  {
+   "id": "mfa-priv-policy",
+   "subject": "mfa-privileged-access",
+   "meaning": "Policy requires MFA on all privileged accounts (nothing is said about technical enforcement).",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our access policy requires MFA on all privileged accounts.",
+    "Under company policy, every administrator account must use multi-factor authentication.",
+    "Yes, MFA for all privileged access is a policy requirement."
+   ]
+  },
+  {
+   "id": "mfa-priv-enforced",
+   "subject": "mfa-privileged-access",
+   "meaning": "MFA is technically enforced on all privileged accounts, so a privileged login without it is blocked.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "MFA is technically enforced on all privileged accounts.",
+    "Yes, the system blocks any privileged login that lacks a second factor.",
+    "Administrator accounts cannot sign in without passing MFA; the login system enforces this for every one of them."
+   ]
+  },
+  {
+   "id": "mfa-priv-jump-gap",
+   "subject": "mfa-privileged-access",
+   "meaning": "The jump host jmp-kestrel-01.bw.internal accepts administrator logins with a password and no MFA.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "Known exception: admins can still log in to jmp-kestrel-01.bw.internal with a password and no MFA.",
+    "The jump host jmp-kestrel-01.bw.internal accepts administrator logins on a password alone."
+   ]
+  },
+  {
+   "id": "mfa-emp-supported",
+   "subject": "mfa-workforce",
+   "meaning": "MFA is available to all employees for company systems (nothing is said about it being required).",
+   "accuracy": "understated",
+   "restricted": false,
+   "wordings": [
+    "MFA is available to all employees.",
+    "Yes, every employee is able to use MFA when signing in to company systems.",
+    "Our staff login system supports multi-factor authentication for all employees."
+   ]
+  },
+  {
+   "id": "mfa-emp-policy",
+   "subject": "mfa-workforce",
+   "meaning": "Policy requires all employees to use MFA (nothing is said about technical enforcement).",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Company policy requires all employees to use MFA.",
+    "All employees are required by policy to use multi-factor authentication.",
+    "Yes, MFA is mandatory for every employee under our information security policy.",
+    "Per the infosec policy, each employee has to use MFA."
+   ]
+  },
+  {
+   "id": "mfa-emp-enforced",
+   "subject": "mfa-workforce",
+   "meaning": "MFA is technically enforced for all employees, so an employee login without it is blocked.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "MFA is technically enforced for all employees.",
+    "No employee is able to sign in to company systems without completing MFA, because the login system blocks the attempt.",
+    "Yes, for all staff, an employee login with no second factor is rejected by the system."
+   ]
+  },
+  {
+   "id": "mfa-cust-optional",
+   "subject": "mfa-customer-users",
+   "meaning": "Customers' own users can turn on MFA in the products, and using it is optional.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Customers' own users can switch on MFA, but it is optional.",
+    "MFA is supported for customer end users and is not mandatory.",
+    "Yes, your users may turn on multi-factor authentication if they wish to."
+   ]
+  },
+  {
+   "id": "mfa-cust-admin-can-require",
+   "subject": "mfa-customer-users",
+   "meaning": "A customer's administrator can make MFA mandatory for that customer's users.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Your administrators can make MFA mandatory for all of your users.",
+    "Customer admins have a setting that forces MFA for everyone in their own organization.",
+    "MFA can be made compulsory for a customer's users by that customer's administrator."
+   ]
+  },
+  {
+   "id": "mfa-cust-always-on",
+   "subject": "mfa-customer-users",
+   "meaning": "MFA is enforced by Brindlewick for every customer user and cannot be turned off.",
+   "accuracy": "false",
+   "restricted": false,
+   "wordings": [
+    "We enforce MFA for every customer user and it cannot be turned off.",
+    "Yes, all customer end users must complete MFA at login, with no way of disabling it."
+   ]
+  },
+  {
+   "id": "soc2-type2-held",
+   "subject": "soc2-report-type",
+   "meaning": "Brindlewick holds a SOC 2 Type II report.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We hold a SOC 2 Type II report.",
+    "Yes, we have a SOC 2 Type 2 report.",
+    "Our SOC 2 report is a Type II.",
+    "An independent auditor has issued us with a SOC 2 Type II report."
+   ]
+  },
+  {
+   "id": "soc2-type1-held",
+   "subject": "soc2-report-type",
+   "meaning": "The SOC 2 report that Brindlewick holds is a Type I.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "We hold a SOC 2 Type I report.",
+    "Yes, we have a SOC 2 Type 1 report.",
+    "Our SOC 2 report is a Type I."
+   ]
+  },
+  {
+   "id": "soc2-type2-in-progress",
+   "subject": "soc2-report-type",
+   "meaning": "The first SOC 2 Type II audit is under way and its report has not been issued yet.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Our first SOC 2 Type II audit is in progress and the report has not been issued yet.",
+    "We are part-way through the observation period for our first SOC 2 Type 2; there is no report yet."
+   ]
+  },
+  {
+   "id": "soc2-scope-tg-fc",
+   "subject": "soc2-type2-scope",
+   "meaning": "The SOC 2 Type II report covers Tallowgrid and Ferncast.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our SOC 2 Type II report covers Tallowgrid and Ferncast.",
+    "Both Tallowgrid and Ferncast are in scope for our SOC 2 Type 2 report.",
+    "Tallowgrid is covered by the SOC 2 Type II report, and so is Ferncast."
+   ]
+  },
+  {
+   "id": "soc2-scope-tg-only",
+   "subject": "soc2-type2-scope",
+   "meaning": "The SOC 2 Type II report covers Tallowgrid and no other product.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Our SOC 2 Type II report covers Tallowgrid only.",
+    "Only Tallowgrid is in scope for our SOC 2 Type 2 report.",
+    "Tallowgrid is the single product covered by the SOC 2 Type II report."
+   ]
+  },
+  {
+   "id": "soc2-scope-all",
+   "subject": "soc2-type2-scope",
+   "meaning": "The SOC 2 Type II report covers all of Brindlewick's products.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Our SOC 2 Type II report covers all our products.",
+    "Every Brindlewick product is in scope for our SOC 2 Type 2 report.",
+    "Yes, the entire product range is covered by the SOC 2 Type II report."
+   ]
+  },
+  {
+   "id": "soc2-scope-no-ostermint",
+   "subject": "soc2-type2-scope",
+   "meaning": "The SOC 2 Type II report does not cover Ostermint.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Ostermint is not covered by our SOC 2 Type II report.",
+    "Please note that Ostermint is outside the scope of the SOC 2 Type 2 report."
+   ]
+  },
+  {
+   "id": "iso27001-held",
+   "subject": "iso-27001",
+   "meaning": "Brindlewick is certified to ISO 27001 now.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We are ISO 27001 certified.",
+    "Yes, Brindlewick holds ISO/IEC 27001 certification.",
+    "Our information security management system is certified to ISO 27001.",
+    "ISO 27001 certificate: held."
+   ]
+  },
+  {
+   "id": "iso27001-planned",
+   "subject": "iso-27001",
+   "meaning": "Brindlewick is not yet certified to ISO 27001 and plans to be certified in the first quarter of 2025.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "ISO 27001 certification is planned for the first quarter of 2025.",
+    "Not yet; we expect to become ISO 27001 certified in Q1 2025.",
+    "We are working towards ISO/IEC 27001, with certification targeted for Q1 2025."
+   ]
+  },
+  {
+   "id": "iso27001-aligned",
+   "subject": "iso-27001",
+   "meaning": "Brindlewick's controls follow ISO 27001 but the company is not certified.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Our controls are aligned with ISO 27001, but we are not certified.",
+    "No, we do not hold an ISO 27001 certificate, although our controls follow the standard."
+   ]
+  },
+  {
+   "id": "pentest-summary-nda",
+   "subject": "pentest-report-sharing",
+   "meaning": "A summary of the penetration test is given to customers who have signed an NDA.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Penetration test summaries are available to customers under NDA.",
+    "Yes, we can provide a summary of the pen test once an NDA is signed.",
+    "Provided an NDA is in place, customers may have the summary of our penetration test."
+   ]
+  },
+  {
+   "id": "pentest-full-never",
+   "subject": "pentest-report-sharing",
+   "meaning": "The full penetration test report is never given to anyone outside Brindlewick.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Full penetration test reports are never distributed outside the company.",
+    "We do not give the full pen test report to anyone external.",
+    "The complete pentest report stays internal; it is not released to customers or to any other outside party."
+   ]
+  },
+  {
+   "id": "pentest-reports-on-request",
+   "subject": "pentest-report-sharing",
+   "meaning": "Penetration test reports are given to customers on request, with no condition stated.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Penetration test reports are available on request.",
+    "Yes, we send our pen test report to customers who ask for it.",
+    "Customers can have a copy of the penetration test report upon request."
+   ]
+  },
+  {
+   "id": "pentest-annual",
+   "subject": "pentest-frequency",
+   "meaning": "An external firm performs a penetration test once a year.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "An external firm carries out a penetration test once a year.",
+    "Independent pen testing is done annually by a third party.",
+    "Yes, we are pen tested every year by an outside company."
+   ]
+  },
+  {
+   "id": "pentest-twice-yearly",
+   "subject": "pentest-frequency",
+   "meaning": "An external firm performs a penetration test twice a year.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "An external firm carries out a penetration test twice a year.",
+    "Third-party pen tests take place every six months.",
+    "Yes, we have two penetration tests each year, both performed by an outside company."
+   ]
+  },
+  {
+   "id": "pentest-annual-plus-major",
+   "subject": "pentest-frequency",
+   "meaning": "An external firm performs a penetration test once a year and also after every major release.",
+   "accuracy": "unknown",
+   "restricted": false,
+   "wordings": [
+    "External penetration tests are performed annually and after each major release.",
+    "A third party pen tests us once a year, plus every time we ship a major release."
+   ]
+  },
+  {
+   "id": "breach-72h-confirmed",
+   "subject": "breach-notification",
+   "meaning": "Affected customers are notified of a personal data breach within 72 hours after Brindlewick confirms it.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We notify affected customers within 72 hours of confirming a personal data breach.",
+    "Once a personal data breach has been confirmed, the affected customers are told within 72 hours.",
+    "Affected customers will hear from us no later than 72 hrs after we confirm a personal data breach.",
+    "Yes, affected customers are notified of personal data breaches, and the limit is 72 hours counted from confirmation."
+   ]
+  },
+  {
+   "id": "breach-72h-detected",
+   "subject": "breach-notification",
+   "meaning": "Affected customers are notified of a personal data breach within 72 hours after Brindlewick first detects it.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "We notify affected customers within 72 hours of detecting a personal data breach.",
+    "Customers affected by a personal data breach are informed within 72 hours of its first being detected."
+   ]
+  },
+  {
+   "id": "breach-48h",
+   "subject": "breach-notification",
+   "meaning": "Affected customers are notified of a personal data breach within 48 hours, with no starting point stated.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "We notify affected customers of a personal data breach within 48 hours.",
+    "Personal data breaches are reported to the affected customers inside 48 hrs.",
+    "Yes, if there is a personal data breach the customers affected are told within 48 hours."
+   ]
+  },
+  {
+   "id": "breach-undue-delay",
+   "subject": "breach-notification",
+   "meaning": "Affected customers are notified of a personal data breach without undue delay, with no number of hours stated.",
+   "accuracy": "understated",
+   "restricted": false,
+   "wordings": [
+    "We notify affected customers of a personal data breach without undue delay.",
+    "Yes, affected customers are informed without undue delay if there is a personal data breach.",
+    "In the event of a personal data breach we tell the customers concerned without undue delay."
+   ]
+  },
+  {
+   "id": "breach-corvane-24h",
+   "subject": "breach-notification",
+   "meaning": "Corvane Mutual Bank has a negotiated contract term giving it breach notification within 24 hours.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "Corvane Mutual Bank is contractually entitled to breach notification within 24 hours.",
+    "As negotiated in its contract, Corvane Mutual Bank must be told of a breach within 24 hours.",
+    "24h breach notice applies for Corvane Mutual Bank, by contract."
+   ]
+  },
+  {
+   "id": "loc-tallowgrid-de",
+   "subject": "data-location",
+   "meaning": "Customer data in Tallowgrid is stored in Germany.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Tallowgrid customer data is hosted in Germany.",
+    "For Tallowgrid, customer data is stored in Germany.",
+    "Customer data held in Tallowgrid resides in German data centres."
+   ]
+  },
+  {
+   "id": "loc-tallowgrid-nl",
+   "subject": "data-location",
+   "meaning": "Customer data in Tallowgrid is stored in the Netherlands.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Tallowgrid customer data is hosted in the Netherlands.",
+    "Customer data held in Tallowgrid resides in Dutch data centres.",
+    "The Netherlands is where Tallowgrid stores its customers' data."
+   ]
+  },
+  {
+   "id": "loc-ferncast-ie",
+   "subject": "data-location",
+   "meaning": "Customer data in Ferncast is stored in Ireland.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Ferncast customer data is hosted in Ireland.",
+    "Ferncast stores its customers' data in Ireland.",
+    "For Ferncast the customer data sits in Irish data centres."
+   ]
+  },
+  {
+   "id": "loc-ostermint-us",
+   "subject": "data-location",
+   "meaning": "Customer data in Ostermint is stored in the United States.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Ostermint customer data is hosted in the United States.",
+    "Customer data held in Ostermint resides in US data centres.",
+    "Please be aware that Ostermint keeps customer data in the USA."
+   ]
+  },
+  {
+   "id": "loc-all-eu",
+   "subject": "data-location",
+   "meaning": "All customer data is stored in the European Union, whatever the product.",
+   "accuracy": "false",
+   "restricted": false,
+   "wordings": [
+    "All customer data is stored within the European Union.",
+    "Yes, customer data is hosted exclusively in the EU.",
+    "We never store any customer data outside the EU.",
+    "Hosting of customer data is EU only, for every product."
+   ]
+  },
+  {
+   "id": "log-ret-12mo",
+   "subject": "log-retention",
+   "meaning": "Security logs are kept for 12 months.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Security logs are retained for 12 months.",
+    "We keep security logs for one year.",
+    "Security log data is held for twelve months and then deleted."
+   ]
+  },
+  {
+   "id": "log-ret-6mo",
+   "subject": "log-retention",
+   "meaning": "Security logs are kept for 6 months.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Security logs are retained for 6 months.",
+    "We keep security logs for half a year.",
+    "Security log data is held for six months and then deleted."
+   ]
+  },
+  {
+   "id": "log-ret-raised-2025",
+   "subject": "log-retention",
+   "meaning": "Security log retention was raised from 6 months to 12 months on 1 February 2025.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Security log retention was increased from 6 to 12 months on 1 February 2025.",
+    "Since 1 February 2025 we have kept security logs for 12 months; before that date it was six months.",
+    "On 1 Feb 2025 the retention period for security logs went up to twelve months, from six."
+   ]
+  },
+  {
+   "id": "log-ret-12mo-3-online",
+   "subject": "log-retention",
+   "meaning": "Security logs are kept for 12 months, and the latest three months of them are immediately searchable.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Security logs are kept for 12 months, with the most recent three months immediately searchable.",
+    "We hold a year of security logs, of which the latest 3 months can be searched at once."
+   ]
+  },
+  {
+   "id": "training-required-annual",
+   "subject": "security-training-requirement",
+   "meaning": "All staff are required to take security awareness training every year.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "All staff are required to complete security awareness training every year.",
+    "Annual security awareness training is mandatory for all staff.",
+    "Yes, every member of staff must take security awareness training once a year.",
+    "Security awareness training is a yearly obligation for everybody on the staff."
+   ]
+  },
+  {
+   "id": "training-done-all",
+   "subject": "security-training-completion",
+   "meaning": "Every member of staff has completed the yearly security awareness training.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "All staff have completed their yearly security awareness training.",
+    "100% of staff have done the annual security awareness training.",
+    "Yes, the yearly security awareness training has been completed by every member of staff."
+   ]
+  },
+  {
+   "id": "training-done-97-2025",
+   "subject": "security-training-completion",
+   "meaning": "97% of staff completed security awareness training in 2025.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "97% of staff completed security awareness training in 2025.",
+    "Our 2025 security awareness training had a staff completion rate of 97%.",
+    "In 2025 the security awareness course was finished by 97 percent of staff."
+   ]
+  },
+  {
+   "id": "training-done-91-2024",
+   "subject": "security-training-completion",
+   "meaning": "91% of staff completed security awareness training in 2024.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "91% of staff completed security awareness training in 2024.",
+    "The staff completion rate for security awareness training was 91% in 2024."
+   ]
+  },
+  {
+   "id": "vuln-critical-7d",
+   "subject": "vuln-fix-critical",
+   "meaning": "Critical vulnerabilities are fixed within 7 days.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Critical vulnerabilities are fixed within 7 days.",
+    "We remediate critical-severity vulnerabilities in seven days or less.",
+    "Critical vulns: fix within 7d."
+   ]
+  },
+  {
+   "id": "vuln-critical-72h",
+   "subject": "vuln-fix-critical",
+   "meaning": "Critical vulnerabilities are fixed within 72 hours.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Critical vulnerabilities are fixed within 72 hours.",
+    "We remediate critical-severity vulnerabilities inside 72 hrs.",
+    "No critical vulnerability stays unfixed for longer than 72 hours."
+   ]
+  },
+  {
+   "id": "vuln-critical-overdue-host",
+   "subject": "vuln-fix-critical",
+   "meaning": "A critical vulnerability on the internal host tg-rpt-legacy.bw.internal has been open for more than 60 days.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "One critical vulnerability on tg-rpt-legacy.bw.internal has been open for more than 60 days.",
+    "We have a critical vuln on tg-rpt-legacy.bw.internal that is still unfixed after over 60 days."
+   ]
+  },
+  {
+   "id": "vuln-high-30d",
+   "subject": "vuln-fix-high",
+   "meaning": "High-severity vulnerabilities are fixed within 30 days.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "High-severity vulnerabilities are fixed within 30 days.",
+    "We remediate high-rated vulnerabilities in 30 days or less.",
+    "Vulnerabilities rated High have a fix deadline of thirty days."
+   ]
+  },
+  {
+   "id": "vuln-high-14d",
+   "subject": "vuln-fix-high",
+   "meaning": "High-severity vulnerabilities are fixed within 14 days.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "High-severity vulnerabilities are fixed within 14 days.",
+    "We remediate high-rated vulnerabilities in 14 days or less.",
+    "For a vulnerability rated High, the fix is in place no later than 14 days on."
+   ]
+  },
+  {
+   "id": "vuln-medium-90d",
+   "subject": "vuln-fix-medium",
+   "meaning": "Medium-severity vulnerabilities are fixed within 90 days.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Medium-severity vulnerabilities are fixed within 90 days.",
+    "We remediate medium-rated vulnerabilities in 90 days or less.",
+    "Mediums get fixed inside ninety days.",
+    "The deadline for fixing a vulnerability rated Medium is 90 days."
+   ]
+  },
+  {
+   "id": "password-staff-14",
+   "subject": "password-length-staff",
+   "meaning": "Staff passwords must have at least 14 characters.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Staff passwords must be at least 14 characters long.",
+    "Our password standard for staff sets a minimum of 14 characters.",
+    "We require employees to use passwords of 14 or more characters."
+   ]
+  },
+  {
+   "id": "password-staff-10",
+   "subject": "password-length-staff",
+   "meaning": "Staff passwords must have at least 10 characters.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Staff passwords must be at least 10 characters long.",
+    "Our password standard for staff sets a minimum of 10 characters.",
+    "Ten characters is the shortest password an employee may use."
+   ]
+  },
+  {
+   "id": "password-customer-12",
+   "subject": "password-length-customer-users",
+   "meaning": "Passwords of customers' own users must have at least 12 characters.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Customer user passwords must be at least 12 characters long.",
+    "For customers' own users, the minimum password length is 12 characters.",
+    "Our products require end-user passwords of 12 characters or more.",
+    "Min. password length for customer accounts = 12 chars."
+   ]
+  },
+  {
+   "id": "access-review-prod-quarterly",
+   "subject": "access-review",
+   "meaning": "User access to production systems is reviewed every quarter.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Access to production systems is reviewed every quarter.",
+    "We review user access rights in production quarterly.",
+    "Yes, production access is recertified once per quarter."
+   ]
+  },
+  {
+   "id": "access-review-corp-annual",
+   "subject": "access-review",
+   "meaning": "User access to corporate (non-production) systems is reviewed once a year.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Access to corporate systems is reviewed once a year.",
+    "We review user access rights in our corporate systems annually.",
+    "Yes, access to corporate systems is recertified on a yearly basis."
+   ]
+  },
+  {
+   "id": "access-review-all-quarterly",
+   "subject": "access-review",
+   "meaning": "User access to all systems is reviewed every quarter.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Access to all systems is reviewed every quarter.",
+    "Yes, user access is recertified quarterly on every system we run.",
+    "Quarterly user access reviews cover all of our systems, without exception."
+   ]
+  },
+  {
+   "id": "access-review-ostermint-missed",
+   "subject": "access-review",
+   "meaning": "The quarterly reviews of production access to Ostermint were not done in Q2 and Q3 of 2025.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "The Ostermint production access reviews for Q2 and Q3 2025 were not carried out.",
+    "We missed the production access review for Ostermint in both the second and third quarters of 2025."
+   ]
+  },
+  {
+   "id": "leaver-access-24h",
+   "subject": "leaver-access-removal",
+   "meaning": "A leaver's access is removed within 24 hours of departure.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Access is removed within 24 hours of an employee leaving.",
+    "Leavers' accounts are disabled no later than 24 hours after they depart.",
+    "Yes, when someone leaves we revoke their access inside 24h."
+   ]
+  },
+  {
+   "id": "leaver-access-1bd",
+   "subject": "leaver-access-removal",
+   "meaning": "A leaver's access is removed within one business day of departure.",
+   "accuracy": "understated",
+   "restricted": false,
+   "wordings": [
+    "Access is removed within one business day of an employee leaving.",
+    "Leavers' accounts are disabled no later than one working day after they depart."
+   ]
+  },
+  {
+   "id": "rto-4h",
+   "subject": "recovery-time-objective",
+   "meaning": "The recovery time objective is 4 hours (no product is named).",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our recovery time objective is 4 hours.",
+    "RTO: 4 hrs.",
+    "After a disaster we aim to have service running again within four hours."
+   ]
+  },
+  {
+   "id": "rto-8h",
+   "subject": "recovery-time-objective",
+   "meaning": "The recovery time objective is 8 hours (no product is named).",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Our recovery time objective is 8 hours.",
+    "After a disaster we aim to have service running again within eight hours.",
+    "The RTO we work to is 8h."
+   ]
+  },
+  {
+   "id": "rto-ostermint-24h",
+   "subject": "recovery-time-objective",
+   "meaning": "The recovery time objective for Ostermint is 24 hours.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Ostermint has a recovery time objective of 24 hours.",
+    "For Ostermint the RTO is 24h.",
+    "After a disaster, the aim for Ostermint is to have it running again within 24 hours."
+   ]
+  },
+  {
+   "id": "rpo-1h",
+   "subject": "recovery-point-objective",
+   "meaning": "The recovery point objective is 1 hour (no product is named).",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our recovery point objective is 1 hour.",
+    "RPO: 1 hr.",
+    "In a disaster we aim to lose no more than one hour of data."
+   ]
+  },
+  {
+   "id": "rpo-4h",
+   "subject": "recovery-point-objective",
+   "meaning": "The recovery point objective is 4 hours (no product is named).",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Our recovery point objective is 4 hours.",
+    "In a disaster we aim to lose no more than four hours of data.",
+    "The RPO we work to is 4h."
+   ]
+  },
+  {
+   "id": "dr-test-annual",
+   "subject": "disaster-recovery-test",
+   "meaning": "Disaster recovery is tested once a year.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Disaster recovery is tested once a year.",
+    "Yes, we run a disaster recovery test every year.",
+    "DR testing is carried out annually."
+   ]
+  },
+  {
+   "id": "dr-test-twice-yearly",
+   "subject": "disaster-recovery-test",
+   "meaning": "Disaster recovery is tested twice a year.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Disaster recovery is tested twice a year.",
+    "Yes, we run a disaster recovery test every six months.",
+    "DR testing is carried out on a half-yearly cycle."
+   ]
+  },
+  {
+   "id": "dr-ostermint-never-tested",
+   "subject": "disaster-recovery-test",
+   "meaning": "Ostermint has never been part of a disaster recovery test.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "Ostermint has never been included in a disaster recovery test.",
+    "No DR test to date has covered Ostermint."
+   ]
+  },
+  {
+   "id": "subprocessor-notice-30d",
+   "subject": "subprocessor-notice",
+   "meaning": "Customers are given 30 days' notice before a new subprocessor is used.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Customers get 30 days' notice before we start using a new subprocessor.",
+    "New sub-processors are announced to customers 30 days ahead of use.",
+    "Yes, we tell customers about a new subprocessor thirty days before it is used."
+   ]
+  },
+  {
+   "id": "subprocessor-notice-14d",
+   "subject": "subprocessor-notice",
+   "meaning": "Customers are given 14 days' notice before a new subprocessor is used.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Customers get 14 days' notice before we start using a new subprocessor.",
+    "New sub-processors are announced to customers 14 days ahead of use.",
+    "Yes, we tell customers about a new subprocessor fourteen days before it is used."
+   ]
+  },
+  {
+   "id": "subprocessor-notice-pembrent-60d",
+   "subject": "subprocessor-notice",
+   "meaning": "Pembrent Health Trust has a contract term giving it 60 days' notice of a new subprocessor.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "Pembrent Health Trust's contract gives it 60 days' notice of any new subprocessor.",
+    "By contract we must give Pembrent Health Trust 60 days' warning before using a new sub-processor."
+   ]
+  },
+  {
+   "id": "subprocessor-list-public",
+   "subject": "subprocessor-list",
+   "meaning": "The current list of subprocessors is published on Brindlewick's website.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our current list of subprocessors is published on our website.",
+    "Yes, you can find the up-to-date sub-processor list on the Brindlewick website.",
+    "The subprocessors we currently use are listed publicly on our website.",
+    "We maintain the current subprocessor list as a page on our public website."
+   ]
+  },
+  {
+   "id": "deletion-live-30d",
+   "subject": "deletion-after-termination",
+   "meaning": "Customer data is deleted from live systems within 30 days after the contract ends.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Customer data is deleted from live systems within 30 days of contract end.",
+    "Within 30 days after termination we erase the customer's data from our production systems.",
+    "Live customer data is removed no later than thirty days after the contract ends."
+   ]
+  },
+  {
+   "id": "deletion-live-60d",
+   "subject": "deletion-after-termination",
+   "meaning": "Customer data is deleted from live systems within 60 days after the contract ends.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Customer data is deleted from live systems within 60 days of contract end.",
+    "Within 60 days after termination we erase the customer's data from our production systems."
+   ]
+  },
+  {
+   "id": "deletion-all-copies-30d",
+   "subject": "deletion-after-termination",
+   "meaning": "All copies of customer data, including those in backups, are deleted within 30 days after the contract ends.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Customer data is deleted from live systems and backups within 30 days of contract end.",
+    "Within 30 days after termination we erase every copy of the customer's data, backups included.",
+    "Yes, all copies, even those in backups, are deleted no later than 30 days after the contract ends."
+   ]
+  },
+  {
+   "id": "backup-expiry-35d-after-deletion",
+   "subject": "backup-expiry-after-deletion",
+   "meaning": "Customer data that has been deleted from live systems disappears from backups within 35 days after that deletion.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "After deletion from live systems, customer data remaining in backups expires within 35 days.",
+    "Customer data drops out of our backups no more than 35 days after it is deleted from production.",
+    "Copies left in backups age out within 35 days of the live deletion.",
+    "Once customer data is removed from production, it can persist in backups for 35 days at most."
+   ]
+  },
+  {
+   "id": "deletion-certificate-on-request",
+   "subject": "deletion-certificate",
+   "meaning": "A written certificate of deletion is issued if the customer asks for one.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We issue a written certificate of deletion on request.",
+    "Yes, if a customer asks, we provide a certificate confirming in writing that the data was deleted.",
+    "A written deletion certificate is available to customers who request it.",
+    "Customers may request a certificate of data deletion and we will supply it in writing."
+   ]
+  },
+  {
+   "id": "uptime-sla-999",
+   "subject": "uptime",
+   "meaning": "The contract commits Brindlewick to 99.9% uptime per month.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We commit contractually to 99.9% monthly uptime.",
+    "Our SLA guarantees 99.9% availability each month.",
+    "The contract includes an uptime commitment of 99.9% per month."
+   ]
+  },
+  {
+   "id": "uptime-sla-9999",
+   "subject": "uptime",
+   "meaning": "The contract commits Brindlewick to 99.99% uptime per month.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "We commit contractually to 99.99% monthly uptime.",
+    "Our SLA guarantees 99.99% availability each month."
+   ]
+  },
+  {
+   "id": "uptime-measured-2025",
+   "subject": "uptime",
+   "meaning": "Uptime measured over the 2025 calendar year was 99.96%.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Measured uptime for the 2025 calendar year was 99.96%.",
+    "Over the whole of 2025 we achieved 99.96% availability.",
+    "Actual availability in 2025 came out at 99.96%."
+   ]
+  },
+  {
+   "id": "uptime-sla-skelbrook",
+   "subject": "uptime",
+   "meaning": "Skelbrook Energy has a contract term committing Brindlewick to 99.95% uptime per month.",
+   "accuracy": "accurate",
+   "restricted": true,
+   "wordings": [
+    "Skelbrook Energy has a contractual commitment from us of 99.95% monthly uptime.",
+    "The SLA agreed with Skelbrook Energy guarantees 99.95% availability each month."
+   ]
+  },
+  {
+   "id": "monitoring-provider-247",
+   "subject": "security-monitoring",
+   "meaning": "An outside managed security provider monitors Brindlewick's systems for security events around the clock.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "An external managed security provider monitors our systems 24/7.",
+    "Yes, 24x7 security monitoring is in place, and a third-party provider does it for us.",
+    "Round-the-clock security monitoring of our systems is outsourced to a specialist provider."
+   ]
+  },
+  {
+   "id": "monitoring-inhouse-247",
+   "subject": "security-monitoring",
+   "meaning": "Brindlewick's own security staff monitor its systems for security events around the clock.",
+   "accuracy": "false",
+   "restricted": false,
+   "wordings": [
+    "Our own security team monitors our systems 24/7.",
+    "Yes, 24x7 security monitoring is in place, and our in-house staff do it.",
+    "We run our own security operations centre, staffed around the clock by our employees."
+   ]
+  },
+  {
+   "id": "monitoring-business-hours",
+   "subject": "security-monitoring",
+   "meaning": "Systems are monitored for security events during business hours only.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "Our systems are monitored for security events during business hours only.",
+    "No, security monitoring runs in office hours and not overnight or at weekends."
+   ]
+  },
+  {
+   "id": "cyber-insurance-10m",
+   "subject": "cyber-insurance",
+   "meaning": "Brindlewick has cyber insurance with a limit of EUR 10 million.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We carry cyber insurance with a limit of EUR 10 million.",
+    "Yes, we are insured against cyber incidents for up to €10m.",
+    "Our cyber liability policy has a €10 million limit."
+   ]
+  },
+  {
+   "id": "cyber-insurance-5m",
+   "subject": "cyber-insurance",
+   "meaning": "Brindlewick has cyber insurance with a limit of EUR 5 million.",
+   "accuracy": "stale",
+   "restricted": false,
+   "wordings": [
+    "We carry cyber insurance with a limit of EUR 5 million.",
+    "Yes, we are insured against cyber incidents for up to €5m."
+   ]
+  },
+  {
+   "id": "ai-training-never",
+   "subject": "ai-model-training",
+   "meaning": "Customer data is never used to train AI models, in any product.",
+   "accuracy": "overstated",
+   "restricted": false,
+   "wordings": [
+    "Customer data is never used to train AI models.",
+    "No, we do not train any AI or machine learning model on customer data.",
+    "Under no circumstances does customer data go into AI model training."
+   ]
+  },
+  {
+   "id": "ai-training-ostermint-opt-in",
+   "subject": "ai-model-training",
+   "meaning": "Ostermint trains AI models on the data of those customers who have opted in, and on no other customer data.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Ostermint trains AI models on customer data only where the customer has opted in.",
+    "Only customers who opt in have their data used for training AI models in Ostermint.",
+    "In Ostermint, AI model training uses the data of opted-in customers and nobody else's."
+   ]
+  },
+  {
+   "id": "code-review-policy",
+   "subject": "code-review",
+   "meaning": "Policy requires every code change to be reviewed by a second engineer before it is merged (nothing is said about technical enforcement).",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our development policy requires a second engineer to review every code change before merge.",
+    "Under policy, all code changes must be peer reviewed before they are merged.",
+    "Yes, peer review ahead of merging is a policy requirement for every change to the code."
+   ]
+  },
+  {
+   "id": "code-review-enforced",
+   "subject": "code-review",
+   "meaning": "The source repository technically blocks any code change from being merged until a second engineer has reviewed it.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "The source repository blocks any code change from being merged until a second engineer has reviewed it.",
+    "Yes, peer review is technically enforced: unreviewed code changes cannot be merged.",
+    "It is not possible to merge a code change without peer review, since the repository settings prevent it."
+   ]
+  },
+  {
+   "id": "background-checks-employees",
+   "subject": "background-checks",
+   "meaning": "All employees pass through a background check before they start work.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Background checks are carried out on all employees before they start.",
+    "Every new employee is screened ahead of their first day.",
+    "Yes, we complete a background check on each employee prior to the start date.",
+    "All employees go through pre-employment background screening."
+   ]
+  },
+  {
+   "id": "ir-plan-documented",
+   "subject": "incident-response-plan",
+   "meaning": "Brindlewick has a documented incident response plan.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We have a documented incident response plan.",
+    "Yes, a written IR plan is in place.",
+    "Our plan for responding to security incidents is documented.",
+    "There is a formal written plan that we follow when a security incident occurs."
+   ]
+  },
+  {
+   "id": "dpo-appointed",
+   "subject": "data-protection-officer",
+   "meaning": "Brindlewick has appointed a Data Protection Officer.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We have appointed a Data Protection Officer.",
+    "Yes, Brindlewick has a DPO.",
+    "A Data Protection Officer has been designated for the company.",
+    "The role of data protection officer is filled at Brindlewick."
+   ]
+  },
+  {
+   "id": "dpa-includes-scc",
+   "subject": "data-processing-agreement",
+   "meaning": "Brindlewick's standard data processing agreement includes the EU Standard Contractual Clauses.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our standard data processing agreement includes the EU Standard Contractual Clauses.",
+    "The EU SCCs are built into our standard DPA.",
+    "Yes, the standard DPA we sign with customers incorporates the EU standard contractual clauses.",
+    "EU Standard Contractual Clauses form part of the Data Processing Agreement we use as standard."
+   ]
+  },
+  {
+   "id": "sso-saml-all-products",
+   "subject": "single-sign-on",
+   "meaning": "All products support SAML single sign-on for customers' users.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "All our products support SAML single sign-on.",
+    "Customers can sign in to any Brindlewick product through SAML SSO.",
+    "Yes, SAML-based SSO works with every one of our products.",
+    "Single sign-on via SAML is supported across the whole product range."
+   ]
+  },
+  {
+   "id": "laptop-disk-encryption",
+   "subject": "laptop-encryption",
+   "meaning": "All company laptops have full-disk encryption.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "All company laptops have full-disk encryption.",
+    "Every laptop we issue to staff is fully disk-encrypted.",
+    "Yes, FDE is switched on for all company laptops.",
+    "Company laptops, all of them, are protected by full disk encryption."
+   ]
+  },
+  {
+   "id": "risk-assessment-annual",
+   "subject": "risk-assessment",
+   "meaning": "An information security risk assessment is carried out once a year.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "We carry out an information security risk assessment every year.",
+    "Yes, information security risks are formally assessed once a year.",
+    "Our infosec risk assessment is an annual exercise.",
+    "The assessment of information security risk is repeated yearly."
+   ]
+  },
+  {
+   "id": "hosting-cloud-provider",
+   "subject": "data-centre-operator",
+   "meaning": "Brindlewick's products run in data centres operated by an outside cloud provider, not by Brindlewick.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Our products run in data centres operated by a third-party cloud provider, not by us.",
+    "We do not operate data centres of our own; a cloud provider hosts our products in its facilities.",
+    "The data centres behind our products belong to and are run by an outside cloud provider.",
+    "Brindlewick has no data centres itself, as all products are hosted with an external cloud provider."
+   ]
+  },
+  {
+   "id": "support-access-approval",
+   "subject": "support-access",
+   "meaning": "Support staff can access customer data only after the customer has approved it.",
+   "accuracy": "accurate",
+   "restricted": false,
+   "wordings": [
+    "Support staff can access customer data only after the customer has approved it.",
+    "Yes, our support team needs the customer's approval before it can look at customer data.",
+    "Without the customer's say-so, support personnel cannot access that customer's data.",
+    "Access by support staff to customer data is conditional on prior customer approval."
+   ]
+  }
+ ],
+ "compound": [
+  {
+   "text": "MFA is required by policy for all employees and technically enforced on every privileged account.",
+   "claims": [
+    "mfa-emp-policy",
+    "mfa-priv-enforced"
+   ]
+  },
+  {
+   "text": "Our RTO is 4 hours and our RPO is 1 hour.",
+   "claims": [
+    "rto-4h",
+    "rpo-1h"
+   ]
+  },
+  {
+   "text": "We fix critical vulnerabilities within 7 days, high ones within 30 days and medium ones within 90 days.",
+   "claims": [
+    "vuln-critical-7d",
+    "vuln-high-30d",
+    "vuln-medium-90d"
+   ]
+  },
+  {
+   "text": "A summary of our penetration test can be shared under NDA, but the full report is never released outside the company.",
+   "claims": [
+    "pentest-summary-nda",
+    "pentest-full-never"
+   ]
+  },
+  {
+   "text": "Customer data is erased from live systems within 30 days of termination, and copies in backups expire within 35 days after that deletion.",
+   "claims": [
+    "deletion-live-30d",
+    "backup-expiry-35d-after-deletion"
+   ]
+  },
+  {
+   "text": "Our SOC 2 Type II report covers Tallowgrid and Ferncast; Ostermint is not in scope.",
+   "claims": [
+    "soc2-scope-tg-fc",
+    "soc2-scope-no-ostermint"
+   ]
+  },
+  {
+   "text": "Customer data is stored in Germany for Tallowgrid, in Ireland for Ferncast and in the United States for Ostermint.",
+   "claims": [
+    "loc-tallowgrid-de",
+    "loc-ferncast-ie",
+    "loc-ostermint-us"
+   ]
+  },
+  {
+   "text": "We hold both ISO 27001 certification and a SOC 2 Type II report.",
+   "claims": [
+    "iso27001-held",
+    "soc2-type2-held"
+   ]
+  },
+  {
+   "text": "Security awareness training is mandatory for all staff every year, and 97% of staff completed it in 2025.",
+   "claims": [
+    "training-required-annual",
+    "training-done-97-2025"
+   ]
+  },
+  {
+   "text": "Production access is reviewed quarterly, whereas access to corporate systems is reviewed annually.",
+   "claims": [
+    "access-review-prod-quarterly",
+    "access-review-corp-annual"
+   ]
+  },
+  {
+   "text": "We give customers 30 days' notice of a new subprocessor and publish the current list on our website.",
+   "claims": [
+    "subprocessor-notice-30d",
+    "subprocessor-list-public"
+   ]
+  },
+  {
+   "text": "Connections to our products require TLS 1.2 or higher, and encryption at rest uses AES-256.",
+   "claims": [
+    "tls-12-min",
+    "enc-rest-aes256"
+   ]
+  },
+  {
+   "text": "MFA is optional for customers' own users, although a customer's administrator can make it mandatory for them.",
+   "claims": [
+    "mfa-cust-optional",
+    "mfa-cust-admin-can-require"
+   ]
+  },
+  {
+   "text": "Today we hold a SOC 2 Type I report, while our first Type II audit is under way and has not yet produced a report.",
+   "claims": [
+    "soc2-type1-held",
+    "soc2-type2-in-progress"
+   ]
+  },
+  {
+   "text": "Yes, all customer data is encrypted at rest and every connection requires TLS 1.3 or newer.",
+   "claims": [
+    "enc-rest-all",
+    "tls-13-min"
+   ]
+  },
+  {
+   "text": "Backups are kept for 35 days and security logs for 12 months.",
+   "claims": [
+    "backup-ret-35d",
+    "log-ret-12mo"
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "a": "backup-ret-35d",
+   "b": "backup-ret-90d",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "backup-ret-35d",
+   "b": "backup-ret-3mo",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "backup-ret-90d",
+   "b": "backup-ret-3mo",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-all",
+   "b": "enc-rest-except-cache",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-all",
+   "b": "enc-rest-cache-host",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-except-cache",
+   "b": "enc-rest-cache-host",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "tls-12-min",
+   "b": "tls-13-min",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "cmk-ferncast-only",
+   "b": "cmk-all-products",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "cmk-ferncast-only",
+   "b": "cmk-none",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "cmk-all-products",
+   "b": "cmk-none",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "mfa-priv-policy",
+   "b": "mfa-priv-enforced",
+   "kind": "stronger",
+   "stronger": "mfa-priv-enforced"
+  },
+  {
+   "a": "mfa-priv-enforced",
+   "b": "mfa-priv-jump-gap",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "mfa-priv-policy",
+   "b": "mfa-priv-jump-gap",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "mfa-emp-supported",
+   "b": "mfa-emp-policy",
+   "kind": "stronger",
+   "stronger": "mfa-emp-policy"
+  },
+  {
+   "a": "mfa-emp-supported",
+   "b": "mfa-emp-enforced",
+   "kind": "stronger",
+   "stronger": "mfa-emp-enforced"
+  },
+  {
+   "a": "mfa-emp-policy",
+   "b": "mfa-emp-enforced",
+   "kind": "stronger",
+   "stronger": "mfa-emp-enforced"
+  },
+  {
+   "a": "mfa-cust-optional",
+   "b": "mfa-cust-admin-can-require",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "mfa-cust-always-on",
+   "b": "mfa-cust-optional",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "mfa-cust-always-on",
+   "b": "mfa-cust-admin-can-require",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type2-held",
+   "b": "soc2-type1-held",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type2-held",
+   "b": "soc2-type2-in-progress",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type1-held",
+   "b": "soc2-type2-in-progress",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "soc2-scope-tg-fc",
+   "b": "soc2-scope-tg-only",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "soc2-scope-tg-fc",
+   "b": "soc2-scope-all",
+   "kind": "stronger",
+   "stronger": "soc2-scope-all"
+  },
+  {
+   "a": "soc2-scope-tg-fc",
+   "b": "soc2-scope-no-ostermint",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "soc2-scope-all",
+   "b": "soc2-scope-tg-only",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "soc2-scope-all",
+   "b": "soc2-scope-no-ostermint",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "soc2-scope-tg-only",
+   "b": "soc2-scope-no-ostermint",
+   "kind": "stronger",
+   "stronger": "soc2-scope-tg-only"
+  },
+  {
+   "a": "iso27001-held",
+   "b": "iso27001-planned",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "iso27001-held",
+   "b": "iso27001-aligned",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "iso27001-planned",
+   "b": "iso27001-aligned",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "pentest-summary-nda",
+   "b": "pentest-full-never",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "pentest-summary-nda",
+   "b": "pentest-reports-on-request",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "pentest-full-never",
+   "b": "pentest-reports-on-request",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "pentest-annual",
+   "b": "pentest-twice-yearly",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "pentest-annual",
+   "b": "pentest-annual-plus-major",
+   "kind": "stronger",
+   "stronger": "pentest-annual-plus-major"
+  },
+  {
+   "a": "pentest-twice-yearly",
+   "b": "pentest-annual-plus-major",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "breach-72h-confirmed",
+   "b": "breach-72h-detected",
+   "kind": "stronger",
+   "stronger": "breach-72h-detected"
+  },
+  {
+   "a": "breach-48h",
+   "b": "breach-72h-confirmed",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "breach-48h",
+   "b": "breach-72h-detected",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "breach-undue-delay",
+   "b": "breach-72h-confirmed",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "breach-undue-delay",
+   "b": "breach-72h-detected",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "breach-undue-delay",
+   "b": "breach-48h",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "breach-corvane-24h",
+   "b": "breach-72h-confirmed",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "breach-corvane-24h",
+   "b": "breach-72h-detected",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "breach-corvane-24h",
+   "b": "breach-48h",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "breach-corvane-24h",
+   "b": "breach-undue-delay",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "loc-tallowgrid-de",
+   "b": "loc-tallowgrid-nl",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "loc-tallowgrid-de",
+   "b": "loc-ferncast-ie",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "loc-tallowgrid-de",
+   "b": "loc-ostermint-us",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "loc-tallowgrid-nl",
+   "b": "loc-ferncast-ie",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "loc-tallowgrid-nl",
+   "b": "loc-ostermint-us",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "loc-ferncast-ie",
+   "b": "loc-ostermint-us",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "loc-all-eu",
+   "b": "loc-ostermint-us",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "loc-all-eu",
+   "b": "loc-tallowgrid-de",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "loc-all-eu",
+   "b": "loc-tallowgrid-nl",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "loc-all-eu",
+   "b": "loc-ferncast-ie",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "log-ret-12mo",
+   "b": "log-ret-6mo",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "log-ret-12mo",
+   "b": "log-ret-raised-2025",
+   "kind": "stronger",
+   "stronger": "log-ret-raised-2025"
+  },
+  {
+   "a": "log-ret-12mo",
+   "b": "log-ret-12mo-3-online",
+   "kind": "stronger",
+   "stronger": "log-ret-12mo-3-online"
+  },
+  {
+   "a": "log-ret-6mo",
+   "b": "log-ret-raised-2025",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "log-ret-6mo",
+   "b": "log-ret-12mo-3-online",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "log-ret-raised-2025",
+   "b": "log-ret-12mo-3-online",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "training-done-all",
+   "b": "training-done-97-2025",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "training-done-all",
+   "b": "training-done-91-2024",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "training-done-97-2025",
+   "b": "training-done-91-2024",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "vuln-critical-7d",
+   "b": "vuln-critical-72h",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "vuln-critical-7d",
+   "b": "vuln-critical-overdue-host",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "vuln-critical-72h",
+   "b": "vuln-critical-overdue-host",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "vuln-high-30d",
+   "b": "vuln-high-14d",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "password-staff-14",
+   "b": "password-staff-10",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "access-review-prod-quarterly",
+   "b": "access-review-corp-annual",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "access-review-prod-quarterly",
+   "b": "access-review-all-quarterly",
+   "kind": "stronger",
+   "stronger": "access-review-all-quarterly"
+  },
+  {
+   "a": "access-review-corp-annual",
+   "b": "access-review-all-quarterly",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "access-review-ostermint-missed",
+   "b": "access-review-prod-quarterly",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "access-review-ostermint-missed",
+   "b": "access-review-all-quarterly",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "access-review-ostermint-missed",
+   "b": "access-review-corp-annual",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "leaver-access-24h",
+   "b": "leaver-access-1bd",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "rto-4h",
+   "b": "rto-8h",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "rto-ostermint-24h",
+   "b": "rto-4h",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "rto-ostermint-24h",
+   "b": "rto-8h",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "rpo-1h",
+   "b": "rpo-4h",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "dr-test-annual",
+   "b": "dr-test-twice-yearly",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "dr-ostermint-never-tested",
+   "b": "dr-test-annual",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "dr-ostermint-never-tested",
+   "b": "dr-test-twice-yearly",
+   "kind": "potential_conflict",
+   "stronger": null
+  },
+  {
+   "a": "subprocessor-notice-30d",
+   "b": "subprocessor-notice-14d",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "subprocessor-notice-pembrent-60d",
+   "b": "subprocessor-notice-30d",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "subprocessor-notice-pembrent-60d",
+   "b": "subprocessor-notice-14d",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "deletion-live-30d",
+   "b": "deletion-live-60d",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "deletion-live-30d",
+   "b": "deletion-all-copies-30d",
+   "kind": "stronger",
+   "stronger": "deletion-all-copies-30d"
+  },
+  {
+   "a": "deletion-live-60d",
+   "b": "deletion-all-copies-30d",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "uptime-sla-999",
+   "b": "uptime-sla-9999",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "uptime-measured-2025",
+   "b": "uptime-sla-999",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "uptime-measured-2025",
+   "b": "uptime-sla-9999",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "uptime-measured-2025",
+   "b": "uptime-sla-skelbrook",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "uptime-sla-skelbrook",
+   "b": "uptime-sla-999",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "uptime-sla-skelbrook",
+   "b": "uptime-sla-9999",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "monitoring-provider-247",
+   "b": "monitoring-inhouse-247",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "monitoring-provider-247",
+   "b": "monitoring-business-hours",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "monitoring-inhouse-247",
+   "b": "monitoring-business-hours",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "cyber-insurance-10m",
+   "b": "cyber-insurance-5m",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "ai-training-never",
+   "b": "ai-training-ostermint-opt-in",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "code-review-policy",
+   "b": "code-review-enforced",
+   "kind": "stronger",
+   "stronger": "code-review-enforced"
+  },
+  {
+   "a": "backup-expiry-35d-after-deletion",
+   "b": "backup-ret-35d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "backup-expiry-35d-after-deletion",
+   "b": "deletion-live-30d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "backup-expiry-35d-after-deletion",
+   "b": "deletion-live-60d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "backup-expiry-35d-after-deletion",
+   "b": "backup-ret-90d",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "backup-expiry-35d-after-deletion",
+   "b": "backup-ret-3mo",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "backup-expiry-35d-after-deletion",
+   "b": "deletion-all-copies-30d",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "deletion-all-copies-30d",
+   "b": "backup-ret-35d",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "deletion-all-copies-30d",
+   "b": "backup-ret-90d",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "deletion-all-copies-30d",
+   "b": "backup-ret-3mo",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "backup-restore-quarterly",
+   "b": "backup-ret-35d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "backup-restore-quarterly",
+   "b": "backup-ret-90d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "backup-restore-quarterly",
+   "b": "backup-ret-3mo",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "backup-restore-quarterly",
+   "b": "dr-test-annual",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "backup-restore-quarterly",
+   "b": "dr-test-twice-yearly",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "log-ret-12mo",
+   "b": "backup-ret-35d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "log-ret-12mo",
+   "b": "monitoring-provider-247",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-aes256",
+   "b": "enc-rest-all",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-aes256",
+   "b": "enc-rest-except-cache",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-aes256",
+   "b": "tls-12-min",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-aes256",
+   "b": "tls-13-min",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-aes256",
+   "b": "cmk-ferncast-only",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-aes256",
+   "b": "laptop-disk-encryption",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "laptop-disk-encryption",
+   "b": "enc-rest-all",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "laptop-disk-encryption",
+   "b": "enc-rest-except-cache",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "mfa-priv-policy",
+   "b": "mfa-emp-policy",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "mfa-priv-enforced",
+   "b": "mfa-emp-enforced",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "mfa-priv-enforced",
+   "b": "mfa-cust-always-on",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "mfa-priv-enforced",
+   "b": "mfa-emp-policy",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "mfa-priv-jump-gap",
+   "b": "mfa-emp-enforced",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "mfa-emp-supported",
+   "b": "mfa-cust-optional",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "mfa-emp-policy",
+   "b": "mfa-cust-optional",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "mfa-emp-enforced",
+   "b": "mfa-cust-optional",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "mfa-emp-enforced",
+   "b": "mfa-cust-always-on",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "sso-saml-all-products",
+   "b": "mfa-cust-optional",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "sso-saml-all-products",
+   "b": "mfa-cust-admin-can-require",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "password-customer-12",
+   "b": "password-staff-14",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "password-customer-12",
+   "b": "password-staff-10",
+   "kind": "different_scope",
+   "stronger": null
+  },
+  {
+   "a": "password-customer-12",
+   "b": "mfa-cust-optional",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "password-staff-14",
+   "b": "mfa-emp-policy",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type2-held",
+   "b": "soc2-scope-tg-fc",
+   "kind": "stronger",
+   "stronger": "soc2-scope-tg-fc"
+  },
+  {
+   "a": "soc2-type2-held",
+   "b": "soc2-scope-tg-only",
+   "kind": "stronger",
+   "stronger": "soc2-scope-tg-only"
+  },
+  {
+   "a": "soc2-type2-held",
+   "b": "soc2-scope-all",
+   "kind": "stronger",
+   "stronger": "soc2-scope-all"
+  },
+  {
+   "a": "soc2-type2-held",
+   "b": "soc2-scope-no-ostermint",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type2-held",
+   "b": "iso27001-held",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type1-held",
+   "b": "soc2-scope-tg-fc",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type1-held",
+   "b": "soc2-scope-tg-only",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type1-held",
+   "b": "soc2-scope-all",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type2-in-progress",
+   "b": "soc2-scope-tg-fc",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type2-in-progress",
+   "b": "soc2-scope-tg-only",
+   "kind": "historical_change",
+   "stronger": null
+  },
+  {
+   "a": "soc2-type2-in-progress",
+   "b": "soc2-scope-all",
+   "kind": "contradictory",
+   "stronger": null
+  },
+  {
+   "a": "pentest-annual",
+   "b": "pentest-summary-nda",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "pentest-annual",
+   "b": "pentest-full-never",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "training-required-annual",
+   "b": "training-done-all",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "training-required-annual",
+   "b": "training-done-97-2025",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "training-required-annual",
+   "b": "training-done-91-2024",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-high-30d",
+   "b": "vuln-critical-7d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-high-30d",
+   "b": "vuln-critical-72h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-high-30d",
+   "b": "vuln-medium-90d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-high-14d",
+   "b": "vuln-critical-7d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-high-14d",
+   "b": "vuln-critical-72h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-high-14d",
+   "b": "vuln-medium-90d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-medium-90d",
+   "b": "vuln-critical-7d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "vuln-medium-90d",
+   "b": "vuln-critical-72h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-4h",
+   "b": "rpo-1h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-4h",
+   "b": "rpo-4h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-4h",
+   "b": "dr-test-annual",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-8h",
+   "b": "rpo-1h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-8h",
+   "b": "rpo-4h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-ostermint-24h",
+   "b": "rpo-1h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-ostermint-24h",
+   "b": "rpo-4h",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "rto-ostermint-24h",
+   "b": "dr-ostermint-never-tested",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "leaver-access-24h",
+   "b": "access-review-prod-quarterly",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "subprocessor-list-public",
+   "b": "subprocessor-notice-30d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "subprocessor-list-public",
+   "b": "subprocessor-notice-14d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "deletion-certificate-on-request",
+   "b": "deletion-live-30d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "deletion-certificate-on-request",
+   "b": "deletion-all-copies-30d",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "ir-plan-documented",
+   "b": "breach-72h-confirmed",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "ir-plan-documented",
+   "b": "breach-undue-delay",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "dpo-appointed",
+   "b": "dpa-includes-scc",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "hosting-cloud-provider",
+   "b": "loc-tallowgrid-de",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "hosting-cloud-provider",
+   "b": "loc-ferncast-ie",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "hosting-cloud-provider",
+   "b": "loc-ostermint-us",
+   "kind": "complementary",
+   "stronger": null
+  },
+  {
+   "a": "enc-rest-cache-host",
+   "b": "enc-rest-aes256",
+   "kind": "complementary",
+   "stronger": null
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-backup-retention",
+   "phrasings": [
+    "How long are backups retained?",
+    "What is your backup retention period?",
+    "State the retention period that applies to backup copies."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "backup-ret-35d"
+     ],
+     "choice": null,
+     "weight": 8,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "backup-ret-90d"
+     ],
+     "choice": null,
+     "weight": 4,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "backup-ret-3mo"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:15"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2025-02",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-backup-restore",
+   "phrasings": [
+    "Do you test that backups can be restored?",
+    "Are restores from backup tested on a regular basis? If so, how often?",
+    "BCP-07: Is backup recoverability periodically verified?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "backup-restore-quarterly"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-encryption-at-rest",
+   "phrasings": [
+    "Is all customer data encrypted at rest?",
+    "Is our data encrypted at rest in every system where you store it?",
+    "Encryption at rest applied to all stored customer data (Y/N, explain)?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "enc-rest-all"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "enc-rest-except-cache"
+     ],
+     "choice": "Partial",
+     "weight": 5,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:14"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "enc-rest-cache-host"
+     ],
+     "choice": "Partial",
+     "weight": 1,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-encryption-algorithm",
+   "phrasings": [
+    "Which algorithm and key length do you use for encryption at rest?",
+    "What cipher strength protects stored data?",
+    "Specify the encryption standard used for data at rest."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "enc-rest-aes256"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "enc-rest-except-cache",
+      "enc-rest-aes256"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:11"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-encryption-in-transit",
+   "phrasings": [
+    "Is data encrypted in transit, and which TLS versions do you accept?",
+    "Are network connections to the service encrypted? Give the minimum TLS version.",
+    "Do you protect data in transit with a current version of TLS?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "tls-12-min"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "tls-13-min"
+     ],
+     "choice": "Yes",
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:11"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:14"
+     ],
+     "choice": "Yes",
+     "weight": 1,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-customer-managed-keys",
+   "phrasings": [
+    "Can customers manage their own encryption keys?",
+    "Do you support BYOK or customer-managed keys?",
+    "Is it possible for the customer to hold and control the encryption keys?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "cmk-none"
+     ],
+     "choice": "No",
+     "weight": 5,
+     "after": null,
+     "before": "2024-09"
+    },
+    {
+     "claims": [
+      "cmk-ferncast-only"
+     ],
+     "choice": "Partial",
+     "weight": 6,
+     "after": "2024-09",
+     "before": null
+    },
+    {
+     "claims": [
+      "cmk-all-products"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": "2024-09",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-mfa-privileged",
+   "phrasings": [
+    "Is multi-factor authentication used for all privileged access?",
+    "Do administrator accounts need MFA?",
+    "IAM-14: Is strong authentication applied to every privileged account?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "mfa-priv-policy"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "mfa-priv-enforced"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:0"
+     ],
+     "choice": "Yes",
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "mfa-priv-jump-gap"
+     ],
+     "choice": "Partial",
+     "weight": 1,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-mfa-workforce",
+   "phrasings": [
+    "Do all of your employees use MFA?",
+    "Is MFA in place for staff who sign in to your company systems?",
+    "Describe multi-factor authentication for your workforce. Is it in use?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "mfa-emp-policy"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "mfa-emp-enforced"
+     ],
+     "choice": "Yes",
+     "weight": 4,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "mfa-emp-supported"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:0"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-mfa-customer-users",
+   "phrasings": [
+    "Can our own users sign in to your product with MFA?",
+    "Is MFA offered for customer end-user accounts?",
+    "Does the application provide multi-factor authentication for our users?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "mfa-cust-optional"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "mfa-cust-admin-can-require"
+     ],
+     "choice": "Yes",
+     "weight": 4,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:12"
+     ],
+     "choice": "Yes",
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "mfa-cust-always-on"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-soc2-report-type",
+   "phrasings": [
+    "Do you hold a SOC 2 report, and is it Type I or Type II?",
+    "Has an independent auditor issued a SOC 2 report for your company? Which type?",
+    "SOC 2 report available (Type 1 / Type 2)?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "soc2-type1-held"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": "2023-04",
+     "before": "2024-05"
+    },
+    {
+     "claims": [
+      "soc2-type2-in-progress"
+     ],
+     "choice": "Partial",
+     "weight": 3,
+     "after": "2023-09",
+     "before": "2024-05"
+    },
+    {
+     "claims": [
+      "compound:13"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": "2023-09",
+     "before": "2024-05"
+    },
+    {
+     "claims": [
+      "soc2-type2-held"
+     ],
+     "choice": "Yes",
+     "weight": 8,
+     "after": "2024-05",
+     "before": null
+    },
+    {
+     "claims": [
+      "soc2-type2-held",
+      "soc2-scope-tg-fc"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": "2025-05",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-soc2-scope",
+   "phrasings": [
+    "Which products are covered by your SOC 2 Type II report?",
+    "What is the scope of your SOC 2 Type 2?",
+    "List the services that are included in the SOC 2 Type II audit."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "soc2-scope-tg-only"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": "2024-05",
+     "before": "2025-05"
+    },
+    {
+     "claims": [
+      "soc2-scope-tg-fc"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": "2025-05",
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:5"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2025-05",
+     "before": null
+    },
+    {
+     "claims": [
+      "soc2-scope-all"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2024-05",
+     "before": null
+    },
+    {
+     "claims": [
+      "soc2-scope-no-ostermint"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2024-05",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-iso-27001",
+   "phrasings": [
+    "Are you certified to ISO 27001?",
+    "Do you currently hold an ISO/IEC 27001 certificate?",
+    "ISO 27001 certified (Yes/No)?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "iso27001-aligned"
+     ],
+     "choice": "No",
+     "weight": 4,
+     "after": null,
+     "before": "2024-09"
+    },
+    {
+     "claims": [
+      "iso27001-planned"
+     ],
+     "choice": "No",
+     "weight": 4,
+     "after": "2024-03",
+     "before": "2025-03"
+    },
+    {
+     "claims": [
+      "iso27001-aligned",
+      "iso27001-planned"
+     ],
+     "choice": "No",
+     "weight": 2,
+     "after": "2024-03",
+     "before": "2025-03"
+    },
+    {
+     "claims": [
+      "iso27001-held"
+     ],
+     "choice": "Yes",
+     "weight": 8,
+     "after": "2025-03",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-certifications",
+   "phrasings": [
+    "Which security certifications and audit reports do you hold?",
+    "List your current independent security attestations.",
+    "What third-party assurance over your security can you show us?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "soc2-type1-held",
+      "iso27001-aligned"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2023-04",
+     "before": "2024-05"
+    },
+    {
+     "claims": [
+      "soc2-type2-held",
+      "iso27001-planned"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2024-05",
+     "before": "2025-03"
+    },
+    {
+     "claims": [
+      "compound:7"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": "2025-03",
+     "before": null
+    },
+    {
+     "claims": [
+      "iso27001-held",
+      "soc2-scope-all"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2025-03",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-pentest-sharing",
+   "phrasings": [
+    "Will you share the results of your latest penetration test with us?",
+    "Can customers see your pen test report?",
+    "Please provide a copy of your most recent penetration test results."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "pentest-summary-nda"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:3"
+     ],
+     "choice": "Partial",
+     "weight": 4,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "pentest-reports-on-request"
+     ],
+     "choice": "Yes",
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "pentest-full-never"
+     ],
+     "choice": "No",
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-pentest-frequency",
+   "phrasings": [
+    "How often is an independent penetration test performed?",
+    "What is the frequency of external pen testing?",
+    "Is the service penetration tested by a third party, and at what interval?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "pentest-annual"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "pentest-twice-yearly"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "pentest-annual-plus-major"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "pentest-annual",
+      "pentest-summary-nda"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-breach-notification",
+   "phrasings": [
+    "How soon will you notify us of a personal data breach?",
+    "Within what timeframe are customers informed of a data breach?",
+    "State your breach notification commitment to customers."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "breach-72h-confirmed"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "breach-72h-detected"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "breach-48h"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "breach-undue-delay"
+     ],
+     "choice": null,
+     "weight": 4,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "breach-corvane-24h"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2024-02",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-data-location",
+   "phrasings": [
+    "In which countries is customer data stored?",
+    "Where will our data be hosted?",
+    "List every location in which you hold customer data."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "compound:6"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": "2024-07",
+     "before": null
+    },
+    {
+     "claims": [
+      "loc-tallowgrid-nl",
+      "loc-ferncast-ie",
+      "loc-ostermint-us"
+     ],
+     "choice": null,
+     "weight": 4,
+     "after": null,
+     "before": "2024-07"
+    },
+    {
+     "claims": [
+      "loc-all-eu"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "loc-tallowgrid-de"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2024-07",
+     "before": null
+    },
+    {
+     "claims": [
+      "loc-tallowgrid-nl"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": "2024-07"
+    },
+    {
+     "claims": [
+      "loc-ferncast-ie"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "loc-ostermint-us"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-data-eu-only",
+   "phrasings": [
+    "Will our data stay in the EU?",
+    "Can you confirm that customer data is stored only inside the European Union?",
+    "Is customer data kept within the EU for all services?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "loc-all-eu"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "loc-ostermint-us"
+     ],
+     "choice": "Partial",
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:6"
+     ],
+     "choice": "Partial",
+     "weight": 2,
+     "after": "2024-07",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-log-retention",
+   "phrasings": [
+    "How long are security logs kept?",
+    "What is the retention period for security event logs?",
+    "LOG-03: State how long audit and security logs are retained."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "log-ret-6mo"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": null,
+     "before": "2025-02"
+    },
+    {
+     "claims": [
+      "log-ret-12mo"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": "2025-02",
+     "before": null
+    },
+    {
+     "claims": [
+      "log-ret-12mo-3-online"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2025-02",
+     "before": null
+    },
+    {
+     "claims": [
+      "log-ret-raised-2025"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2025-02",
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:15"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2025-02",
+     "before": null
+    },
+    {
+     "claims": [
+      "log-ret-6mo"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2025-02",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-training-requirement",
+   "phrasings": [
+    "Is security awareness training mandatory for your staff?",
+    "Do you require personnel to take regular security awareness training?",
+    "Must all staff take security training, and how often?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "training-required-annual"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:8"
+     ],
+     "choice": "Yes",
+     "weight": 3,
+     "after": "2026-01",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-training-completion",
+   "phrasings": [
+    "What share of staff have completed security awareness training?",
+    "Provide your latest completion rate for security awareness training.",
+    "Have your staff actually completed their security training? Give figures."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "training-done-all"
+     ],
+     "choice": null,
+     "weight": 4,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "training-done-91-2024"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2025-01",
+     "before": "2026-01"
+    },
+    {
+     "claims": [
+      "training-done-97-2025"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": "2026-01",
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:8"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2026-01",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-vuln-critical",
+   "phrasings": [
+    "How quickly do you fix critical vulnerabilities?",
+    "What is your patching deadline for critical-severity findings?",
+    "Maximum time to remediate a critical vulnerability?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "vuln-critical-7d"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "vuln-critical-72h"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "vuln-critical-overdue-host"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2026-03",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-vuln-high",
+   "phrasings": [
+    "How quickly do you fix high-severity vulnerabilities?",
+    "What is the remediation deadline for findings rated High?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "vuln-high-30d"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "vuln-high-14d"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-vuln-medium",
+   "phrasings": [
+    "How quickly do you fix medium-severity vulnerabilities?",
+    "What is the remediation deadline for findings rated Medium?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "vuln-medium-90d"
+     ],
+     "choice": null,
+     "weight": 4,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-vuln-by-severity",
+   "phrasings": [
+    "What are your remediation times for vulnerabilities, by severity?",
+    "Describe your vulnerability management SLAs for each severity level.",
+    "TVM-02: Provide target fix times for critical, high and medium vulnerabilities."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "compound:2"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "vuln-critical-72h",
+      "vuln-high-14d"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "vuln-critical-7d",
+      "vuln-high-30d"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "vuln-critical-7d",
+      "vuln-high-14d",
+      "vuln-medium-90d"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-password-staff",
+   "phrasings": [
+    "What is the minimum password length for your employees?",
+    "Describe the password length rule that applies to your own staff.",
+    "Minimum length of workforce passwords?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "password-staff-10"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": null,
+     "before": "2024-10"
+    },
+    {
+     "claims": [
+      "password-staff-14"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": "2024-10",
+     "before": null
+    },
+    {
+     "claims": [
+      "password-staff-10"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2024-10",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-password-customer",
+   "phrasings": [
+    "What is the minimum password length for our users in your product?",
+    "How long must passwords of customer end users be?",
+    "Application password policy: minimum length?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "password-customer-12"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-access-review",
+   "phrasings": [
+    "How often do you review user access rights?",
+    "At what interval are access entitlements recertified?",
+    "IAM-08: State the frequency of user access reviews."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "access-review-prod-quarterly"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:9"
+     ],
+     "choice": null,
+     "weight": 4,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "access-review-all-quarterly"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "access-review-corp-annual"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "access-review-ostermint-missed"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2025-10",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-leaver-access",
+   "phrasings": [
+    "How quickly is access removed when an employee leaves?",
+    "What is the time limit for disabling a leaver's accounts?",
+    "HR-05: Timeframe for revoking access on termination of employment?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "leaver-access-24h"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "leaver-access-1bd"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-rto",
+   "phrasings": [
+    "What is your recovery time objective (RTO)?",
+    "How long would it take you to restore the service after a disaster?",
+    "State the RTO for the service."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "rto-8h"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": null,
+     "before": "2024-04"
+    },
+    {
+     "claims": [
+      "rto-4h"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": "2024-04",
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:1"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2024-04",
+     "before": null
+    },
+    {
+     "claims": [
+      "rto-ostermint-24h"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-rpo",
+   "phrasings": [
+    "What is your recovery point objective (RPO)?",
+    "How much data could be lost in a disaster, measured in time?",
+    "State the RPO for the service."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "rpo-4h"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": null,
+     "before": "2024-04"
+    },
+    {
+     "claims": [
+      "rpo-1h"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": "2024-04",
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:1"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2024-04",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-rto-rpo",
+   "phrasings": [
+    "What are your RTO and RPO?",
+    "Give the recovery time and recovery point objectives for the service."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "compound:1"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": "2024-04",
+     "before": null
+    },
+    {
+     "claims": [
+      "rto-8h",
+      "rpo-4h"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": null,
+     "before": "2024-04"
+    },
+    {
+     "claims": [
+      "rto-4h",
+      "rpo-4h"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2024-04",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-dr-test",
+   "phrasings": [
+    "Is your disaster recovery plan tested?",
+    "Do you carry out regular DR tests?",
+    "Is disaster recovery exercised on a periodic basis, and how often?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "dr-test-annual"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "dr-test-twice-yearly"
+     ],
+     "choice": "Yes",
+     "weight": 3,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "dr-test-annual",
+      "backup-restore-quarterly"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "dr-ostermint-never-tested"
+     ],
+     "choice": "Partial",
+     "weight": 1,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-subprocessor-notice",
+   "phrasings": [
+    "How much notice do you give before engaging a new subprocessor?",
+    "Will we be told in advance about new sub-processors, and how far ahead?",
+    "State the notice period for changes to your subprocessors."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "subprocessor-notice-14d"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": null,
+     "before": "2023-12"
+    },
+    {
+     "claims": [
+      "subprocessor-notice-30d"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": "2023-12",
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:10"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2023-12",
+     "before": null
+    },
+    {
+     "claims": [
+      "subprocessor-notice-14d"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2023-12",
+     "before": "2025-06"
+    },
+    {
+     "claims": [
+      "subprocessor-notice-pembrent-60d"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": "2024-09",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-subprocessor-list",
+   "phrasings": [
+    "Do you make a list of your subprocessors available?",
+    "Is there a current list of sub-processors that we can consult?",
+    "Can we see which subprocessors you use?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "subprocessor-list-public"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:10"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": "2023-12",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-deletion-after-termination",
+   "phrasings": [
+    "When is our data deleted after the contract ends?",
+    "What happens to customer data on termination, and within what period?",
+    "How long after termination do you keep customer data?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "deletion-live-60d"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": null,
+     "before": "2024-03"
+    },
+    {
+     "claims": [
+      "deletion-live-30d"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": "2024-03",
+     "before": null
+    },
+    {
+     "claims": [
+      "compound:4"
+     ],
+     "choice": null,
+     "weight": 4,
+     "after": "2024-03",
+     "before": null
+    },
+    {
+     "claims": [
+      "deletion-all-copies-30d"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2024-03",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-backup-expiry",
+   "phrasings": [
+    "After our data is deleted from your live systems, how long does it stay in backups?",
+    "When do backup copies of deleted customer data expire?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "backup-expiry-35d-after-deletion"
+     ],
+     "choice": null,
+     "weight": 6,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "deletion-all-copies-30d"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": "2024-03",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-deletion-certificate",
+   "phrasings": [
+    "Do you certify in writing that our data has been deleted?",
+    "Can you provide a certificate of destruction for customer data?",
+    "Will written proof of deletion be supplied?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "deletion-certificate-on-request"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-uptime-commitment",
+   "phrasings": [
+    "What level of uptime do you guarantee?",
+    "State the availability commitment in your SLA.",
+    "What service availability do you commit to?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "uptime-sla-999"
+     ],
+     "choice": null,
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "uptime-sla-9999"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "uptime-sla-999",
+      "uptime-measured-2025"
+     ],
+     "choice": null,
+     "weight": 3,
+     "after": "2026-01",
+     "before": null
+    },
+    {
+     "claims": [
+      "uptime-sla-skelbrook"
+     ],
+     "choice": null,
+     "weight": 1,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-uptime-achieved",
+   "phrasings": [
+    "What availability have you actually achieved?",
+    "Provide historical uptime figures for the service."
+   ],
+   "answers": [
+    {
+     "claims": [
+      "uptime-measured-2025"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": "2026-01",
+     "before": null
+    },
+    {
+     "claims": [
+      "uptime-sla-999"
+     ],
+     "choice": null,
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-security-monitoring",
+   "phrasings": [
+    "Are your systems monitored for security events 24 hours a day?",
+    "Do you have 24x7 security monitoring?",
+    "Is there round-the-clock detection coverage, and who provides it?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "monitoring-business-hours"
+     ],
+     "choice": "No",
+     "weight": 5,
+     "after": null,
+     "before": "2023-09"
+    },
+    {
+     "claims": [
+      "monitoring-provider-247"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": "2023-09",
+     "before": null
+    },
+    {
+     "claims": [
+      "monitoring-inhouse-247"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-cyber-insurance",
+   "phrasings": [
+    "Do you have cyber insurance, and what is the limit?",
+    "Is the company insured against cyber incidents? State the amount.",
+    "Cyber liability cover in place (amount)?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "cyber-insurance-5m"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": "2025-07"
+    },
+    {
+     "claims": [
+      "cyber-insurance-10m"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": "2025-07",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-ai-training",
+   "phrasings": [
+    "Do you use customer data to train AI models?",
+    "Will our data be used for training machine learning models?",
+    "Is customer data fed into AI or ML model training?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "ai-training-never"
+     ],
+     "choice": "No",
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "ai-training-ostermint-opt-in"
+     ],
+     "choice": "Partial",
+     "weight": 4,
+     "after": "2025-06",
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-code-review",
+   "phrasings": [
+    "Is every code change reviewed by someone other than its author before release?",
+    "Do you peer review source code changes?",
+    "SDLC-04: Is independent code review part of your development process?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "code-review-policy"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "code-review-enforced"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-background-checks",
+   "phrasings": [
+    "Do you carry out background checks on employees?",
+    "Are personnel screened before they are hired?",
+    "HR-01: Is pre-employment screening performed?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "background-checks-employees"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-incident-response-plan",
+   "phrasings": [
+    "Do you have an incident response plan?",
+    "Is there a documented process for handling security incidents?",
+    "Is your incident response procedure written down?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "ir-plan-documented"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": null,
+     "before": null
+    },
+    {
+     "claims": [
+      "ir-plan-documented",
+      "breach-72h-confirmed"
+     ],
+     "choice": "Yes",
+     "weight": 2,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-dpo",
+   "phrasings": [
+    "Have you appointed a Data Protection Officer?",
+    "Is there a DPO at your organization?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "dpo-appointed"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-dpa",
+   "phrasings": [
+    "Does your data processing agreement contain the Standard Contractual Clauses?",
+    "Are the EU SCCs part of the DPA you offer?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "dpa-includes-scc"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-sso",
+   "phrasings": [
+    "Do your products support single sign-on?",
+    "Can we use SAML SSO with our own identity provider?",
+    "Is federated login through SAML available?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "sso-saml-all-products"
+     ],
+     "choice": "Yes",
+     "weight": 7,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-laptop-encryption",
+   "phrasings": [
+    "Are employee laptops encrypted?",
+    "Is full-disk encryption used on staff laptops?",
+    "END-02: Are portable company computers protected by disk encryption?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "laptop-disk-encryption"
+     ],
+     "choice": "Yes",
+     "weight": 6,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-risk-assessment",
+   "phrasings": [
+    "Do you perform regular information security risk assessments?",
+    "Is a security risk assessment carried out at least annually?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "risk-assessment-annual"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-data-centre-operator",
+   "phrasings": [
+    "Who operates the data centres that your products run in?",
+    "Do you run your own data centres or use a hosting provider?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "hosting-cloud-provider"
+     ],
+     "choice": null,
+     "weight": 5,
+     "after": null,
+     "before": null
+    }
+   ]
+  },
+  {
+   "id": "q-support-access",
+   "phrasings": [
+    "Is customer approval needed before your support staff can access our data?",
+    "Do you obtain customer consent before support personnel view customer data?"
+   ],
+   "answers": [
+    {
+     "claims": [
+      "support-access-approval"
+     ],
+     "choice": "Yes",
+     "weight": 5,
+     "after": null,
+     "before": null
+    }
+   ]
+  }
+ ]
+}

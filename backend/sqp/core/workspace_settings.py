@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -30,13 +30,14 @@ class ApprovalSettings(BaseModel):
 
 
 class AISettings(BaseModel):
-    """Spending and usage limits for real AI providers (M5). Defaults allow no spending: an administrator
-    sets a limit before any paid request can be made. The deployment's ceiling
-    (`SQP_AI_SPEND_CEILING_USD`) caps whatever is configured here."""
+    """Usage limits for real AI providers. Nobody has to set any: with no workspace limit, the
+    deployment's ceiling (`SQP_AI_SPEND_CEILING_USD`) is the limit. A workspace limit can only be lower
+    than the ceiling; a higher one is refused rather than quietly capped. What makes a paid request
+    possible is turning AI on, which an administrator confirms (D30)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    monthly_limit_usd: float = Field(0.0, ge=0, le=10_000)
+    monthly_limit_usd: float | None = Field(None, ge=0, le=10_000)
     daily_limit_usd: float | None = Field(None, ge=0, le=10_000)
     max_requests_per_day: int = Field(300, ge=0, le=100_000)
     max_output_tokens: int = Field(2000, ge=256, le=16_000)
@@ -57,3 +58,11 @@ class WorkspaceSettings(BaseModel):
     approvals: ApprovalSettings = Field(default_factory=ApprovalSettings)
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
     ai: AISettings = Field(default_factory=AISettings)
+
+    def stored(self) -> dict[str, Any]:
+        """As the workspace's row keeps them. "No monthly limit" is left out rather than written as null: the
+        release before this one can't read a null there, and would fail on every page after a rollback."""
+        out = self.model_dump(mode="json")
+        if out["ai"]["monthly_limit_usd"] is None:
+            del out["ai"]["monthly_limit_usd"]
+        return out

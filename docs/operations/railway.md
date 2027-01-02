@@ -41,9 +41,9 @@ Your actions, in order:
    refused permanently once a workspace exists, and it *always* needs a token, whatever the visitor's
    address.
 5. **Add your Anthropic key** (shared `ANTHROPIC_API_KEY`) only when you are ready to test real
-   inference, and redeploy both services. Then follow the acceptance guide to authorize the provider and
-   set a spending limit. Until then, no request can be sent.
-6. **Back up** before and after your session (§6).
+   inference, and redeploy both services. Then turn AI on in Settings → AI and use *Test connection*.
+   Until then, no request can be sent.
+6. **Back up** before and after your session, and before each deployment that changes the database (§6).
 
 ## 2a. Deployment pipeline
 
@@ -57,10 +57,95 @@ until it is merged.
 4. Railway watches `main` on both `web` and `worker` with **Wait for CI** enabled (service → Settings →
    Source), so it builds only after every GitHub check on the `main` commit has passed. A red `main`
    commit is not deployed; the previous deployment keeps serving.
-5. `web` runs migrations at start, then the health check (`/api/health`) gates the switch-over.
+5. `web` runs migrations at start, then the health check (`/api/health`) gates the switch-over. A migration
+   waits at most 5 seconds for a table in use, undoes itself and tries again for about a minute, so the
+   version that is still serving is never blocked for long. If it cannot finish, nothing is changed and the
+   previous deployment keeps serving.
+6. `worker` waits until `web` has migrated before it takes a job (*Waiting for the database to be migrated*
+   in its log). The worker of the previous release can still be running for a moment. A job that fails then
+   is shown as failed and can be started again.
 
-To roll back, revert the commit on `main` (a new commit, so the history stays intact), or use
-**Redeploy** on an earlier successful deployment in Railway while the fix is prepared.
+## 2b. Going back to an earlier release
+
+First choose the smallest step that helps:
+
+| Situation | Step |
+|---|---|
+| AI behaves badly or costs too much | Settings → AI → **Turn off all AI**. No deployment needed, and it works at once |
+| The application misbehaves, the data is fine | Go back to the earlier code and **keep the database as it is** (below) |
+| Data was damaged | Restore the backup taken before the deployment (§6). Everything recorded since is lost |
+
+**Keep the database as it is.** The migrations of the answer library release (0012–0016) only add tables,
+columns and allowed values. The release before them (`d6a3850`, database 0011) runs on the newer database.
+Everything it knows is unchanged, and what it does not know stays stored for the way forward. Don't run
+`alembic downgrade` for this: it deletes the decisions' notes, who was asked, and the stored AI results.
+
+One stored value changes: the monthly AI limit of $0, which `d6a3850` wrote into every workspace, is removed, because
+no limit has to be set any more. It stays if a change of it is on record, or if a paid connection is already in force.
+Then the AI page says so, and removing it is a button. (Saving the $0 there without changing it left no record.)
+
+The release before this one has one gap: its `migrate` command stops with *Can't locate revision* on a newer
+database, so **its image does not start, and Railway's *Rollback* and *Redeploy* of that deployment fail**
+(the deployment that is serving stays up). Revert the merge, and keep the two files that close the gap:
+
+```bash
+git revert -m 1 --no-commit <merge commit>
+git checkout <merge commit> -- backend/sqp/cli.py backend/sqp/migrations/env.py
+git commit -m "Go back to the release before the answer library; keep the newer database"
+```
+
+Push this through a pull request as usual. CI passes on it, and `web` logs *The database is at 0016, which
+is newer than this version. Left as it is.* From this release on, *Rollback* works directly.
+
+What to expect on the earlier release:
+
+- Drafting with AI pauses. That release does not know the workspace-wide permission and sends only what was
+  authorized record by record. Holds and restrictions apply as before. It doesn't know the choice to leave
+  statements under NDA out either: one that was authorized on its own before that choice can be sent again.
+  If that matters, choose **Turn off all AI** before going back.
+- Decisions show as single suggestions. Notes and questions to colleagues are not visible, but are kept.
+- A file that was left out of an import shows an unknown state, and its import doesn't show as finished.
+- **Don't change AI settings there**, except to turn AI off. Any change, turning it off included, is saved
+  without the workspace-wide permission and the NDA choice, so both have to be set again after going forward.
+- A workspace without a monthly limit of its own shows $0 there, and sends nothing to a paid provider.
+  Saving any setting there writes this $0 down. After going forward, the AI page offers to remove it.
+
+**Forward again:** revert the revert, and deploy. Merging the branch again isn't enough: git says *Already up
+to date*, because its commits are in the history already.
+
+```bash
+git revert <commit that went back>
+```
+
+Then look at Settings → AI, and save it again if AI settings were changed in between. Decisions made in between are kept, and the next *Update answer
+library* brings decisions and suggestions back in step. Rehearsed in both directions: evidence X9 §5.
+
+**Going back to the old schema** (`alembic downgrade 0011`) is needed only if the newer database has to be
+abandoned without restoring a backup. Take a backup first. It removes topics with their notes, people asked
+and undo information, stored AI results, the workspace-wide AI permission and its exclusions. Files left out
+of an import return to the state they had. Approvals, statements, restrictions, holds, sources and the
+decision on each suggestion stay.
+
+**After the first deployment of the answer library release, check one thing.** The release before it turned a bare "No"
+into a suggestion that reads like a yes: "No" to *Is customer data encrypted at rest?* became "Customer data
+encrypted at rest". The new release doesn't, and replaces the open ones at the next *Update answer library*. It
+does not touch what somebody accepted. This query only reads, and lists library statements that rest on nothing
+but a bare "No". Each needs a person to look at it:
+
+```sql
+with bare as (
+  select s.proposal_id as id
+  from proposal_sources s join answer_versions a on a.id = s.answer_version_id
+  group by 1
+  having bool_and(btrim(coalesce(a.text, '')) ~* '^(no[.!]?)?$' and (lower(a.choice) = 'no' or btrim(a.text) ~* '^no'))
+)
+select distinct k.display_id, k.status, r.statement
+from knowledge_items k
+join knowledge_revisions r on r.id = coalesce(k.approved_revision_id, k.latest_revision_id)
+where exists (select 1 from proposals p join bare using (id) where p.knowledge_item_id = k.id)
+   or exists (select 1 from knowledge_sources s join bare on bare.id = s.source_id
+              where s.item_id = k.id and s.source_type = 'proposal');
+```
 
 Do not point a Railway service at a task branch. If a branch must be tried on Railway before merging,
 create a separate Railway environment for it rather than changing `production`.
@@ -77,7 +162,7 @@ create a separate Railway environment for it rather than changing `production`.
 | `SQP_BLOB_BACKEND` | web, worker | `postgres` | no |
 | `SQP_COOKIE_SECURE` | web | `true` (the default; Railway serves HTTPS) | no |
 | `SQP_FORWARDED_ALLOW_IPS` | web | leave unset (see §5) | no |
-| `SQP_AI_SPEND_CEILING_USD` | web, worker | e.g. `10`: a hard monthly cap no workspace setting can exceed (default 25) | no |
+| `SQP_AI_SPEND_CEILING_USD` | web, worker | e.g. `10`: the monthly limit on estimated AI spending. Workspaces can set a lower one, not a higher one; `0` turns paid AI off (default 25) | no |
 | `ANTHROPIC_API_KEY` | shared (referenced by web, worker) | your key, added only when you start real-inference testing | **yes** |
 | `SQP_SEMANTIC_RETRIEVAL` | web, worker (set on both or neither) | `true` to rank knowledge by meaning with the local model built into the image (14 §1.1). Unset = word overlap. Adds about 200 MB of memory per service | no |
 | `SQP_ALLOW_SCENARIO_RESET` | worker (or wherever you run the reset) | `true` only while you want to be able to erase and reseed | no |
@@ -139,7 +224,7 @@ python -m sqp scenario seed-c
 ## 8. Costs you control
 
 - Railway: the three services plus Postgres storage; see Railway's pricing for your plan.
-- Anthropic: nothing until you set a key, authorize the provider and set a monthly limit above $0.
+- Anthropic: nothing until you set a key and turn AI on in Settings → AI. Set your budget in the provider's console.
   Estimates are in the acceptance guide §5.
-- To stop all AI spending immediately, use Settings → AI processing → **Suspend all AI processing**,
-  set the monthly limit to 0, or remove `ANTHROPIC_API_KEY` and redeploy.
+- To stop all AI spending immediately, use Settings → AI → **Turn off all AI**, set
+  `SQP_AI_SPEND_CEILING_USD=0`, or remove `ANTHROPIC_API_KEY` and redeploy.

@@ -13,10 +13,14 @@ from sqlalchemy.orm import Session
 
 from sqp.api.deps import get_db, require
 from sqp.api.errors import ApiError
+from sqp.api.routes.knowledge import RevisionIn
 from sqp.api.routes.questionnaires import ConfirmIn, PreviewIn, _ctx, _done
 from sqp.config import Settings
 from sqp.core.authz import Action, Principal
 from sqp.history import ingest, normalize, restriction
+from sqp.history import search as history_search
+from sqp.knowledge.service import RevisionInput
+from sqp.library import build, review
 from sqp.questionnaires import imports
 
 router = APIRouter(prefix="/api/history", tags=["history"])
@@ -36,12 +40,96 @@ class BatchIn(_In):
     defaults: BatchDefaults = Field(default_factory=BatchDefaults)
 
 
+class BatchPatch(_In):
+    label: str = Field(min_length=1, max_length=300)
+
+
+class FilesIn(_In):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
+
+
+class ExcludeIn(FilesIn):
+    reason: Literal["not_a_questionnaire", "not_needed", "covered_elsewhere", "unreadable", "other"]
+    note: str | None = Field(default=None, max_length=500)
+
+
+class FileCustomer(_In):
+    id: uuid.UUID
+    customer_name: str | None = Field(max_length=300)
+
+
+class CustomersIn(_In):
+    files: list[FileCustomer] = Field(min_length=1, max_length=1000)
+
+
 class RunIn(_In):
     mode: Literal["exact", "scope_aware"] | None = None
     similarity: float | None = Field(default=None, ge=0.3, le=1.0)
     conflict_similarity: float | None = Field(default=None, ge=0.3, le=1.0)
     min_occurrences: int | None = Field(default=None, ge=1, le=100)
     min_questionnaires: int | None = Field(default=None, ge=1, le=100)
+
+
+class BuildIn(_In):
+    with_ai: bool | None = None
+
+
+class StatementIn(RevisionIn):
+    """One statement of a topic, as the person wants it: wording, where it applies and who may see it."""
+
+
+class ChoiceIn(_In):
+    id: uuid.UUID
+    revision: int
+    action: Literal["use", "history", "reject"]
+    replaced: bool = False
+    statement: StatementIn | None = None  # required for "use"
+    accurate: bool = False
+    shareable: bool = False
+
+    def to_choice(self) -> review.Choice:
+        if self.action == "use" and self.statement is None:
+            raise ApiError(422, "statement_required", "Write the statement.")
+        return review.Choice(
+            self.id,
+            self.action,
+            self.revision,
+            replaced=self.replaced,
+            input=RevisionInput(**self.statement.model_dump()) if self.statement else None,
+            accurate=self.accurate,
+            shareable=self.shareable,
+        )
+
+
+class SettleIn(_In):
+    revision: int
+    choices: list[ChoiceIn] = Field(min_length=1, max_length=200)
+    both_hold: bool = False
+
+
+class AskIn(_In):
+    revision: int
+    person_id: uuid.UUID | None = None
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class TopicNoteIn(_In):
+    revision: int
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class TopicIn(_In):
+    revision: int
+
+
+class PickedIn(_In):
+    id: uuid.UUID
+    revision: int
+
+
+class TopicBulkIn(_In):
+    topics: list[PickedIn] = Field(min_length=1, max_length=200)
+    action: Literal["defer", "history", "reopen"]
 
 
 class DecideIn(_In):
@@ -78,6 +166,11 @@ class PromoteIn(_In):
 
 class RestrictionIn(_In):
     reason: str = Field(default="", max_length=1000)
+
+
+class AnswerRestrictionIn(RestrictionIn):
+    # Search shows equal wordings as one result, so acting on that result means every one of them.
+    same_wording: bool = False
 
 
 # ---------------------------------------------------------------- batches
@@ -149,6 +242,49 @@ def reconciliation(
     return ingest.reconciliation(_ctx(request, db, principal), batch_id)
 
 
+@router.patch("/batches/{batch_id}")
+def rename_batch(
+    batch_id: uuid.UUID,
+    body: BatchPatch,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, ingest.rename_batch(_ctx(request, db, principal), batch_id, body.label))
+
+
+@router.post("/files/exclude")
+def exclude_files(
+    body: ExcludeIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    """Leave files out of their import with a reason. The originals are kept; restoring reads them again."""
+    return _done(db, ingest.exclude_files(_ctx(request, db, principal), body.ids, body.reason, body.note))
+
+
+@router.post("/files/restore")
+def restore_files(
+    body: FilesIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, ingest.restore_files(_ctx(request, db, principal), body.ids))
+
+
+@router.post("/files/customers")
+def set_customers(
+    body: CustomersIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    names = {f.id: f.customer_name for f in body.files}
+    return _done(db, ingest.set_customers(_ctx(request, db, principal), names))
+
+
 @router.get("/files/{document_id}")
 def waiting_file(
     document_id: uuid.UUID,
@@ -216,6 +352,123 @@ def start_run(
     return _done(
         db, normalize.start_run(_ctx(request, db, principal), body.model_dump(exclude_none=True)), 201
     )
+
+
+@router.post("/runs/{run_id}/cancel")
+def cancel_run(
+    run_id: uuid.UUID,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, build.cancel(_ctx(request, db, principal), run_id))
+
+
+@router.get("/library")
+def library_state(
+    request: Request,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """What past answers hold, what is left to decide, and what building the library would do now."""
+    return build.state(_ctx(request, db, principal), request.app.state.settings)
+
+
+@router.post("/library/build", status_code=201)
+def build_library(
+    body: BuildIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    ctx = _ctx(request, db, principal)
+    return _done(db, build.start(ctx, request.app.state.settings, with_ai=body.with_ai), 201)
+
+
+# ---------------------------------------------------------------- topics: the guided review (X5)
+
+
+@router.get("/topics")
+def topics(
+    request: Request,
+    view: Literal["open", "waiting", "deferred", "settled", "kept_out"] = "open",
+    category: Literal["ready", "choice", "conflict", "scope", "outdated", "expert", "kept_out"] | None = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return review.listing(_ctx(request, db, principal), view, category, q, limit, offset)
+
+
+@router.post("/topics/bulk")
+def decide_topics(
+    body: TopicBulkIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(
+        db, review.bulk(_ctx(request, db, principal), {t.id: t.revision for t in body.topics}, body.action)
+    )
+
+
+@router.get("/topics/{topic_id}")
+def topic(
+    topic_id: uuid.UUID,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return review.detail(_ctx(request, db, principal), topic_id)
+
+
+@router.post("/topics/{topic_id}/settle")
+def settle_topic(
+    topic_id: uuid.UUID,
+    body: SettleIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    choices = [c.to_choice() for c in body.choices]
+    ctx = _ctx(request, db, principal)
+    return _done(db, review.settle(ctx, topic_id, body.revision, choices, body.both_hold))
+
+
+@router.post("/topics/{topic_id}/ask")
+def ask_about_topic(
+    topic_id: uuid.UUID,
+    body: AskIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    ctx = _ctx(request, db, principal)
+    return _done(db, review.ask(ctx, topic_id, body.revision, body.person_id, body.note))
+
+
+@router.post("/topics/{topic_id}/defer")
+def defer_topic(
+    topic_id: uuid.UUID,
+    body: TopicNoteIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, review.defer(_ctx(request, db, principal), topic_id, body.revision, body.note))
+
+
+@router.post("/topics/{topic_id}/reopen")
+def reopen_topic(
+    topic_id: uuid.UUID,
+    body: TopicIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, review.reopen(_ctx(request, db, principal), topic_id, body.revision))
 
 
 @router.get("/coverage")
@@ -330,13 +583,46 @@ def search(
     q: Annotated[str, Query(max_length=300)] = "",
     customer: Annotated[str | None, Query(max_length=100)] = None,
     coverage: Literal["history_only", "candidate", "excluded"] | None = None,
+    questionnaire: Annotated[str | None, Query(max_length=20)] = None,
+    same_as: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     principal: Principal = require(Action.HISTORY_READ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    return normalize.search_history(
-        _ctx(request, db, principal), q, limit=limit, offset=offset, customer=customer, coverage=coverage
+    return history_search.search_history(
+        _ctx(request, db, principal),
+        q,
+        limit=limit,
+        offset=offset,
+        customer=customer,
+        coverage=coverage,
+        questionnaire=questionnaire,
+        same_as=same_as,
+    )
+
+
+@router.get("/search/grouped")
+def search_grouped(
+    request: Request,
+    q: Annotated[str, Query(max_length=1000)] = "",
+    coverage: Literal["history_only", "candidate", "excluded"] | None = None,
+    questionnaire: Annotated[str | None, Query(max_length=20)] = None,
+    closest: bool = False,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Past answers with equal wordings shown once. `closest` looks up a whole question."""
+    return history_search.search_grouped(
+        _ctx(request, db, principal),
+        q,
+        limit=limit,
+        offset=offset,
+        coverage=coverage,
+        questionnaire=questionnaire,
+        closest=closest,
     )
 
 
@@ -346,25 +632,29 @@ def search(
 @router.post("/answers/{answer_version_id}/restriction")
 def mark_answer_restricted(
     answer_version_id: uuid.UUID,
-    body: RestrictionIn,
+    body: AnswerRestrictionIn,
     request: Request,
     principal: Principal = require(Action.RESTRICTION_MARK),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.mark_answer(_ctx(request, db, principal), answer_version_id, body.reason)
-    return _done(db, out)
+    ctx = _ctx(request, db, principal)
+    same = history_search.same_wording(ctx, answer_version_id) if body.same_wording else []
+    answers = [answer_version_id, *(a for a in same if a != answer_version_id)]
+    return _done(db, review.mark_answers(ctx, answers, body.reason))
 
 
 @router.delete("/answers/{answer_version_id}/restriction")
 def clear_answer_restriction(
     answer_version_id: uuid.UUID,
-    body: RestrictionIn,
+    body: AnswerRestrictionIn,
     request: Request,
     principal: Principal = require(Action.RESTRICTION_CLEAR),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.clear_answer(_ctx(request, db, principal), answer_version_id, body.reason)
-    return _done(db, out)
+    ctx = _ctx(request, db, principal)
+    others = history_search.same_wording(ctx, answer_version_id) if body.same_wording else []
+    rest = restriction.restricted_answer_ids(db, others) - {answer_version_id}
+    return _done(db, review.clear_answers(ctx, [answer_version_id, *sorted(rest)], body.reason))
 
 
 @router.post("/candidates/{proposal_id}/restriction")
@@ -375,7 +665,7 @@ def mark_candidate_restricted(
     principal: Principal = require(Action.RESTRICTION_MARK),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.mark_candidate(_ctx(request, db, principal), proposal_id, body.reason)
+    out = review.mark_restricted(_ctx(request, db, principal), proposal_id, body.reason)
     return _done(db, out)
 
 
@@ -387,5 +677,5 @@ def clear_candidate_restriction(
     principal: Principal = require(Action.RESTRICTION_CLEAR),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.clear_candidate(_ctx(request, db, principal), proposal_id, body.reason)
+    out = review.clear_restriction(_ctx(request, db, principal), proposal_id, body.reason)
     return _done(db, out)

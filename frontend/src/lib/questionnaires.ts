@@ -160,15 +160,6 @@ export interface PreviewResult {
   mapping_errors?: string[];
 }
 
-export interface ImportListItem {
-  id: string;
-  filename: string | null;
-  parse_status: string;
-  created_at: string | null;
-  questionnaire_id?: string | null;
-  [k: string]: unknown;
-}
-
 export type QuestionStatus = "open" | "drafted" | "approved" | "not_applicable" | "restricted";
 
 export interface Questionnaire {
@@ -223,6 +214,7 @@ export interface Question {
   slots: ("choice" | "text")[];
   status: QuestionStatus;
   revision: number;
+  is_follow_up: boolean;
   current: AnswerVersion | null;
   approved_version_id: string | null;
   /** M4: knowledge revisions the current answer cites, and the derived disposition. */

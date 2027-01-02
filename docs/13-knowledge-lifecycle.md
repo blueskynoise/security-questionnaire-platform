@@ -7,6 +7,8 @@ This document describes the governed knowledge corpus as implemented in M4. Wher
 - `read.py`: the corpus browser, which answering may not import;
 - `citations.py`: citations and the derived disposition.
 
+On screen the corpus is the **Answer library**, an item is a **statement** and a revision a **version**; `15-product-experience.md` §3 has all the words.
+
 All examples and tests use synthetic data. The production corpus starts empty (AC 16).
 
 ## 1. What a knowledge item is
@@ -96,7 +98,7 @@ Owner, maintenance strategy, review interval and topic are item metadata. Changi
 | `contradiction_unresolved` | A confirmed contradiction with another approved item in an overlapping scope |
 | `stale` | Past its review date (§5) |
 
-Disclosure grants are per questionnaire, given by an approver with a reason. They never carry over to another questionnaire or customer.
+Disclosure grants are per questionnaire, given by an approver with a reason. They never carry over to another questionnaire or customer. The editor offers *Allow here…* beside a statement only when a missing grant is all that keeps it out: an unknown NDA, a missing approval or an overdue review is settled where it belongs.
 
 The tests cover the full truth table:
 - the baseline and each condition on its own;
@@ -139,6 +141,7 @@ Freshness is **derived**, never stored as a flag:
   - They return `EligibleStatement` values, which only that module can construct (issuer token).
   - An import-linter contract forbids `sqp.questionnaires`, `sqp.ai` and `sqp.processing` from importing the corpus browser.
   - Only the approved revision of an approved item is ever a candidate.
+  - Ranking only orders. What rests on answers to this same question, word for word, comes first; then meaning or shared words (D5). Restricted answers don't count for this, whoever asks, so the order reveals none.
   - An item whose latest or approved revision is restricted is not offered to a reader without restricted access (review finding 8).
 - **Insert.** Inserting re-checks eligibility immediately before use. It appends the statement to the draft and records a citation (`answer_citations`) on the new answer version.
 - **Citations.**

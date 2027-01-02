@@ -72,6 +72,7 @@ class Document(Base):
                     "unsupported",
                     "failed",
                     "rejected",
+                    "excluded",
                 ),
             ),
             name="ingest_state",
@@ -107,6 +108,8 @@ class Document(Base):
     entry_name: Mapped[str | None] = mapped_column(Text)  # path inside the archive, as written there
     duplicate_of: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     ingest_state: Mapped[str | None] = mapped_column(String(30))
+    # Who left the file out of its import, when, why and from which state: {reason, note, by, at, from}.
+    exclusion: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # Each value is {"value": ..., "source": "operator" | "file_name" | "archive_path"}; absent = unknown.
     detected_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 

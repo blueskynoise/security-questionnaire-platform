@@ -134,3 +134,5 @@ export interface AuditEvent {
   subject_id: string;
   payload: Record<string, unknown>;
 }
+
+export const peopleQuery = { queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") };

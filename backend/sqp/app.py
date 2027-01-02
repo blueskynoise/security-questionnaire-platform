@@ -11,10 +11,16 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from sqp.api.deps import verify_route_actions
-from sqp.api.errors import ApiError, api_error_handler, error_body, validation_error_handler
+from sqp.api.errors import (
+    ApiError,
+    api_error_handler,
+    database_error_handler,
+    error_body,
+    validation_error_handler,
+)
 from sqp.api.routes import (
     admin,
     auth,
@@ -28,6 +34,7 @@ from sqp.api.routes import (
     questionnaires,
     scenarios,
     scopes,
+    search,
     setup,
 )
 from sqp.auth.sessions import SessionService
@@ -100,6 +107,7 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
     app.add_exception_handler(ServiceError, api_error_handler)
     app.add_exception_handler(AdminError, api_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(DBAPIError, database_error_handler)
 
     @app.middleware("http")
     async def security_headers(
@@ -131,6 +139,7 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
         processing,
         knowledge,
         generation,
+        search,
         scenarios,
     ):
         app.include_router(module.router)

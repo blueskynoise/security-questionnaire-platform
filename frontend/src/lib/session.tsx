@@ -27,11 +27,15 @@ export const can = {
   // (M3.1); restricted content needs restricted access, for administrators too.
   readHistory: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer") && !!s?.person?.curation_access,
   importHistory: (s?: SessionInfo) => hasRole(s, "admin", "compliance") && !!s?.person?.curation_access,
+  /** The way to an import is shown to an administrator who still has to give themselves that grant: the page
+   *  offers it there. Hidden, a new workspace would never say what it starts with. */
+  reachImports: (s?: SessionInfo) => can.importHistory(s) || hasRole(s, "admin"),
   reviewCandidates: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver") && !!s?.person?.curation_access,
   runNormalization: (s?: SessionInfo) => hasRole(s, "admin", "compliance") && !!s?.person?.curation_access,
   markRestricted: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver") && !!s?.person?.curation_access,
   clearRestricted: (s?: SessionInfo) =>
     hasRole(s, "admin", "compliance") && !!s?.person?.curation_access && !!s?.person?.restricted_access,
+  manageAi: (s?: SessionInfo) => hasRole(s, "admin", "compliance") && !!s?.person?.processing_access,
   readPeople: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver"),
   managePeople: (s?: SessionInfo) => hasRole(s, "admin"),
   readScopes: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer"),

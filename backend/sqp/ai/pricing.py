@@ -20,6 +20,8 @@ class Price:
 
 
 PRICES: dict[str, Price] = {
+    "claude-opus-5-6": Price(4.0, 20.0),
+    "claude-sonnet-5-6": Price(2.0, 10.0),
     "claude-opus-5-5": Price(4.0, 20.0),
     "claude-sonnet-5-5": Price(2.0, 10.0),
     "claude-haiku-5-5": Price(0.10, 0.50, 100_000, 0.50, 2.50),
@@ -27,7 +29,13 @@ PRICES: dict[str, Price] = {
     "deterministic-v1": Price(0.0, 0.0),
 }
 
-SELECTABLE_MODELS = ("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5")
+SELECTABLE_MODELS = (
+    "claude-sonnet-5-6",
+    "claude-opus-5-6",
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
+)
 
 # Conservative: real English text averages about 4 characters per token; assume 2.5 so the reservation
 # over- rather than under-estimates the prompt.

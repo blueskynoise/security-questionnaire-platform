@@ -8,11 +8,13 @@
 3. Sufficiency, first pass (deterministic): nothing eligible → unresolved, without any model call.
    (With semantic retrieval every eligible statement is a candidate, so this applies only when the
    questionnaire has no eligible knowledge at all; the model judges sufficiency otherwise.)
-4. Model: the question and the eligible statements, through the D27 gateway (authorization, usage
-   limits). The model may still say the statements are insufficient, partial, ambiguous or that the
-   question rests on a false premise.
+4. Model: the question, who is asking (the questionnaire's customer, when it may be sent) and the
+   eligible statements, through the D27 gateway (authorization, usage limits). Statements the
+   processing policy does not allow to be sent are left out and counted (`withheld`); they never
+   block the others. The model may still say the statements are insufficient, partial, conflicting or
+   ambiguous, or that the question rests on a false premise.
 5. Validate (deterministic, `validate.check`) and recheck every cited statement's eligibility right
-   before storing.
+   before storing. A draft that breaks a rule is a failed draft, not missing knowledge.
 6. Store: a new `ai_draft` answer version only when the question has no answer yet; otherwise a
    suggestion beside the existing answer that a person may choose to apply. Never approved here.
 """
@@ -32,15 +34,16 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqp.ai.budget import BudgetExceeded, ai_settings
 from sqp.ai.gateway import AIGateway, Cancelled, ProviderUnavailable
 from sqp.ai.providers.base import ProviderError
+from sqp.auth.sessions import principal_of
 from sqp.config import Settings
-from sqp.core.authz import Action, Principal, can, parse_roles
+from sqp.core.authz import Action, Principal, can
 from sqp.generation import validate
 from sqp.generation.prompts import ANSWER_PROMPT
 from sqp.knowledge import retrieval, semantic
-from sqp.models import GenerationResult, GenerationRun, Person, Question, Questionnaire
+from sqp.models import GenerationResult, GenerationRun, Question, Questionnaire
 from sqp.models._types import utcnow
 from sqp.models.questionnaires import RESOLVED_STATUSES
-from sqp.processing.boundary import ProcessingDenied, Ref
+from sqp.processing.boundary import Item, Metadata, ProcessingDenied, Ref, filter_eligible
 from sqp.processing.eligibility import Workload
 from sqp.processing.identifiers import pseudonym
 from sqp.questionnaires import answers
@@ -49,6 +52,10 @@ from sqp.questionnaires.common import Ctx, ServiceError
 MAX_STATEMENTS = 8
 # With semantic retrieval: eight by meaning and two by word overlap (retrieval.LEXICAL_SHARE).
 MAX_STATEMENTS_SEMANTIC = 10
+# An ineligible statement is worth mentioning only when it matches at least this well, per method. On the
+# C1 set no similarity separates answerable from unanswerable questions, so this bounds noise; it does
+# not establish that the statement would have answered.
+RELATED_SCORE = {"semantic": 0.6, "lexical": 0.1}
 _BOILERPLATE = re.compile(
     r"^\s*(please\s+(describe|explain|confirm|provide|state|indicate)|describe|explain|confirm|"
     r"can you|could you|do you|does your (company|organization|organisation))\b[\s:,]*",
@@ -79,25 +86,10 @@ def interpret(q: Question) -> str:
     return text[:1000]
 
 
-def requester_principal(db: Session, person_id: uuid.UUID) -> Principal | None:
-    """The requester's *current* access, re-read for every question: losing access stops the run."""
-    p = db.get(Person, person_id)
-    if p is None or p.status != "active":
-        return None
-    return Principal(
-        person_id=p.id,
-        display_name=p.display_name,
-        roles=parse_roles(p.roles),
-        restricted_access=p.restricted_access,
-        curation_access=p.curation_access,
-        processing_access=p.processing_access,
-    )
-
-
 def current_requester(db: Session, person_id: uuid.UUID) -> Principal:
     """Re-read before every question and before every save: deactivation stops the run, and so does losing
     the right to generate or to edit answers (a demotion mid-run)."""
-    principal = requester_principal(db, person_id)
+    principal = principal_of(db, person_id)
     if principal is None:
         raise StopRun("requester_inactive")
     if not (can(principal, Action.AI_GENERATE) and can(principal, Action.ANSWER_EDIT)):
@@ -105,25 +97,72 @@ def current_requester(db: Session, person_id: uuid.UUID) -> Principal:
     return principal
 
 
-def _ineligible_summary(r: retrieval.Retrieval) -> tuple[int, list[str]]:
-    """Counts and reasons for matching knowledge that may not be used. Results are readable by anyone
-    who can read the questionnaire, so restricted statements are left out entirely: their existence is
-    not disclosed to readers without restricted access."""
-    shown = [c for c in r.ineligible if c.disclosure != "restricted"]
-    labels: Counter[str] = Counter()
-    for c in shown:
-        for label in c.eligibility.labels[:2]:
-            labels[label] += 1
-    return len(shown), [lbl for lbl, _ in labels.most_common(3)]
+@dataclass(frozen=True)
+class Locked:
+    """Matching knowledge that may not be used for this questionnaire: how much, why, and whether some
+    of it matches the question better than anything usable does."""
+
+    count: int
+    labels: list[str]
+    closer: int
+    closer_labels: list[str]
 
 
-def _no_knowledge_explanation(n_inel: int, labels: list[str]) -> str:
-    base = "No approved knowledge that may be used for this questionnaire matches this question."
-    if n_inel:
-        why = "; ".join(labels) if labels else "not eligible here"
-        noun = "statement exists" if n_inel == 1 else "statements exist"
-        return f"{base} {n_inel} related {noun} but cannot be used ({why})."
-    return base
+def _locked(r: retrieval.Retrieval) -> Locked:
+    """Results are readable by anyone who can read the questionnaire, so restricted statements are left
+    out entirely: their existence is not disclosed to readers without restricted access."""
+    method = r.discovery.method if r.discovery else "lexical"
+    floor = RELATED_SCORE.get(method, 0.0)
+    shown = [c for c in r.ineligible if c.disclosure != "restricted" and c.score >= floor]
+    best = max((s.score for s in r.eligible), default=0.0)
+    closer = [c for c in shown if c.score > best]
+
+    def labels(cs: list[retrieval.Candidate]) -> list[str]:
+        n: Counter[str] = Counter(label for c in cs for label in c.eligibility.labels[:2])
+        return [lbl for lbl, _ in n.most_common(3)]
+
+    return Locked(len(shown), labels(shown), len(closer), labels(closer))
+
+
+def _locked_sentence(n: int, labels: list[str], closest: bool = False) -> str:
+    why = "; ".join(labels) if labels else "not eligible here"
+    noun = (
+        ("closer match exists" if closest else "related statement exists")
+        if n == 1
+        else ("closer matches exist" if closest else "related statements exist")
+    )
+    return f"{n} {noun} but cannot be used for this questionnaire ({why})."
+
+
+def _sendable(
+    db: Session, settings: Settings, destination_id: str, qn: Questionnaire, question: Ref, found: list[Item]
+) -> tuple[list[Item], int]:
+    """(items to request, statements left out because the processing policy does not allow them).
+
+    One statement that may not be sent must not block a draft from the others. This only narrows: the
+    gateway decides the request again, logs it, and refuses it whole if anything changed. When the
+    question itself, or every statement, may not be sent, the full request goes to the gateway so that
+    the refusal is decided and logged there with its reasons."""
+    who: list[Item] = [Metadata(qn.id, "customer_name")] if (qn.customer_name or "").strip() else []
+    everything: list[Item] = [question, *who, *found]
+    decided = filter_eligible(
+        db, settings, workload=Workload.GENERATION, destination_id=destination_id, items=everything
+    )
+    ok = [item for item, d in decided if d.eligible]
+    statements = [i for i in ok if i in found]
+    if question not in ok or not statements:
+        return [question, *found], 0
+    return ok, len(found) - len(statements)
+
+
+def _not_permitted(reasons: list[str]) -> str:
+    if "excluded_by_policy" in reasons:
+        why = "The statements that match are for customers under NDA, and AI settings leave those out."
+    elif "held" in reasons or "source_revoked" in reasons or "record_revoked" in reasons:
+        why = "Someone stopped AI from reading this question, or the statements that match it."
+    else:
+        why = "AI may not read this question, or the statements that match it."
+    return f"{why} Answer it yourself, or ask someone who manages AI settings."
 
 
 def generate_question(
@@ -155,19 +194,22 @@ def generate_question(
                 principal,
                 qn.id,
                 query=interpret(q),
+                asked=q.text,
                 limit=MAX_STATEMENTS_SEMANTIC if ranker else MAX_STATEMENTS,
                 include_ineligible=True,
                 ranker=ranker,
             )
         except retrieval.RetrievalDenied as exc:
             raise StopRun("requester_not_authorized") from exc
-        n_inel, labels = _ineligible_summary(found)
+        locked = _locked(found)
         disc = found.discovery
         retrieval_info = {
             "method": disc.method if disc else "lexical",
             "eligible": len(found.eligible),
-            "ineligible": n_inel,
-            "ineligible_reasons": labels,
+            "ineligible": locked.count,
+            "ineligible_reasons": locked.labels,
+            "closer_ineligible": locked.closer,
+            "closer_ineligible_reasons": locked.closer_labels,
             "candidates": disc.candidates if disc else None,
             "eligible_total": disc.eligible_total if disc else None,
             "ranking_limit_applied": disc.ranking_limit_applied if disc else None,
@@ -184,17 +226,25 @@ def generate_question(
         question_id, questionnaire_id = q.id, qn.id
         allowed = ((q.constraints or {}).get("choice") or {}).get("allowed_values")
         has_choice = "choice" in (q.targets or {}) or bool(allowed)
-        items = [Ref("question", q.id)] + [s.content_item() for s in found.eligible]
+        items: list[Item] = []
+        withheld = 0
+        if found.eligible:
+            statements: list[Item] = [s.content_item() for s in found.eligible]
+            items, withheld = _sendable(db, settings, destination_id, qn, Ref("question", q.id), statements)
+        retrieval_info["withheld"] = withheld
+        limited = {str(s.revision_id) for s in found.eligible if (s.limitations or "").strip()}
         db.rollback()  # no transaction is held across the provider call
     common = {"retrieval": retrieval_info, "considered": considered}
     if not found.eligible:
-        return Outcome(
-            "insufficient", "no_eligible_knowledge", _no_knowledge_explanation(n_inel, labels), extra=common
-        )
+        why = "No approved statement that may be used for this questionnaire matches this question."
+        if locked.count:
+            why = f"{why} {_locked_sentence(locked.count, locked.labels)}"
+        return Outcome("insufficient", "no_eligible_knowledge", why, extra=common)
 
     def cancelled() -> bool:
         with sessions() as s2:
-            return s2.scalar(select(GenerationRun.status).where(GenerationRun.id == run_id)) == "cancelling"
+            status = s2.scalar(select(GenerationRun.status).where(GenerationRun.id == run_id))
+            return status not in ("queued", "running")
 
     try:
         result = gateway.invoke(
@@ -214,8 +264,7 @@ def generate_question(
         return Outcome(
             "not_authorized",
             "processing_denied",
-            "External AI processing is not authorized for this question or the knowledge it would use "
-            f"({', '.join(reasons[:4])}). An administrator can review this under AI processing.",
+            _not_permitted(reasons),
             extra={**common, "denial_reasons": reasons, "decision_id": str(exc.decision_id)},
         )
     except BudgetExceeded as exc:
@@ -249,20 +298,49 @@ def generate_question(
             "The model returned an answer in an unexpected shape. Retry or answer manually.",
             extra={**common, **usage},
         )
-    checked = validate.check(parsed, offered, customer_pseudonyms=names)
+    sent = {str(i.id) for i in items if isinstance(i, Ref) and i.kind == "knowledge_revision"}
+    checked = validate.check(
+        parsed, {k: v for k, v in offered.items() if k in sent}, customer_pseudonyms=names
+    )
     explanation = checked.explanation
     if checked.missing:
         explanation = f"{explanation} Not supported: {'; '.join(checked.missing[:3])}.".strip()
-    if checked.status in ("insufficient", "needs_clarification"):
+    if checked.status == "invalid":
+        return Outcome(
+            "failed",
+            "validation_failed",
+            "The AI wrote a draft that did not pass the checks (it cited no approved statement, or was "
+            "empty), so it was discarded. Retry, or answer manually.",
+            checked.flags,
+            extra={**common, **usage, "model_status": parsed.status},
+        )
+    if not checked.answer:  # insufficient, needs_clarification, conflicting, uncorrectable premise
+        if checked.status != "conflicting" and locked.closer:
+            explanation = f"{explanation} {_locked_sentence(locked.closer, locked.closer_labels, True)}"
+        if withheld:
+            explanation = (
+                f"{explanation} {withheld} matching statement{' was' if withheld == 1 else 's were'} not "
+                "sent because AI use is not authorized for them."
+            )
         return Outcome(
             "insufficient",
             checked.status,
-            explanation or "The approved knowledge does not answer this question.",
+            explanation.strip() or "The approved statements do not answer this question.",
             checked.flags,
-            extra={**common, **usage, "model_status": checked.status},
+            extra={
+                **common,
+                **usage,
+                "model_status": checked.status,
+                # The statements in disagreement, so the reviewer can compare and settle them.
+                "cited": [uuid.UUID(c) for c in checked.citations] if checked.status == "conflicting" else [],
+            },
         )
     choice, choice_review = validate.choice_for(checked.stance, allowed, has_choice)
     flags = checked.flags + (["choice_needs_review"] if choice_review else [])
+    if withheld:
+        flags.append("knowledge_withheld")
+    if limited & set(checked.citations):
+        flags.append("cited_limitations")
     cited = [uuid.UUID(c) for c in checked.citations]
     with sessions() as db:
         principal = current_requester(db, requester)
@@ -277,7 +355,7 @@ def generate_question(
         return Outcome(
             "insufficient",
             "knowledge_no_longer_eligible",
-            "The knowledge this draft relied on stopped being eligible before it could be saved.",
+            "A statement this draft relied on could no longer be used by the time it was saved.",
             flags,
             extra={**common, **usage, "model_status": checked.status},
         )
@@ -318,9 +396,14 @@ def generate_question(
                     extra=payload,
                 )
             return Outcome("insufficient", exc.code[:60], exc.message, flags, extra={**common, **usage})
+        payload["answer_version_id"] = saved["question"]["current"]["id"]
+        out = Outcome("drafted", None, explanation, flags, extra=payload)
+        # Together with the draft: should the worker die here, the question isn't asked and paid for again.
+        res = db.get(GenerationResult, result_id)
+        assert res is not None
+        record(db, res, out)
         db.commit()
-    payload["answer_version_id"] = saved["question"]["current"]["id"]
-    return Outcome("drafted", None, explanation, flags, extra=payload)
+    return out
 
 
 def record(db: Session, res: GenerationResult, out: Outcome) -> None:

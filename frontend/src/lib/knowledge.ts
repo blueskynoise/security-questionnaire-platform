@@ -153,7 +153,7 @@ export interface ItemDetail {
     id: string;
     kind: string;
     note: string | null;
-    item: { id: string | null; display_id: string | null; status: string | null; visible: boolean };
+    item: { id: string | null; display_id: string | null; status: string | null; statement: string | null; visible: boolean };
     decided_by: string | null;
     created_at: string;
   }[];
@@ -177,6 +177,10 @@ export interface Summary {
   pending_revisions: number;
   maintained_unowned: number;
   flagged: number;
+  /** Approved statements kept out of answers because another approved one says otherwise. */
+  contradicting: number;
+  /** Suggestions accepted before review led straight to a statement, and not added yet. */
+  accepted_unadded: number;
   freshness: { on_demand_days: number; maintained_days: number };
 }
 
@@ -202,6 +206,8 @@ export interface RetrievalResult {
     limitations: string | null;
     disclosure: Disclosure;
     applicability: Applicability;
+    /** It rests on answers to this same question. */
+    asked_before: boolean;
   }[];
   ineligible: {
     item_id: string;
@@ -210,6 +216,10 @@ export interface RetrievalResult {
     statement: string;
     reasons: string[];
     labels: string[];
+    /** Written down with the statement: what to check before it is shared. */
+    sharing_conditions: string | null;
+    /** Only permission for this one questionnaire is missing. */
+    allowable: boolean;
   }[];
 }
 
@@ -243,7 +253,10 @@ export interface ListParams {
   maintenance?: Maintenance | "";
   owner?: string;
   topic?: string;
-  pending_revision?: boolean;
+  /** Drafts, and changes to approved statements. */
+  awaiting_approval?: boolean;
+  flagged?: boolean;
+  contradicting?: boolean;
   sort?: "updated" | "id" | "stale" | "relevance";
   limit?: number;
 }
@@ -259,7 +272,9 @@ function qs(p: ListParams): string {
   if (p.maintenance) u.set("maintenance", p.maintenance);
   if (p.owner) u.set("owner", p.owner);
   if (p.topic) u.set("topic", p.topic);
-  if (p.pending_revision) u.set("pending_revision", "true");
+  if (p.awaiting_approval) u.set("awaiting_approval", "true");
+  if (p.flagged) u.set("flagged", "true");
+  if (p.contradicting) u.set("contradicting", "true");
   if (p.sort) u.set("sort", p.sort);
   u.set("limit", String(p.limit ?? 200));
   return u.toString();
@@ -277,7 +292,7 @@ export const knowledgeApi = {
     post<{ heuristic: true; items: RelatedItem[] }>("/api/knowledge/related", { statement, exclude_item_id }),
   create: (body: RevisionBody & { maintenance: Maintenance; topic?: string | null; note?: string | null; review_interval_days?: number | null }) =>
     post<ItemDetail>("/api/knowledge", body),
-  fromCandidate: (proposal_id: string) => post<ItemDetail>("/api/knowledge/from-candidate", { proposal_id }),
+  fromAccepted: () => post<{ created: number }>("/api/knowledge/from-accepted", {}),
   fromHistory: (answer_version_ids: string[], revision: Partial<RevisionBody> & { statement: string }) =>
     post<ItemDetail>("/api/knowledge/from-history", { answer_version_ids, revision }),
   revise: (id: string, body: RevisionBody & { base_revision_id: string; change_reason?: string | null }) =>
@@ -319,15 +334,15 @@ export const STATUS_LABELS: Record<ItemStatus, string> = {
 };
 
 export const APPLICABILITY_LABELS: Record<Applicability, string> = {
-  unknown: "Applicability unknown",
-  general: "General",
-  scoped: "Specific scopes",
-  customer_specific: "Customer-specific",
+  unknown: "Not decided",
+  general: "Everything",
+  scoped: "Some products",
+  customer_specific: "One customer",
 };
 
 export const DISCLOSURE_LABELS: Record<Disclosure, string> = {
-  unknown: "Unknown",
-  external: "External",
+  unknown: "Not decided",
+  external: "Anyone",
   nda: "Under NDA",
   internal: "Internal only",
   restricted: "Restricted",
@@ -337,48 +352,48 @@ export const NDA_LABELS: Record<NdaRule, string> = {
   unknown: "Not decided",
   any_customer_with_nda: "Any customer with an NDA",
   listed_customers: "Only the listed customers",
-  case_by_case: "Case by case (grant per questionnaire)",
+  case_by_case: "Case by case, per questionnaire",
 };
 
 export const FRESHNESS_LABELS: Record<FreshnessState, string> = {
-  current: "Current",
-  due_soon: "Due soon",
-  stale: "Stale",
-  never_verified: "Never verified",
+  current: "Up to date",
+  due_soon: "Review due soon",
+  stale: "Review overdue",
+  never_verified: "Never reviewed",
 };
 
 export const PERSISTENCE_LABELS: Record<Persistence, { label: string; hint: string }> = {
-  archive_only: { label: "Archive only", hint: "Keep with this questionnaire. Creates nothing to maintain." },
-  reuse_on_demand: { label: "Keep for reuse", hint: "Creates a knowledge draft (on-demand). It needs approval before reuse." },
-  promote: { label: "Promote to maintained knowledge", hint: "Creates a maintained draft with a review cycle. It needs approval." },
-  update_existing: { label: "Update an existing item", hint: "Proposes a new revision of an item. It needs approval." },
+  archive_only: { label: "This questionnaire only", hint: "Kept here and in history. Creates nothing to maintain." },
+  reuse_on_demand: { label: "Also keep for reuse", hint: "Creates a draft statement. It needs approval before it is reused." },
+  promote: { label: "Keep for reuse, reviewed regularly", hint: "Creates a draft statement with a review cycle. It needs approval before it is reused." },
+  update_existing: { label: "Update an existing statement", hint: "Proposes new wording for it. The current wording stays in use until that is approved." },
 };
 
 export const RELATION_LABELS: Record<string, string> = {
   contradiction: "Confirmed contradiction",
   overlap: "Overlap",
-  scope_difference: "Scope difference",
-  historical_change: "Historical change",
+  scope_difference: "Different scope",
+  historical_change: "Changed over time",
   duplicate: "Duplicate",
   possible_duplicate: "Possible duplicate",
-  potential_conflict: "Potential conflict",
+  potential_conflict: "Possible conflict",
   related: "Related",
 };
 
 export const SOURCE_LABELS: Record<Source["type"], string> = {
-  historical_answer: "Historical answer",
+  historical_answer: "Past answer",
   live_answer: "Completed answer",
-  proposal: "Candidate",
-  knowledge_item: "Consolidated item",
+  proposal: "Suggested statement",
+  knowledge_item: "Merged statement",
   note: "Note",
 };
 
 export const FLAG_TRIGGER_LABELS: Record<string, string> = {
-  source_conflict: "Conflicting source",
-  owner_correction: "Owner correction",
+  source_conflict: "A source disagrees",
+  owner_correction: "Corrected by its owner",
   scope_changed: "Scope changed",
-  renewed_demand: "Renewed demand",
-  manual: "Manual",
+  renewed_demand: "Asked again",
+  manual: "Flagged by hand",
 };
 
 export function emptyRevision(statement = ""): RevisionBody {

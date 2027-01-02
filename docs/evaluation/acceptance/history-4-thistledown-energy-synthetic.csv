@@ -1,0 +1,9 @@
+#,Question,Answer
+1,Are company laptops encrypted?,All laptops issued by the company have full-disk encryption.
+2,How long do you keep access logs?,Access logs are stored for six months.
+3,Who monitors security alerts?,Alerts are monitored 24/7 by an outside provider.
+4,Are changes to production reviewed before release?,Production changes should be reviewed by a colleague.
+5,Is there a yearly penetration test?,Yes. Harbor has a yearly test by an independent firm.
+6,Do administrators use hardware security keys?,Hardware security keys for administrators are planned for 2027.
+7,How is your management network reached?,Through a jump host with multi-factor authentication.
+8,Do staff complete security training?,Security training is completed annually by all employees.

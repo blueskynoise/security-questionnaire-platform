@@ -99,6 +99,8 @@ Evidence from completed runs:
 
 - `eval/holdout2/` is an independently authored, sealed corpus. Its README describes how it was made.
 - Evaluate it only once every approach is frozen.
+- **No longer unseen.** The final review of the answer library (`docs/evidence/X9-final-review.md` §2) used it. A decision
+  about approach D needs a new set.
 - Record the file hashes in the design doc first.
 
 ```bash

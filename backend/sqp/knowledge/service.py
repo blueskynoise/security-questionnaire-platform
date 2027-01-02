@@ -24,9 +24,10 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from sqp.core.workspace_settings import WorkspaceSettings
+from sqp.history.restriction import RESTRICTED_FLAGS
 from sqp.knowledge.eligibility import (
     ApprovalPolicy,
     FreshnessPolicy,
@@ -80,6 +81,7 @@ ACCURACY_FIELDS = (
 )
 DISCLOSURE_FIELDS = ("disclosure", "nda_authorization", "nda_customer_refs", "disclosure_restrictions")
 ACCEPTED_PROPOSAL = ("accepted", "edited_accepted")
+MAX_FROM_ACCEPTED = 200  # drafts made in one request
 _UNSET: Any = object()
 
 
@@ -258,6 +260,27 @@ def contradictions(db: Session, item: KnowledgeItem, rev: KnowledgeRevision) -> 
     return out
 
 
+def contradicting_items(db: Session) -> set[uuid.UUID]:
+    """Approved items that a confirmed contradiction keeps out of answers: both sides of each pair."""
+    a, b = aliased(KnowledgeItem), aliased(KnowledgeItem)
+    ra, rb = aliased(KnowledgeRevision), aliased(KnowledgeRevision)
+    pairs = db.execute(
+        select(a.id, b.id, ra, rb)
+        .select_from(KnowledgeRelation)
+        .join(a, a.id == KnowledgeRelation.item_a_id)
+        .join(b, b.id == KnowledgeRelation.item_b_id)
+        .join(ra, ra.id == a.approved_revision_id)
+        .join(rb, rb.id == b.approved_revision_id)
+        .where(
+            KnowledgeRelation.kind == "contradiction",
+            KnowledgeRelation.active.is_(True),
+            a.status == "approved",
+            b.status == "approved",
+        )
+    )
+    return {i for x, y, one, other in pairs if _scopes_overlap(one, other) for i in (x, y)}
+
+
 def item_facts(
     db: Session, item: KnowledgeItem, rev: KnowledgeRevision | None = None, flags: int | None = None
 ) -> ItemFacts:
@@ -315,11 +338,11 @@ def _visible(ctx: Ctx, *revisions: KnowledgeRevision | None) -> bool:
 def _load(ctx: Ctx, item_id: uuid.UUID, *, lock: bool = False) -> KnowledgeItem:
     item = ctx.db.get(KnowledgeItem, item_id, with_for_update=lock)
     if item is None:
-        raise not_found("Knowledge item")
+        raise not_found("Statement")
     latest = ctx.db.get(KnowledgeRevision, item.latest_revision_id) if item.latest_revision_id else None
     approved = ctx.db.get(KnowledgeRevision, item.approved_revision_id) if item.approved_revision_id else None
     if not _visible(ctx, latest, approved):
-        raise not_found("Knowledge item")  # existence of restricted statements is not disclosed
+        raise not_found("Statement")  # existence of restricted statements is not disclosed
     return item
 
 
@@ -345,7 +368,7 @@ def _clash_details(ctx: Ctx, clash: Sequence[KnowledgeItem]) -> dict[str, Any]:
 
 def _require_curation(ctx: Ctx) -> None:
     if not ctx.principal.curation_access:
-        raise ServiceError(403, "curation_required", "Historical sources need the curation grant.")
+        raise ServiceError(403, "curation_required", "You need access to past answers for this.")
 
 
 def _restricted_sources(db: Session, answer_ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
@@ -374,15 +397,17 @@ def _validate(db: Session, inp: RevisionInput) -> RevisionInput:
             422, "statement_too_long", f"Statements are limited to {MAX_STATEMENT} characters."
         )
     if inp.applicability not in APPLICABILITY:
-        raise ServiceError(422, "invalid_applicability", "Unknown applicability.")
+        raise ServiceError(422, "invalid_applicability", "Unknown value for where it applies.")
     if inp.disclosure not in DISCLOSURE:
-        raise ServiceError(422, "invalid_disclosure", "Unknown disclosure class.")
+        raise ServiceError(422, "invalid_disclosure", "Unknown value for who may see it.")
     if inp.nda_authorization not in NDA_AUTHORIZATION:
         raise ServiceError(422, "invalid_nda_authorization", "Unknown NDA authorization rule.")
     if inp.applicability == "scoped":
         if not inp.scope_ids:
             raise ServiceError(
-                422, "scope_required", "Pick at least one scope, or choose another applicability."
+                422,
+                "scope_required",
+                "Choose the products it applies to, or say that it applies to everything.",
             )
         found = set(db.scalars(select(ScopeEntity.id).where(ScopeEntity.id.in_(inp.scope_ids))))
         if found != set(inp.scope_ids):
@@ -496,7 +521,7 @@ def _add_revision(
                     kind="accuracy",
                     decision="approved",
                     approver_id=uuid.UUID(approver),
-                    comment="Carried: only disclosure fields changed.",
+                    comment="Kept: only who may see it changed.",
                     carried_from_id=origin.id if origin else None,
                 )
             )
@@ -595,11 +620,11 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
     _require_curation(ctx)
     p = ctx.db.get(Proposal, proposal_id, with_for_update=True)
     if p is None:
-        raise not_found("Candidate")
+        raise not_found("Suggestion")
     if p.status not in ACCEPTED_PROPOSAL:
         raise conflict(
             "candidate_not_accepted",
-            "Accept the candidate first. Only accepted candidates become drafts.",
+            "Accept the suggestion first. Only accepted ones become drafts.",
             {"status": p.status},
         )
     if p.knowledge_item_id is not None:
@@ -607,7 +632,7 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
         shown = existing is not None and _visible_item(ctx, existing.id)
         raise conflict(
             "candidate_already_drafted",
-            "This candidate already has a knowledge draft.",
+            "This suggestion already has a draft statement.",
             {"item_id": str(existing.id), "display_id": existing.display_id}
             if shown and existing is not None
             else {},
@@ -619,7 +644,9 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
     )
     if p.wording_source_id is not None:
         answers.append(p.wording_source_id)
-    restricted = _restricted_sources(ctx.db, answers)
+    # The suggestion's own wording can be restricted although its sources are not: a reviewer rewrote it, or
+    # marked it. The draft says what the suggestion says, so it is no more open than that.
+    restricted = bool(_restricted_sources(ctx.db, answers)) or bool(RESTRICTED_FLAGS & set(p.flags))
     if restricted and not ctx.principal.restricted_access:
         raise ServiceError(
             403, "restricted_sources", "Some sources are restricted. Ask someone with restricted access."
@@ -631,6 +658,34 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
     item = create(ctx, base, origin="proposal", sources=srcs)
     p.knowledge_item_id = item.id
     return item
+
+
+def accepted_without_item(ctx: Ctx) -> list[uuid.UUID]:
+    """Suggestions accepted before review led straight to a statement, which nobody has written down yet.
+    Those with restricted wording or sources are counted only for people who may read them."""
+    if not ctx.principal.curation_access:
+        return []
+    stmt = select(Proposal.id).where(
+        Proposal.status.in_(ACCEPTED_PROPOSAL), Proposal.knowledge_item_id.is_(None)
+    )
+    if not ctx.principal.restricted_access:
+        open_ = select(AnswerRestriction.answer_version_id).where(AnswerRestriction.restricted.is_(False))
+        closed = select(ProposalSource.proposal_id).where(ProposalSource.answer_version_id.notin_(open_))
+        stmt = stmt.where(
+            ~Proposal.flags.overlap(list(RESTRICTED_FLAGS)),
+            Proposal.id.notin_(closed),
+            or_(Proposal.wording_source_id.is_(None), Proposal.wording_source_id.in_(open_)),
+        )
+    return list(ctx.db.scalars(stmt.order_by(Proposal.display_id)))
+
+
+def create_from_accepted(ctx: Ctx) -> int:
+    """A draft for each of them that this person can see. Accepting said nothing about accuracy or sharing,
+    so each still needs both approvals."""
+    waiting = accepted_without_item(ctx)[:MAX_FROM_ACCEPTED]
+    for proposal_id in waiting:
+        create_from_proposal(ctx, proposal_id)
+    return len(waiting)
 
 
 def create_from_history(ctx: Ctx, answer_ids: Sequence[uuid.UUID], inp: RevisionInput) -> KnowledgeItem:
@@ -669,18 +724,18 @@ def revise(
 ) -> tuple[KnowledgeItem, KnowledgeRevision | None]:
     item = _load(ctx, item_id, lock=True)
     if item.status == "archived":
-        raise conflict("item_archived", "Reactivate the item before editing it.")
+        raise conflict("item_archived", "Bring the statement back before changing it.")
     if item.latest_revision_id != base_revision_id:
         raise conflict(
             "revision_superseded",
-            "Someone else edited this item. Review the current revision first.",
+            "Someone else changed this statement. Look at the current version first.",
             {"latest_revision_id": str(item.latest_revision_id)},
         )
     latest = ctx.db.get(KnowledgeRevision, item.latest_revision_id)
     assert latest is not None
     new = _validate(ctx.db, inp)
     if not _visible(ctx, latest) or not can_view(new.disclosure, ctx.principal.restricted_access):
-        raise not_found("Knowledge item")
+        raise not_found("Statement")
     if not _changed(RevisionInput.of(latest), new):
         if sources:
             _add_sources(ctx, item, latest, sources)
@@ -698,7 +753,7 @@ def _check_material(rev: KnowledgeRevision, kind: str) -> None:
         return
     if rev.disclosure == "unknown":
         raise ServiceError(
-            422, "disclosure_unknown", "Choose a disclosure class before approving disclosure."
+            422, "disclosure_unknown", "Say who may see it before confirming that it is OK to share."
         )
     if rev.disclosure == "nda" and rev.nda_authorization == "unknown":
         raise ServiceError(
@@ -706,7 +761,9 @@ def _check_material(rev: KnowledgeRevision, kind: str) -> None:
         )
     if rev.applicability == "unknown":
         raise ServiceError(
-            422, "applicability_unknown", "Say where this statement applies before approving its disclosure."
+            422,
+            "applicability_unknown",
+            "Say where this statement applies before confirming that it is OK to share.",
         )
 
 
@@ -717,11 +774,11 @@ def decide(
         raise ServiceError(422, "invalid_decision", "Unknown approval kind or decision.")
     item = _load(ctx, item_id, lock=True)
     if item.status == "archived":
-        raise conflict("item_archived", "Archived items cannot be approved.")
+        raise conflict("item_archived", "Archived statements can't be approved.")
     if item.latest_revision_id != revision_id:
         raise conflict(
             "revision_superseded",
-            "This revision has been replaced. Review the current revision.",
+            "This version has been replaced. Look at the current one.",
             {"latest_revision_id": str(item.latest_revision_id)},
         )
     rev = ctx.db.get(KnowledgeRevision, revision_id)
@@ -744,7 +801,7 @@ def decide(
         if would[other] and not separation_satisfied(facts, approval_policy):
             raise conflict(
                 "separation_required",
-                "A different person must make the other approval for this item.",
+                "A different person has to confirm the other part.",
                 {"kind": kind},
             )
         if would[other]:  # this approval completes the pair: refuse a known contradiction
@@ -753,7 +810,7 @@ def decide(
             if clash:
                 raise conflict(
                     "contradiction_unresolved",
-                    "This statement is confirmed to contradict approved knowledge for the same scope.",
+                    "This contradicts an approved statement about the same thing.",
                     _clash_details(ctx, clash),
                 )
     ctx.db.add(
@@ -843,7 +900,7 @@ def _activate(ctx: Ctx, item: KnowledgeItem, rev: KnowledgeRevision) -> None:
             ReverificationFlag.item_id == item.id, ReverificationFlag.resolved_at.is_(None)
         )
     ):
-        _resolve(ctx, item, flag, "revised", "Resolved by approving a new revision.")
+        _resolve(ctx, item, flag, "revised", "Resolved by approving a new version.")
     if item.status in ("draft", "rejected", "approved"):
         _status(ctx, item, "approved", "approved")
 
@@ -851,7 +908,7 @@ def _activate(ctx: Ctx, item: KnowledgeItem, rev: KnowledgeRevision) -> None:
 def suspend(ctx: Ctx, item_id: uuid.UUID, reason: str) -> KnowledgeItem:
     item = _load(ctx, item_id, lock=True)
     if item.status != "approved":
-        raise conflict("not_approved", "Only approved items can be suspended.", {"status": item.status})
+        raise conflict("not_approved", "Only approved statements can be suspended.", {"status": item.status})
     _status(ctx, item, "suspended", "suspended", reason)
     return item
 
@@ -860,7 +917,9 @@ def reinstate(ctx: Ctx, item_id: uuid.UUID, reason: str | None = None) -> Knowle
     """Return a suspended item to use. Reinstating is a verification: the person confirms it is current."""
     item = _load(ctx, item_id, lock=True)
     if item.status != "suspended":
-        raise conflict("not_suspended", "Only suspended items can be reinstated.", {"status": item.status})
+        raise conflict(
+            "not_suspended", "Only suspended statements can be used again.", {"status": item.status}
+        )
     rev = ctx.db.get(KnowledgeRevision, item.approved_revision_id) if item.approved_revision_id else None
     appr = approvers(ctx.db, [rev.id]).get(rev.id) if rev else None
     if rev is None or not appr or not appr["accuracy"] or not appr["disclosure"]:
@@ -871,7 +930,7 @@ def reinstate(ctx: Ctx, item_id: uuid.UUID, reason: str | None = None) -> Knowle
     if clash:
         raise conflict(
             "contradiction_unresolved",
-            "This statement is confirmed to contradict approved knowledge for the same scope.",
+            "This contradicts an approved statement about the same thing.",
             _clash_details(ctx, clash),
         )
     _status(ctx, item, "approved", "reinstated", reason)
@@ -893,7 +952,9 @@ def reactivate(ctx: Ctx, item_id: uuid.UUID, reason: str | None = None) -> Knowl
     item = _load(ctx, item_id, lock=True)
     if item.status not in ("archived", "rejected"):
         raise conflict(
-            "not_retired", "Only archived or rejected items can be reactivated.", {"status": item.status}
+            "not_retired",
+            "Only archived or rejected statements can be brought back.",
+            {"status": item.status},
         )
     item.approved_revision_id = None
     item.consolidated_into_id = None
@@ -913,7 +974,11 @@ def verify(ctx: Ctx, item_id: uuid.UUID, note: str | None = None) -> KnowledgeIt
     """On-demand reconfirmation: the person confirms the approved revision is still current."""
     item = _load(ctx, item_id, lock=True)
     if item.status != "approved" or item.approved_revision_id is None:
-        raise conflict("not_approved", "Only approved items can be reconfirmed.", {"status": item.status})
+        raise conflict(
+            "not_approved",
+            "Only approved statements can be confirmed as still true.",
+            {"status": item.status},
+        )
     _verified(ctx, item, "reconfirmation")
     return item
 
@@ -931,7 +996,9 @@ def update_metadata(
     """Item-level, non-material metadata. Never creates a revision and never touches approvals."""
     item = _load(ctx, item_id, lock=True)
     if item.version != version:
-        raise conflict("item_changed", "This item changed since you opened it.", {"version": item.version})
+        raise conflict(
+            "item_changed", "This statement changed since you opened it.", {"version": item.version}
+        )
     fresh, _ = policies(ctx.db)
     now = utcnow()
     was_stale = item.status == "approved" and is_stale(
@@ -973,7 +1040,7 @@ def update_metadata(
         # Changing the schedule must not make stale knowledge current without anyone checking it.
         raise conflict(
             "reconfirm_first",
-            "This item is stale. Reconfirm it before changing its review schedule.",
+            "Its review is overdue. Confirm that it is still true before changing its review cycle.",
         )
     if topic is not _UNSET:
         new_topic = (topic or "").strip()[:120] or None
@@ -992,10 +1059,10 @@ def consolidate(
     statement is unchanged: revise it separately if the wording should change."""
     target = _load(ctx, target_id, lock=True)
     if target.status == "archived":
-        raise conflict("item_archived", "Reactivate the target before consolidating into it.")
+        raise conflict("item_archived", "Bring that statement back before merging into it.")
     ids = [i for i in dict.fromkeys(source_ids) if i != target.id]
     if not ids:
-        raise ServiceError(422, "sources_required", "Pick at least one other item to consolidate.")
+        raise ServiceError(422, "sources_required", "Choose at least one other statement to merge.")
     folded = 0
     for sid in ids:
         src = _load(ctx, sid, lock=True)
@@ -1058,7 +1125,7 @@ def open_flag(
     evidence: dict[str, Any] | None = None,
 ) -> ReverificationFlag:
     if trigger not in FLAG_TRIGGERS:
-        raise ServiceError(422, "invalid_trigger", "Unknown reverification trigger.")
+        raise ServiceError(422, "invalid_trigger", "Unknown reason for flagging.")
     item = _load(ctx, item_id, lock=True)
     flag = ReverificationFlag(
         item_id=item.id,
@@ -1112,7 +1179,7 @@ def resolve_flag(ctx: Ctx, flag_id: uuid.UUID, resolution: str, note: str | None
     if flag.resolved_at is not None:
         raise conflict("flag_resolved", "This flag is already resolved.")
     if resolution == "verified" and (item.status != "approved" or item.approved_revision_id is None):
-        raise conflict("not_approved", "Only an approved item can be verified as current.")
+        raise conflict("not_approved", "Only an approved statement can be confirmed as still true.")
     _resolve(ctx, item, flag, resolution, note)
     if resolution == "verified":
         _verified(ctx, item, "flag_resolution")
@@ -1134,7 +1201,7 @@ def decide_relation(
     if kind not in RELATION_KINDS:
         raise ServiceError(422, "invalid_relation", "Unknown relation.")
     if a_id == b_id:
-        raise ServiceError(422, "same_item", "Pick two different items.")
+        raise ServiceError(422, "same_item", "Choose two different statements.")
     a, b = sorted([_load(ctx, a_id, lock=True), _load(ctx, b_id, lock=True)], key=lambda i: str(i.id))
     for old in ctx.db.scalars(
         select(KnowledgeRelation).where(
@@ -1179,7 +1246,7 @@ def grant_disclosure(
 ) -> DisclosureGrant:
     rev = ctx.db.get(KnowledgeRevision, revision_id)
     if rev is None:
-        raise not_found("Revision")
+        raise not_found("Version")
     item = _load(ctx, rev.item_id)
     qn = ctx.db.get(Questionnaire, questionnaire_id)
     if qn is None or qn.origin != "live":
@@ -1241,20 +1308,20 @@ def persist_answer(
     src = SourceRef("live_answer", answer.id)
     if decision == "update_existing":
         if target_item_id is None:
-            raise ServiceError(422, "target_required", "Pick the knowledge item to update.")
+            raise ServiceError(422, "target_required", "Choose the statement to update.")
         item = _load(ctx, target_item_id, lock=True)
         latest = ctx.db.get(KnowledgeRevision, item.latest_revision_id)
         assert latest is not None
         if target_base_revision_id is not None and target_base_revision_id != latest.id:
             raise conflict(
                 "revision_superseded",
-                "The item changed since you picked it. Review its current revision first.",
+                "The statement changed since you chose it. Look at its current version first.",
                 {"latest_revision_id": str(latest.id)},
             )
         if item.approved_revision_id is not None and item.approved_revision_id != latest.id:
             raise conflict(
                 "pending_revision",
-                "This item already has a revision waiting for approval. Resolve it before proposing another.",
+                "This statement already has a version waiting for approval. Decide on that one first.",
             )
         # The answer was approved for one questionnaire: where it applies and who may receive it are
         # open questions again, so the proposal never inherits them.

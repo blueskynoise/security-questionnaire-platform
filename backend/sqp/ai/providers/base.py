@@ -108,3 +108,8 @@ class ProviderError(Exception):
 
 class ModelProvider(Protocol):
     def complete(self, request: OutboundRequest) -> ProviderResult: ...
+
+    def check(self, model: str, credential_ref: str | None) -> None:
+        """Whether the credential works and the model is available to it. Sends no workspace content and
+        uses no tokens. Raises `ProviderError` when it does not."""
+        ...

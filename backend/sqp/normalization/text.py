@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from functools import lru_cache
 
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", " ": " "})
 _WS = re.compile(r"\s+")
@@ -54,6 +55,19 @@ def strip_lead(text: str) -> str:
     return _LEAD.sub("", text.strip()).strip()
 
 
+_OPENER = re.compile(r"^(?:because|since|as|and|but|so)\s+(?=\S)", re.IGNORECASE)
+
+
+def as_sentence(text: str) -> str:
+    """A clause on its own, as a sentence: the second half of a longer one starts in lower case or with the
+    word that joined them. Names written in lower case on purpose (mTLS, s3) are left alone."""
+    t = text.strip()
+    if t[:1].islower():
+        t = _OPENER.sub("", t)
+    first = re.match(r"[a-z]+(?![\w./-]*[A-Z0-9._/])", t)
+    return t[0].upper() + t[1:] if first else t
+
+
 def is_boilerplate(text: str) -> bool:
     t = canonical(text)
     return not t or bool(_BOILERPLATE.match(t))
@@ -64,15 +78,47 @@ def split_sentences(text: str) -> list[str]:
     return [p.strip() for p in _SENT_SPLIT.split(nfkc(text).strip()) if p and p.strip()]
 
 
+# A clause that leans on the one before it: "..., and our in-house staff do it", "...; it is enforced". On its
+# own it says nothing, and the first half without it says something else.
+_LEANS = re.compile(r"\b(?:it|its|them|they|these|those|this|that one|do so|does so)\b", re.IGNORECASE)
+_LEANS_FROM_START = re.compile(r"^(?:it|they|these|those|this)\b", re.IGNORECASE)
+_LEAN_WORDS = 8  # a longer clause names what it is about
+
+
+def _clauses(sentence: str) -> list[str]:
+    """The independent clauses of a sentence, each with the clauses that lean on it."""
+    out: list[str] = []
+    start = 0
+    for m in _CLAUSE_SPLIT.finditer(sentence):
+        rest = _CLAUSE_SPLIT.split(sentence[m.end() :])[0]
+        if len(_WORD.findall(rest.lower())) <= _LEAN_WORDS and _LEANS.search(rest):
+            continue
+        out.append(sentence[start : m.start()])
+        start = m.end()
+    return [*out, sentence[start:]]
+
+
+def _sentences(text: str) -> list[str]:
+    """Sentences, where what follows a semicolon stays with it if it only refers back."""
+    out: list[str] = []
+    end = 0
+    for m in [*_SENT_SPLIT.finditer(text), None]:
+        part = text[end : m.start() if m else None].strip()
+        joined = end and text[:end].rstrip().endswith(";") and _LEANS_FROM_START.search(part)
+        if part and joined and out:
+            out[-1] = f"{out[-1]}; {part}"
+        elif part:
+            out.append(part)
+        end = m.end() if m else end
+    return out
+
+
 def split_claims(text: str) -> list[str]:
     """Split an answer into candidate claims (sentences, then independent clauses), keeping wording."""
     out: list[str] = []
     body = nfkc(text).strip()
-    for part in _SENT_SPLIT.split(body):
-        part = (part or "").strip()
-        if not part:
-            continue
-        for clause in _CLAUSE_SPLIT.split(part):
+    for part in _sentences(body):
+        for clause in _clauses(part):
             clause = strip_lead(clause.strip(" ,"))
             if clause and not is_boilerplate(clause) and len(_WORD.findall(clause)) >= 2:
                 out.append(clause)
@@ -230,6 +276,7 @@ STOPWORDS = _STOP = frozenset(
 _SUFFIXES = ("ations", "ation", "ions", "ion", "ings", "ing", "ers", "er", "ed", "es", "s", "ly")
 
 
+@lru_cache(maxsize=65_536)
 def stem(word: str) -> str:
     if len(word) <= 4 or any(c.isdigit() for c in word):
         return word

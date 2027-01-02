@@ -11,12 +11,14 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from functools import lru_cache
 from typing import Any
 
 import yaml
 from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.orm import Session, aliased
 
+from sqp.core.search_terms import parse
 from sqp.knowledge import service
 from sqp.knowledge.eligibility import (
     LABELS,
@@ -64,8 +66,8 @@ QUESTIONNAIRE_DEPENDENT = frozenset(
 CONDITION_LABELS = {
     Reason.NDA_REQUIRED: "Needs an NDA in place",
     Reason.NDA_CUSTOMER_NOT_AUTHORIZED: "Listed customers only",
-    Reason.NDA_GRANT_REQUIRED: "Needs a grant per questionnaire",
-    Reason.RESTRICTION_GRANT_REQUIRED: "Needs a grant per questionnaire",
+    Reason.NDA_GRANT_REQUIRED: "Needs permission per questionnaire",
+    Reason.RESTRICTION_GRANT_REQUIRED: "Needs permission per questionnaire",
     Reason.CUSTOMER_UNKNOWN: "One customer only",
     Reason.CUSTOMER_MISMATCH: "One customer only",
     Reason.QUESTIONNAIRE_SCOPE_UNKNOWN: "Matching scope only",
@@ -186,9 +188,13 @@ def list_items(
     owner: str | None = None,  # person id, "me" or "none"
     topic: str | None = None,
     pending_revision: bool = False,
+    awaiting_approval: bool = False,  # a draft, or a change to an approved statement
+    flagged: bool = False,  # somebody asked for it to be checked again
+    contradicting: bool = False,  # approved, and kept out of answers by another approved statement
     sort: str = "updated",
     limit: int = 50,
     offset: int = 0,
+    closest: bool = False,  # any of the words will do; the best matches come first
 ) -> dict[str, Any]:
     db = ctx.db
     fresh, _ = service.policies(db)
@@ -226,6 +232,24 @@ def list_items(
             KnowledgeItem.approved_revision_id.is_not(None),
             KnowledgeItem.latest_revision_id != KnowledgeItem.approved_revision_id,
         )
+    if awaiting_approval:
+        stmt = stmt.where(
+            or_(
+                KnowledgeItem.status == "draft",
+                and_(
+                    KnowledgeItem.approved_revision_id.is_not(None),
+                    KnowledgeItem.latest_revision_id != KnowledgeItem.approved_revision_id,
+                ),
+            )
+        )
+    if flagged:
+        stmt = stmt.where(
+            KnowledgeItem.id.in_(
+                select(ReverificationFlag.item_id).where(ReverificationFlag.resolved_at.is_(None))
+            )
+        )
+    if contradicting:
+        stmt = stmt.where(KnowledgeItem.id.in_(service.contradicting_items(db)))
     if freshness:
         due = _due_expr(fresh)
         if freshness == "never_verified":
@@ -244,8 +268,13 @@ def list_items(
         if text.upper().startswith("KN-"):
             stmt = stmt.where(KnowledgeItem.display_id == text.upper())
         else:
-            tsq = func.websearch_to_tsquery("english", text)
-            vec = func.to_tsvector("english", latest.statement)
+            terms = parse(text)
+            tsq = (
+                func.websearch_to_tsquery("english", terms.literal)
+                if terms.literal
+                else func.to_tsquery("english", terms.some if closest else terms.every)
+            )
+            vec = func.to_tsvector("english", latest.statement + " " + func.coalesce(KnowledgeItem.topic, ""))
             stmt = stmt.where(or_(vec.op("@@")(tsq), latest.statement.ilike(f"%{text[:200]}%")))
             rank = func.ts_rank(vec, tsq)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
@@ -377,6 +406,15 @@ def summary(ctx: Ctx) -> dict[str, Any]:
         "pending_revisions": int(pending or 0),
         "maintained_unowned": int(unowned_maintained or 0),
         "flagged": int(flagged or 0),
+        "contradicting": int(
+            db.scalar(
+                select(func.count()).select_from(
+                    base.where(KnowledgeItem.id.in_(service.contradicting_items(db))).subquery()
+                )
+            )
+            or 0
+        ),
+        "accepted_unadded": len(service.accepted_without_item(ctx)),
         "freshness": {
             "on_demand_days": fresh.on_demand_days,
             "maintained_days": fresh.maintained_days,
@@ -421,12 +459,12 @@ def _source_out(ctx: Ctx, s: KnowledgeSource, restricted: set[uuid.UUID]) -> dic
         }
     if s.source_type == "proposal":
         if not ctx.principal.curation_access:
-            return {**base, "visible": False, "label": "Historical candidate (not visible to you)"}
+            return {**base, "visible": False, "label": "Suggested statement (not visible to you)"}
         p = db.get(Proposal, s.source_id)
         return {
             **base,
             "visible": True,
-            "label": p.display_id if p else "Candidate (removed)",
+            "label": p.display_id if p else "Suggested statement (removed)",
             "ref": str(p.id) if p else None,
             "status": p.status if p else None,
         }
@@ -448,11 +486,11 @@ def _source_out(ctx: Ctx, s: KnowledgeSource, restricted: set[uuid.UUID]) -> dic
     if s.source_type == "knowledge_item":
         other = db.get(KnowledgeItem, s.source_id)
         if other is None:
-            return {**base, "visible": True, "label": "Knowledge item (removed)"}
+            return {**base, "visible": True, "label": "Statement (removed)"}
         try:
             service._load(ctx, other.id)
         except ServiceError:
-            return {**base, "visible": False, "label": "Knowledge item (not visible to you)"}
+            return {**base, "visible": False, "label": "Statement (not visible to you)"}
         return {
             **base,
             "visible": True,
@@ -506,11 +544,20 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
     open_flags = sum(1 for f in flags if f.resolved_at is None)
     approved = next((r for r in revs if r.id == item.approved_revision_id), None)
     latest = next((r for r in revs if r.id == item.latest_revision_id), None)
+    links = list(
+        db.scalars(
+            select(KnowledgeRelation).where(
+                KnowledgeRelation.active.is_(True),
+                or_(KnowledgeRelation.item_a_id == item.id, KnowledgeRelation.item_b_id == item.id),
+            )
+        )
+    )
     people = _people(
         db,
         [
             item.owner_id,
             item.created_by,
+            *[x.decided_by for x in links],
             *[r.author_id for r in revs],
             *[a.approver_id for a in approvals],
             *[f.opened_by for f in flags],
@@ -518,15 +565,15 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
         ],
     )
     relations = []
-    for rel in db.scalars(
-        select(KnowledgeRelation).where(
-            KnowledgeRelation.active.is_(True),
-            or_(KnowledgeRelation.item_a_id == item.id, KnowledgeRelation.item_b_id == item.id),
-        )
-    ):
+    for rel in links:
         other_id = rel.item_b_id if rel.item_a_id == item.id else rel.item_a_id
         other = db.get(KnowledgeItem, other_id)
         visible = service._visible_item(ctx, other_id)
+        says = (
+            db.get(KnowledgeRevision, other.approved_revision_id or other.latest_revision_id)
+            if other and visible
+            else None
+        )
         relations.append(
             {
                 "id": str(rel.id),
@@ -536,6 +583,7 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
                     "id": str(other_id) if visible else None,
                     "display_id": other.display_id if other and visible else None,
                     "status": other.status if other and visible else None,
+                    "statement": says.statement if says else None,
                     "visible": visible,
                 },
                 "decided_by": people.get(rel.decided_by) if rel.decided_by else None,
@@ -688,29 +736,50 @@ def _overlap(a: frozenset[str], b: frozenset[str]) -> float:
     return len(a & b) / len(a | b)
 
 
-def related(ctx: Ctx, statement: str, *, exclude: uuid.UUID | None = None, limit: int = 8) -> dict[str, Any]:
+Held = tuple[KnowledgeItem, KnowledgeRevision]
+
+
+def held(ctx: Ctx) -> list[Held]:
+    """Every live statement this reader can see, as it reads now."""
+    latest = aliased(KnowledgeRevision)
+    return list(
+        ctx.db.execute(
+            select(KnowledgeItem, latest)
+            .join(latest, latest.id == KnowledgeItem.latest_revision_id)
+            .where(_visibility_filter(ctx), KnowledgeItem.status.in_(["draft", "approved", "suspended"]))
+            .limit(5000)
+        )
+        .tuples()
+        .all()
+    )
+
+
+# The words of a statement never change, and a comparison reads all of them: kept for the next one.
+_words = lru_cache(maxsize=10_000)(token_set)
+
+
+def related(
+    ctx: Ctx,
+    statement: str,
+    *,
+    exclude: uuid.UUID | None = None,
+    among: Sequence[Held] | None = None,
+    limit: int = 8,
+) -> dict[str, Any]:
     """Existing items that look related to `statement`, labelled by a deterministic heuristic.
 
     These are *suggestions*: "possible duplicate", "potential conflict" (same subject, different polarity
     or values) and "related". None is authoritative and none merges anything. A person confirms a
     contradiction, overlap or scope difference with `decide_relation`."""
-    db = ctx.db
     words = token_set(statement)
     if not words:
         return {"items": [], "heuristic": True}
     feats = extract(statement)
-    latest = aliased(KnowledgeRevision)
-    stmt = (
-        select(KnowledgeItem, latest)
-        .join(latest, latest.id == KnowledgeItem.latest_revision_id)
-        .where(_visibility_filter(ctx), KnowledgeItem.status.in_(["draft", "approved", "suspended"]))
-        .limit(5000)
-    )
-    if exclude is not None:
-        stmt = stmt.where(KnowledgeItem.id != exclude)
     scored = []
-    for item, rev in db.execute(stmt).all():
-        score = _overlap(words, token_set(rev.statement))
+    for item, rev in held(ctx) if among is None else among:
+        if item.id == exclude:
+            continue
+        score = _overlap(words, _words(rev.statement))
         if score < 0.2:
             continue
         other = extract(rev.statement)

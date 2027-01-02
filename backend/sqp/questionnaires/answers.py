@@ -55,6 +55,7 @@ def question_out(q: Question, current: AnswerVersion | None) -> dict[str, Any]:
         "slots": sorted(q.targets.keys()),
         "status": q.status,
         "revision": q.revision,
+        "is_follow_up": q.is_follow_up,
         "current": version_out(current),
         "approved_version_id": str(q.approved_answer_version_id) if q.approved_answer_version_id else None,
         **_citations(q, current),
@@ -643,43 +644,95 @@ def create_manual(ctx: Ctx, body: dict[str, Any]) -> Questionnaire:
     return qn
 
 
-def add_question(ctx: Ctx, questionnaire_id: uuid.UUID, body: dict[str, Any]) -> Question:
+MAX_BULK_QUESTIONS = 2000
+
+
+def add_questions(
+    ctx: Ctx, questionnaire_id: uuid.UUID, items: list[dict[str, Any]], *, is_follow_up: bool
+) -> list[Question]:
+    """Add questions by hand, in the order given (one, or a pasted list). All or none."""
     from sqp.questionnaires.common import next_display_ids
 
     qn = ctx.db.get(Questionnaire, questionnaire_id, with_for_update=True)
     if qn is None:
         raise not_found("Questionnaire")
     _require_open(qn)
-    if qn.source_document_id is not None and not body.get("is_follow_up"):
+    if qn.source_document_id is not None and not is_follow_up:
         raise conflict(
             "imported_questionnaire",
             "Questions of an imported questionnaire come from its template. Add follow-ups instead.",
         )
+    if any(not i["text"].strip() for i in items):
+        raise ServiceError(422, "empty_question", "A question needs text.")
     last = ctx.db.scalar(select(func.max(Question.ordinal)).where(Question.questionnaire_id == qn.id))
-    q = Question(
-        display_id=next_display_ids(ctx.db, "question_display_seq", "Q", 1)[0],
-        questionnaire_id=qn.id,
-        # Follow-ups on an imported questionnaire sort after every source record.
-        ordinal=max(
-            (last if last is not None else -1) + 1, 0 if qn.source_document_id is None else 1_000_000
-        ),
-        section=(body.get("section") or None),
-        text=body["text"].strip(),
-        is_follow_up=bool(body.get("is_follow_up")),
-        constraints={},
-        targets={},
-    )
-    ctx.db.add(q)
+    # Follow-ups on an imported questionnaire sort after every source record.
+    start = max((last if last is not None else -1) + 1, 0 if qn.source_document_id is None else 1_000_000)
+    ids = next_display_ids(ctx.db, "question_display_seq", "Q", len(items))
+    added = [
+        Question(
+            display_id=display_id,
+            questionnaire_id=qn.id,
+            ordinal=start + n,
+            section=(item.get("section") or "").strip() or None,
+            vendor_question_id=(item.get("vendor_question_id") or "").strip() or None,
+            text=item["text"].strip(),
+            is_follow_up=is_follow_up,
+            constraints={},
+            targets={},
+        )
+        for n, (display_id, item) in enumerate(zip(ids, items, strict=True))
+    ]
+    ctx.db.add_all(added)
     ctx.db.flush()
-    ctx.event(
-        "question.added",
-        "question",
-        q.id,
-        key=f"question.added:{q.id}",
-        correlation_id=qn.id,
-        payload={"is_follow_up": q.is_follow_up},
-    )
-    return q
+    for q in added:
+        ctx.event(
+            "question.added",
+            "question",
+            q.id,
+            key=f"question.added:{q.id}",
+            correlation_id=qn.id,
+            payload={"is_follow_up": is_follow_up},
+        )
+    return added
+
+
+def mark_many(
+    ctx: Ctx, questionnaire_id: uuid.UUID, status: str, items: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Mark many questions not applicable or restricted. Each follows the single-question rules; one that
+    changed or is already resolved is reported, never forced."""
+    qn = ctx.db.get(Questionnaire, questionnaire_id, with_for_update=True)
+    if qn is None:
+        raise not_found("Questionnaire")
+    _require_open(qn)
+    ids = {uuid.UUID(str(i["question_id"])) for i in items}
+    known = {
+        i: d
+        for i, d in ctx.db.execute(
+            select(Question.id, Question.display_id).where(
+                Question.id.in_(ids), Question.questionnaire_id == qn.id
+            )
+        )
+    }
+    changed, skipped = [], []
+    for item in items:
+        qid = uuid.UUID(str(item["question_id"]))
+        if qid not in known:
+            skipped.append({"question_id": str(qid), "code": "not_found"})
+            continue
+        try:
+            with ctx.db.begin_nested():
+                changed.append(mark(ctx, qid, status, int(item["revision"]))["question"])
+        except ServiceError as exc:
+            skipped.append(
+                {
+                    "question_id": str(qid),
+                    "display_id": known[qid],
+                    "code": exc.code,
+                    "message": exc.message,
+                }
+            )
+    return {"changed": changed, "skipped": skipped}
 
 
 def save_generated(

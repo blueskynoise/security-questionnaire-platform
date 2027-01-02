@@ -1,5 +1,8 @@
 # M5 human acceptance guide (lightweight)
 
+> Written for the first release of AI drafting. Settings have moved since (Settings → AI), and no limit has to
+> be set. For the release with the answer library, use `post-deployment-acceptance.md`.
+
 Purpose: you try the AI-assisted workflow hands-on with synthetic SynthCo data, then decide whether it
 is fit to continue. Plan 60–90 minutes. Everything here is fictional. Deploy per
 `docs/operations/railway.md` with `SQP_ENVIRONMENT=demo`.

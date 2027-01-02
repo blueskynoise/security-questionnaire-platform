@@ -108,10 +108,12 @@ export function Alert({
   tone = "info",
   title,
   children,
+  action,
 }: {
   tone?: "info" | "warning" | "danger" | "success";
   title?: string;
   children?: ReactNode;
+  action?: ReactNode;
 }) {
   const tones = {
     info: { Icon: Info, box: "bg-info-bg", icon: "text-info" },
@@ -127,6 +129,7 @@ export function Alert({
         {title && <p className="font-semibold">{title}</p>}
         {children}
       </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }

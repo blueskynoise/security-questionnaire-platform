@@ -25,16 +25,25 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, literal, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from sqp.core.authz import Action, Principal, can
 from sqp.knowledge import service
-from sqp.knowledge.eligibility import Eligibility, Reason, can_view, evaluate
+from sqp.knowledge.eligibility import GRANTABLE, Eligibility, Reason, can_view, evaluate
 from sqp.knowledge.semantic import Ranker
-from sqp.models import KnowledgeItem, KnowledgeRevision, Questionnaire
+from sqp.models import (
+    AnswerRestriction,
+    AnswerVersion,
+    KnowledgeItem,
+    KnowledgeRevision,
+    KnowledgeSource,
+    Question,
+    Questionnaire,
+)
 from sqp.models._types import utcnow
 from sqp.normalization.features import token_set
+from sqp.normalization.text import canonical
 from sqp.processing.boundary import Ref
 
 _ISSUER = object()
@@ -61,6 +70,11 @@ class EligibleStatement:
     questionnaire_id: uuid.UUID
     checked_at: datetime
     _issuer: object = field(default=None, repr=False, compare=False)
+    # How closely it matches the query, on the scale of `Discovery.method`. For ordering and for saying
+    # "a closer match cannot be used here"; never a confidence that it answers the question.
+    score: float = 0.0
+    # It rests on answers to this very question.
+    asked_before: bool = False
 
     def __post_init__(self) -> None:
         if self._issuer is not _ISSUER:
@@ -81,6 +95,8 @@ class Candidate:
     statement: str
     eligibility: Eligibility
     disclosure: str = ""
+    score: float = 0.0
+    sharing_conditions: str | None = None  # what to check before allowing it for one questionnaire
 
 
 @dataclass(frozen=True)
@@ -152,7 +168,12 @@ def _check(
 
 
 def _issue(
-    item: KnowledgeItem, rev: KnowledgeRevision, qn: Questionnaire, now: datetime
+    item: KnowledgeItem,
+    rev: KnowledgeRevision,
+    qn: Questionnaire,
+    now: datetime,
+    score: float = 0.0,
+    asked_before: bool = False,
 ) -> EligibleStatement:
     return EligibleStatement(
         item.id,
@@ -166,6 +187,29 @@ def _issue(
         qn.id,
         now,
         _ISSUER,
+        score,
+        asked_before,
+    )
+
+
+def _asked_before(db: Session, query: str) -> set[uuid.UUID]:
+    """Items that rest on answers to this same question. Customers repeat each other's questions word for
+    word, and no measure of similarity says as much. Restricted answers are left out for everyone, so the
+    order tells nobody about one."""
+    words = func.regexp_replace(Question.text, r"\s+", " ", "g")
+    same = func.rtrim(func.lower(words), " .!;:,") == canonical(query)
+    return set(
+        db.scalars(
+            select(KnowledgeSource.item_id)
+            .join(AnswerVersion, AnswerVersion.id == KnowledgeSource.source_id)
+            .join(Question, Question.id == AnswerVersion.question_id)
+            .outerjoin(AnswerRestriction, AnswerRestriction.answer_version_id == AnswerVersion.id)
+            .where(
+                KnowledgeSource.source_type.in_(("historical_answer", "live_answer")),
+                or_(AnswerVersion.origin == "live", AnswerRestriction.restricted.is_(False)),
+                same,
+            )
+        )
     )
 
 
@@ -200,6 +244,7 @@ def for_questionnaire(
     questionnaire_id: uuid.UUID,
     *,
     query: str | None = None,
+    asked: str | None = None,
     limit: int = 20,
     include_ineligible: bool = False,
     now: datetime | None = None,
@@ -213,7 +258,10 @@ def for_questionnaire(
     word overlap. With one (semantic retrieval, D5), every approved item is a candidate and the order is
     similarity of meaning, with one place in five of the first `limit` kept for the closest word
     matches (`_with_word_matches`). Either way the ranking only orders: each candidate still passes
-    `_check`."""
+    `_check`.
+
+    What rests on answers to this very question comes before everything else, whatever its words.
+    `asked` is the question in full, where `query` is a shortened form of it."""
     _authorized(principal)
     now = now or utcnow()
     qn = db.get(Questionnaire, questionnaire_id)
@@ -226,18 +274,25 @@ def for_questionnaire(
         .where(KnowledgeItem.status == "approved")
     )
     words = token_set(query or "")
+    whole = asked or query or ""
+    before = _asked_before(db, whole) if whole.strip() else set()
     semantic = ranker is not None and bool(query and query.strip())
+    matched: Any = literal(True)
     if query and query.strip() and not semantic:
         tsq = func.websearch_to_tsquery("english", " OR ".join(sorted(words)) or query)
-        stmt = stmt.where(
-            or_(
-                func.to_tsvector("english", rev.statement).op("@@")(tsq),
-                rev.statement.ilike(f"%{query.strip()[:200]}%"),
-            )
+        matched = or_(
+            func.to_tsvector("english", rev.statement).op("@@")(tsq),
+            rev.statement.ilike(f"%{query.strip()[:200]}%"),
         )
-    rows = db.execute(stmt.limit(DISCOVERY_SAFETY_BOUND + 1)).all()
+    rows = db.execute(stmt.add_columns(matched).limit(DISCOVERY_SAFETY_BOUND + 1)).all()
     complete = len(rows) <= DISCOVERY_SAFETY_BOUND
-    pairs = [(i, r) for i, r in rows[:DISCOVERY_SAFETY_BOUND] if _readable(db, principal, i, r)]
+    # The index compares raw words, so it misses terms written differently ("multi-factor
+    # authentication" and "MFA"). `token_set` maps those to one term on both sides.
+    pairs = [
+        (i, r)
+        for i, r, hit in rows[:DISCOVERY_SAFETY_BOUND]
+        if (hit or i.id in before or _overlap(words, r.statement) > 0) and _readable(db, principal, i, r)
+    ]
 
     similar = (
         ranker.similarities(db, query, [r for _, r in pairs], (qn.customer_name, qn.customer_ref))
@@ -248,16 +303,18 @@ def for_questionnaire(
     def score(r: KnowledgeRevision) -> float:
         return similar.get(r.id, 0.0) if semantic else _overlap(words, r.statement)
 
-    pairs.sort(key=lambda p: (-score(p[1]), p[0].display_id))
+    pairs.sort(key=lambda p: (p[0].id not in before, -score(p[1]), p[0].display_id))
     checked = _check(db, qn, pairs, now)
     all_eligible = [(i, r) for i, r, e in checked if e.eligible]
     if semantic:
         all_eligible = _with_word_matches(all_eligible, words, limit)
     all_ineligible = [(i, r, e) for i, r, e in checked if not e.eligible]
-    eligible = [_issue(i, r, qn, now) for i, r in all_eligible[:limit]]
+    eligible = [_issue(i, r, qn, now, score(r), i.id in before) for i, r in all_eligible[:limit]]
     ineligible = (
         [
-            Candidate(i.id, i.display_id, r.id, r.statement, e, r.disclosure)
+            Candidate(
+                i.id, i.display_id, r.id, r.statement, e, r.disclosure, score(r), r.disclosure_restrictions
+            )
             for i, r, e in all_ineligible[:limit]
         ]
         if include_ineligible
@@ -320,6 +377,7 @@ def describe(result: Retrieval) -> dict[str, Any]:
                 "limitations": s.limitations,
                 "disclosure": s.disclosure,
                 "applicability": s.applicability,
+                "asked_before": s.asked_before,
             }
             for s in result.eligible
         ],
@@ -331,6 +389,8 @@ def describe(result: Retrieval) -> dict[str, Any]:
                 "statement": c.statement,
                 "reasons": [r.value for r in c.eligibility.reasons],
                 "labels": c.eligibility.labels,
+                "sharing_conditions": c.sharing_conditions,
+                "allowable": bool(c.eligibility.reasons) and set(c.eligibility.reasons) <= GRANTABLE,
             }
             for c in result.ineligible
         ],

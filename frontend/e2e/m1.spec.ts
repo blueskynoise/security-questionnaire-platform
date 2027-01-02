@@ -58,6 +58,11 @@ test("setup wizard collects only workspace name and administrator", async () => 
   await page.getByLabel("Setup token").fill("e2e-setup-token-not-a-secret-0123");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  // A new workspace says how to start instead of showing empty lists.
+  const start = page.getByRole("region", { name: "Ways to start" });
+  await expect(start.getByRole("link", { name: /New questionnaire/ })).toBeVisible();
+  // Reading past answers takes a permission nobody has on the first day. The way in is shown all the same.
+  await expect(start.getByRole("link", { name: /Import past answers/ })).toBeVisible();
 });
 
 test("fresh workspace overview is empty, with the readiness notice", async () => {
@@ -68,7 +73,7 @@ test("fresh workspace overview is empty, with the readiness notice", async () =>
 });
 
 test("planned areas say so honestly", async () => {
-  // Not in the sidebar, so nobody runs into it; reachable from search, where it's marked.
+  // Not in the sidebar or in search, so nobody runs into it; an old link still explains itself.
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Insights/ })).toHaveCount(0);
   await page.goto("/insights");
   await expect(page.getByText("Not built yet")).toBeVisible();

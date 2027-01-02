@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sqp.api.deps import get_db, require
-from sqp.core.authz import Action, Principal
+from sqp.core.authz import Action, Principal, can
 from sqp.models import (
     AIDestination,
     ProcessingDecision,
@@ -38,6 +38,10 @@ class PolicyIn(_In):
     identifiers: Identifiers = Identifiers.PSEUDONYMIZE
     dual_approval: bool = False
     destinations: dict[str, list[str]] = Field(default_factory=dict)
+    # Omitted: the standing authorization in force is kept.
+    standing: dict[str, list[str]] | None = None
+    # Approved statements it leaves out: "nda", "internal". Omitted: kept as it is.
+    knowledge_excluded: list[str] | None = None
     note: str | None = Field(default=None, max_length=2000)
     confirm_expansion: bool = False
 
@@ -106,6 +110,8 @@ def _policy_out(p: ProcessingPolicy | None) -> dict[str, Any] | None:
         "identifiers": p.identifiers,
         "dual_approval": p.dual_approval,
         "destinations": p.destinations,
+        "standing": p.standing,
+        "knowledge_excluded": p.knowledge_excluded,
         "change": p.change,
         "changes": p.changes,
         "note": p.note,
@@ -174,6 +180,8 @@ def change_policy(
             identifiers=body.identifiers,
             dual_approval=body.dual_approval,
             destinations=body.destinations,
+            standing=body.standing,
+            knowledge_excluded=body.knowledge_excluded,
             note=body.note,
         ),
         confirm_expansion=body.confirm_expansion,
@@ -484,3 +492,303 @@ def authorize_sources_bulk(
             db, principal.person_id, body.subject_kind, body.workloads, confirm=body.confirm
         ),
     )
+
+
+# --- X2: one setup, one readiness list, and access by name ---------------------------------------------
+
+
+class SetupIn(_In):
+    provider: str = Field(min_length=1, max_length=60)
+    model: str = Field(min_length=1, max_length=200)
+    credential_ref: str | None = Field(default="env:ANTHROPIC_API_KEY", max_length=200)
+    answers: bool
+    library: bool
+    # Approved statements for customers under NDA. Omitted: kept as it is.
+    include_nda: bool | None = None
+    confirm: bool = False
+    # From the question that is being confirmed (`details.shown`).
+    shown: str | None = Field(None, max_length=64)
+
+
+class AccessIn(_In):
+    kind: str = Field(max_length=40)
+    id: uuid.UUID
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class AccessAllowIn(AccessIn):
+    confirm: bool = False
+
+
+CHECK_MESSAGE = {
+    "credential_missing": "The server has no API key.",
+    "auth_failed": "The provider rejected the API key.",
+    "permission_denied": "The API key isn't allowed to use this. Check its permissions and network rules.",
+    "model_not_found": "The API key works, but this model isn't available to it.",
+    "rate_limited": "The provider is limiting requests right now. Try again shortly.",
+    "timeout": "The provider didn't answer in time.",
+    "connection_error": "The server couldn't reach the provider.",
+    "provider_unavailable": "This provider isn't available on this deployment.",
+}
+
+
+def _last_check(db: Session, dest: AIDestination) -> dict[str, Any] | None:
+    from sqp.models import Event
+
+    e = db.scalar(
+        select(Event)
+        .where(Event.type == "processing.connection_tested", Event.subject_id == str(dest.id))
+        .order_by(Event.occurred_at.desc())
+        .limit(1)
+    )
+    if e is None or e.payload.get("config_digest") != dest.config_digest:
+        return None  # never tested as it is configured now
+    code = e.payload.get("code")
+    return {
+        "ok": code is None,
+        "code": code,
+        "message": CHECK_MESSAGE.get(code, "The test failed.") if code else "Connected.",
+        "at": e.occurred_at,
+    }
+
+
+@router.get("/setup")
+def get_setup(
+    request: Request, principal: Principal = require(Action.PROCESSING_READ), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """The whole AI setup as one person thinks of it, with everything still missing."""
+    from sqp.ai import budget, pricing
+    from sqp.ai.readiness import assess
+    from sqp.models import AIUsage
+    from sqp.processing import credentials, setup
+    from sqp.processing.eligibility import Workload
+
+    settings = request.app.state.settings
+    policy = current_policy(db)
+    dest = setup.primary_destination(db, policy)
+    purposes = setup.purposes_on(db, policy)
+    usage = budget.summary(db, settings)
+    last = None
+    if dest is not None:
+        last = db.scalar(
+            select(AIUsage.created_at)
+            .where(AIUsage.status == "settled", AIUsage.model == dest.model)
+            .order_by(AIUsage.created_at.desc())
+            .limit(1)
+        )
+    pending = db.scalar(
+        select(ProcessingPolicy)
+        .where(ProcessingPolicy.status == "pending")
+        .order_by(ProcessingPolicy.version.desc())
+        .limit(1)
+    )
+    return {
+        "connection": {
+            "id": str(dest.id),
+            "provider": dest.provider,
+            "model": dest.model,
+            "credential_ref": dest.credential_ref,
+            "key_configured": dest.provider not in ("anthropic",)
+            or credentials.configured(dest.credential_ref),
+            "last_check": _last_check(db, dest),
+            "last_success_at": last,
+        }
+        if dest
+        else None,
+        "purposes": purposes,
+        "include_nda": "nda" not in setup.leaves_out(policy),
+        "one_by_one": setup.one_by_one(policy, purposes),
+        "readiness": {
+            "answers": assess(db, settings, Workload.GENERATION),
+            "library": assess(db, settings, Workload.NORMALIZATION),
+        },
+        "usage": usage.as_dict(),
+        "pending": {
+            "version": pending.version,
+            "created_by": pending.created_by,
+            "mine": pending.created_by == principal.person_id,
+            "summary": setup.describe_policy(db, pending, usage.monthly_limit_micros / 1_000_000),
+        }
+        if pending
+        else None,
+        "can": {
+            "manage": can(principal, Action.PROCESSING_MANAGE),
+            "connection": can(principal, Action.PROCESSING_DESTINATION_MANAGE),
+            "limits": can(principal, Action.SETTINGS_MANAGE),
+        },
+        "options": {
+            "providers": ["anthropic"] + (["deterministic"] if settings.ai_deterministic_provider else []),
+            "models": {
+                "anthropic": list(pricing.SELECTABLE_MODELS),
+                **({"deterministic": ["deterministic-v1"]} if settings.ai_deterministic_provider else {}),
+            },
+            "prices": {
+                m: {"input_per_mtok": p.input_per_mtok, "output_per_mtok": p.output_per_mtok}
+                for m, p in pricing.PRICES.items()
+            },
+        },
+    }
+
+
+@router.put("/setup")
+def put_setup(
+    body: SetupIn,
+    request: Request,
+    principal: Principal = require(Action.PROCESSING_MANAGE),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    from sqp.ai import budget
+    from sqp.processing import setup
+
+    usage = budget.summary(db, request.app.state.settings)
+    row = setup.apply(
+        db,
+        principal.person_id,
+        setup.SetupInput(
+            body.provider,
+            body.model,
+            body.credential_ref,
+            body.answers,
+            body.library,
+            body.include_nda,
+            body.shown,
+        ),
+        confirm=body.confirm,
+        may_change_connection=can(principal, Action.PROCESSING_DESTINATION_MANAGE),
+        limit_usd=usage.monthly_limit_micros / 1_000_000,
+    )
+    return _ok(db, {"status": row.status if row else "saved", "version": row.version if row else None})
+
+
+@router.post("/setup/test")
+def test_connection(
+    request: Request,
+    principal: Principal = require(Action.PROCESSING_DESTINATION_MANAGE),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Ask the provider whether the key works and the model is available. Sends nothing from the workspace
+    and uses no tokens."""
+    from sqp.core.events import record_event
+    from sqp.generation.jobs import check_connection
+    from sqp.processing import setup
+
+    dest = setup.primary_destination(db)
+    if dest is None:
+        raise admin.AdminError(409, "no_connection", "Choose a provider and model first.")
+    provider, model, ref, digest, dest_id = (
+        dest.provider,
+        dest.model,
+        dest.credential_ref,
+        dest.config_digest,
+        dest.id,
+    )
+    db.commit()  # no transaction is held open while the provider answers
+    code = check_connection(provider, model, ref, request.app.state.sessionmaker, request.app.state.settings)
+    record_event(
+        db,
+        type="processing.connection_tested",
+        category="audit",
+        subject_type="ai_destination",
+        subject_id=dest_id,
+        idempotency_key=f"processing.connection_tested:{dest_id}:{uuid.uuid4()}",
+        actor_type="user",
+        actor_id=principal.person_id,
+        payload={"provider": provider, "model": model, "config_digest": digest, "code": code},
+    )
+    db.commit()
+    return _last_check(db, dest) or {}
+
+
+@router.get("/access")
+def list_access(
+    request: Request, principal: Principal = require(Action.PROCESSING_READ), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    from sqp.ai.readiness import usable_statements
+    from sqp.processing import setup
+
+    out = setup.access(db, restricted=principal.restricted_access)
+    out["statements"]["usable"] = usable_statements(db, request.app.state.settings)
+    return out
+
+
+@router.get("/access/{kind}/{subject_id}")
+def get_access(
+    kind: Literal["import_batch", "questionnaire", "knowledge_item"],
+    subject_id: uuid.UUID,
+    principal: Principal = require(Action.PROCESSING_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    from sqp.processing import setup
+
+    return {
+        **setup.access_one(db, kind, subject_id),
+        "can_allow": can(principal, Action.PROCESSING_MANAGE),
+        "can_stop": can(principal, Action.PROCESSING_RESTRICT),
+    }
+
+
+@router.post("/access/stop")
+def stop_access(
+    body: AccessIn, principal: Principal = require(Action.PROCESSING_RESTRICT), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    from sqp.processing import setup
+
+    setup.stop(db, principal.person_id, body.kind, body.id, body.reason)
+    return _ok(db, {"state": "stopped"})
+
+
+@router.post("/access/allow")
+def allow_access(
+    body: AccessAllowIn,
+    principal: Principal = require(Action.PROCESSING_MANAGE),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    from sqp.processing import setup
+
+    setup.allow(db, principal.person_id, body.kind, body.id, confirm=body.confirm)
+    return _ok(db, {"state": "allowed"})
+
+
+@router.get("/activity")
+def activity(
+    principal: Principal = require(Action.PROCESSING_READ),
+    db: Session = Depends(get_db),
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> list[dict[str, Any]]:
+    """Recent AI work in people's terms: one row per run, with what it cost and how it ended."""
+    from sqlalchemy import func
+
+    from sqp.models import AIUsage, GenerationRun, Questionnaire
+
+    rows = db.execute(
+        select(
+            AIUsage.run_id,
+            AIUsage.workload,
+            func.min(AIUsage.created_at),
+            func.count(),
+            func.count().filter(AIUsage.status != "settled"),
+            func.sum(AIUsage.cost_micros),
+            func.max(AIUsage.model),
+        )
+        .group_by(AIUsage.run_id, AIUsage.workload)
+        .order_by(func.min(AIUsage.created_at).desc())
+        .limit(limit)
+    ).all()
+    out = []
+    for run_id, workload, at, n, failed, cost, model in rows:
+        run = db.get(GenerationRun, run_id) if run_id else None
+        qn = db.get(Questionnaire, run.questionnaire_id) if run else None
+        out.append(
+            {
+                "run_id": str(run_id) if run_id else None,
+                "workload": workload,
+                "at": at,
+                "requests": n,
+                "not_completed": failed,
+                "estimated_usd": round(int(cost or 0) / 1_000_000, 6),
+                "model": model,
+                "questionnaire_id": str(qn.id) if qn else None,
+                "title": qn.title if qn else None,
+            }
+        )
+    return out

@@ -10,7 +10,7 @@ export function SettingsLayout({ session }: { session: SessionInfo }) {
     { to: "/settings/branding", label: "Branding", show: can.readSettings(session) },
     { to: "/settings/people", label: "People", show: can.readPeople(session) },
     { to: "/settings/scopes", label: "Scopes", show: can.readScopes(session) },
-    { to: "/settings/ai", label: "AI processing", show: can.readSettings(session) && !!session.person?.processing_access },
+    { to: "/settings/ai", label: "AI", show: can.manageAi(session) || can.manageSettings(session) },
     { to: "/settings/audit", label: "Audit log", show: can.readAudit(session) },
     { to: "/settings/account", label: "Your account", show: true },
   ].filter((t) => t.show);

@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { DataTable } from "../../components/domain/DataTable";
 import { PermissionDenied } from "../../components/ui/Feedback";
 import { Segmented } from "../../components/ui/Page";
-import { api, type AuditEvent, type Person, type SessionInfo } from "../../lib/api";
+import { api, type AuditEvent, peopleQuery, type SessionInfo } from "../../lib/api";
+import { EVENT_LABELS, SUBJECT_LABELS } from "../../lib/audit";
 import { formatDateTime } from "../../lib/format";
 import type { Questionnaire } from "../../lib/questionnaires";
 import { can } from "../../lib/session";
@@ -12,13 +13,6 @@ import { QUESTIONNAIRES_KEY } from "../questionnaires/List";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 const ACRONYMS: Record<string, string> = { sme: "SME", id: "ID", sha256: "SHA-256", csv: "CSV" };
-
-/** Events whose code reads badly as words. */
-const EVENT_LABELS: Record<string, string> = {
-  "auth.login_succeeded": "Signed in",
-  "auth.login_failed": "Sign-in failed",
-  "auth.logout": "Signed out",
-};
 
 /** "sign_in.failed" → "Sign in failed". */
 function words(code: string): string {
@@ -55,7 +49,7 @@ export function AuditPage({ session }: { session: SessionInfo }) {
     enabled: can.readAudit(session),
   });
   // Names for the ids in the events. The log itself stores only ids.
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people"), enabled: can.readPeople(session) });
+  const people = useQuery({ ...peopleQuery, enabled: can.readPeople(session) });
   const questionnaires = useQuery({
     queryKey: QUESTIONNAIRES_KEY,
     queryFn: () => api<Questionnaire[]>("/api/questionnaires"),
@@ -86,7 +80,7 @@ export function AuditPage({ session }: { session: SessionInfo }) {
       {
         header: "About",
         id: "subject",
-        accessorFn: (e) => `${words(e.subject_type)}: ${names.get(e.subject_id) ?? e.subject_id.slice(0, 8)}`,
+        accessorFn: (e) => `${SUBJECT_LABELS[e.subject_type] ?? words(e.subject_type)}: ${names.get(e.subject_id) ?? e.subject_id.slice(0, 8)}`,
         cell: ({ row, getValue }) => <span title={row.original.subject_id}>{getValue() as string}</span>,
       },
       {

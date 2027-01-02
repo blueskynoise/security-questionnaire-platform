@@ -16,14 +16,16 @@ Callers describe *what* to send as content items, never as free text alone:
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import hmac
 import json
 import re
 import uuid
 import weakref
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Literal
 
 from sqlalchemy import select, tuple_
@@ -75,6 +77,8 @@ from sqp.processing.eligibility import (
 METADATA_FIELDS = ("title", "customer_name", "customer_ref")
 # Lexicon flags that restrict; "manual" is a deliberate human mark and is handled as an access restriction.
 _SENSITIVITY_FLAGS = RESTRICTED_FLAGS - {"manual"}
+# Disclosure decisions that let a statement leave the organization (customer and NDA rules still apply).
+EXTERNALLY_DISCLOSABLE = ("external", "nda")
 
 
 @dataclass(frozen=True)
@@ -132,10 +136,15 @@ class Prompt:
     workload: Workload
     text: str = field(repr=False)
     schema: str | None = None
+    # Items are shown to the model as 1, 2, 3 instead of by record id. Shorter, and nothing to mistype.
+    numbered: bool = False
 
     @property
     def digest(self) -> str:
-        return digest(json.dumps({"text": self.text, "schema": self.schema}, sort_keys=True))
+        body: dict[str, Any] = {"text": self.text, "schema": self.schema}
+        if self.numbered:
+            body["numbered"] = True
+        return digest(json.dumps(body, sort_keys=True))
 
 
 @dataclass(frozen=True)
@@ -440,6 +449,10 @@ class _Loader:
         bases: list[BaseRecord] = []
         holds: list[Subject] = []
         self._knowledge_lineage(rev, bases, holds, set())
+        item = self.db.get(KnowledgeItem, rev.item_id)
+        if item is None or item.status != "approved" or item.approved_revision_id != rev.id:
+            # Only the wording in force is covered by a standing authorization.
+            bases[0] = dataclasses.replace(bases[0], approved=False)
         own = bases[0]
         return ItemState("knowledge_revision", rid, own.digest, tuple(bases), tuple(holds)), rev.statement
 
@@ -463,6 +476,8 @@ class _Loader:
                 (("knowledge_revision", rid), item_subject),
                 None,
                 None,
+                approved=True,
+                disclosure=rev.disclosure,
             )
         )
         holds.append(item_subject)
@@ -523,7 +538,20 @@ def current_policy(db: Session) -> ProcessingPolicy | None:
     )
 
 
-def policy_state(row: ProcessingPolicy | None) -> PolicyState | None:
+def excluded_since(db: Session, row: ProcessingPolicy | None) -> dict[str, datetime]:
+    """Since when the policy in force, and every one before it without a break, left a kind out."""
+    left = set(row.knowledge_excluded) if row is not None else set()
+    out: dict[str, datetime] = {}
+    in_force = select(ProcessingPolicy).where(ProcessingPolicy.effective_at.is_not(None))
+    for p in db.scalars(in_force.order_by(ProcessingPolicy.version.desc())) if left else ():
+        left &= set(p.knowledge_excluded)
+        out |= {kind: p.effective_at for kind in left if p.effective_at is not None}
+    return out
+
+
+def policy_state(
+    row: ProcessingPolicy | None, since: Mapping[str, datetime] | None = None
+) -> PolicyState | None:
     if row is None:
         return None
     grants = {
@@ -536,6 +564,9 @@ def policy_state(row: ProcessingPolicy | None) -> PolicyState | None:
         sensitivity=Sensitivity(row.sensitivity),
         identifiers=Identifiers(row.identifiers),
         destinations=grants,
+        standing={k: frozenset(v) for k, v in (row.standing or {}).items()},
+        knowledge_excluded=frozenset(row.knowledge_excluded),
+        excluded_since=since or {},
     )
 
 
@@ -578,7 +609,7 @@ def snapshot(
         for s, a in _latest(db, ProcessingSourceAuthorization, source_subjects).items()
     }
     record_auths = {
-        s: RecordAuth(a.status == "authorized", a.content_digest)
+        s: RecordAuth(a.status == "authorized", a.content_digest, a.created_at)
         for s, a in _latest(db, ProcessingRecordAuthorization, record_subjects).items()
     }
     policy_row = current_policy(db)
@@ -587,7 +618,7 @@ def snapshot(
         workload=workload.value,
         destination_id=destination_id,
         environment_ok=_environment_ok(db, settings),
-        policy=policy_state(policy_row),
+        policy=policy_state(policy_row, excluded_since(db, policy_row)),
         destination=DestinationState(str(dest.id), dest.status == "enabled", dest.config_digest)
         if dest
         else None,

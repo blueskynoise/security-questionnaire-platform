@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+import time
 
+from alembic.config import Config
 from sqlalchemy import func, inspect, select
+from sqlalchemy.exc import OperationalError
 
 from sqp.config import get_settings
 from sqp.core.environment import EnvironmentMismatchError, require_demo, verify_environment
@@ -31,15 +34,76 @@ SYNTHCO_PEOPLE: list[tuple[str, str, list[str]]] = [
 ]
 
 
-def migrate(database_url: str) -> None:
-    from alembic import command
-    from alembic.config import Config
+# Together with the lock timeout, less than the two minutes a deployment gets to become healthy.
+MIGRATION_ATTEMPTS, MIGRATION_PAUSE_SECONDS = 8, 5.0
+WAIT_FOR_MIGRATION_SECONDS = 600.0
 
+
+def _alembic(database_url: str) -> Config:
     cfg = Config()
     cfg.set_main_option("script_location", "sqp:migrations")
     cfg.attributes["database_url"] = database_url
     cfg.attributes["configure_logger"] = False
-    command.upgrade(cfg, "head")
+    return cfg
+
+
+def schema_state(database_url: str) -> tuple[str | None, str]:
+    """The database's revision, and whether it is `behind` this version, `current` or `newer`."""
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+
+    engine = make_engine(database_url)
+    try:
+        with engine.connect() as connection:
+            now = MigrationContext.configure(connection).get_current_revision()
+    finally:
+        engine.dispose()
+    scripts = ScriptDirectory.from_config(_alembic(database_url))
+    if now == scripts.get_current_head():
+        return now, "current"
+    known = {r.revision for r in scripts.walk_revisions()}
+    return now, "behind" if now is None or now in known else "newer"
+
+
+def migrate(database_url: str) -> bool:
+    """Bring the database up to this version. False when it is already newer than this version, as after
+    going back to an earlier release: that is no reason not to start, and nothing is changed.
+
+    A change to a table waits a few seconds at most for whoever is using it (`env.py`), because everybody
+    else would wait behind it. Then it is undone and tried again."""
+    from alembic import command
+
+    now, state = schema_state(database_url)
+    if state == "newer":
+        print(f"The database is at {now}, which is newer than this version. Left as it is.", file=sys.stderr)
+        return False
+    for attempt in range(1, MIGRATION_ATTEMPTS + 1):
+        try:
+            command.upgrade(_alembic(database_url), "head")
+            print(f"The database is at {schema_state(database_url)[0]}.", file=sys.stderr)
+            return True
+        except OperationalError as exc:
+            # Lock timeout, or the database chose this one to end a deadlock. Nothing was changed.
+            if getattr(exc.orig, "sqlstate", None) not in ("55P03", "40P01") or attempt == MIGRATION_ATTEMPTS:
+                raise
+            print("A table is in use. Trying the migration again shortly.", file=sys.stderr)
+            time.sleep(MIGRATION_PAUSE_SECONDS)
+    raise AssertionError("unreachable")
+
+
+def wait_for_migration(database_url: str) -> bool:
+    """A worker that starts before the web service has migrated would fail every job it takes."""
+    until = time.monotonic() + WAIT_FOR_MIGRATION_SECONDS
+    said = False
+    while schema_state(database_url)[1] == "behind":
+        if time.monotonic() > until:
+            print("refused: the database has not been migrated (python -m sqp migrate)", file=sys.stderr)
+            return False
+        if not said:
+            print("Waiting for the database to be migrated.", file=sys.stderr)
+            said = True
+        time.sleep(min(2.0, WAIT_FOR_MIGRATION_SECONDS))
+    return True
 
 
 def demo_seed() -> int:
@@ -317,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "demo-seed":
         return demo_seed()
     if args.command == "worker":
+        if check_env() != 0 or not wait_for_migration(get_settings().database_url):
+            return 2
         return worker()
     if args.command == "embeddings":
         return check_env() or embeddings()

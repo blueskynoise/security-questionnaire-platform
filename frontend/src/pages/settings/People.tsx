@@ -9,22 +9,22 @@ import { Alert, EmptyState, PermissionDenied } from "../../components/ui/Feedbac
 import { Checkbox, Field, Input } from "../../components/ui/Form";
 import { Dialog, Sheet } from "../../components/ui/Overlay";
 import { useToast } from "../../components/ui/Toast";
-import { api, ApiError, newIdempotencyKey, type Person, type Role, type SessionInfo } from "../../lib/api";
+import { api, ApiError, newIdempotencyKey, peopleQuery, type Person, type Role, type SessionInfo } from "../../lib/api";
 import { ROLE_LABELS } from "../../lib/format";
 import { can } from "../../lib/session";
 
 const ROLES: Role[] = ["admin", "compliance", "approver", "sme", "viewer"];
 const ROLE_HELP: Record<Role, string> = {
   admin: "Manages people, settings and integrations.",
-  compliance: "Runs questionnaires and reviews SME input.",
-  approver: "Approves answers and knowledge.",
+  compliance: "Runs questionnaires and reviews expert input.",
+  approver: "Approves answers and statements.",
   sme: "Answers questions from their area. No sign-in needed for Slack-only experts.",
   viewer: "Read-only access.",
 };
 
 export function PeoplePage({ session }: { session: SessionInfo }) {
   const qc = useQueryClient();
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people"), enabled: can.readPeople(session) });
+  const people = useQuery({ ...peopleQuery, enabled: can.readPeople(session) });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Person | null>(null);
   const manage = can.managePeople(session);
@@ -180,7 +180,7 @@ function PersonDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenCh
   };
   const err = m.error instanceof ApiError ? m.error : null;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Add person" description="People without sign-in can still be routed SME questions." wide>
+    <Dialog open={open} onOpenChange={onOpenChange} title="Add person" description="People without sign-in can still be asked questions." wide>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-4">
           <Field label="Name">
@@ -257,7 +257,7 @@ function EditPersonSheet({ person, onClose, onSaved }: { person: Person; onClose
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium text-fg">Explicit access (no role grants these)</legend>
           <Checkbox
-            label="Historical curation: past questionnaires and unverified candidates"
+            label="Past answers and the decisions about them"
             checked={curation}
             onChange={(e) => setCuration(e.target.checked)}
           />

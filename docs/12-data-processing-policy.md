@@ -48,6 +48,61 @@ In every mode except `disabled`, the destination must also be authorized for the
 
 Either way, a flag only ever **subtracts**. In `explicit_records` mode, a person authorized the record knowingly, so flags do not withhold it.
 
+### 2.1 Standing authorization (D30)
+
+Authorizing every import, questionnaire and statement one by one made routine work depend on remembering
+to authorize the newest one. In `authorized_sources` mode a policy version can therefore carry
+`standing: {"knowledge" | "questionnaire" | "import_batch": [workloads]}`: every record of that kind, present
+and future, is authorized for those workloads.
+
+| Decision | Against a standing authorization |
+|---|---|
+| A source was revoked, or a record, source or statement is on hold | Wins. Nothing is sent, nor anything derived from it |
+| A questionnaire inside an import was authorized for fewer workloads | Wins for that questionnaire |
+| An answer is restricted, flagged or unclassified | Withheld as before (§2) |
+| The wording is not the approved one in force | Not covered |
+| The policy leaves out the statement's class (`knowledge_excluded`) | Not covered (`excluded_by_policy`). One statement can still be allowed on its own, for that wording only, and only since the class has been left out: an older permission for a single statement does not outlive that choice |
+| A statement is restricted, or nobody decided who may see it | Never covered, and cannot be allowed on its own in AI settings |
+| The connection's configuration changed | The destination's authorization lapses as before, so nothing is sent |
+| `explicit_records` mode | Standing authorization is ignored |
+
+It works at the level a source belongs to: the import for past answers, the questionnaire for live ones.
+It is part of the policy version, so it is classified as an expansion (`standing:<kind>:+<workload>`),
+confirmed deliberately, subject to dual approval, audited, and ends at once when processing is suspended.
+Purposes stay separate: permission to build the library never lets past questions be used for drafting.
+
+**Sharing with customers and processing by AI are separate decisions.** *OK to share* says who outside the
+organization may see a statement. It authorizes no processing. Whether AI may read approved statements is
+decided once for the workspace, in the policy, by whoever may authorize processing:
+
+| Approved statement | Usual setting | Can be changed |
+|---|---|---|
+| For customers | Included when *Answer questionnaires* is on | Stop it, one statement at a time |
+| For customers under NDA | Included; one checkbox leaves the whole class out | Checkbox, and single statements either way |
+| Internal only | Left out (drafts never use these either) | In the policy (Advanced) |
+| Restricted, or undecided | Never | No |
+
+- **Stop** is a hold on the statement. It stays when the wording changes, and wins over everything.
+- **Allow** is an exception for one wording. A new wording is not covered by it.
+- Widening what the policy covers (`knowledge:+nda`) is an expansion and is confirmed; narrowing applies at
+  once (`knowledge:-nda`).
+- The policy reads the class that the approver chose, because the classes are how an organization says how
+  sensitive a statement is. Moving a statement from *internal* to *for customers* therefore brings it under
+  a policy that covers statements for customers. The confirmation says that new statements are covered.
+- Organizations that want to decide each one choose *One by one* in Advanced. That is this policy without the
+  standing permission: every import, questionnaire and statement is allowed by itself. The older mode
+  `explicit_records` goes further and wants an authorization for every single question and answer. It is
+  left for the API, and the pages don't say that a whole questionnaire is allowed while it is on.
+- A restricted or undecided statement is refused in every mode, also when a record authorization for it
+  exists.
+- A kind that is left out is left out in every mode, also for statements that were allowed one by one before
+  it was left out.
+- A confirmation counts only for what it described, connections included. If somebody changed any of it in
+  between, the page asks again with what applies now. With two-person approval, the second person sees the
+  same description, and is told if the change also ends the need for a second person.
+- Turning one use off, or leaving statements under NDA out, takes effect at once, without a second person, and
+  changes nothing about how the rest is allowed.
+
 ## 3. What every model input must satisfy (decision 2)
 
 Every piece of information in a model request must be eligible: original questions, original answers, historical source excerpts, contextual metadata, derived statements, group members and anchor comparisons.
@@ -147,6 +202,9 @@ Missing or unknown inputs always fail closed.
 ### 5.4 Relation to the other authorizations
 
 - **A manual `restricted` mark** (an explicit human restriction of internal access) **blocks processing.**
+  It spreads to every suggestion that rests on a marked answer. Lifting it takes restricted access and a
+  reason, and takes the spread marks along only where no other mark on their answers stands. A suggestion that
+  was marked itself, or whose mark can't be traced, stays blocked until someone lifts it there.
 - **Clearing a lexicon flag** removes one subtraction (`withhold_flagged`). It never authorizes processing: authorization still comes only from the source or record authorization.
 - **Processing authorization grants no internal access and no disclosure.**
 
@@ -224,6 +282,11 @@ Database-level immutability is aimed at **ordinary application mutation**. It do
 | **Reverse** any of these: release a hold, re-authorize a source or record, lift a suspension (a new policy version) | `processing.manage`: `admin` or `compliance` **and** the processing grant, with deliberate confirmation (and a second approver when dual approval is on) | everyone else |
 
 Emergency restriction is therefore easier than expansion but still administrative. Every restriction records an audit event naming the actor, and a processing manager can reverse a mistaken or abusive one. The authorization-matrix test (`backend/tests/test_authz_matrix.py`) asserts these role sets for every route.
+
+**By name (D30).** Settings → AI lists imports, questionnaires and stopped statements by title, each with
+*Stop* or *Allow*. `POST /api/processing/access/stop` revokes a source or places a hold on a statement;
+`/access/allow` releases the hold and authorizes again, with the same confirmation as any expansion. Nobody
+looks up or types an identifier. The same control sits beside a questionnaire.
 
 **Optional dual approval.** `dual_approval = true` in the policy turns it on:
 - expansions become `pending` until a different person with the grant approves;

@@ -7,9 +7,12 @@ eligibility, never overwriting, never approving, validation flags, limits, telem
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import socket
 import threading
+import time
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -409,7 +412,9 @@ def test_prompt_injection_stays_data_and_uncited_answers_are_refused(w: World, a
     env = ready_env(w, c, rec, questions=(injection,))
     status, results = env.run()
     res = results[env.questions[0]["id"]]
-    assert res["outcome"] == "insufficient" and {"unknown_citation", "uncited"} <= set(res["flags"])
+    # A draft that breaks a rule is a failed draft, not evidence that knowledge is missing.
+    assert res["outcome"] == "failed" and res["reason"] == res["category"] == "validation_failed"
+    assert {"unknown_citation", "uncited"} <= set(res["flags"]) and env.questions[0]["current"] is None
     req = rec.requests[0]
     assert req.permit.prompt.digest == ANSWER_PROMPT.digest  # instructions are fixed in code
     assert req.items[0].kind == "question" and req.items[0].text == injection
@@ -570,14 +575,33 @@ def _anthropic_env(w: World, c: Any, monkeypatch: Any, client: Any, **ai: Any) -
     return env
 
 
+class FakeStream:
+    request_id = "req_test"
+
+    def __init__(self, message: Any) -> None:
+        self.message = message
+
+    def __enter__(self) -> FakeStream:
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        return None
+
+    def __iter__(self) -> Any:
+        return iter([SimpleNamespace(type="message_start")])
+
+    def get_final_message(self) -> Any:
+        return self.message
+
+
 class FakeMessages:
     def __init__(self, behaviour: Any) -> None:
         self.calls: list[dict[str, Any]] = []
         self.behaviour = behaviour
 
-    def create(self, **kw: Any) -> Any:
+    def stream(self, **kw: Any) -> Any:
         self.calls.append(kw)
-        return self.behaviour(kw)
+        return FakeStream(self.behaviour(kw))
 
 
 def fake_client(behaviour: Any) -> Any:
@@ -594,7 +618,6 @@ def ok_response(kw: dict[str, Any]) -> Any:
         usage=SimpleNamespace(
             input_tokens=900, output_tokens=120, cache_creation_input_tokens=0, cache_read_input_tokens=0
         ),
-        _request_id="req_test",
     )
 
 
@@ -700,6 +723,144 @@ def test_provider_errors_are_mapped_without_leaking(monkeypatch: Any) -> None:
             _fake_request(_GATEWAY_TOKEN)
         )
     assert got.value.code == "credential_missing"
+
+
+def _sse(*events: dict[str, Any]) -> bytes:
+    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
+
+
+def test_a_reply_is_read_as_it_arrives_through_the_real_client(monkeypatch: Any) -> None:
+    """The SDK itself, over a transport that answers like the API does. Nothing leaves the process."""
+    import anthropic
+    import httpx2 as httpx  # what this SDK is built on
+
+    from sqp.ai.providers.base import _GATEWAY_TOKEN
+
+    monkeypatch.setenv("SQP_AI_KEY_TEST", SECRET)
+    start = {
+        "type": "message_start",
+        "message": {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-sonnet-5-5",
+            "content": [],
+            "stop_reason": None,
+            "stop_sequence": None,
+            "usage": {"input_tokens": 40, "output_tokens": 1},
+        },
+    }
+    block = {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}
+
+    def text(t: str) -> dict[str, Any]:
+        return {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}}
+
+    def end(reason: str) -> tuple[dict[str, Any], ...]:
+        return (
+            {"type": "content_block_stop", "index": 0},
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": reason, "stop_sequence": None},
+                "usage": {"output_tokens": 77},
+            },
+            {"type": "message_stop"},
+        )
+
+    sent: list[dict[str, Any]] = []
+
+    def provider(body: Any) -> AnthropicProvider:
+        def handler(request: httpx.Request) -> httpx.Response:
+            sent.append(json.loads(request.content))
+            return httpx.Response(
+                200, headers={"content-type": "text/event-stream", "request-id": "req_9"}, content=body
+            )
+
+        return AnthropicProvider(
+            5,
+            client_factory=lambda key, t: anthropic.Anthropic(
+                api_key=key, max_retries=0, http_client=httpx.Client(transport=httpx.MockTransport(handler))
+            ),
+        )
+
+    ping = {"type": "ping"}
+    whole = _sse(start, ping, block, text('{"a": '), ping, text("1}"), *end("end_turn"))
+    got = provider(whole).complete(_fake_request(_GATEWAY_TOKEN))
+    assert got.output == {"a": 1} or got.output == '{"a": 1}'
+    assert (got.input_tokens, got.output_tokens, got.provider_request_id) == (40, 77, "req_9")
+    assert sent[0]["stream"] is True and sent[0]["max_tokens"] == 500
+
+    def fails(body: Any) -> tuple[str, bool, bool | None]:
+        with pytest.raises(ProviderError) as e:
+            provider(body).complete(_fake_request(_GATEWAY_TOKEN))
+        return e.value.code, e.value.retryable, e.value.billed
+
+    assert fails(_sse(start, block, text("{"), *end("max_tokens"))) == ("output_truncated", False, True)
+    assert fails(_sse(start, block, text("{"), *end("schema_enforcement_failed")))[0] == "invalid_output"
+    # A connection that closes half way, silently or with an error: what it cost is not known.
+    assert fails(_sse(start, block, text("{"))) == ("connection_error", True, None)
+    assert fails(b"") == ("connection_error", True, None)
+
+    class Breaks(httpx.SyncByteStream):
+        def __init__(self, exc: Exception) -> None:
+            self.exc = exc
+
+        def __iter__(self) -> Any:
+            yield _sse(start, block)
+            raise self.exc
+
+    assert fails(Breaks(httpx.ReadTimeout("slow"))) == ("timeout", True, None)
+    assert fails(Breaks(httpx.RemoteProtocolError("gone"))) == ("connection_error", True, None)
+    # What the provider says went wrong after it had begun to answer. The HTTP status was 200 by then.
+    for kind, code in (
+        ("overloaded_error", "provider_status_529"),
+        ("api_error", "provider_status_500"),
+        ("rate_limit_error", "rate_limited"),
+    ):
+        broken = {"type": "error", "error": {"type": kind, "message": "details of the request"}}
+        assert fails(_sse(start, block, text("{"), broken)) == (code, True, None)
+    unknown = {"type": "error", "error": {"type": "something_new", "message": "x"}}
+    assert fails(_sse(start, unknown)) == ("provider_error", False, None)
+
+
+def test_a_reply_that_stands_still_is_given_up_although_the_connection_lives(monkeypatch: Any) -> None:
+    """Keep-alives reset the read timeout and never reach the code that reads the reply."""
+    import anthropic
+    import httpx2 as httpx
+
+    from sqp.ai.providers import anthropic as adapter
+    from sqp.ai.providers.base import _GATEWAY_TOKEN
+
+    monkeypatch.setenv("SQP_AI_KEY_TEST", SECRET)
+    monkeypatch.setattr(adapter, "SLOWEST_TOKENS_PER_SECOND", float("inf"))
+    server = socket.create_server(("127.0.0.1", 0))
+    hung_up = threading.Event()
+
+    def serve() -> None:
+        with server, server.accept()[0] as c:
+            c.recv(65536)
+            c.sendall(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n")
+            with contextlib.suppress(OSError):
+                for _ in range(200):  # ten seconds
+                    c.sendall(_sse({"type": "ping"}))
+                    time.sleep(0.05)
+                return
+            hung_up.set()
+
+    threading.Thread(target=serve, daemon=True).start()
+    provider = AnthropicProvider(
+        1,
+        client_factory=lambda key, t: anthropic.Anthropic(
+            api_key=key,
+            max_retries=0,
+            base_url=f"http://127.0.0.1:{server.getsockname()[1]}",
+            http_client=httpx.Client(timeout=t, trust_env=False),
+        ),
+    )
+    begun = time.monotonic()
+    with pytest.raises(ProviderError) as e:
+        provider.complete(_fake_request(_GATEWAY_TOKEN))
+    assert (e.value.code, e.value.retryable, e.value.billed) == ("timeout", True, None)
+    assert time.monotonic() - begun < 5 and hung_up.wait(5)
 
 
 def _fake_request(token: Any) -> OutboundRequest:
@@ -892,3 +1053,125 @@ def test_a_run_stops_when_its_requester_loses_access(w: World, admin_client: Any
     assert got["error_code"] == "requester_not_authorized"
     assert rec.requests == []
     assert env.questions[0]["current"] is None
+
+
+def test_results_say_which_questions_are_still_being_drafted(w: World, admin_client: Any) -> None:
+    c = admin_client
+    env = ready_env(w, c)
+    url = f"/api/generation/questionnaires/{env.qn}/results"
+    assert c.get(url).json()["pending"] == []
+    run = env.start()
+    assert set(c.get(url).json()["pending"]) == {q["id"] for q in env.questions}
+    assert env.execute(run) == "completed"
+    assert c.get(url).json()["pending"] == []
+
+
+# --- a worker that died --------------------------------------------------------------------------------
+
+
+def ago(db: Any, run_id: str, minutes: int) -> None:
+    for table, col in (("generation_runs", "id"), ("generation_results", "run_id")):
+        cols = "created_at = {t}, started_at = {t}" if table == "generation_runs" else "updated_at = {t}"
+        t = f"now() - interval '{minutes} minutes'"
+        db.execute(text(f"update {table} set {cols.format(t=t)} where {col} = :id"), {"id": run_id})
+    db.commit()
+
+
+def test_a_retried_job_goes_on_where_a_dead_worker_stopped(w: World, admin_client: Any, db: Any) -> None:
+    """A deploy ends the worker while it drafts, and the job is retried."""
+    c = admin_client
+    env = ready_env(w, c, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    db.execute(
+        text("update generation_runs set status='running', started_at=now() where id=:i"), {"i": run["id"]}
+    )
+    db.commit()
+    assert env.execute(run) == "completed"  # the retried job goes on with what is still pending
+
+
+def test_a_stopped_run_whose_worker_died_is_over_some_day(w: World, admin_client: Any, db: Any) -> None:
+    c = admin_client
+    env = ready_env(w, c, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    db.execute(
+        text("update generation_runs set status='running', started_at=now() where id=:i"), {"i": run["id"]}
+    )
+    db.commit()
+    assert c.post(f"/api/generation/runs/{run['id']}/cancel").json()["status"] == "cancelling"
+    ago(db, run["id"], 60 * 24)
+    qid = run["questionnaire_id"]
+    seen = c.get(f"/api/generation/status/{qid}").json()["latest_run"]["status"]
+    assert seen not in ("queued", "running", "cancelling")  # the page offers nothing else while it is active
+
+
+def test_a_run_has_one_worker_at_a_time(w: World, admin_client: Any, db: Any) -> None:
+    from sqp.generation.runs import _alone
+
+    env = ready_env(w, admin_client, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    with _alone(w.app.state.sessionmaker, uuid.UUID(run["id"])) as mine:
+        assert mine
+        assert env.execute(run) == "queued"  # a second copy of the job leaves it to the first
+    make, cfg = env.app.state.sessionmaker, env.app.state.settings
+    assert run_generation_job(run["id"], make, cfg, env.gateway()) == "completed"
+
+
+def _job(env: Env) -> tuple[Any, Any, Any]:
+    return env.app.state.sessionmaker, env.app.state.settings, env.gateway()
+
+
+def test_a_run_that_waits_its_turn_is_not_called_interrupted(w: World, admin_client: Any, db: Any) -> None:
+    """One worker takes one job at a time, so a run can wait behind a long update of the library."""
+    env = ready_env(w, admin_client, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    url, age = f"/api/generation/runs/{run['id']}", "update generation_runs set created_at = now() - interval"
+    db.execute(text(f"{age} '20 minutes'"))
+    db.commit()
+    assert admin_client.get(url).json()["status"] == "queued"
+    assert env.start(status=409)["error"]["code"] == "run_in_progress"
+    db.execute(text("update procrastinate_jobs set status = 'failed' where args ->> 'run_id' is not null"))
+    db.commit()
+    assert admin_client.get(url).json()["status"] != "queued"  # nobody will come for it
+
+
+def test_a_worker_whose_run_was_ended_sends_nothing_more(w: World, admin_client: Any, db: Any) -> None:
+    qs = ("Is customer data encrypted at rest?", "Is all customer data encrypted at rest with AES-256?")
+    answer, later = citing_first(), []
+
+    def slow(req: Any) -> Any:
+        if not later:
+            ago(db, first["id"], 20)
+            later.append(env.start()["id"])  # ends the first run as interrupted
+        return answer(req)
+
+    rec = RecordingProvider(respond=slow)
+    env = ready_env(w, admin_client, rec, questions=qs)
+    first = env.start()
+    assert run_generation_job(first["id"], *_job(env)) == "failed"
+    got = admin_client.get(f"/api/generation/runs/{first['id']}").json()
+    assert len(rec.requests) == 1 and (got["done"], got["total"]) == (2, 2)
+    assert got["counts"] == {"drafted": 1, "cancelled": 1}
+
+
+def test_a_draft_saved_just_before_a_worker_died_is_not_paid_for_twice(
+    w: World, admin_client: Any, monkeypatch: Any
+) -> None:
+    from sqp.generation import runs
+
+    rec = RecordingProvider(respond=citing_first())
+    env = ready_env(w, admin_client, rec, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+
+    class Killed(BaseException):
+        pass
+
+    def die(*_: Any) -> None:
+        raise Killed
+
+    with monkeypatch.context() as m:
+        m.setattr(runs, "record", die)
+        with pytest.raises(Killed):
+            run_generation_job(run["id"], *_job(env))
+    assert run_generation_job(run["id"], *_job(env)) == "completed"
+    got = admin_client.get(f"/api/generation/runs/{run['id']}").json()
+    assert len(rec.requests) == 1 and got["counts"] == {"drafted": 1} and got["done"] == 1

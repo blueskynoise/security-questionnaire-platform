@@ -1,5 +1,6 @@
 // M3: historical import and candidate review. Types mirror sqp/history (ingest.py, normalize.py).
 import { api } from "./api";
+import type { Problem } from "./generation";
 
 export type IngestState =
   | "queued"
@@ -10,7 +11,11 @@ export type IngestState =
   | "expanded"
   | "unsupported"
   | "failed"
-  | "rejected";
+  | "rejected"
+  | "excluded";
+
+export type ExclusionReason = "not_a_questionnaire" | "not_needed" | "covered_elsewhere" | "unreadable" | "other";
+export type WaitingFor = "encoding" | "no_question_column" | "changed_layout" | "unsure";
 
 export interface MetaValue {
   value: string;
@@ -27,6 +32,11 @@ export interface Batch {
   created_at: string;
   updated_at: string;
   file_states: Partial<Record<IngestState, number>>;
+  /** Files a person has to decide about: which columns to read, try again, or leave out. */
+  attention: number;
+  /** In the list only. */
+  questionnaires?: number;
+  answers?: number;
 }
 
 export interface HistoryFile {
@@ -44,6 +54,10 @@ export interface HistoryFile {
   template_fingerprint: string | null;
   /** "automatic": read with a confident detected structure, without an operator confirmation. */
   structure_source?: "automatic" | null;
+  waiting_for: WaitingFor | null;
+  exclusion: { reason: ExclusionReason; note: string | null; at: string; from: IngestState } | null;
+  /** The first copy of a duplicate; `import` is set when that is in another import. */
+  original: { id: string; name: string | null; state: IngestState; import: { id: string; label: string } | null } | null;
   archive: {
     entries: number;
     skipped: { name: string; reason: string }[];
@@ -89,18 +103,36 @@ export interface Reconciliation {
   };
   check_failures: Record<string, string[]>;
   ingestion_complete: boolean;
+  analysis: { covered: boolean; running: boolean };
   files: HistoryFile[];
+}
+
+export interface RunStats {
+  ai?: {
+    wordings: number;
+    wordings_not_readable: number;
+    groups: number;
+    groups_without_result: number;
+    groups_reused: number;
+    requests: number;
+    stopped: string | null;
+    stopped_message: string | null;
+  };
+  topics_new?: number;
+  topics_rare?: number;
+  [key: string]: unknown;
 }
 
 export interface Run {
   id: string;
   display_id: string;
-  status: "queued" | "running" | "completed" | "failed";
-  mode: string;
+  status: "queued" | "running" | "cancelling" | "cancelled" | "completed" | "failed";
+  mode: "deterministic" | "ai_assisted";
   engine_version: string;
   config: Record<string, number>;
   input_count: number;
-  stats: Record<string, unknown>;
+  stats: RunStats;
+  progress: { stage: "sorting" | "reading" | "storing"; done: number; total: number; at: string } | null;
   error: { message: string } | null;
   started_at: string | null;
   finished_at: string | null;
@@ -200,12 +232,6 @@ export interface CandidateDetail extends Candidate {
   related: Related[];
 }
 
-export interface Queue {
-  total: number;
-  items: Candidate[];
-  open_counts: { proposals: number; attention: number };
-}
-
 export interface SearchHit {
   answer_version_id: string;
   hist_id: string;
@@ -221,6 +247,33 @@ export interface SearchHit {
   candidates: { display_id: string; status: string }[];
 }
 
+/** The decision a past answer is part of, open or made. */
+export interface Decision {
+  topic_id: string;
+  display_id: string;
+  category: TopicCategory;
+  status: "open" | "waiting" | "deferred" | "settled";
+}
+
+/** One wording, and how often it was given. Counts describe the past, not what is true. */
+export interface PastGroup extends Omit<SearchHit, "candidates"> {
+  times: number;
+  questionnaires: number;
+  customers: number;
+  since: string | null;
+  decision: Decision | null;
+}
+
+export interface PastGroups {
+  total: number;
+  answers: number;
+  items: PastGroup[];
+  /** Nothing had every word, so these share the rarer half of them. */
+  closest: boolean;
+  /** Whether the best of them was given to something like this question, or is only the nearest there is. */
+  asked_before: boolean;
+}
+
 export interface Coverage {
   run: Run | null;
   answers?: number;
@@ -233,35 +286,70 @@ export interface Coverage {
   note?: string;
 }
 
-export const HISTORY_KEY = ["history"] as const;
+export type TopicCategory = "ready" | "choice" | "conflict" | "outdated" | "scope" | "expert" | "kept_out";
 
-export const STATE_LABELS: Record<
-  IngestState,
-  { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }
-> = {
-  queued: { label: "Queued", tone: "neutral" },
-  processing: { label: "Processing", tone: "info" },
-  extracted: { label: "Imported", tone: "success" },
-  awaiting_mapping: { label: "Needs structure", tone: "warning" },
-  duplicate: { label: "Duplicate file", tone: "neutral" },
-  expanded: { label: "Archive expanded", tone: "neutral" },
-  unsupported: { label: "Unsupported", tone: "warning" },
-  failed: { label: "Failed", tone: "danger" },
-  rejected: { label: "Rejected", tone: "danger" },
+export const CATEGORY_ORDER: TopicCategory[] = ["conflict", "expert", "outdated", "scope", "choice", "ready"];
+/** After a count: "3 with conflicting answers". */
+export const CATEGORY_PHRASES: Record<TopicCategory, string> = {
+  conflict: "with conflicting answers",
+  expert: "needing expert input",
+  outdated: "possibly outdated",
+  scope: "differing in scope",
+  choice: "with several answers",
+  ready: "ready to confirm",
+  kept_out: "restricted",
+};
+
+/** What past answers hold, what is left to decide, and what building the library would do now. */
+export interface LibraryState {
+  answers: number;
+  questionnaires: number;
+  /** Something was imported, or left out, since the last time the library was built, or that was done the earlier way. */
+  behind: boolean;
+  /** Built before answers were grouped by question: every sentence is still a decision of its own. */
+  older: boolean;
+  ai: {
+    ready: boolean;
+    model: string | null;
+    problems: Problem[];
+    estimate: { wordings: number; requests: number; usd: number | null } | null;
+  };
+  active: Run | null;
+  last: Run | null;
+  failed: Run | null;
+  decisions: {
+    open: number;
+    waiting: number;
+    deferred: number;
+    settled: number;
+    kept_out: number;
+    by_category: Partial<Record<TopicCategory, number>>;
+  };
+}
+
+export const HISTORY_KEY = ["history"] as const;
+export const LIBRARY_KEY = [...HISTORY_KEY, "library"] as const;
+
+export const EXCLUSION_REASONS: Record<ExclusionReason, string> = {
+  not_a_questionnaire: "It isn't a questionnaire",
+  not_needed: "We don't need its answers",
+  covered_elsewhere: "Its answers are in another file",
+  unreadable: "It can't be read",
+  other: "Another reason",
 };
 
 export const META_SOURCE: Record<string, string> = {
   operator: "entered at upload",
-  batch_default: "batch default",
+  batch_default: "set for the import",
   file_name: "read from the file name",
 };
 
 export const FLAG_LABELS: Record<string, string> = {
-  universal_claim: "Universal wording",
-  customer_commitment: "Customer commitment",
-  time_specific: "Time-specific",
-  sensitive: "Possibly sensitive",
-  possible_gap: "Possible control gap",
+  universal_claim: "Sweeping wording",
+  customer_commitment: "Promise to one customer",
+  time_specific: "Tied to a date",
+  sensitive: "May be sensitive",
+  possible_gap: "May admit a gap",
   embedded_instructions: "Embedded instructions (not followed)",
   contradiction: "Contradicted",
   value_conflict: "Different values",
@@ -276,32 +364,14 @@ export const RELATION_LABELS: Record<string, string> = {
   outdated: "Different time",
 };
 
-export const ROUTE_LABELS: Record<string, string> = {
-  recurrence: "Recurring",
-  explicit: "Selected by a reviewer",
-  live_demand: "Asked in live work",
-  attention: "Needs attention",
-};
-
-export const STATUS_LABELS: Record<CandidateStatus, string> = {
-  open: "Open",
-  accepted: "Accepted as candidate",
-  edited_accepted: "Accepted after correction",
-  rejected: "Rejected",
-  deferred: "Deferred",
-  history_only: "Kept as history",
-  superseded: "Superseded",
-  merged: "Merged into another candidate",
-};
-
 export const COVERAGE_LABELS: Record<string, string> = {
   accepted_as_stated: "Accepted as stated",
   accepted_after_correction: "Accepted after correction",
   awaiting_review: "Awaiting review",
-  deferred: "Deferred",
-  kept_as_history_or_rejected: "Kept as history or rejected",
-  needs_scope_or_contradiction_review: "Needs scope or contradiction review",
-  history_only_never_proposed: "History only (below threshold)",
+  deferred: "Set aside for later",
+  kept_as_history_or_rejected: "Decided: not used",
+  needs_scope_or_contradiction_review: "Scope or contradiction still open",
+  history_only_never_proposed: "Too rare to suggest; still searchable",
 };
 
 export const EXCLUSION_LABELS: Record<string, string> = {
@@ -313,35 +383,6 @@ export const EXCLUSION_LABELS: Record<string, string> = {
   no_claim: "No statement found",
 };
 
-/** Upload one file as the raw request body (no multipart), as the live import does. */
-export async function uploadHistoryFile(
-  batchId: string,
-  file: File,
-): Promise<HistoryFile> {
-  const headers: Record<string, string> = {
-    "X-SQP-Client": "web",
-    "Content-Type": "application/octet-stream",
-  };
-  const csrf = document.cookie
-    .split("; ")
-    .find((c) => c.startsWith("sqp_csrf="))
-    ?.slice("sqp_csrf=".length);
-  if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf);
-  const res = await fetch(
-    `/api/history/batches/${batchId}/files?filename=${encodeURIComponent(file.name)}`,
-    {
-      method: "POST",
-      headers,
-      credentials: "same-origin",
-      body: file,
-    },
-  );
-  const data = await res.json().catch(() => null);
-  if (!res.ok)
-    throw new Error(data?.error?.message ?? `Upload failed (${res.status})`);
-  return data as HistoryFile;
-}
-
 export const historyApi = {
   batches: () => api<Batch[]>("/api/history/batches"),
   batch: (id: string) => api<Reconciliation>(`/api/history/batches/${id}`),
@@ -349,38 +390,21 @@ export const historyApi = {
     label: string;
     defaults: Record<string, string | null>;
   }) => api<Batch>("/api/history/batches", { method: "POST", body }),
+  rename: (id: string, label: string) => api<Batch>(`/api/history/batches/${id}`, { method: "PATCH", body: { label } }),
+  setCustomers: (files: { id: string; customer_name: string | null }[]) =>
+    api<{ files: HistoryFile[] }>("/api/history/files/customers", { method: "POST", body: { files } }),
+  exclude: (body: { ids: string[]; reason: ExclusionReason; note: string | null }) =>
+    api<{ files: HistoryFile[] }>("/api/history/files/exclude", { method: "POST", body }),
+  restore: (ids: string[]) => api<{ files: HistoryFile[] }>("/api/history/files/restore", { method: "POST", body: { ids } }),
   retry: (id: string) =>
     api<HistoryFile>(`/api/history/files/${id}/retry`, { method: "POST" }),
   runs: () => api<Run[]>("/api/history/runs"),
-  startRun: () => api<Run>("/api/history/runs", { method: "POST", body: {} }),
+  library: () => api<LibraryState>("/api/history/library"),
+  build: (withAi?: boolean) => api<Run>("/api/history/library/build", { method: "POST", body: { with_ai: withAi ?? null } }),
+  cancelRun: (id: string) => api<Run>(`/api/history/runs/${id}/cancel`, { method: "POST" }),
   coverage: () => api<Coverage>("/api/history/coverage"),
-  queue: (p: { lane: string; status: string; sort: string; offset?: number }) =>
-    api<Queue>(
-      `/api/history/candidates?lane=${p.lane}&status=${p.status}&sort=${p.sort}&limit=100&offset=${p.offset ?? 0}`,
-    ),
   candidate: (id: string) =>
     api<CandidateDetail>(`/api/history/candidates/${id}`),
-  decide: (
-    id: string,
-    body: {
-      action: string;
-      revision: number;
-      statement?: string;
-      reason?: string;
-    },
-  ) =>
-    api<Candidate>(`/api/history/candidates/${id}/decision`, {
-      method: "POST",
-      body,
-    }),
-  bulk: (body: { ids: string[]; action: string; reason?: string }) =>
-    api<{
-      decided: string[];
-      skipped: { display_id?: string; reason: string }[];
-    }>("/api/history/candidates/bulk-decision", {
-      method: "POST",
-      body,
-    }),
   split: (
     id: string,
     body: { sources: string[]; revision: number; statement?: string },
@@ -389,12 +413,6 @@ export const historyApi = {
       `/api/history/candidates/${id}/split`,
       { method: "POST", body },
     ),
-  merge: (body: {
-    ids: string[];
-    statement: string;
-    acknowledge_differences: boolean;
-  }) =>
-    api<Candidate>("/api/history/candidates/merge", { method: "POST", body }),
   promote: (body: {
     answer_version_id: string;
     category: string;
@@ -404,15 +422,43 @@ export const historyApi = {
     api<Candidate>("/api/history/candidates/promote", { method: "POST", body }),
   // Restriction is stored state set by people with authority; a classifier never clears it.
   markAnswerRestricted: (id: string, reason: string) =>
-    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "POST", body: { reason } }),
+    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "POST", body: { reason, same_wording: true } }),
   clearAnswerRestriction: (id: string, reason: string) =>
-    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "DELETE", body: { reason } }),
+    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "DELETE", body: { reason, same_wording: true } }),
   markCandidateRestricted: (id: string, reason: string) =>
     api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "POST", body: { reason } }),
   clearCandidateRestriction: (id: string, reason: string) =>
-    api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "DELETE", body: { reason } }),
-  search: (q: string, coverage: string, offset = 0) =>
-    api<{ total: number; items: SearchHit[]; duration_ms: number }>(
-      `/api/history/search?q=${encodeURIComponent(q)}${coverage ? `&coverage=${coverage}` : ""}&limit=50&offset=${offset}`,
-    ),
+    api<{ decision: { id: string; status: string } | null }>(`/api/history/candidates/${id}/restriction`, { method: "DELETE", body: { reason } }),
+  /** Past answers, equal wordings once. */
+  grouped: (p: { q?: string; rare?: boolean; questionnaire?: string | null; closest?: boolean; limit?: number; offset?: number }) => {
+    const s = new URLSearchParams({ q: (p.q ?? "").slice(0, 1000), limit: String(p.limit ?? 20), offset: String(p.offset ?? 0) });
+    if (p.rare) s.set("coverage", "history_only");
+    if (p.questionnaire) s.set("questionnaire", p.questionnaire);
+    if (p.closest) s.set("closest", "true");
+    return api<PastGroups>(`/api/history/search/grouped?${s}`);
+  },
+  /** Every time one wording was given. */
+  said: (answerVersionId: string) => api<{ total: number; items: SearchHit[] }>(`/api/history/search?same_as=${answerVersionId}&limit=50`),
 };
+
+/** A past answer in one line: what was picked, and what was said. */
+export const pastText = (h: { choice: string | null; answer: string | null }) => [h.choice?.trim() && `${h.choice.trim()}.`, h.answer].filter(Boolean).join(" ");
+
+interface Written {
+  choice?: string | null;
+  text: string;
+}
+/** A past answer as the beginning of a draft. The yes or no goes where the question wants it, and stays in the text
+ *  when it has no place for one: "Partial" is half of what was said. A choice already made is kept. */
+export function beginWith(h: { choice: string | null; answer: string | null }, options: string[], before: Written): Written {
+  const option = h.choice ? options.find((o) => o.toLowerCase() === h.choice!.trim().toLowerCase()) : undefined;
+  const said = (option && h.answer?.trim()) || pastText(h);
+  const text = before.text.trim() ? `${before.text.trimEnd()}\n${said}` : said;
+  return option && !before.choice?.trim() ? { text, choice: option } : { text };
+}
+/** Takes that out again. What was written or picked since is the person's own: then nothing is taken out of the text,
+ *  and a choice they changed stays. */
+export function takeBack(added: Written, before: Written, now: Written): Written | null {
+  if (now.text !== added.text) return null;
+  return added.choice && now.choice === added.choice ? { text: before.text, choice: null } : { text: before.text };
+}

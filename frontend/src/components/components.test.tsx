@@ -11,12 +11,12 @@ import { useState } from "react";
 
 describe("badges carry text, not just color", () => {
   it("eligibility states the reason", () => {
-    render(<EligibilityBadge eligible={false} reason="Stale" />);
-    expect(screen.getByText("Not eligible · Stale")).toBeInTheDocument();
+    render(<EligibilityBadge eligible={false} reason="Review overdue" />);
+    expect(screen.getByText("Can't be used: Review overdue")).toBeInTheDocument();
   });
   it("unknown disclosure falls back to an explicit label", () => {
     render(<DisclosureBadge level="something-new" />);
-    expect(screen.getByText("Disclosure unknown")).toBeInTheDocument();
+    expect(screen.getByText("Sharing not decided")).toBeInTheDocument();
   });
   it("unknown statuses still render their text", () => {
     render(<StatusBadge kind="answer" status="mystery" />);

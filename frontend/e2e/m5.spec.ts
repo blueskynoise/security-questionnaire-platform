@@ -2,13 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-// M5 journey with the deterministic test provider (no network, no cost): an administrator configures a
-// provider, authorizes it and the data in the AI processing settings, drafts every unresolved question,
+// M5 journey with the deterministic test provider (no network, no cost): an administrator turns
+// AI on in one confirmed step, stops and allows one questionnaire by name, drafts every unresolved question,
 // reads why each one was drafted or left unresolved, and finds the drafts waiting for a person — never
 // approved. axe runs in both themes on the new screens. All data is synthetic.
 test.describe.configure({ mode: "serial" });
 test.skip(process.env.SQP_E2E_ENVIRONMENT === "demo", "production journey; demo runs demo.spec.ts");
-test.setTimeout(180_000);
+test.setTimeout(90_000);
 
 const ADMIN = { name: "E2E Admin", email: "admin@e2e.test", password: "e2e owner passphrase 1" };
 const SHOTS = process.env.SQP_SCREENSHOTS;
@@ -96,63 +96,75 @@ test("drafting is unavailable until an administrator configures and authorizes A
   await page.goto(`/questionnaires/${qnId}`);
   await page.getByRole("button", { name: "Draft with AI" }).click();
   const dialog = page.getByRole("dialog", { name: "Draft answers with AI" });
-  await expect(dialog.getByText("AI drafting is not available")).toBeVisible();
-  await expect(dialog.getByText("You can keep answering manually.", { exact: false })).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Everything that is missing, at once, with the way to fix it.
+  await expect(dialog.getByText("No AI connection is set up.")).toBeVisible();
+  await expect(dialog.getByText("You can keep answering by hand.", { exact: false })).toBeVisible();
+  await axe(page, "drafting-not-ready");
+  await dialog.getByRole("link", { name: "Open AI settings" }).click();
+  await expect(page.getByRole("heading", { name: "What AI helps with" })).toBeVisible();
 });
 
-test("configure a provider, authorize it and the data, set limits", async () => {
+test("turn AI on in one confirmed step", async () => {
+  await page.getByLabel("Provider", { exact: true }).selectOption("deterministic");
+  await page.getByLabel("Answer questionnaires").check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Let AI read this?" });
+  await expect(confirm.getByText(/every approved statement that answers may use/)).toBeVisible();
+  await axe(page, "confirm-ai");
+  await confirm.getByRole("button", { name: "Allow and save" }).click();
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await expect(page.getByText("Connected.")).toBeVisible();
+  await bothThemes(page, "ai-settings");
+  await page.getByText("Advanced", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Limits" })).toBeVisible();
+  // A limit the deployment would not honour is refused, with the effective one named.
+  await page.getByLabel("Monthly limit (USD)").fill("9000");
+  await page.getByRole("button", { name: "Save limits" }).click();
+  await expect(page.getByText(/This deployment allows at most \$/)).toBeVisible();
+  await axe(page, "ai-settings-advanced");
+});
+
+test("stop AI from reading one questionnaire, by name, and allow it again where it matters", async () => {
   await page.goto("/settings/ai");
-  await expect(page.getByRole("heading", { name: "Processing policy" })).toBeVisible();
-  await expect(page.getByText("No provider configured.", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Add provider" }).click();
-  const add = page.getByRole("dialog", { name: "Add provider" });
-  await add.getByLabel("Name").fill("Test provider (no AI)");
-  await add.getByLabel("Provider").selectOption("deterministic");
-  await add.getByLabel("Model").selectOption("deterministic-v1");
-  await add.getByRole("button", { name: "Save" }).click();
-  await expect(add).toBeHidden();
-  await expect(page.getByText("External AI processing is disabled by the processing policy.").first()).toBeVisible();
+  await page.getByRole("main").getByText("Questionnaires", { exact: true }).click();
+  await page.getByRole("button", { name: "Stop AI from reading M5 drafting review (synthetic)" }).click();
+  const stop = page.getByRole("dialog", { name: "Stop AI from reading this?" });
+  await stop.getByLabel("Reason").fill("Waiting for the customer's consent");
+  await axe(page, "stop-dialog");
+  await stop.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByText(/stopped by E2E Admin: Waiting for the customer's consent/)).toBeVisible();
 
-  await page.getByLabel("Mode", { exact: true }).selectOption("authorized_sources");
-  await page.getByLabel(/Test provider \(no AI\) · deterministic-v1/).check();
-  await page.getByRole("button", { name: "Save policy" }).click();
-  const confirm = page.getByRole("dialog", { name: "Confirm: this expands external AI processing" });
-  await confirm.getByRole("button", { name: "Confirm" }).click();
-  await expect(page.getByText("Ready for answer drafting.")).toBeVisible();
-
-  for (const card of ["Live questionnaires", "Approved knowledge"]) {
-    await page.locator("div", { has: page.getByRole("heading", { name: card, exact: true }) }).last().getByRole("button", { name: "Authorize all for drafting" }).click();
-    await page.getByRole("dialog", { name: "Confirm: this expands external AI processing" }).getByRole("button", { name: "Confirm" }).click();
-    await expect(page.getByText(/Authorized \d+; \d+ already authorized\./).first()).toBeVisible();
-  }
-  // A credential is reported only as configured or not; no value is ever in the page.
-  await expect(page.getByRole("heading", { name: "Spending and usage limits" })).toBeVisible();
-  await bothThemes(page, "ai-processing");
+  await page.goto(`/questionnaires/${qnId}`);
+  await page.getByRole("button", { name: "Draft with AI" }).click();
+  const dialog = page.getByRole("dialog", { name: "Draft answers with AI" });
+  await expect(dialog.getByText("AI was told not to read this questionnaire.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Let AI read this questionnaire" }).click();
+  await expect(dialog.getByRole("button", { name: "Start drafting" })).toBeVisible();
+  await page.keyboard.press("Escape");
 });
 
 test("draft every unresolved question; drafts wait for a person", async () => {
   await page.goto(`/questionnaires/${qnId}`);
   await page.getByRole("button", { name: "Draft with AI" }).click();
   const dialog = page.getByRole("dialog", { name: "Draft answers with AI" });
-  await dialog.getByLabel(/All unresolved/).check();
-  await expect(dialog.getByText("Drafts are never approved or exported automatically.")).toBeVisible();
+  await dialog.getByLabel(/All unanswered/).check();
+  await expect(dialog.getByText(/Drafts are never approved or exported automatically\./)).toBeVisible();
   await axe(page, "draft-dialog");
   await dialog.getByRole("button", { name: "Start drafting" }).click();
   // The worker drafts in the background; the list refreshes as questions finish.
   const list = page.getByRole("listbox");
   await expect(list.getByText("AI draft", { exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(list.getByText("No knowledge", { exact: true })).toBeVisible();
+  await expect(list.getByText("No match", { exact: true }).or(list.getByText("Not covered", { exact: true }))).toBeVisible();
 
   await list.getByText("Are backups of the E2E synthetic service encrypted", { exact: false }).click();
-  await page.getByRole("group", { name: "Panel" }).getByRole("button", { name: "AI", exact: true }).click();
   const panel = page.getByRole("region", { name: "AI drafting result" });
   await expect(panel.getByText("AI draft saved")).toBeVisible();
   await expect(panel.getByText(STATEMENT)).toBeVisible();
   await expect(page.getByRole("region", { name: "Answer" }).getByText("Drafted", { exact: true }).first()).toBeVisible();
 
   await list.getByText("cyber insurance carrier", { exact: false }).click();
-  await expect(panel.getByText("Not enough knowledge")).toBeVisible();
+  await expect(panel.getByRole("heading", { name: /No matching statement|The statements don't answer this/ })).toBeVisible();
   await bothThemes(page, "workspace-ai-result");
 
   const questions = await call<{ status: string }[]>("GET", `/api/questionnaires/${qnId}/questions`);

@@ -255,8 +255,19 @@ _PARTY = [
     ),
 ]
 
+# Plans that exist: every questionnaire has a response plan, a recovery plan, a pricing plan. What is left
+# after taking them out is an intention.
+_PLAN_DOCUMENT = _rx(
+    r"\b(?:response|recovery|continuity|contingency|resilience|crisis|incident|disaster|emergency|backup|"
+    r"security|test|testing|audit|training|communications?|capacity|management|treatment|business|enterprise|"
+    r"professional|premium|standard|basic|starter|free|paid|pricing|subscription|support|service) plans?\b|"
+    r"\bplans? (?:to|for) (?:respond\w*|recover\w*|restor\w*|resum\w*|continu\w*|handl\w*|react\w*|contain\w*|"
+    r"deal\w*|incidents?|emergenc\w*|disasters?|outages?|disruptions?)\b"
+)
 _PLANNED = _rx(
-    r"\b(?:plan(?:s|ned|ning)?|will be|roadmap|by (?:q[1-4]|the end of|end of)|intend\w*|migrating|in progress|"
+    r"\b(?:plans? (?:to|on|for)|plans? (?:is|are) to|(?:we|they|team|and|also|currently|still) plans?|"
+    r"planning (?:to|on|for)|(?:is|are|were) planning)\b|"
+    r"\b(?:planned|will be|roadmap|by (?:q[1-4]|the end of|end of)|intend\w*|migrating|in progress|"
     r"upcoming|expected to (?:be|complete)|next (?:year|quarter)|working towards?|pilot\w*)\b"
 )
 _TIME_SPECIFIC = _rx(
@@ -295,7 +306,7 @@ _KINDS = [
 ]
 
 _SENSITIVE = _rx(
-    r"\b\d+\.\d+\.\d+\b|\bv\d+\.\d+\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[a-z0-9-]+\.(?:internal|corp|local|lan|intra)\b|"
+    r"\b\d+\.\d+\.\d+\b|\bv\d+\.\d+\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?<![a-z0-9-])[a-z0-9-]+\.(?:internal|corp|local|lan|intra)\b|"
     r"\b(?:unpatched|vulnerable|cve-\d{4}-\d+|known (?:gaps?|issues?|vulnerabilit\w*|weakness\w*)|not (?:yet )?covered|"
     r"exception list|hostnames?|ip address\w*|firewall rules?|subnets?|no ci\b|does not have ci|without ci|root password|"
     r"shared (?:admin |root )?(?:account|password|credential)s?)\b",
@@ -657,9 +668,9 @@ def extract(
             cues["party"] = [hit]
             break
 
-    if _PLANNED.search(low):
+    if planned := _first(_PLANNED, _PLAN_DOCUMENT.sub(" ", low)):
         timing = "planned"
-        cues["timing"] = [_first(_PLANNED, low) or ""]
+        cues["timing"] = [planned]
     elif _TIME_SPECIFIC.search(low):
         timing = "time_specific"
         cues["timing"] = [_first(_TIME_SPECIFIC, low) or ""]
@@ -698,10 +709,11 @@ def extract(
 
     drop = set(_CUE_WORDS)
     drop.update(stem(t) for t in scope_tokens)
+    scope_stems = {stem(w) for w in _SCOPE_NOUNS}
     subject = frozenset(
         s
         for s in content_stems(raw)
-        if s not in drop and s not in {stem(w) for w in _SCOPE_NOUNS} and not s.isdigit() and s not in values
+        if s not in drop and s not in scope_stems and not s.isdigit() and s not in values
     )
     return Features(
         polarity=polarity,

@@ -42,8 +42,9 @@ INGEST_STATES = (
     "unsupported",
     "failed",
     "rejected",
+    "excluded",
 )
-RUN_STATUSES = ("queued", "running", "completed", "failed")
+RUN_STATUSES = ("queued", "running", "cancelling", "cancelled", "completed", "failed")
 PROPOSAL_STATUSES = (
     "open",
     "accepted",
@@ -63,6 +64,8 @@ CONFLICT_KINDS = (
     "outdated",
     "scope_variant",
 )
+TOPIC_STATUSES = ("open", "waiting", "deferred", "settled", "superseded")
+TOPIC_CATEGORIES = ("ready", "choice", "conflict", "outdated", "scope", "expert", "kept_out")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -124,6 +127,12 @@ class NormalizationRun(Base):
     stats: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     error: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     requested_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
+    # X4: how the wordings were divided for a model (their keys, group by group), so that the next run
+    # asks only about groups that changed; and how far a run in progress has come.
+    blocks: Mapped[list[list[str]]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb"), deferred=True
+    )
+    progress: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     started_at: Mapped[OptTimestamp]
     finished_at: Mapped[OptTimestamp]
     created_at: Mapped[Timestamp]
@@ -234,6 +243,74 @@ class Proposal(Base):
     # M4: the knowledge item drafted from this candidate. Drafting is not approval (INV-5 still holds).
     knowledge_item_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     created_at: Mapped[Timestamp]
+    # X4: the decision this statement is part of; what a model or the rules said about it (scope, time,
+    # who could receive it, what to check; suggestions only); and the wordings it stands for.
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("library_topics.id", ondelete="SET NULL"), index=True
+    )
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    digests: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+
+
+class LibraryTopic(Base):
+    """One decision for a person: a question, and the statements past answers give to it (X4).
+
+    A topic holds no permission and no truth. Settling it turns chosen statements into drafts, and those
+    are approved separately, as any other statement is."""
+
+    __tablename__ = "library_topics"
+    __table_args__ = (
+        CheckConstraint(_in("status", TOPIC_STATUSES), name="status"),
+        CheckConstraint(_in("category", TOPIC_CATEGORIES), name="category"),
+        CheckConstraint(_in("origin", ("rules", "ai")), name="origin"),
+        Index("ix_library_topics_queue", "status", "category", "score"),
+        Index("ix_library_topics_key", "key"),
+    )
+
+    id: Mapped[UUIDPk]
+    display_id: Mapped[str] = mapped_column(String(20), unique=True)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("normalization_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    key: Mapped[str] = mapped_column(String(40))  # stable: hash of every wording it covers
+    question: Mapped[str] = mapped_column(Text)
+    area: Mapped[str] = mapped_column(String(30), default="other", server_default="other")
+    relation: Mapped[str] = mapped_column(String(20), default="single", server_default="single")
+    decide: Mapped[str] = mapped_column(Text, default="", server_default="")
+    origin: Mapped[str] = mapped_column(String(10), default="rules", server_default="rules")
+    category: Mapped[str] = mapped_column(String(20), default="ready", server_default="ready")
+    score: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    priority: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    # Earlier decisions on the same subject (candidate ids), shown beside what is new.
+    context: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    status: Mapped[str] = mapped_column(String(20), default="open", server_default="open")
+    note: Mapped[str | None] = mapped_column(Text)
+    asked_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
+    outcome: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
+    decided_at: Mapped[OptTimestamp]
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[Timestamp]
+
+
+class LibraryResult(Base):
+    """What a model returned for one group of wordings. Reused while those wordings and the prompt stay
+    the same, so a repeated analysis sends nothing twice. Internal working data, never shown as fact."""
+
+    __tablename__ = "library_results"
+    __table_args__ = (UniqueConstraint("key", "prompt_digest", "model", name="library_result"),)
+
+    id: Mapped[UUIDPk]
+    key: Mapped[str] = mapped_column(String(64))
+    prompt_id: Mapped[str] = mapped_column(String(60))
+    prompt_digest: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(80))
+    items: Mapped[list[str | None]] = mapped_column(JSONB)  # wording key per item number; None: a question
+    output: Mapped[Any] = mapped_column(JSONB)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("normalization_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[Timestamp]
 
 
 class AnswerRestriction(Base):
@@ -290,6 +367,8 @@ __all__ = [
     "ClusterConflict",
     "ClusterMember",
     "ImportBatch",
+    "LibraryResult",
+    "LibraryTopic",
     "NormalizationRun",
     "Proposal",
     "ProposalSource",

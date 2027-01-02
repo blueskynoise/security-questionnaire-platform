@@ -19,11 +19,12 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 | M1 Foundation | Tested, with known limitations (`docs/evidence/M1.md`). Reviewed in a separate agent context with no access to the implementation conversation (`docs/evidence/M1-review.md`); material findings fixed with regression tests. Not Independently verified in the D19 sense (that needs the product owner or another reviewer) |
 | M2 Manual questionnaire operations | Tested, with known limitations (`docs/evidence/M2.md`). Code-reviewed in a separate agent context; not Independently verified in the D19 sense. No assessment-platform compatibility is claimed ("Structure preserved" only) |
 | M3 Historical ingestion and normalization | Tested on synthetic data only, with known limitations (`docs/evidence/M3.md`); paraphrase grouping is weak. Code-reviewed in a separate agent context; not Independently verified in the D19 sense. No real-world effectiveness is claimed |
-| M3.1 Normalization research | Tested, with known limitations (`docs/evidence/M3.1-completion.md`, `M3.1-D-oob.md`). Exact grouping stays the product default. Approach D is experimental: criterion 2 failed, holdout2 sealed, no rerun planned |
+| M3.1 Normalization research | Tested, with known limitations (`docs/evidence/M3.1-completion.md`, `M3.1-D-oob.md`). Exact grouping stays the product default. Approach D is experimental: criterion 2 failed, holdout2 was sealed for it until the review in X9 used it, no rerun planned |
 | D27 Processing authorization | Tested and reviewed by a separate agent (`docs/12-data-processing-policy.md` Appendix C); closeout 2026-12-08 (12 §5.7, §6, R-PROV). No product feature calls a model yet |
 | M4 Governed knowledge | In progress |
 | M5 | Planned |
 | **C1 Product-owner acceptance and real AI validation** | **Changed 2027-01-01 (D28):** hands-on acceptance is replaced by an agent-run assessment on synthetic data. First assessment done out of band, not through the API (`docs/evidence/C1-ai-evaluation.md`): drafting good, retrieval weak on reworded questions. Not Independently verified. The exit decision is still the product owner's |
+| **X1–X7 Product experience** | **Tested** on synthetic data (D29–D32). Plan, acceptance criteria, evidence and open points in `15-product-experience.md` |
 | M6–M9 | Planned; not started before C1 is approved |
 | Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
 | Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |

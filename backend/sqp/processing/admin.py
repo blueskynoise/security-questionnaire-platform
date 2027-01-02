@@ -39,10 +39,17 @@ from sqp.models import (
     Questionnaire,
 )
 from sqp.models._types import utcnow
-from sqp.models.processing import HOLD_KINDS, RECORD_KINDS
+from sqp.models.processing import HOLD_KINDS, RECORD_KINDS, STANDING_KINDS
 from sqp.processing import credentials
-from sqp.processing.boundary import current_policy, record_digest
-from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
+from sqp.processing.boundary import EXTERNALLY_DISCLOSABLE, current_policy, record_digest
+from sqp.processing.eligibility import (
+    EXCLUDABLE,
+    Identifiers,
+    Mode,
+    Sensitivity,
+    Workload,
+    left_out,
+)
 
 
 class AdminError(Exception):
@@ -60,6 +67,10 @@ class PolicyInput:
     # {destination_id: [workloads]}. The configuration digest is pinned by the server, never supplied.
     destinations: dict[str, list[str]] | None = None
     note: str | None = None
+    # {kind: [workloads]}. None keeps what the policy in force says.
+    standing: dict[str, list[str]] | None = None
+    # Approved statements left out of it, by who may see them. None keeps what the policy in force says.
+    knowledge_excluded: list[str] | None = None
 
 
 def config_digest(
@@ -120,6 +131,8 @@ def _values(row: ProcessingPolicy | None) -> dict[str, Any]:
             "identifiers": Identifiers.PSEUDONYMIZE,
             "dual_approval": False,
             "destinations": {},
+            "standing": {},
+            "knowledge_excluded": ["internal"],
         }
     return {
         "mode": Mode(row.mode),
@@ -127,6 +140,8 @@ def _values(row: ProcessingPolicy | None) -> dict[str, Any]:
         "identifiers": Identifiers(row.identifiers),
         "dual_approval": row.dual_approval,
         "destinations": row.destinations or {},
+        "standing": row.standing or {},
+        "knowledge_excluded": row.knowledge_excluded,
     }
 
 
@@ -164,7 +179,28 @@ def classify(old: dict[str, Any], new: dict[str, Any]) -> tuple[list[str], list[
             and od[dest].get("config_digest") != nd[dest].get("config_digest")
         ):
             exp.append(f"destination:{dest}:configuration_reauthorized")
+    for kind in STANDING_KINDS:
+        before, after = set(old["standing"].get(kind, [])), set(new["standing"].get(kind, []))
+        exp.extend(f"standing:{kind}:+{w}" for w in sorted(after - before))
+        res.extend(f"standing:{kind}:-{w}" for w in sorted(before - after))
+    out_before, out_after = set(old["knowledge_excluded"]), set(new["knowledge_excluded"])
+    exp.extend(f"knowledge:+{c}" for c in sorted(out_before - out_after))
+    res.extend(f"knowledge:-{c}" for c in sorted(out_after - out_before))
     return exp, res
+
+
+def _resolve_standing(requested: dict[str, list[str]]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for kind, workloads in requested.items():
+        if kind not in STANDING_KINDS:
+            raise AdminError(422, "standing_kind", "Unknown kind of data.")
+        try:
+            wl = sorted({Workload(w).value for w in workloads})
+        except ValueError as exc:
+            raise AdminError(422, "workload_unknown", "Unknown workload.") from exc
+        if wl:
+            out[kind] = wl
+    return out
 
 
 def _next_version(db: Session) -> int:
@@ -225,7 +261,13 @@ def propose_policy(
         "identifiers": body.identifiers,
         "dual_approval": body.dual_approval,
         "destinations": _resolve_destinations(db, body.destinations or {}),
+        "standing": old["standing"] if body.standing is None else _resolve_standing(body.standing),
+        "knowledge_excluded": old["knowledge_excluded"]
+        if body.knowledge_excluded is None
+        else sorted(set(body.knowledge_excluded)),
     }
+    if not set(new["knowledge_excluded"]) <= set(EXCLUDABLE):
+        raise AdminError(422, "knowledge_excluded", "Only NDA and internal statements can be left out.")
     exp, res = classify(old, new)
     if exp and not confirm_expansion:
         raise AdminError(
@@ -248,6 +290,8 @@ def propose_policy(
         identifiers=new["identifiers"].value,
         dual_approval=new["dual_approval"],
         destinations=new["destinations"],
+        standing=new["standing"],
+        knowledge_excluded=new["knowledge_excluded"],
         change=change,
         changes={"expansions": exp, "restrictions": res},
         note=body.note,
@@ -279,7 +323,9 @@ def propose_policy(
 def approve_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPolicy:
     row = db.get(ProcessingPolicy, version)
     if row is None or row.status != "pending":
-        raise AdminError(404, "pending_policy_not_found", "No pending policy version with that number.")
+        raise AdminError(
+            404, "pending_policy_not_found", "That change to the AI settings is no longer waiting."
+        )
     current = current_policy(db)
     if (current.version if current else None) != row.previous_version:
         row.status = "stale"
@@ -293,7 +339,7 @@ def approve_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPol
         )
         db.flush()
         raise AdminError(
-            409, "policy_stale", "The policy changed since this version was proposed. Propose again."
+            409, "policy_stale", "The AI settings changed in the meantime. Make this change again."
         )
     if row.created_by == actor:
         raise AdminError(403, "second_approver_required", "A different person must approve this change.")
@@ -313,7 +359,9 @@ def approve_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPol
 def reject_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPolicy:
     row = db.get(ProcessingPolicy, version)
     if row is None or row.status != "pending":
-        raise AdminError(404, "pending_policy_not_found", "No pending policy version with that number.")
+        raise AdminError(
+            404, "pending_policy_not_found", "That change to the AI settings is no longer waiting."
+        )
     row.status = "rejected"
     _audit(
         db,
@@ -341,6 +389,8 @@ def suspend(db: Session, actor: uuid.UUID, note: str | None) -> ProcessingPolicy
         identifiers=old["identifiers"].value,
         dual_approval=old["dual_approval"],
         destinations=old["destinations"],
+        standing=old["standing"],
+        knowledge_excluded=old["knowledge_excluded"],
         change="restriction" if res else ("initial" if current is None else "unchanged"),
         changes={"expansions": exp, "restrictions": res, "suspension": True},
         note=note,
@@ -455,7 +505,7 @@ def authorize_source(
     confirm: bool,
 ) -> ProcessingSourceAuthorization:
     if kind not in ("import_batch", "questionnaire"):
-        raise AdminError(422, "subject_kind", "Sources are import batches or questionnaires.")
+        raise AdminError(422, "subject_kind", "Choose an import or a questionnaire.")
     _require_subject(db, kind, subject_id)
     try:
         wl = sorted({Workload(w).value for w in workloads}) if workloads is not None else None
@@ -489,7 +539,7 @@ def revoke_source(
     db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID, reason: str | None
 ) -> ProcessingSourceAuthorization:
     if kind not in ("import_batch", "questionnaire"):
-        raise AdminError(422, "subject_kind", "Sources are import batches or questionnaires.")
+        raise AdminError(422, "subject_kind", "Choose an import or a questionnaire.")
     _require_subject(db, kind, subject_id)
     row = ProcessingSourceAuthorization(
         subject_kind=kind,
@@ -518,6 +568,12 @@ def authorize_record(
     current = record_digest(db, kind, subject_id)
     if current is None:
         raise AdminError(404, "subject_not_found", "The record does not exist.")
+    if kind == "knowledge_revision":
+        rev = db.get(KnowledgeRevision, subject_id)
+        if rev is not None and left_out(rev.disclosure, frozenset()) is not None:
+            raise AdminError(
+                409, "statement_never_sent", "A restricted or undecided statement is never sent to AI."
+            )
     if not confirm:
         raise AdminError(
             409,
@@ -632,26 +688,23 @@ def knowledge_lineage_revisions(db: Session, item: KnowledgeItem, seen: set[uuid
     return [r for r in out if r is not None]
 
 
-# Only statements an approver marked as disclosable outside the organization are bulk-authorized.
-EXTERNALLY_DISCLOSABLE = ("external", "nda")
-
-
 def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool) -> dict[str, int]:
     """Authorize, for external processing, the approved revision of every currently approved knowledge
-    item whose disclosure is external or NDA, and the externally disclosable statements folded into it.
+    item that answers may use and the policy does not leave out, and the statements folded into it.
     Each authorization is pinned to the statement's digest, so a later revision needs authorizing
     again. Holds and the policy still apply."""
     items = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.status == "approved")))
+    classes = set(EXTERNALLY_DISCLOSABLE) - set(_values(current_policy(db))["knowledge_excluded"])
     wanted: list[uuid.UUID] = []
     skipped = 0
     for it in items:
         approved = db.get(KnowledgeRevision, it.approved_revision_id) if it.approved_revision_id else None
-        if approved is None or approved.disclosure not in EXTERNALLY_DISCLOSABLE:
+        if approved is None or approved.disclosure not in classes:
             skipped += 1  # internal, restricted or undecided statements are authorized one by one, if ever
             continue
         for rid in knowledge_lineage_revisions(db, it, set()):
             rev = db.get(KnowledgeRevision, rid)
-            if rev is not None and rev.disclosure in EXTERNALLY_DISCLOSABLE:
+            if rev is not None and rev.disclosure in classes:
                 wanted.append(rid)
     wanted = list(dict.fromkeys(wanted))
     todo = []
@@ -667,7 +720,7 @@ def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool
         raise AdminError(
             409,
             "expansion_requires_confirmation",
-            f"This authorizes {len(todo)} approved knowledge statements for external processing. Confirm it.",
+            f"This authorizes {len(todo)} approved statements to be sent to the AI provider. Confirm it.",
             {"count": len(todo)},
         )
     for rid in todo:
@@ -690,7 +743,7 @@ def authorize_all_sources(
     elif kind == "questionnaire":
         ids = list(db.scalars(select(Questionnaire.id).where(Questionnaire.origin == "live")))
     else:
-        raise AdminError(422, "subject_kind", "Sources are import batches or questionnaires.")
+        raise AdminError(422, "subject_kind", "Choose an import or a questionnaire.")
     todo = []
     for sid in ids:
         latest = _latest_status(db, ProcessingSourceAuthorization, kind, sid)

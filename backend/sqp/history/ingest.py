@@ -30,6 +30,7 @@ from sqp.models import (
     AnswerVersion,
     Document,
     ImportBatch,
+    NormalizationRun,
     Question,
     Questionnaire,
     QuestionnaireRelation,
@@ -42,8 +43,13 @@ from sqp.normalization.text import digest
 from sqp.questionnaires import imports
 from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, next_display_ids, not_found
 
-TERMINAL = frozenset({"extracted", "duplicate", "expanded", "unsupported", "failed", "rejected"})
 UNRESOLVED = frozenset({"queued", "processing", "awaiting_mapping"})
+ACTIVE = ("queued", "processing")
+# A person can change the outcome: say which columns to read, try again, or leave the file out.
+NEEDS_PERSON = ("awaiting_mapping", "failed")
+# Files that gave no answers and can be left out of the import. Each keeps its original and its reason.
+EXCLUDABLE = (*NEEDS_PERSON, "unsupported", "rejected")
+EXCLUSION_REASONS = ("not_a_questionnaire", "not_needed", "covered_elsewhere", "unreadable", "other")
 _DATE_IN_NAME = re.compile(r"(?<!\d)(20\d{2})[-_. ]?(0[1-9]|1[0-2])(?:[-_. ]?(0[1-9]|[12]\d|3[01]))?(?!\d)")
 
 
@@ -59,7 +65,7 @@ def _derived_status(stored: str, counts: dict[str, int] | None) -> str:
     that ever failed, the stored status could lag, so what is reported is derived from the file states."""
     if not counts:
         return stored
-    if any(counts.get(s) for s in ("queued", "processing")):
+    if any(counts.get(s) for s in ACTIVE):
         return "processing"
     issues = any(counts.get(s) for s in ("awaiting_mapping", "failed", "rejected", "unsupported"))
     return "completed_with_issues" if issues else "completed"
@@ -75,6 +81,7 @@ def batch_out(b: ImportBatch, counts: dict[str, int] | None = None) -> dict[str,
         "created_at": b.created_at.isoformat(),
         "updated_at": b.updated_at.isoformat(),
         "file_states": counts or {},
+        "attention": sum((counts or {}).get(s, 0) for s in NEEDS_PERSON),
     }
 
 
@@ -106,16 +113,57 @@ def _file_states(db: Session, batch_id: uuid.UUID) -> dict[str, int]:
 
 
 def list_batches(db: Session) -> list[dict[str, Any]]:
+    """Every import with what it holds and what still needs a person, in a fixed number of queries."""
+    db.flush()
+    states: dict[uuid.UUID, dict[str, int]] = {}
+    for bid, state, n in db.execute(
+        select(Document.batch_id, Document.ingest_state, func.count())
+        .where(Document.batch_id.is_not(None), Document.deleted_at.is_(None))
+        .group_by(Document.batch_id, Document.ingest_state)
+    ):
+        states.setdefault(bid, {})[str(state)] = int(n)  # type: ignore[arg-type]
+    held = {
+        bid: (int(qns), int(answers))
+        for bid, qns, answers in db.execute(
+            select(
+                Questionnaire.batch_id,
+                func.count(func.distinct(Questionnaire.id)),
+                func.count(Question.current_answer_version_id),
+            )
+            .outerjoin(Question, Question.questionnaire_id == Questionnaire.id)
+            .where(Questionnaire.origin == "historical", Questionnaire.batch_id.is_not(None))
+            .group_by(Questionnaire.batch_id)
+        )
+    }
     batches = db.scalars(
         select(ImportBatch).where(ImportBatch.kind == "historical").order_by(ImportBatch.created_at.desc())
     ).all()
-    return [batch_out(b, _file_states(db, b.id)) for b in batches]
+    return [
+        {
+            **batch_out(b, states.get(b.id, {})),
+            "questionnaires": held.get(b.id, (0, 0))[0],
+            "answers": held.get(b.id, (0, 0))[1],
+        }
+        for b in batches
+    ]
+
+
+def rename_batch(ctx: Ctx, batch_id: uuid.UUID, label: str) -> dict[str, Any]:
+    ctx = history_ctx(ctx)
+    b = _batch(ctx.db, batch_id, lock=True)
+    new = label.strip()[:300]
+    if not new:
+        raise ServiceError(422, "name_required", "Give this import a name.")
+    if new != b.label:
+        ctx.event("history.batch_renamed", "import_batch", b.id, payload={"renamed": True})
+        b.label, b.updated_at = new, utcnow()
+    return batch_out(b, _file_states(ctx.db, b.id))
 
 
 def _batch(db: Session, batch_id: uuid.UUID, *, lock: bool = False) -> ImportBatch:
     b = db.get(ImportBatch, batch_id, with_for_update=lock)
     if b is None or b.kind != "historical":
-        raise not_found("Import batch")
+        raise not_found("Import")
     return b
 
 
@@ -263,6 +311,13 @@ def document_out(d: Document) -> dict[str, Any]:
         "archive": (d.format_profile or {}).get("archive"),
         # "automatic": read with a confident machine-proposed structure, no operator confirmation.
         "structure_source": (d.format_profile or {}).get("structure_source"),
+        # Why a file waits for a person; only meaningful while it does.
+        "waiting_for": (d.format_profile or {}).get("waiting_for")
+        if d.ingest_state == "awaiting_mapping"
+        else None,
+        "exclusion": {k: v for k, v in (d.exclusion or {}).items() if k != "by"}
+        if d.ingest_state == "excluded"
+        else None,
         "created_at": d.created_at.isoformat(),
     }
 
@@ -400,11 +455,8 @@ def _extract_or_wait(ctx: Ctx, doc: Document, batch: ImportBatch | None, data: b
     # No approved layout yet. History is read-only, so a confident proposal is applied without an operator,
     # unless the file needs a reading confirmation (e.g. its encoding) or resembles an approved layout whose
     # mapping a person chose deliberately.
-    if (
-        recognized is None
-        and not detection.needs_confirmation
-        and imports._similar(ctx.db, adapter.kind, proposal.header) is None
-    ):
+    similar = imports._similar(ctx.db, adapter.kind, proposal.header) if recognized is None else None
+    if recognized is None and not detection.needs_confirmation and similar is None:
         auto = imports.automatic_mapping(ctx, doc, adapter, parsed, proposal)
         if auto is not None:
             doc.format_profile = {
@@ -420,6 +472,13 @@ def _extract_or_wait(ctx: Ctx, doc: Document, batch: ImportBatch | None, data: b
         **(doc.format_profile or {}),
         "template_fingerprint": proposal.fingerprint,
         "header": list(proposal.header),
+        "waiting_for": "encoding"
+        if detection.needs_confirmation
+        else "no_question_column"
+        if not any(c.role == "question_text" for c in proposal.columns)
+        else "changed_layout"
+        if similar is not None
+        else "unsure",
     }
 
 
@@ -660,6 +719,117 @@ def retry_document(ctx: Ctx, document_id: uuid.UUID) -> dict[str, Any]:
     return document_out(doc)
 
 
+def exclude_files(ctx: Ctx, ids: list[uuid.UUID], reason: str, note: str | None) -> dict[str, Any]:
+    """Leave files out of their import, with a reason. Reversible: the original is kept, and the file goes
+    back through the same reading when it is restored. All or nothing, so a mixed request changes nothing."""
+    ctx = history_ctx(ctx)
+    note = (note or "").strip()[:500] or None
+    if reason not in EXCLUSION_REASONS:
+        raise ServiceError(422, "unknown_reason", "Choose why this file is left out.")
+    if reason == "other" and not note:
+        raise ServiceError(422, "note_required", "Say why this file is left out.")
+    docs = _files(ctx, ids)
+    for doc in docs:
+        if doc.ingest_state not in EXCLUDABLE:
+            raise conflict(
+                "not_excludable",
+                "Only a file that gave no answers can be left out. Reload to see its state.",
+            )
+        doc.exclusion = {
+            "reason": reason,
+            "note": note,
+            "by": str(ctx.principal.person_id) if ctx.principal.person_id else None,
+            "at": utcnow().isoformat(),
+            "from": doc.ingest_state,
+        }
+        doc.ingest_state = "excluded"
+        ctx.event(
+            "history.document_excluded",
+            "document",
+            doc.id,
+            correlation_id=doc.batch_id,
+            # The note can name a customer; it stays on the file, where it can be changed.
+            payload={"reason": reason, "noted": note is not None, "from": doc.exclusion["from"]},
+        )
+    _settle_batches(ctx, docs)
+    return {"files": [document_out(d) for d in docs]}
+
+
+def restore_files(ctx: Ctx, ids: list[uuid.UUID]) -> dict[str, Any]:
+    """Bring excluded files back by reading them again: a layout confirmed meanwhile may now fit."""
+    ctx = history_ctx(ctx)
+    docs = _files(ctx, ids)
+    for doc in docs:
+        if doc.ingest_state != "excluded":
+            raise conflict("not_excluded", "This file is not left out. Refresh to see its state.")
+        was = doc.exclusion or {}
+        doc.exclusion, doc.ingest_state, doc.parse_error, doc.parse_status = None, "queued", None, "detected"
+        _enqueue(ctx.db, doc.id)
+        ctx.event(
+            "history.document_restored",
+            "document",
+            doc.id,
+            correlation_id=doc.batch_id,
+            payload={"reason": was.get("reason"), "excluded_at": was.get("at")},
+        )
+    _settle_batches(ctx, docs)
+    return {"files": [document_out(d) for d in docs]}
+
+
+def set_customers(ctx: Ctx, names: dict[uuid.UUID, str | None]) -> dict[str, Any]:
+    """Who imported questionnaires came from, when neither the operator nor the file said so at import.
+    It decides what counts as an independent source, and which name is withheld from AI requests."""
+    ctx = history_ctx(ctx)
+    docs = _files(ctx, list(names))
+    questionnaires = {
+        q.source_document_id: q
+        for q in ctx.db.scalars(select(Questionnaire).where(Questionnaire.source_document_id.in_(names)))
+    }
+    changed = False
+    for doc in docs:
+        qn = questionnaires.get(doc.id)
+        if qn is None:
+            raise conflict("not_imported", "A file that gave no questionnaire has no customer.")
+        name = (names[doc.id] or "").strip()[:300] or None
+        if name == qn.customer_name:
+            continue
+        md = {k: v for k, v in doc.detected_metadata.items() if k != "customer_name"}
+        basis = {k: v for k, v in qn.metadata_basis.items() if k != "customer_name"}
+        if name:
+            md["customer_name"] = {"value": name, "source": "operator"}
+            basis["customer_name"] = {"source": "operator"}
+        ctx.event(
+            "history.customer_set",
+            "questionnaire",
+            qn.id,
+            correlation_id=doc.batch_id,
+            payload={"set": name is not None, "had_one": qn.customer_name is not None},
+        )
+        doc.detected_metadata, qn.metadata_basis, qn.customer_name = md, basis, name
+        changed = True
+    if changed:
+        ctx.db.flush()  # the names just set decide which questionnaires are copies of one another
+        refresh_families(ctx)
+    return {"files": [document_out(d) for d in docs]}
+
+
+def _files(ctx: Ctx, ids: list[uuid.UUID]) -> list[Document]:
+    docs = ctx.db.scalars(
+        select(Document)
+        .where(Document.id.in_(ids), Document.origin == "historical", Document.deleted_at.is_(None))
+        .order_by(Document.id)
+        .with_for_update()
+    ).all()
+    if not ids or len(docs) != len(set(ids)):
+        raise not_found("Historical file")
+    return list(docs)
+
+
+def _settle_batches(ctx: Ctx, docs: list[Document]) -> None:
+    for bid in sorted({d.batch_id for d in docs if d.batch_id}):
+        _settle_batch(ctx, _batch(ctx.db, bid, lock=True))
+
+
 def mask_preview(ctx: Ctx, out: Any) -> Any:
     """A waiting-file or preview response with every restricted string masked for viewers without
     restricted access (review M3.1-R3): cells, header labels and detection profiles alike, since a
@@ -843,9 +1013,16 @@ def reconciliation(ctx: Ctx, batch_id: uuid.UUID) -> dict[str, Any]:
     )
     children = Counter(d.parent_document_id for d in docs if d.parent_document_id is not None)
     dup_targets = {d.duplicate_of for d in docs if d.duplicate_of is not None}
-    target_state = dict(
-        db.execute(select(Document.id, Document.ingest_state).where(Document.id.in_(dup_targets))).all()
-    )
+    originals = {d.id: d for d in db.scalars(select(Document).where(Document.id.in_(dup_targets)))}
+    target_state = {i: d.ingest_state for i, d in originals.items()}
+    original_batches = {
+        i: {"id": str(i), "label": label}
+        for i, label in db.execute(
+            select(ImportBatch.id, ImportBatch.label).where(
+                ImportBatch.id.in_({d.batch_id for d in originals.values() if d.batch_id} - {batch.id})
+            )
+        )
+    }
     qn_ids = [v[0] for v in qns.values()]
     q_counts = dict(
         db.execute(
@@ -895,6 +1072,9 @@ def reconciliation(ctx: Ctx, batch_id: uuid.UUID) -> dict[str, Any]:
         entry = {
             **document_out(d),
             "questionnaire": {"id": str(q[0]), "display_id": q[1]} if q else None,
+            "original": _original(originals.get(d.duplicate_of), original_batches)
+            if d.duplicate_of is not None
+            else None,
             "records": records,
             "records_by_kind_status": dict(rc),
             "questions": questions,
@@ -959,5 +1139,28 @@ def reconciliation(ctx: Ctx, batch_id: uuid.UUID) -> dict[str, Any]:
         "checks": checks,
         "check_failures": {k: v[:20] for k, v in broken.items() if v},
         "ingestion_complete": checks["unresolved_files"] == 0,
+        "analysis": _analysis(db, batch.id),
         "files": files,
     }
+
+
+def _original(d: Document | None, batches: dict[uuid.UUID, dict[str, str]]) -> dict[str, Any] | None:
+    """The first copy of a duplicate, and the import it is in when that is another one."""
+    if d is None:
+        return None
+    return {
+        "id": str(d.id),
+        "name": d.entry_name or d.filename,
+        "state": d.ingest_state,
+        "import": batches.get(d.batch_id) if d.batch_id else None,
+    }
+
+
+def _analysis(db: Session, batch_id: uuid.UUID) -> dict[str, Any]:
+    """Whether the last finished analysis already read everything in this import."""
+    newest = db.scalar(select(func.max(Questionnaire.created_at)).where(Questionnaire.batch_id == batch_id))
+    last = db.scalar(
+        select(func.max(NormalizationRun.started_at)).where(NormalizationRun.status == "completed")
+    )
+    running = db.scalar(select(func.count()).where(NormalizationRun.status.in_(("queued", "running"))))
+    return {"covered": bool(newest and last and last > newest), "running": bool(running)}

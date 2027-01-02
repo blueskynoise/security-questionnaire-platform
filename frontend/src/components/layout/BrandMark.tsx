@@ -54,7 +54,13 @@ export function BrandMark({
   ) : (
     <InitialTile name={name} onNav={onNav} className={large ? "h-10 w-10 text-lg" : undefined} />
   );
-  if (compact) return tile;
+  if (compact)
+    return (
+      <>
+        {tile}
+        {!symbol && <span className="sr-only">{name}</span>}
+      </>
+    );
   if (logo) {
     return (
       <span className={cn("flex min-w-0 flex-col", large ? "gap-2.5" : "gap-1.5")}>

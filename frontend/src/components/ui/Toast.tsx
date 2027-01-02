@@ -7,18 +7,25 @@ interface ToastItem {
   id: number;
   tone: ToastTone;
   message: string;
+  action?: ToastAction;
+}
+/** One step back, offered while the message is up. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
 }
 
-const ToastContext = createContext<(message: string, tone?: ToastTone) => void>(() => {});
+const ToastContext = createContext<(message: string, tone?: ToastTone, action?: ToastAction) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
   const push = useCallback(
-    (message: string, tone: ToastTone = "success") => {
+    (message: string, tone: ToastTone = "success", action?: ToastAction) => {
       const id = Date.now() + Math.random();
-      setItems((xs) => [...xs.slice(-3), { id, tone, message }]);
-      if (tone !== "danger") setTimeout(() => dismiss(id), 5000);
+      // The latest result replaces the one before; an error stays until it is dismissed.
+      setItems((xs) => [...xs.filter((x) => x.tone === "danger").slice(-3), { id, tone, message, action }]);
+      if (tone !== "danger") setTimeout(() => dismiss(id), action ? 9000 : 5000);
     },
     [dismiss],
   );
@@ -28,7 +35,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div aria-live="polite" role="region" aria-label="Notifications" className="fixed right-4 bottom-4 z-50 flex w-80 flex-col gap-2">
+      {/* On the left: the right-hand bottom corner is where decisions are made. */}
+      <div aria-live="polite" role="region" aria-label="Notifications" className="fixed bottom-4 left-4 z-50 flex w-80 flex-col gap-2 max-md:right-4 max-md:bottom-20 max-md:w-auto">
         {items.map((t) => {
           const Icon = icons[t.tone];
           return (
@@ -41,6 +49,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             >
               <Icon size={16} aria-hidden="true" className={cn("mt-0.5 shrink-0", iconTone[t.tone])} />
               <span className="flex-1">{t.message}</span>
+              {t.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    t.action!.onClick();
+                    dismiss(t.id);
+                  }}
+                  className="rounded-sm font-medium text-accent hover:underline"
+                >
+                  {t.action.label}
+                </button>
+              )}
               <button type="button" aria-label="Dismiss notification" onClick={() => dismiss(t.id)} className="text-fg-muted hover:text-fg">
                 <X size={14} aria-hidden="true" />
               </button>

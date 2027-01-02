@@ -19,9 +19,10 @@ from __future__ import annotations
 import hashlib
 import uuid
 from collections import defaultdict
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, insert, or_, select, text, union, update
+from sqlalchemy import func, insert, or_, select, text, update
 from sqlalchemy.orm import Session
 
 from sqp.history.ingest import history_ctx, refresh_families
@@ -41,11 +42,13 @@ from sqp.models import (
 from sqp.models._types import utcnow
 from sqp.normalization import engine
 from sqp.normalization.engine import Config, Record
-from sqp.normalization.text import digest, split_claims
+from sqp.normalization.text import as_sentence, digest, split_claims
 from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, next_display_ids, not_found
 
 ENGINE_VERSION = "deterministic-1"
-from sqp.history import restriction  # noqa: E402
+ACTIVE_RUNS = ("queued", "running", "cancelling")
+STALLED_AFTER = timedelta(minutes=30)
+from sqp.history import keys, restriction, topics  # noqa: E402
 from sqp.history.restriction import RESTRICTED_FLAGS, classifier_version, text_flags  # noqa: E402,F401
 
 DECISIONS = {
@@ -89,6 +92,7 @@ def run_out(r: NormalizationRun) -> dict[str, Any]:
         "config": r.config,
         "input_count": r.input_count,
         "stats": r.stats,
+        "progress": r.progress if r.status in ACTIVE_RUNS else None,
         "error": r.error,
         "started_at": r.started_at.isoformat() if r.started_at else None,
         "finished_at": r.finished_at.isoformat() if r.finished_at else None,
@@ -96,40 +100,75 @@ def run_out(r: NormalizationRun) -> dict[str, Any]:
     }
 
 
-def start_run(ctx: Ctx, config: dict[str, Any] | None = None) -> dict[str, Any]:
+def active_run(db: Session) -> NormalizationRun | None:
+    return db.scalars(
+        select(NormalizationRun)
+        .where(NormalizationRun.status.in_(ACTIVE_RUNS))
+        .order_by(NormalizationRun.created_at.desc())
+    ).first()
+
+
+def end_cancelled(ctx: Ctx, run: NormalizationRun) -> None:
+    run.status, run.finished_at = "cancelled", utcnow()
+    ctx.event("normalization.run_cancelled", "normalization_run", run.id)
+
+
+def stalled(run: NormalizationRun) -> bool:
+    """An active analysis without any progress for this long lost its worker (crash or redeploy)."""
+    marks = [run.created_at, run.started_at]
+    if run.progress and run.progress.get("at"):
+        marks.append(datetime.fromisoformat(run.progress["at"]))
+    return utcnow() - max(m for m in marks if m is not None) > STALLED_AFTER
+
+
+def start_run(
+    ctx: Ctx,
+    config: dict[str, Any] | None = None,
+    *,
+    mode: str = "deterministic",
+    engine: str = "",
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Queue an analysis. `extra` is configuration for the AI-assisted one (`sqp.library`)."""
     ctx = history_ctx(ctx)
     db = ctx.db
     db.execute(text("select pg_advisory_xact_lock(hashtext('sqp.normalization_run'))"))
-    busy = db.scalar(
-        select(NormalizationRun.display_id).where(NormalizationRun.status.in_(("queued", "running")))
-    )
-    if busy:
-        raise conflict("run_in_progress", f"Run {busy} is still in progress.")
+    busy = active_run(db)
+    if busy is not None and stalled(busy):
+        mark_run_failed(ctx, busy.id, "worker_interrupted")
+        db.flush()
+        busy = None
+    if busy is not None:
+        raise conflict(
+            "run_in_progress", "Past answers are already being analysed.", {"run_id": str(busy.id)}
+        )
     cfg = {k: v for k, v in (config or {}).items() if k in CONFIG_KEYS and v is not None}
     # Grouping default: exact wording after normalization. On the synthetic evaluation the scope-aware
     # grouping was comparable (1-3% fewer proposals, 0-3 material false merges), so the simpler one is the
     # default (docs/evidence/M3.md, baselines). Features still drive conflicts, restrictions and routing.
     cfg.setdefault("mode", DEFAULT_GROUPING)
+    cfg |= extra or {}
     run = NormalizationRun(
         display_id=next_display_ids(db, "run_display_seq", "NR", 1)[0],
         status="queued",
-        mode="deterministic",
-        engine_version=ENGINE_VERSION,
+        mode=mode,
+        engine_version=engine or ENGINE_VERSION,
         config=cfg,
         requested_by=ctx.principal.person_id,
     )
     db.add(run)
     db.flush()
     from sqp.jobs.enqueue import defer
-    from sqp.jobs.tasks import run_normalization
+    from sqp.jobs.tasks import build_library, run_normalization
 
-    defer(db, run_normalization, queueing_lock=f"normalization:{run.id}", run_id=str(run.id))
+    job = build_library if mode == "ai_assisted" else run_normalization
+    defer(db, job, queueing_lock=f"normalization:{run.id}", run_id=str(run.id))
     ctx.event(
         "normalization.run_requested",
         "normalization_run",
         run.id,
         key=f"normalization.run_requested:{run.id}",
-        payload={"config": cfg},
+        payload={"config": cfg, "mode": mode},
     )
     return run_out(run)
 
@@ -145,12 +184,14 @@ def list_runs(db: Session, limit: int = 20) -> list[dict[str, Any]]:
 
 def mark_run_failed(ctx: Ctx, run_id: uuid.UUID, error_type: str) -> None:
     run = ctx.db.get(NormalizationRun, run_id, with_for_update=True)
-    if run is None or run.status not in ("queued", "running"):
+    if run is None or run.status not in ACTIVE_RUNS:
         return
     run.status, run.finished_at = "failed", utcnow()
     run.error = {
         "code": "run_error",
-        "message": f"The run failed ({error_type}). Nothing from it was stored.",
+        "message": "The analysis was interrupted. Nothing from it was stored. Start it again."
+        if error_type == "worker_interrupted"
+        else f"The analysis failed ({error_type}). Nothing from it was stored.",
     }
     ctx.event(
         "normalization.run_failed",
@@ -159,6 +200,10 @@ def mark_run_failed(ctx: Ctx, run_id: uuid.UUID, error_type: str) -> None:
         key=f"normalization.run_failed:{run.id}",
         payload={"error_type": error_type},
     )
+
+
+def engine_config(config: dict[str, Any]) -> Config:
+    return Config(**{k: config[k] for k in CONFIG_KEYS if k in config})
 
 
 def load_records(db: Session) -> list[Record]:
@@ -194,13 +239,21 @@ def load_records(db: Session) -> list[Record]:
     ]
 
 
-def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
+def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) -> str:
+    """Analyse the imported history and store the result, all in the caller's transaction.
+
+    `plan` supplies topics arranged with AI (`sqp.library`); without it, the engine's own candidates are
+    grouped by subject. Restricted wordings always come from the engine, and always stand alone."""
     db = ctx.db
     run = db.get(NormalizationRun, run_id, with_for_update=True)
     if run is None or run.status not in ("queued", "running"):
+        if run is not None and run.status == "cancelling" and run.mode == "deterministic":
+            end_cancelled(ctx, run)  # stopped before it began
         return run.status if run else "missing"
     watch = Stopwatch()
     run.status, run.started_at = "running", utcnow()
+    # Restrictions are carried over from what this replaces, so none may be made or lifted meanwhile.
+    restriction.lock(db)
     families = refresh_families(ctx)
     # Classify only new, changed or older-classifier answers (stored per answer; review M5).
     classified = restriction.classify_answers(db)
@@ -213,7 +266,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             + repr(sorted(run.config.items()))
         ).encode()
     ).hexdigest()
-    cfg = Config(**{k: run.config[k] for k in CONFIG_KEYS if k in run.config})
+    cfg = engine_config(run.config)
     t0 = Stopwatch()
     result = engine.run(records, cfg)
     engine_ms = t0.ms()
@@ -297,6 +350,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             select(Proposal.key).where(Proposal.display_id.in_(split_from), Proposal.run_id.is_not(None))
         )
     )
+    topics.lock(db)
+    lost = topics.reconcile(db)
     superseded_rows = db.execute(
         update(Proposal)
         .where(
@@ -306,12 +361,39 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             Proposal.key.notin_(restructured),
         )
         .values(status="superseded")
-        .returning(Proposal.key, Proposal.flags, Proposal.cleared_flags)
+        .returning(
+            Proposal.id,
+            Proposal.key,
+            Proposal.flags,
+            Proposal.cleared_flags,
+            Proposal.topic_id,
+            Proposal.digests,
+        )
     ).all()
     superseded = len(superseded_rows)
+    replaced: dict[uuid.UUID, set[str]] = defaultdict(set, lost)
+    were_open: dict[uuid.UUID, list[set[str]]] = defaultdict(list, {i: [x] for i, x in lost.items()})
+    bare = keys.sources(db, [r.id for r in superseded_rows if not r.digests])
+    for row in superseded_rows:
+        if row.topic_id is not None:
+            # Stored before its sentences were: they are what its past answers say there now.
+            said = set(row.digests or []) or {k for s in bare[row.id] for k in s.now}
+            replaced[row.topic_id] |= said
+            were_open[row.topic_id].append(said)
     # A replaced open candidate hands its reviewer-set restriction state to its successor: a manual
     # mark stays, and flags cleared as incorrect stay cleared.
-    carry = {k: ({"manual"} & set(fl or []), set(cl or [])) for k, fl, cl in superseded_rows}
+    carry = {r.key: ({"manual"} & set(r.flags or []), set(r.cleared_flags or [])) for r in superseded_rows}
+
+    def marks(d: topics.Draft) -> tuple[set[str], set[str]]:
+        kept, cleared = carry.get(d.key, (set(), set()))
+        if (
+            set(d.digests) & marked
+            or "manual" not in cleared
+            and any(uuid.UUID(m.record) in manual_answers for m in d.claims)
+        ):
+            kept = kept | {"manual"}
+        return kept, cleared - kept
+
     # Read after the update: a decision committed while this run computed is either visible here or
     # blocks the update above, so it can never be shadowed by a duplicate open candidate.
     decided = restructured | set(
@@ -324,100 +406,90 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
     by_record = _flags_by_record(result)
     # Answers holding a restricted claim become restricted themselves (stored, sticky).
     restriction.add_flags(db, {uuid.UUID(r): f for r, f in by_record.items()})
+    restriction.mark_alike(db)
+    marked = restriction.marked_wordings(db)
     manual_answers = set(
         db.scalars(
             select(AnswerRestriction.answer_version_id).where(AnswerRestriction.manual == "restricted")
         )
     )
-    reflagged = _reflag_decided(db, by_record, manual_answers)
-    items: list[tuple[int, str, str, list[str], dict[str, Any], list[str], list[str] | None]] = []
-    for p in result.proposals:
-        items.append((p.cluster, p.key, p.route, p.notes, p.priority, p.flags, p.representatives))
-    for a in result.attention:
-        c = result.clusters[a.cluster]
-        rel = [x for x in result.conflicts if a.cluster in (x.a, x.b) and x.surfaced]
-        notes = [_ATTENTION_NOTE.get(r, r.replace("_", " ")) for r in a.reasons]
-        prio = {
-            "occurrences": c.occurrences,
-            "questionnaires": c.questionnaires,
-            "sources": len(c.claims),
-            "distinct_wordings": len(c.digests),
-            "newest": c.newest.isoformat() if c.newest else None,
-            "contradictions": len(rel),
-            "flags": sorted(c.features.flags),
-            "reasons": list(a.reasons),
+    reflagged = _reflag_decided(db, by_record, manual_answers, marked)
+    questions = {r.id: r.question for r in records}
+    drafts = _engine_drafts(result, only_restricted=plan is not None)
+    carried = sum(1 for d in drafts if d.key in decided)
+    drafts = [d for d in drafts if d.key not in decided]
+    for d in drafts:  # what was cleared as incorrect is arranged like any other wording
+        d.flags = d.flags - marks(d)[1]
+    extra: dict[str, Any] = {}
+    groups = topics.by_subject(drafts, result, questions)
+    earlier = topics.load_decided(db)
+    if plan is not None:
+        found = plan(db, result, questions, earlier)
+        groups += found.groups
+        absorbed = topics.absorb(db, found.absorbed)
+        carried += found.settled
+        extra = {
+            "topics_rare": found.rare,
+            "topics_settled_before": found.settled,
+            "wordings_recognized": sum(x["wordings"] for x in absorbed),
+            "recognized": absorbed[:200],
         }
-        items.append(
-            (
-                a.cluster,
-                "A" + c.key,
-                "attention",
-                notes,
-                prio,
-                sorted(c.features.flags | set(a.reasons)),
-                None,
-            )
-        )
-    carried = sum(1 for it in items if it[1] in decided)
-    items = [it for it in items if it[1] not in decided]
-    displays = iter(next_display_ids(db, "proposal_display_seq", "C", len(items)))
+    groups += topics.still_open(db, result, groups, were_open, {k for d in earlier for k in d.digests})
+    for d in (d for g in groups for d in g.drafts):
+        kept, cleared = marks(d)
+        d.flags = (d.flags | kept) - cleared
+    groups = topics.set_apart(groups, questions)
+    topic_ids, topic_stats = topics.store(
+        db, run.id, groups, max((r.answered_on for r in records if r.answered_on), default=None), replaced
+    )
+    displays = iter(next_display_ids(db, "proposal_display_seq", "C", sum(len(g.drafts) for g in groups)))
     prop_rows, source_rows = [], []
-    for cid, key, route, notes, prio, flags, reps in items:
-        c = result.clusters[cid]
-        members = [result.claims[i] for i in c.claims]
-        if route == "attention":
-            wording_claim = members[0]
-            reps = engine._representatives(members)
-        else:
-            p = next(pp for pp in result.proposals if pp.cluster == cid)
-            wording_claim = next(m for m in members if m.id == p.wording_claim)
-        pid = uuid7()
-        keep_manual, cleared = carry.get(key, (set(), set()))
-        if any(uuid.UUID(m.record) in manual_answers for m in members):
-            keep_manual = keep_manual | {"manual"}
-        flags = sorted((set(flags) | keep_manual) - (cleared - keep_manual))
-        conflict_kind = route == "attention" and any(
-            r in ("contradiction", "value_conflict", "overstatement")
-            for r in list(prio.get("reasons") or [])  # type: ignore[arg-type]
-        )
-        prop_rows.append(
-            {
-                "id": pid,
-                "display_id": next(displays),
-                "run_id": run.id,
-                "cluster_id": cluster_ids[cid],
-                "key": key,
-                "kind": "conflict" if conflict_kind else "new_item",
-                "route": route,
-                "explicit_reason": None,
-                "proposed_statement": wording_claim.text,
-                "edited_statement": None,
-                "wording_source_id": uuid.UUID(wording_claim.record),
-                "notes": notes,
-                "priority": prio,
-                "flags": flags,
-                "cleared_flags": sorted(cleared - keep_manual),
-                "classifier_version": classifier_version(),
-                "status": "open",
-                "decision_reason": None,
-                "derived_from": [],
-                "revision": 0,
-            }
-        )
-        rep_set = set(reps or [])
-        for m in members:
-            source_rows.append(
+    for g, topic_id in zip(groups, topic_ids, strict=True):
+        for d in g.drafts:
+            pid = uuid7()
+            prop_rows.append(
                 {
-                    "id": uuid7(),
-                    "proposal_id": pid,
-                    "answer_version_id": uuid.UUID(m.record),
-                    "sentence_index": int(m.id.rsplit("#", 1)[1]),
-                    "claim_text": m.text,
-                    "representative": m.id in rep_set,
+                    "id": pid,
+                    "display_id": next(displays),
+                    "run_id": run.id,
+                    "cluster_id": cluster_ids[d.cluster],
+                    "topic_id": topic_id,
+                    "key": d.key,
+                    "kind": d.kind,
+                    "route": d.route,
+                    "explicit_reason": None,
+                    "proposed_statement": d.statement,
+                    "edited_statement": None,
+                    "wording_source_id": uuid.UUID(d.wording.record),
+                    "notes": d.notes,
+                    "priority": d.priority,
+                    "details": d.details,
+                    "digests": d.digests,
+                    "flags": sorted(d.flags),
+                    "cleared_flags": sorted(marks(d)[1]),
+                    "classifier_version": classifier_version(),
+                    "status": "open",
+                    "decision_reason": None,
+                    "derived_from": [],
+                    "revision": 0,
                 }
             )
+            reps = set(d.representatives)
+            for m in d.claims:
+                source_rows.append(
+                    {
+                        "id": uuid7(),
+                        "proposal_id": pid,
+                        "answer_version_id": uuid.UUID(m.record),
+                        "sentence_index": int(m.id.rsplit("#", 1)[1]),
+                        "claim_text": m.text,
+                        "representative": m.id in reps,
+                    }
+                )
     _bulk(db, Proposal, prop_rows)
     _bulk(db, ProposalSource, source_rows)
+    for topic_id in sorted({p.topic_id for p in reflagged if p.topic_id is not None}):
+        topics.part(db, topic_id)  # made by hand and now restricted: it can't stay beside the others
 
     stats = dict(result.stats)
     stats.pop("skipped_tokens", None)
@@ -426,7 +498,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             "skipped_tokens": len(result.bounds.skipped_tokens),
             "families_refresh": families,
             "carried_over_decisions": carried,
-            "decided_candidates_newly_restricted": reflagged,
+            "decided_candidates_newly_restricted": len(reflagged),
             "answers_classified": classified,
             "superseded_open_candidates": superseded,
             "proposals_created": sum(1 for r in prop_rows if r["route"] != "attention"),
@@ -434,7 +506,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             "engine_ms": engine_ms,
             "total_ms": watch.ms(),
             "model_calls": 0,
-            "model_tokens": 0,
+            **topic_stats,
+            **extra,
         }
     )
     run.stats, run.input_count, run.input_fingerprint = stats, len(records), fp
@@ -459,6 +532,66 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
         },
     )
     return "completed"
+
+
+def _engine_drafts(result: engine.Result, *, only_restricted: bool) -> list[topics.Draft]:
+    """The engine's candidates and attention items as statements to propose."""
+    out = []
+    if not only_restricted:
+        for p in result.proposals:
+            c = result.clusters[p.cluster]
+            members = [result.claims[i] for i in c.claims]
+            out.append(
+                topics.Draft(
+                    key=p.key,
+                    route=p.route,
+                    statement=as_sentence(p.wording),
+                    wording=next(m for m in members if m.id == p.wording_claim),
+                    claims=members,
+                    cluster=c.id,
+                    representatives=p.representatives,
+                    flags=set(p.flags),
+                    priority=p.priority,
+                    digests=list(c.digests),
+                    notes=p.notes,
+                    details=topics.rules_details(members),
+                )
+            )
+    for a in result.attention:
+        c = result.clusters[a.cluster]
+        if only_restricted and not topics.KEPT_OUT & set(a.reasons):
+            continue
+        members = [result.claims[i] for i in c.claims]
+        rel = [x for x in result.conflicts if a.cluster in (x.a, x.b) and x.surfaced]
+        out.append(
+            topics.Draft(
+                key="A" + c.key,
+                route="attention",
+                statement=as_sentence(members[0].text),
+                wording=members[0],
+                claims=members,
+                cluster=c.id,
+                representatives=engine._representatives(members),
+                flags=set(c.features.flags) | set(a.reasons),
+                priority={
+                    "occurrences": c.occurrences,
+                    "questionnaires": c.questionnaires,
+                    "sources": len(c.claims),
+                    "distinct_wordings": len(c.digests),
+                    "newest": c.newest.isoformat() if c.newest else None,
+                    "contradictions": len(rel),
+                    "flags": sorted(c.features.flags),
+                    "reasons": list(a.reasons),
+                },
+                digests=list(c.digests),
+                details=topics.rules_details(members),
+                notes=[_ATTENTION_NOTE.get(r, r.replace("_", " ")) for r in a.reasons],
+                kind="conflict"
+                if {"contradiction", "value_conflict", "overstatement"} & set(a.reasons)
+                else "new_item",
+            )
+        )
+    return out
 
 
 _ATTENTION_NOTE = {
@@ -535,7 +668,9 @@ def _flags_by_record(result: engine.Result) -> dict[str, set[str]]:
     return by_record
 
 
-def _reflag_decided(db: Session, by_record: dict[str, set[str]], manual_answers: set[uuid.UUID]) -> int:
+def _reflag_decided(
+    db: Session, by_record: dict[str, set[str]], manual_answers: set[uuid.UUID], marked: set[str]
+) -> list[Proposal]:
     """Every active candidate not replaced by this run (decided ones, and open promoted, split or merged
     ones) is carried over, so its flags must follow what this run knows about its sources; a decision
     never freezes a classification (review M3.1-R2). Flags are only ever added, never ones a reviewer
@@ -561,17 +696,23 @@ def _reflag_decided(db: Session, by_record: dict[str, set[str]], manual_answers:
         if pver != version:
             stale.add(pid)
             add[pid] |= text_flags(claim, None)
-    changed = 0
+    says = {
+        pid: set(digests)
+        for pid, digests in db.execute(
+            select(Proposal.id, Proposal.digests).where(Proposal.status.notin_(INACTIVE_STATUSES))
+        )
+    }
+    changed = []
     for pid, new_flags in add.items():
-        if not new_flags:
+        if not new_flags and not says[pid] & marked:
             continue
         p = db.get(Proposal, pid)
         if p is None:
             continue
-        new_flags = new_flags - set(p.cleared_flags)
+        new_flags = new_flags - set(p.cleared_flags) | ({"manual"} if says[pid] & marked else set())
         if not new_flags <= set(p.flags):
             p.flags = sorted(set(p.flags) | new_flags)
-            changed += 1
+            changed.append(p)
     if stale:
         db.execute(update(Proposal).where(Proposal.id.in_(stale)).values(classifier_version=version))
     return changed
@@ -700,9 +841,11 @@ def queue(
 
 
 def _proposal(db: Session, pid: uuid.UUID, *, lock: bool = False) -> Proposal:
-    p = db.get(Proposal, pid, with_for_update=lock)
+    if lock:
+        db.flush()  # reading it again must not undo what this request has changed
+    p = db.get(Proposal, pid, with_for_update=lock, populate_existing=lock)
     if p is None:
-        raise not_found("Candidate")
+        raise not_found("Suggestion")
     return p
 
 
@@ -839,7 +982,7 @@ def _related(ctx: Ctx, cluster: Cluster, *, this_redacted: bool = False) -> list
 def _check_revision(p: Proposal, revision: int | None) -> None:
     if revision is not None and revision != p.revision:
         raise conflict(
-            "stale_candidate", "Someone changed this candidate. Reload it.", {"revision": p.revision}
+            "stale_candidate", "Someone changed this suggestion. Reload it.", {"revision": p.revision}
         )
 
 
@@ -857,10 +1000,13 @@ def decide(
     db = ctx.db
     if action not in DECISIONS:
         raise ServiceError(422, "bad_action", "Unknown decision.")
+    beside = db.scalar(select(Proposal.topic_id).where(Proposal.id == pid))
+    if beside is not None:  # a decision before its suggestions, everywhere: otherwise two people can deadlock
+        topics.hold(db, [beside])
     p = _proposal(db, pid, lock=True)
     _check_revision(p, revision)
     if p.status in INACTIVE_STATUSES:
-        raise conflict("superseded", "A newer run or a merge replaced this candidate.")
+        raise conflict("superseded", "A newer analysis or a merge replaced this suggestion.")
     if _redact(ctx, list(p.flags)):
         # Nobody decides on wording they cannot read (and edit_accept would let them probe it).
         raise ServiceError(
@@ -868,9 +1014,9 @@ def decide(
         )
     if action == "reopen":
         if p.status == "open":
-            raise conflict("already_open", "This candidate is already open.")
+            raise conflict("already_open", "This suggestion is already open.")
     elif p.status != "open":
-        raise conflict("already_decided", "This candidate was already decided. Reopen it first.")
+        raise conflict("already_decided", "This suggestion was already decided. Reopen it first.")
     if action == "edit_accept":
         s = (statement or "").strip()
         if not s:
@@ -885,7 +1031,7 @@ def decide(
         # Reviewer-written text is classified like any other wording (review M3.1-R6).
         p.flags = sorted(set(p.flags) | set(_text_restricted(s, None)))
     if action in ("accept", "edit_accept") and p.route == "attention" and not (reason or "").strip():
-        raise ServiceError(422, "reason_required", "Say why this flagged item should become a candidate.")
+        raise ServiceError(422, "reason_required", "Say why this flagged answer should be suggested.")
     previous = p.status
     p.status = DECISIONS[action]
     p.decision_reason = (reason or "").strip()[:2000] or None
@@ -894,6 +1040,7 @@ def decide(
     if action == "reopen":
         p.edited_statement = None
     p.revision += 1
+    topics.sync(db, p.topic_id, ctx.principal.person_id)
     ctx.event(
         "candidate.decided",
         "proposal",
@@ -922,7 +1069,7 @@ def bulk_decide(ctx: Ctx, ids: list[uuid.UUID], action: str, reason: str | None 
             "each candidate.",
         )
     if len(ids) > 200:
-        raise ServiceError(422, "too_many", "Decide at most 200 candidates at a time.")
+        raise ServiceError(422, "too_many", "Decide at most 200 suggestions at a time.")
     done, skipped = [], []
     for pid in ids:
         p = ctx.db.get(Proposal, pid)
@@ -959,7 +1106,8 @@ def _new_from_sources(
     hist = _hist_context(db, list({s.answer_version_id for s in sources}))
     fams = {h.get("family") for h in hist.values()}
     dates = sorted(d for h in hist.values() if (d := h.get("date")))
-    key = hashlib.sha256("\n".join(sorted({digest(s.claim_text) for s in sources})).encode()).hexdigest()[:20]
+    said = _keys(db, sources)
+    key = topics.stable_key(said)
     p = Proposal(
         display_id=next_display_ids(db, "proposal_display_seq", "C", 1)[0],
         run_id=run_id,
@@ -989,11 +1137,25 @@ def _new_from_sources(
         flags=flags,
         status="open",
         derived_from=derived_from,
+        digests=sorted(said),
         revision=0,
     )
     db.add(p)
     db.flush()
     return p
+
+
+def _keys(db: Session, sources: list[ProposalSource]) -> set[str]:
+    """What these past answers say, as an analysis recognizes it: a bare "No" is not its "Yes"."""
+    rows = {
+        r[0]: r[1:]
+        for r in db.execute(
+            select(AnswerVersion.id, Question.text, AnswerVersion.choice, AnswerVersion.text)
+            .join(Question, Question.id == AnswerVersion.question_id)
+            .where(AnswerVersion.id.in_({s.answer_version_id for s in sources}))
+        )
+    }
+    return {engine.claim_keys(*rows[s.answer_version_id], s.claim_text)[0] for s in sources}
 
 
 def _copy_sources(db: Session, pid: uuid.UUID, sources: list[ProposalSource]) -> None:
@@ -1023,10 +1185,11 @@ def split(
     """Move some sources into a new candidate: for groups that mixed statements that should differ."""
     ctx = history_ctx(ctx)
     db = ctx.db
+    topics.hold(db, [db.scalar(select(Proposal.topic_id).where(Proposal.id == pid))])
     p = _proposal(db, pid, lock=True)
     _check_revision(p, revision)
     if p.status != "open":
-        raise conflict("already_decided", "Only an open candidate can be split.")
+        raise conflict("already_decided", "Only an open suggestion can be split.")
     if _redact(ctx, list(p.flags)):
         raise ServiceError(
             403, "restricted_content", "Restructuring restricted content needs restricted access."
@@ -1045,7 +1208,7 @@ def split(
     new = _new_from_sources(
         ctx,
         moving,
-        statement=(statement or "").strip() or moving[0].claim_text,
+        statement=(statement or "").strip() or as_sentence(moving[0].claim_text),
         route=p.route,
         reason=f"Split from {p.display_id}",
         derived_from=[p.display_id],
@@ -1055,6 +1218,7 @@ def split(
         cluster_id=p.cluster_id,
     )
     _copy_sources(db, new.id, moving)
+    topics.attach(db, new, new.proposed_statement, beside=p.topic_id)
     moved = {s.id for s in moving}
     for s in sources:
         if s.id in moved:
@@ -1082,14 +1246,15 @@ def merge(
     ctx = history_ctx(ctx)
     db = ctx.db
     if len(set(ids)) < 2:
-        raise ServiceError(422, "bad_merge", "Choose at least two candidates.")
+        raise ServiceError(422, "bad_merge", "Choose at least two suggestions.")
     if not statement.strip():
-        raise ServiceError(422, "statement_required", "Write the statement the merged candidate makes.")
+        raise ServiceError(422, "statement_required", "Write what the merged statement says.")
+    topics.hold(db, list(db.scalars(select(Proposal.topic_id).where(Proposal.id.in_(ids)))))
     props = [_proposal(db, i, lock=True) for i in sorted(set(ids))]
     if any(p.status != "open" for p in props):
-        raise conflict("already_decided", "Only open candidates can be merged.")
+        raise conflict("already_decided", "Only open suggestions can be merged.")
     if any(p.route == "attention" for p in props):
-        raise conflict("attention_item", "Decide flagged items individually; they can't be merged.")
+        raise conflict("attention_item", "Decide flagged answers one by one. They can't be merged.")
     if any(_redact(ctx, list(p.flags)) for p in props):
         raise ServiceError(
             403, "restricted_content", "Restructuring restricted content needs restricted access."
@@ -1106,7 +1271,7 @@ def merge(
     if differences and not acknowledge_differences:
         raise conflict(
             "merge_differences",
-            "These candidates differ in what they assert. Review the differences, then confirm the merge "
+            "These statements say different things. Look at the differences, then confirm the merge "
             "or keep them apart.",
             {"differences": differences},
         )
@@ -1131,8 +1296,12 @@ def merge(
         cluster_id=None,
     )
     _copy_sources(db, new.id, sources)
+    home = next((p.topic_id for p in props if p.topic_id), None)
+    topics.attach(db, new, new.proposed_statement, beside=home)
     for p in props:
         p.status, p.revision = "merged", p.revision + 1
+    for tid in sorted({p.topic_id for p in props if p.topic_id}):
+        topics.sync(db, tid, ctx.principal.person_id)
     ctx.event(
         "candidate.merged",
         "proposal",
@@ -1154,9 +1323,9 @@ def promote(
     ctx = history_ctx(ctx)
     db = ctx.db
     if category not in EXPLICIT_CATEGORIES:
-        raise ServiceError(422, "bad_category", "Choose why this should be a candidate.")
+        raise ServiceError(422, "bad_category", "Choose why this should be reviewed.")
     if not reason.strip():
-        raise ServiceError(422, "reason_required", "Say why this should be a candidate.")
+        raise ServiceError(422, "reason_required", "Say why this should be reviewed.")
     av = db.get(AnswerVersion, answer_version_id)
     if av is None or av.origin != "historical":
         raise not_found("Historical answer")
@@ -1197,16 +1366,14 @@ def promote(
         )
     ).first()
     if existing:
-        raise conflict(
-            "already_a_candidate", f"This statement is already part of open candidate {existing[0]}."
-        )
+        raise conflict("already_a_candidate", f"This is already waiting for review ({existing[0]}).")
     src = ProposalSource(
         answer_version_id=av.id, sentence_index=idx, claim_text=claims[idx - 1], representative=True
     )
     new = _new_from_sources(
         ctx,
         [src],
-        statement=claims[idx - 1],
+        statement=as_sentence(claims[idx - 1]),
         route="explicit",
         reason=f"{category.replace('_', ' ')}: {reason.strip()[:1000]}",
         derived_from=[av.display_id or str(av.id)],
@@ -1216,6 +1383,8 @@ def promote(
         cluster_id=None,
     )
     _copy_sources(db, new.id, [src])
+    asked = db.scalar(select(Question.text).where(Question.id == av.question_id))
+    topics.attach(db, new, asked or new.proposed_statement)
     ctx.event(
         "candidate.promoted",
         "proposal",
@@ -1224,132 +1393,6 @@ def promote(
         payload={"category": category, "hist_id": av.display_id},
     )
     return proposal_summary(ctx, new)
-
-
-# --- History search --------------------------------------------------------------------------------
-
-
-def search_history(
-    ctx: Ctx,
-    q: str,
-    *,
-    limit: int = 50,
-    offset: int = 0,
-    customer: str | None = None,
-    coverage: str | None = None,
-) -> dict[str, Any]:
-    """Full-text search over historical questions and answers. The long tail stays findable here."""
-    db = ctx.db
-    watch = Stopwatch()
-    query = q.strip()[:300]
-    stmt = (
-        select(
-            AnswerVersion.id,
-            AnswerVersion.display_id,
-            AnswerVersion.choice,
-            AnswerVersion.text,
-            Question.text,
-            Questionnaire.display_id,
-            Questionnaire.title,
-            Questionnaire.customer_name,
-            Questionnaire.received_at,
-        )
-        .join(Question, Question.id == AnswerVersion.question_id)
-        .join(Questionnaire, Questionnaire.id == Question.questionnaire_id)
-        .where(AnswerVersion.origin == "historical")
-    )
-    can_see = _restricted_viewer(ctx)
-    if not can_see:
-        # The searchable population excludes restricted and unclassified answers *before* matching,
-        # counting and paging, so totals, pages and ids reveal nothing about restricted wording.
-        stmt = stmt.where(AnswerVersion.id.in_(restriction.visible_answers()))
-    if query:
-        # Written to match the GIN index expressions in migration 0005 exactly, as two index lookups
-        # joined by a union (an OR across tables would scan every historical answer).
-        tsq = "websearch_to_tsquery('english', :q)"
-        by_answer = select(AnswerVersion.id).where(
-            AnswerVersion.origin == "historical",
-            text(
-                "to_tsvector('english', coalesce(answer_versions.choice, '') || ' ' || answer_versions.text)"
-                f" @@ {tsq}"
-            ).bindparams(q=query),
-        )
-        by_question = (
-            select(AnswerVersion.id)
-            .join(Question, Question.id == AnswerVersion.question_id)
-            .where(
-                AnswerVersion.origin == "historical",
-                text(f"to_tsvector('english', questions.text) @@ {tsq}").bindparams(q=query),
-            )
-        )
-        by_id = select(AnswerVersion.id).where(AnswerVersion.display_id == query.upper())
-        matches = union(by_answer, by_question, by_id).subquery()
-        stmt = stmt.where(AnswerVersion.id.in_(select(matches.c[0])))
-    if customer:
-        stmt = stmt.where(Questionnaire.customer_name.ilike(f"%{customer[:100]}%"))
-    latest = db.scalar(
-        select(NormalizationRun.id)
-        .where(NormalizationRun.status == "completed")
-        .order_by(NormalizationRun.finished_at.desc())
-    )
-    if coverage and latest:
-        in_run = (
-            select(ClusterMember.answer_version_id)
-            .join(Cluster, Cluster.id == ClusterMember.cluster_id)
-            .where(Cluster.run_id == latest)
-        )
-        if coverage == "history_only":
-            stmt = stmt.where(
-                AnswerVersion.id.in_(in_run.where(Cluster.proposed.is_(False), Cluster.attention.is_(False)))
-            )
-        elif coverage == "candidate":
-            stmt = stmt.where(
-                AnswerVersion.id.in_(
-                    select(ProposalSource.answer_version_id)
-                    .join(Proposal)
-                    .where(Proposal.status.notin_(INACTIVE_STATUSES))
-                )
-            )
-        elif coverage == "excluded":
-            stmt = stmt.where(AnswerVersion.id.notin_(in_run))
-    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = db.execute(
-        stmt.order_by(Questionnaire.received_at.desc().nulls_last(), AnswerVersion.display_id)
-        .limit(min(limit, 200))
-        .offset(offset)
-    ).all()
-    ids = [r[0] for r in rows]
-    cand: dict[uuid.UUID, list[dict[str, str]]] = defaultdict(list)
-    if ids:
-        for av_id, disp, status, pflags in db.execute(
-            select(ProposalSource.answer_version_id, Proposal.display_id, Proposal.status, Proposal.flags)
-            .join(Proposal, Proposal.id == ProposalSource.proposal_id)
-            .where(ProposalSource.answer_version_id.in_(ids), Proposal.status.notin_(INACTIVE_STATUSES))
-        ):
-            if not can_see and RESTRICTED_FLAGS & set(pflags):
-                continue  # a restricted candidate's existence is not shown to non-restricted viewers
-            cand[av_id].append({"display_id": disp, "status": status})
-    restricted_ids = restriction.restricted_answer_ids(db, ids) if can_see else set()
-    items = []
-    for av_id, hist, choice, atext, qtext, qn_disp, title, cust, received in rows:
-        items.append(
-            {
-                "answer_version_id": str(av_id),
-                "hist_id": hist,
-                "question": qtext,
-                "choice": choice,
-                "answer": atext,
-                # Only restricted viewers ever receive restricted rows; the marker tells them which.
-                "restricted": av_id in restricted_ids,
-                "redacted": False,
-                "questionnaire": qn_disp,
-                "questionnaire_title": title,
-                "customer": cust,
-                "date": received.date().isoformat() if received else None,
-                "candidates": cand.get(av_id, []),
-            }
-        )
-    return {"total": int(total or 0), "items": items, "duration_ms": watch.ms(), "unverified": True}
 
 
 # --- Coverage --------------------------------------------------------------------------------------

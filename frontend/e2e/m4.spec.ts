@@ -95,13 +95,13 @@ test("sign in (or set up a fresh workspace)", async () => {
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
 
-test("the corpus starts empty and says how knowledge is added", async () => {
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Corpus" }).click();
-  await expect(page.getByRole("heading", { name: "Knowledge corpus" })).toBeVisible();
+test("the library starts empty and says how statements are added", async () => {
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Answer library" }).click();
+  await expect(page.getByRole("heading", { name: "Answer library" })).toBeVisible();
   const summary = await call<{ by_status: Record<string, number> }>("GET", "/api/knowledge/summary");
   if (Object.values(summary.by_status).reduce((a, b) => a + b, 0) === 0) {
-    await expect(page.getByText("The corpus is empty")).toBeVisible();
-    await expect(page.getByText("Nothing is added automatically.")).toBeVisible();
+    await expect(page.getByText("Your answer library is empty")).toBeVisible();
+    await expect(page.getByText(/Nothing is added automatically\./)).toBeVisible();
     await bothThemes(page, "corpus-empty");
   }
 });
@@ -181,72 +181,83 @@ test("seed a realistic synthetic collection", async () => {
   expect(s.by_status.suspended).toBe(1);
 });
 
-test("browse, search and filter the corpus from the keyboard", async () => {
-  await page.goto("/corpus");
-  await expect(page.getByRole("list", { name: "Knowledge items" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Stale" })).toContainText("3");
+test("browse, search and filter the library from the keyboard", async () => {
+  await page.goto("/library");
+  await expect(page.getByRole("list", { name: "Statements" })).toBeVisible();
+  const overdue = page.getByRole("button", { name: /^Review overdue/ });
+  await expect(overdue).toContainText("3");
   await bothThemes(page, "corpus-list");
   await page.keyboard.press("/");
   await page.keyboard.type("encrypted");
-  await expect(page.getByRole("list", { name: "Knowledge items" }).getByRole("listitem")).toHaveCount(2);
-  await page.getByLabel("Search").fill("");
-  await page.getByLabel("Freshness").selectOption("stale");
-  await expect(page.getByRole("list", { name: "Knowledge items" }).getByRole("listitem")).toHaveCount(3);
+  // Both that say "encrypted", and the one about TLS through its topic, Encryption.
+  await expect(page.getByRole("list", { name: "Statements" }).getByRole("listitem")).toHaveCount(3);
+  await page.getByLabel("Search the library").fill("");
+  await expect(page).not.toHaveURL(/q=/);
+  await overdue.click();
+  await expect(page).toHaveURL(/show=overdue/);
+  await expect(page.getByRole("list", { name: "Statements" }).getByText("Review overdue").first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Statements" }).getByRole("listitem")).toHaveCount(3);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("x");
   await page.keyboard.press("j");
   await page.keyboard.press("x");
-  await expect(page.getByRole("group", { name: "Selected items" })).toContainText("2 selected");
-  await page.getByRole("group", { name: "Selected items" }).getByRole("button", { name: "Reconfirm" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("group", { name: "Selected statements" })).toContainText("2 selected");
+  await page.getByRole("group", { name: "Selected statements" }).getByRole("button", { name: "Still true" }).click();
+  const dialog = page.getByRole("dialog", { name: "Confirm that 2 statements are still true" });
+  // Keys meant for the list don't change what the dialog is about.
+  await dialog.getByRole("button", { name: "Still true" }).focus();
+  await page.keyboard.press("x");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Still true" }).click();
   await expect(page.getByText("2 done")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Knowledge items" }).getByRole("listitem")).toHaveCount(1);
-  await page.getByLabel("Freshness").selectOption("");
+  await expect(page.getByRole("list", { name: "Statements" }).getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: /^All \d/ }).click();
 });
 
 test("a confirmed contradiction and a pending revision are explained", async () => {
-  await page.getByLabel("Search").fill("deleted within");
-  await page.getByRole("list", { name: "Knowledge items" }).getByRole("button", { name: /30 days of contract/ }).click();
-  await expect(page.getByText(/Not usable: .*Unresolved contradiction/)).toBeVisible();
-  await page.getByRole("tab", { name: "Related" }).click();
-  await expect(page.getByText("Confirmed contradiction").first()).toBeVisible();
+  await page.getByLabel("Search the library").fill("deleted within");
+  await page.getByRole("list", { name: "Statements" }).getByRole("button", { name: /30 days of contract/ }).click();
+  await expect(page.getByText(/Not used in answers: .*Unresolved contradiction/)).toBeVisible();
+  await page.getByRole("button", { name: "See what contradicts it" }).click();
+  await expect(page.getByRole("link", { name: /90 days of contract/ })).toBeVisible();
+  await expect(page.getByText("These contradict each other").first()).toBeVisible();
   await bothThemes(page, "corpus-contradiction");
-  await page.getByLabel("Search").fill("Backups are taken");
-  await page.getByRole("list", { name: "Knowledge items" }).getByRole("button").first().click();
-  await expect(page.getByText(/Revision 2 is waiting for approval/)).toBeVisible();
+  await page.getByLabel("Search the library").fill("Backups are taken");
+  await page.getByRole("list", { name: "Statements" }).getByRole("button").first().click();
+  await expect(page.getByText("A new version is waiting for approval")).toBeVisible();
   await bothThemes(page, "corpus-pending-revision");
-  await page.getByLabel("Search").fill("");
+  await page.getByLabel("Search the library").fill("");
 });
 
 test("create, approve both kinds and revise an item from the keyboard", async () => {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("n");
-  const dialog = page.getByRole("dialog", { name: "New knowledge item" });
+  const dialog = page.getByRole("dialog", { name: "New statement" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Statement").fill("Customer data is encrypted in transit and at rest.");
-  await expect(dialog.getByText("Similar items already in the corpus")).toBeVisible();
+  await expect(dialog.getByText("Similar statements you already have")).toBeVisible();
   await dialog.getByLabel("Where does this apply?").selectOption("general");
-  await dialog.getByLabel("Who may receive it?").selectOption("external");
+  await dialog.getByLabel("Who may see it?").selectOption("external");
   await dialog.getByLabel("Topic (optional)").fill("Encryption");
   await bothThemes(page, "corpus-new-item", false);
   await dialog.getByRole("button", { name: "Create draft" }).click();
   await expect(dialog).toBeHidden();
-  const article = page.getByRole("article", { name: /Knowledge item KN-/ });
+  const article = page.getByRole("article", { name: /Statement KN-/ });
   await expect(article.getByText("Draft", { exact: true })).toBeVisible();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("a");
-  await expect(article.getByText(/Approved by E2E Admin/)).toHaveCount(1);
+  await expect(article.getByText(/Confirmed by E2E Admin/)).toHaveCount(1);
   await page.keyboard.press("d");
-  await expect(article.getByText("Ready for use")).toBeVisible();
+  await expect(article.getByText("Used in answers")).toBeVisible();
   await bothThemes(page, "corpus-item-approved");
   await page.keyboard.press("e");
-  const revise = page.getByRole("dialog", { name: /^Revise KN-/ });
+  const revise = page.getByRole("dialog", { name: "Change the statement" });
   await revise.getByLabel("Statement").fill("Customer data is encrypted in transit (TLS 1.2+) and at rest (AES-256).");
   await expect(revise.getByText("both approvals are needed again")).toBeVisible();
-  await revise.getByRole("button", { name: "Save revision" }).click();
-  await expect(article.getByText(/Revision 2 is waiting for approval/)).toBeVisible();
-  await article.getByRole("tab", { name: /Revisions/ }).click();
-  await expect(article.getByText("In force", { exact: true })).toBeVisible();
+  await revise.getByRole("button", { name: "Save new version" }).click();
+  await expect(article.getByText("A new version is waiting for approval")).toBeVisible();
+  await article.getByRole("tab", { name: /Versions/ }).click();
+  await expect(article.getByText("In use", { exact: true })).toBeVisible();
   await bothThemes(page, "corpus-item-revisions");
 });
 
@@ -256,23 +267,50 @@ test("compose an answer from eligible knowledge with a citation and keep it for 
   await call("POST", `/api/questionnaires/${qn.id}/questions`, { text: "Is customer data encrypted at rest?" });
   await call("POST", `/api/questionnaires/${qn.id}/questions`, { text: "Where is our data hosted?" });
   await page.goto(`/questionnaires/${qn.id}`);
-  await page.getByRole("group", { name: "Panel" }).getByRole("button", { name: "Knowledge" }).click();
-  const panel = page.getByRole("region", { name: "Knowledge for this question" });
+  await page.getByRole("group", { name: "Panel" }).getByRole("button", { name: "Library" }).click();
+  const panel = page.getByRole("region", { name: "Statements for this question" });
   await expect(panel.getByText("Customer data is encrypted at rest with AES-256.")).toBeVisible();
-  await panel.getByRole("button", { name: /not usable here/ }).click();
-  await expect(panel.getByText(/Unresolved contradiction|Internal only|Stale/).first()).toBeVisible();
+  await panel.getByRole("button", { name: /can't be used here/ }).click();
+  await expect(panel.getByText(/Unresolved contradiction|Internal only|Review overdue/).first()).toBeVisible();
   await panel.locator("li", { hasText: "Customer data is encrypted at rest with AES-256." }).getByRole("button", { name: "Insert" }).click();
   await expect(page.getByText("Inserted with a citation")).toBeVisible();
   await expect(page.getByText(/Cites/)).toBeVisible();
   await bothThemes(page, "workspace-knowledge-insert");
   await page.getByLabel("On approval").selectOption("reuse_on_demand");
-  await page.getByRole("button", { name: /^Approve Keyboard/ }).click();
-  await expect(page.getByText(/A knowledge draft was created/)).toBeVisible();
+  await page.getByRole("button", { name: /^Approve and next/ }).click();
+  await expect(page.getByText(/A draft statement was created/)).toBeVisible();
   // The customer-specific item is eligible for this customer only.
   await page.getByRole("listbox", { name: "Questions" }).getByRole("option", { name: /Where is our data hosted/ }).click();
   await expect(panel.getByText("Fictional Bank's data is hosted in a dedicated EU tenant.")).toBeVisible();
-  // The kept answer is a draft in the corpus, not approved knowledge.
-  await page.goto("/corpus");
-  await page.getByLabel("Show").selectOption("needs_review");
-  await expect(page.getByRole("list", { name: "Knowledge items" })).toContainText("Customer data is encrypted at rest with AES-256.");
+  // The kept answer is a draft in the library, not an approved statement.
+  await page.goto("/library");
+  await page.getByRole("button", { name: /^Waiting for approval/ }).click();
+  await expect(page.getByRole("list", { name: "Statements" })).toContainText("Customer data is encrypted at rest with AES-256.");
+});
+
+test("a statement shared case by case is allowed for one questionnaire, and only there", async () => {
+  const item = await call<{ id: string; revisions: { id: string }[] }>("POST", "/api/knowledge", {
+    statement: "The full penetration test report can be provided.", applicability: "general", disclosure: "nda", nda_authorization: "case_by_case",
+    disclosure_restrictions: "Legal has seen the signed NDA.",
+  });
+  for (const kind of ["accuracy", "disclosure"]) await call("POST", `/api/knowledge/${item.id}/decisions`, { revision_id: item.revisions[0]!.id, kind, decision: "approved" });
+  const open = async (title: string) => {
+    const qn = await call<{ id: string }>("POST", "/api/questionnaires", { title, customer_name: "Fictional Insurer" });
+    await call("PATCH", `/api/questionnaires/${qn.id}`, { nda_in_place: "yes" });
+    await call("POST", `/api/questionnaires/${qn.id}/questions`, { text: "Can you provide the full penetration test report?" });
+    await page.goto(`/questionnaires/${qn.id}`);
+    return page.getByRole("region", { name: "Statements for this question" });
+  };
+  let panel = await open("Insurer review (synthetic)");
+  await panel.getByRole("button", { name: /can't be used here/ }).click();
+  await panel.locator("li", { hasText: "full penetration test report" }).getByRole("button", { name: "Allow here…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share this with Fictional Insurer?" });
+  await expect(dialog).toContainText("Legal has seen the signed NDA.");
+  await bothThemes(page, "workspace-allow-statement", false);
+  await dialog.getByRole("button", { name: "Allow for this questionnaire" }).click();
+  await panel.locator("li", { hasText: "full penetration test report" }).getByRole("button", { name: "Insert" }).click();
+  await expect(page.getByText("Inserted with a citation")).toBeVisible();
+  panel = await open("Insurer follow-up (synthetic)");
+  await panel.getByRole("button", { name: /can't be used here/ }).click();
+  await expect(panel.locator("li", { hasText: "full penetration test report" })).toContainText("Needs permission for this questionnaire");
 });

@@ -51,6 +51,8 @@ def run_migrations_online() -> None:
             include_name=include_name,
         )
         with context.begin_transaction():
+            # Everyone who uses a table waits behind a change that waits for it. `cli.migrate` tries again.
+            connection.exec_driver_sql("set local lock_timeout = '5s'")
             context.run_migrations()
 
 

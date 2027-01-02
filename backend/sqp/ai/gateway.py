@@ -212,6 +212,19 @@ class AIGateway:
             return result
         raise last if last is not None else RuntimeError("no attempt was made")
 
+    def check(self, provider: str, model: str, credential_ref: str | None) -> str | None:
+        """Test a connection: does the key work, and can it use the model? Returns None, or an error code.
+
+        Nothing from the workspace is sent, so there is no content to authorize, and no tokens are used."""
+        adapter = self._providers.get(provider)
+        if adapter is None:
+            return "provider_unavailable"
+        try:
+            adapter.check(model, credential_ref)
+        except ProviderError as exc:
+            return exc.code
+        return None
+
     def _build(self, permit: Permit, max_output_tokens: int = 2000, effort: str = "low") -> OutboundRequest:
         sanitize = (
             Pseudonymizer(permit.known_identifiers, self._key)

@@ -7,6 +7,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, type SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { MOD_KEY } from "../../lib/platform";
+import { useMedia, usePref } from "../../lib/prefs";
 import { SESSION_KEY } from "../../lib/session";
 import { setTheme, themeChoice, useTheme, type ThemeChoice } from "../../lib/theme";
 import { DemoBanner, ReadinessNotice } from "./Banners";
@@ -97,6 +98,7 @@ function AccountMenu({ session, compact, onLogout }: { session: SessionInfo; com
 }
 
 function NavLinks({ items, compact }: { items: NavItem[]; compact: boolean }) {
+  const { pathname } = useLocation();
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((i) => (
@@ -105,11 +107,12 @@ function NavLinks({ items, compact }: { items: NavItem[]; compact: boolean }) {
             to={i.to}
             end={i.to === "/"}
             title={compact ? i.label : undefined}
+            aria-current={i.also?.some((p) => pathname.startsWith(p)) ? "page" : undefined}
             className={({ isActive }) =>
               cn(
                 "flex h-9 items-center gap-3 rounded-md text-sm",
                 compact ? "justify-center" : "px-2.5",
-                isActive ? "bg-nav-active font-medium text-nav-active-fg" : "text-nav-muted hover:bg-nav-hover hover:text-nav-fg",
+                isActive || i.also?.some((p) => pathname.startsWith(p)) ? "bg-nav-active font-medium text-nav-active-fg" : "text-nav-muted hover:bg-nav-hover hover:text-nav-fg",
               )
             }
           >
@@ -184,13 +187,18 @@ function Sidebar({
 const navPanel = "flex flex-col border-nav-border bg-nav-bg [--sqp-focus:var(--sqp-nav-focus)]";
 
 export function AppShell({ session }: { session: SessionInfo }) {
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sqp-nav-collapsed") === "1");
+  const [collapsed, setCollapsed] = usePref<boolean>("nav-collapsed", false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const main = useRef<HTMLElement>(null);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  // A questionnaire needs the width more than the sidebar does. On a laptop-sized window it gives way by
+  // itself and comes back on the next page; opening it there is honoured until the page is left.
+  const tight = useMedia("(max-width: 1279px)") && /^\/questionnaires\/[^/]+$/.test(pathname);
+  const [keptOpen, setKeptOpen] = useState(false);
+  const compact = tight ? !keptOpen : collapsed;
   const theme = useTheme();
   const b = session.branding;
 
@@ -202,6 +210,7 @@ export function AppShell({ session }: { session: SessionInfo }) {
 
   useEffect(() => {
     setDrawer(false);
+    setKeptOpen(false);
     main.current?.scrollTo?.(0, 0);
   }, [pathname]);
 
@@ -215,12 +224,7 @@ export function AppShell({ session }: { session: SessionInfo }) {
     else await qc.invalidateQueries({ queryKey: SESSION_KEY });
     navigate("/");
   };
-  const toggleCollapsed = () => {
-    setCollapsed((c) => {
-      localStorage.setItem("sqp-nav-collapsed", c ? "0" : "1");
-      return !c;
-    });
-  };
+  const toggleCollapsed = () => (tight ? setKeptOpen(compact) : setCollapsed(!collapsed));
   const sidebar = { session, onSearch: openPalette, onLogout: () => void logout() };
 
   return (
@@ -231,8 +235,8 @@ export function AppShell({ session }: { session: SessionInfo }) {
       {session.environment === "demo" && <DemoBanner />}
       {session.readiness_notice && <ReadinessNotice text={session.readiness_notice} />}
       <div className="flex min-h-0 flex-1 max-md:flex-col">
-        <nav aria-label="Primary" className={cn(navPanel, "shrink-0 border-r max-md:hidden", collapsed ? "w-16" : "w-60")}>
-          <Sidebar {...sidebar} compact={collapsed} onToggle={toggleCollapsed} />
+        <nav aria-label="Primary" className={cn(navPanel, "shrink-0 border-r max-md:hidden", compact ? "w-16" : "w-60")}>
+          <Sidebar {...sidebar} compact={compact} onToggle={toggleCollapsed} />
         </nav>
         {/* Narrow screens: a bar with the brand, and the same navigation in a drawer. */}
         <div className={cn(navPanel, "h-14 shrink-0 flex-row! items-center gap-2 border-b px-3 md:hidden")}>

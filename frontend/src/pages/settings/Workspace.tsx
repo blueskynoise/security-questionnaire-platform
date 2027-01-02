@@ -11,8 +11,8 @@ import { can, SESSION_KEY } from "../../lib/session";
 type NumField = { key: string; label: string; hint?: string; path: string[]; nullable?: boolean };
 
 const FRESHNESS: NumField[] = [
-  { key: "maintained", label: "Maintained knowledge: freshness (days)", path: ["maintained_freshness_days"] },
-  { key: "ondemand", label: "On-demand knowledge: freshness (days)", hint: "Single items can override it.", path: ["on_demand_freshness_days"] },
+  { key: "maintained", label: "Reviewed more often (days)", path: ["maintained_freshness_days"] },
+  { key: "ondemand", label: "Standard review cycle (days)", hint: "A single statement can have its own.", path: ["on_demand_freshness_days"] },
 ];
 const RECURRENCE: NumField[] = [
   { key: "rec_occ", label: "Recurrence: minimum occurrences", path: ["recurrence_min_occurrences"] },
@@ -20,7 +20,7 @@ const RECURRENCE: NumField[] = [
 ];
 const RETENTION: NumField[] = [
   { key: "ret_hist", label: "Historical files retention (months)", path: ["retention", "historical_files_months"], nullable: true },
-  { key: "ret_sme", label: "SME communications retention (months)", path: ["retention", "sme_communications_months"], nullable: true },
+  { key: "ret_sme", label: "Expert conversations retention (months)", path: ["retention", "sme_communications_months"], nullable: true },
   { key: "ret_ops", label: "Operational events retention (months)", path: ["retention", "operational_events_months"], nullable: true },
   { key: "ret_audit", label: "Audit records retention (months)", path: ["retention", "audit_records_months"], nullable: true },
 ];
@@ -96,7 +96,7 @@ export function WorkspaceSettingsPage({ session }: { session: SessionInfo }) {
             <Input value={name} onChange={(e) => setName(e.target.value)} className="max-w-md" />
           </Field>
         </SettingsSection>
-        <SettingsSection id="s-fresh" title="Freshness" description="How long an answer counts as current before someone should check it again.">
+        <SettingsSection id="s-fresh" title="Review cycle" description="How long a statement counts as up to date before someone should confirm it again.">
           {numbers(FRESHNESS)}
         </SettingsSection>
         <SettingsSection id="s-recur" title="Recurring answers" description="How often a statement must appear in past questionnaires before it's proposed for review. Rare ones can still be picked by hand.">
@@ -105,14 +105,14 @@ export function WorkspaceSettingsPage({ session }: { session: SessionInfo }) {
         <SettingsSection id="s-review" title="Review and approval">
           <div className="flex flex-col gap-4">
             <Checkbox
-              label="Review SME interpretations before they go back to the expert"
+              label="Review what was understood before it goes back to the expert"
               description="Someone checks how an expert's reply was understood before the expert is asked to confirm it."
               checked={smeReview}
               onChange={(e) => setSmeReview(e.target.checked)}
             />
             <Checkbox
-              label="Require different people for accuracy and disclosure approval"
-              description="When off, one authorized person may grant both. Each is still recorded separately."
+              label="Require two people: one for accuracy, one for sharing"
+              description="When off, one person who may approve can confirm both. Each is still recorded separately."
               checked={separate}
               onChange={(e) => setSeparate(e.target.checked)}
             />

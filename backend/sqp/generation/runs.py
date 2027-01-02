@@ -11,6 +11,8 @@ from __future__ import annotations
 import logging
 import uuid
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
@@ -20,9 +22,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqp.ai.budget import ai_settings
 from sqp.ai.gateway import AIGateway
 from sqp.ai.readiness import readiness
+from sqp.auth.sessions import principal_of
 from sqp.config import Settings
 from sqp.core.events import record_event
-from sqp.generation.pipeline import Outcome, StopRun, generate_question, record, requester_principal
+from sqp.generation.outcomes import category
+from sqp.generation.pipeline import Outcome, StopRun, generate_question, record
 from sqp.models import AIDestination, GenerationResult, GenerationRun, Question, Questionnaire
 from sqp.models._types import utcnow
 from sqp.models.questionnaires import RESOLVED_STATUSES
@@ -33,6 +37,7 @@ from sqp.questionnaires.common import Ctx, ServiceError, conflict, not_found
 logger = logging.getLogger(__name__)
 ACTIVE = ("queued", "running", "cancelling")
 MAX_CONSECUTIVE_FAILURES = 3
+CLOSEST = 3
 # One question takes at most a few minutes (bounded attempts, each with a timeout). An active run with no
 # progress for this long lost its worker (crash, redeploy) and is finished as interrupted.
 STALE_AFTER = timedelta(minutes=15)
@@ -59,11 +64,21 @@ def _last_activity(db: Session, run: GenerationRun) -> Any:
     return max(t for t in (run.created_at, run.started_at, latest) if t is not None)
 
 
+def is_stale(db: Session, run: GenerationRun) -> bool:
+    from sqp.jobs.enqueue import waiting
+    from sqp.jobs.tasks import generate_answers
+
+    if run.status not in ACTIVE or utcnow() - _last_activity(db, run) < STALE_AFTER:
+        return False
+    # Not begun: it waits behind other work, such as a long update of the library, unless its job is gone.
+    return run.status != "queued" or not waiting(db, generate_answers, run_id=str(run.id))
+
+
 def finish_if_stale(db: Session, run: GenerationRun) -> bool:
     """Finish an active run whose worker stopped making progress (crash or redeploy), so the
     questionnaire is not blocked by a run that will never end. Unattempted questions are marked
     cancelled with the reason. Returns True if the run was finished here."""
-    if run.status not in ACTIVE or utcnow() - _last_activity(db, run) < STALE_AFTER:
+    if not is_stale(db, run):
         return False
     pending = list(
         db.scalars(
@@ -74,10 +89,8 @@ def finish_if_stale(db: Session, run: GenerationRun) -> bool:
     )
     for res in pending:
         record(db, res, Outcome("cancelled", "worker_interrupted", STOP_MESSAGES["worker_interrupted"]))
-    counts = Counter(run.counts or {})
-    if pending:
-        counts["cancelled"] += len(pending)
-    run.counts, run.done = dict(counts), run.done + len(pending)
+    db.flush()
+    _count(db, run)
     run.status, run.error_code, run.finished_at = "failed", "worker_interrupted", utcnow()
     _event(
         db,
@@ -119,7 +132,9 @@ def start(
     blocking = readiness(ctx.db, settings, dest, Workload.GENERATION)
     if blocking:
         raise conflict(
-            "ai_not_ready", "AI drafting is not set up for this destination.", {"blocking": blocking}
+            "ai_not_ready",
+            "AI drafting isn't ready here: " + " ".join(b["message"] for b in blocking),
+            {"blocking": blocking},
         )
     ctx.db.execute(select(Questionnaire.id).where(Questionnaire.id == qn.id).with_for_update())
     for stale in ctx.db.scalars(
@@ -208,6 +223,13 @@ def cancel(ctx: Ctx, run_id: uuid.UUID) -> GenerationRun:
     return run
 
 
+def _count(db: Session, run: GenerationRun) -> None:
+    """From the results themselves, so that a question saved just before a worker died counts once."""
+    outcomes = db.scalars(select(GenerationResult.outcome).where(GenerationResult.run_id == run.id))
+    counts = Counter(o for o in outcomes if o != "pending")
+    run.counts, run.done = dict(counts), counts.total()
+
+
 def _stop_kind(code: str) -> str:
     """Outcome of the questions not attempted after a run stopped."""
     if code in ("monthly_limit", "daily_limit", "daily_requests", "price_unknown"):
@@ -234,15 +256,39 @@ def _event(db: Session, type_: str, run: GenerationRun, payload: dict[str, Any])
     )
 
 
+@contextmanager
+def _alone(sessions: sessionmaker[Session], run_id: uuid.UUID) -> Iterator[bool]:
+    """Whether this is the only worker on a run. The database forgets it when the worker's connection ends,
+    so a run whose worker died can be taken over, and one whose worker is only slow can't."""
+    key = int.from_bytes(run_id.bytes[-8:], signed=True)
+    with sessions.kw["bind"].connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        mine = bool(conn.scalar(select(func.pg_try_advisory_lock(key))))
+        try:
+            yield mine
+        finally:
+            if mine:
+                conn.execute(select(func.pg_advisory_unlock(key)))
+
+
 def execute(
+    run_id: uuid.UUID, sessions: sessionmaker[Session], settings: Settings, gateway: AIGateway
+) -> str:
+    with _alone(sessions, run_id) as mine:
+        if not mine:
+            return _status(sessions, run_id) or "missing"
+        return _execute(run_id, sessions, settings, gateway)
+
+
+def _execute(
     run_id: uuid.UUID, sessions: sessionmaker[Session], settings: Settings, gateway: AIGateway
 ) -> str:
     with sessions() as db:
         run = db.get(GenerationRun, run_id, with_for_update=True)
         if run is None:
             return "missing"
-        if run.status not in ("queued", "cancelling"):
+        if run.status not in ACTIVE:
             return run.status  # already executed (a retried job)
+        # A run whose worker died goes on with the questions that are left.
         if run.status == "queued":
             run.status, run.started_at = "running", utcnow()
         db.commit()
@@ -257,8 +303,11 @@ def execute(
             )
         )
     for rid in pending:
-        if stop is None and _status(sessions, run_id) == "cancelling":
-            stop = "cancelled"
+        if stop is None:
+            now = _status(sessions, run_id)
+            if now not in ACTIVE:  # ended meanwhile, because this worker seemed to be gone
+                return now or "missing"
+            stop = "cancelled" if now == "cancelling" else None
         if stop is not None:
             message = "Cancelled." if stop == "cancelled" else STOP_MESSAGES.get(stop, "Stopped.")
             out = Outcome(_stop_kind(stop), stop, message)
@@ -279,7 +328,9 @@ def execute(
                     type(exc).__name__[:60],
                     "Drafting failed unexpectedly. Retry or answer manually.",
                 )
-            failures = failures + 1 if out.outcome == "failed" else 0
+            # A draft that broke a rule says nothing about the provider, so it never stops the run.
+            failed = out.outcome == "failed" and out.reason != "validation_failed"
+            failures = failures + 1 if failed else 0
             if failures >= MAX_CONSECUTIVE_FAILURES and stop is None:
                 stop = "repeated_failures"
         with sessions() as db:
@@ -287,9 +338,8 @@ def execute(
             res = db.get(GenerationResult, rid)
             assert run is not None and res is not None
             record(db, res, out)
-            counts = Counter(run.counts or {})
-            counts[out.outcome] += 1
-            run.counts, run.done = dict(counts), run.done + 1
+            db.flush()
+            _count(db, run)
             _event(
                 db,
                 "generation.question_completed",
@@ -314,6 +364,9 @@ def execute(
     with sessions() as db:
         run = db.get(GenerationRun, run_id, with_for_update=True)
         assert run is not None
+        if run.status not in ACTIVE:
+            return run.status
+        _count(db, run)
         if stop == "cancelled":
             run.status = "cancelled"
         elif stop is not None:
@@ -383,21 +436,32 @@ def dismiss_suggestion(ctx: Ctx, result_id: uuid.UUID) -> None:
     )
 
 
-def run_out(run: GenerationRun) -> dict[str, Any]:
+def run_out(run: GenerationRun, *, interrupted: bool = False) -> dict[str, Any]:
+    """`interrupted`: its worker is gone (`is_stale`), and the next action on it will record that."""
+    error = "worker_interrupted" if interrupted else run.error_code
     return {
         "id": str(run.id),
         "questionnaire_id": str(run.questionnaire_id),
         "scope": run.scope,
-        "status": run.status,
+        "status": "failed" if interrupted else run.status,
         "model": run.model,
         "total": run.total,
         "done": run.done,
         "counts": run.counts or {},
-        "error_code": run.error_code,
-        "error_message": STOP_MESSAGES.get(run.error_code or "") if run.error_code else None,
+        "error_code": error,
+        "error_message": STOP_MESSAGES.get(error) if error else None,
         "created_at": run.created_at.isoformat(),
         "finished_at": run.finished_at.isoformat() if run.finished_at else None,
     }
+
+
+def closest_ids(res: GenerationResult) -> list[uuid.UUID]:
+    """The best-matching statements the AI read, for a question it left unanswered: the reviewer starts
+    from them instead of searching again."""
+    if res.outcome not in ("insufficient", "failed", "refused", "not_authorized"):
+        return []
+    cited = set(res.cited_revision_ids or [])
+    return [r for r in res.considered_revision_ids or [] if r not in cited][:CLOSEST]
 
 
 def result_out(res: GenerationResult, statements: dict[uuid.UUID, dict[str, Any]]) -> dict[str, Any]:
@@ -407,11 +471,13 @@ def result_out(res: GenerationResult, statements: dict[uuid.UUID, dict[str, Any]
         "question_id": str(res.question_id),
         "outcome": res.outcome,
         "reason": res.reason,
+        "category": category(res.outcome, res.reason, res.retrieval),
         "explanation": res.explanation,
         "flags": list(res.flags or []),
         "model_status": res.model_status,
         "retrieval": res.retrieval or {},
         "cited": [statements[r] for r in res.cited_revision_ids or [] if r in statements],
+        "closest": [statements[r] for r in closest_ids(res) if r in statements],
         "considered_count": len(res.considered_revision_ids or []),
         "suggestion": {
             "choice": res.suggested_choice,
@@ -445,5 +511,20 @@ def latest_results(db: Session, questionnaire_id: uuid.UUID) -> list[GenerationR
     return list(db.scalars(select(GenerationResult).where(GenerationResult.id.in_(ids))))
 
 
+def pending_questions(db: Session, questionnaire_id: uuid.UUID) -> list[uuid.UUID]:
+    """Questions an active run has still to draft. Their previous result is out of date, not current."""
+    return list(
+        db.scalars(
+            select(GenerationResult.question_id)
+            .join(GenerationRun, GenerationRun.id == GenerationResult.run_id)
+            .where(
+                GenerationRun.questionnaire_id == questionnaire_id,
+                GenerationRun.status.in_(ACTIVE),
+                GenerationResult.outcome == "pending",
+            )
+        )
+    )
+
+
 def principal_ok(db: Session, run: GenerationRun) -> bool:
-    return requester_principal(db, run.requested_by) is not None
+    return principal_of(db, run.requested_by) is not None

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell";
 import { NAV } from "./components/layout/nav";
 import { ErrorState, LoadingBlock } from "./components/ui/Feedback";
@@ -9,15 +9,17 @@ import { ChangePasswordPage } from "./pages/ChangePassword";
 import { LoginPage } from "./pages/Login";
 import { OverviewPage } from "./pages/Overview";
 import { NotFoundPage, PlannedPage } from "./pages/Planned";
-import { HistoryBatchPage, HistoryFilePage, HistoryImportsPage } from "./pages/history/Imports";
-import { ReviewPage } from "./pages/history/Review";
+import { HistoryBatchPage, HistoryFilePage } from "./pages/history/ImportDetail";
+import { HistoryImportsPage } from "./pages/history/Imports";
+import { PastAnswersPage } from "./pages/history/PastAnswers";
+import { ReviewPage } from "./pages/review/ReviewPage";
 import { CorpusPage } from "./pages/knowledge/Corpus";
 import { ImportPage } from "./pages/questionnaires/Import";
 import { QuestionnairesPage } from "./pages/questionnaires/List";
 import { WorkspacePage } from "./pages/questionnaires/Workspace";
 import { SetupPage } from "./pages/Setup";
 import { AccountPage } from "./pages/settings/Account";
-import { AIProcessingPage } from "./pages/settings/AIProcessing";
+import { AISettingsPage } from "./pages/settings/AISettings";
 import { AuditPage } from "./pages/settings/Audit";
 import { PeoplePage } from "./pages/settings/People";
 import { ScopesPage } from "./pages/settings/Scopes";
@@ -27,6 +29,12 @@ import { WorkspaceSettingsPage } from "./pages/settings/Workspace";
 // Few people open these two; load them on demand.
 const BrandingSettingsPage = lazy(() => import("./pages/settings/branding").then((m) => ({ default: m.BrandingSettingsPage })));
 const GalleryPage = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.GalleryPage })));
+
+/** An address that changed keeps working, with whatever it pointed at. */
+function Moved({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} replace />;
+}
 
 export function App() {
   const { data: session, isLoading, error, refetch } = useSession();
@@ -75,8 +83,11 @@ export function App() {
         <Route path="/imports" element={<HistoryImportsPage session={session} />} />
         <Route path="/imports/files/:documentId" element={<HistoryFilePage session={session} />} />
         <Route path="/imports/:batchId" element={<HistoryBatchPage session={session} />} />
+        <Route path="/past-answers" element={<PastAnswersPage session={session} place="search" />} />
+        <Route path="/past-answers/analysis" element={<PastAnswersPage session={session} place="analysis" />} />
         <Route path="/review" element={<ReviewPage session={session} />} />
-        <Route path="/corpus" element={<CorpusPage session={session} />} />
+        <Route path="/library" element={<CorpusPage session={session} />} />
+        <Route path="/corpus" element={<Moved to="/library" />} />
         {planned.map((i) => (
           <Route key={i.to} path={i.to} element={<PlannedPage title={i.label} />} />
         ))}
@@ -86,7 +97,7 @@ export function App() {
           <Route path="branding" element={<Suspense fallback={<LoadingBlock label="Loading branding" />}><BrandingSettingsPage session={session} /></Suspense>} />
           <Route path="people" element={<PeoplePage session={session} />} />
           <Route path="scopes" element={<ScopesPage session={session} />} />
-          <Route path="ai" element={<AIProcessingPage session={session} />} />
+          <Route path="ai" element={<AISettingsPage session={session} />} />
           <Route path="audit" element={<AuditPage session={session} />} />
           <Route path="account" element={<AccountPage session={session} />} />
           <Route path="components" element={<Suspense fallback={<LoadingBlock label="Loading component gallery" />}><GalleryPage /></Suspense>} />

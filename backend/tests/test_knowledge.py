@@ -449,6 +449,103 @@ def test_ac01_historical_candidates_never_become_approved_knowledge_automaticall
     assert "statement" not in str(events[-1].payload) or "MFA" not in str(events[-1].payload)
 
 
+def test_what_answered_this_question_before_comes_first(curator_admin: Any, db: Session) -> None:
+    from sqlalchemy import update
+
+    from sqp.models import AnswerRestriction
+
+    c = curator_admin
+    _ingest_history(c)
+    cand = _accepted_candidate(c)
+    d = c.post("/api/knowledge/from-candidate", json={"proposal_id": cand["id"]}).json()
+    assert revise(c, d, applicability="general", disclosure="external").status_code == 200
+    d = approve(c, d)
+    close = external(c, "We enforce MFA: do you need it for customers? We do enforce it.")
+    qn, _ = live_qn(c)
+    # Capitals, spacing and final punctuation aside, this is the question those customers asked.
+    found = retrieve(c, qn, "do you  enforce MFA?")["eligible"]
+    assert [(s["item_id"], s["asked_before"]) for s in found] == [(d["id"], True), (close["id"], False)]
+    found = retrieve(c, qn, "Do you enforce it for customers?")["eligible"]
+    assert found[0]["item_id"] == close["id"] and not any(s["asked_before"] for s in found)
+    # A restricted answer has no say in it, for anyone: the order would tell that it exists.
+    db.execute(update(AnswerRestriction).values(manual="restricted", restricted=True))
+    db.commit()
+    found = retrieve(c, qn, "Do you enforce MFA?")["eligible"]
+    assert not any(s["asked_before"] for s in found)
+
+
+def test_suggestions_accepted_earlier_are_counted_and_added_as_drafts_once(
+    curator_admin: Any, app: Any, db: Session
+) -> None:
+    c = curator_admin
+    _ingest_history(c)
+    cand = _accepted_candidate(c)
+    assert c.get("/api/knowledge/summary").json()["accepted_unadded"] == 1
+    # Without the curation grant there is nothing to see, and nothing to add.
+    plain = client_for(app, c, "p9@example.test", ["compliance"])
+    assert plain.get("/api/knowledge/summary").json()["accepted_unadded"] == 0
+    assert plain.post("/api/knowledge/from-accepted").json() == {"created": 0}
+    r = c.post("/api/knowledge/from-accepted")
+    assert r.status_code == 201 and r.json() == {"created": 1}
+    (item,) = c.get("/api/knowledge").json()["items"]
+    assert (item["status"], item["statement"]) == ("draft", cand["statement"])
+    assert item["approvals"] == {"accuracy": False, "disclosure": False}
+    assert c.get("/api/knowledge/summary").json()["accepted_unadded"] == 0
+    assert c.post("/api/knowledge/from-accepted").json() == {"created": 0}
+
+
+def test_an_accepted_suggestion_with_a_restricted_source_is_not_revealed(
+    curator_admin: Any, app: Any, db: Session
+) -> None:
+    from sqlalchemy import update
+
+    from sqp.models import AnswerRestriction
+
+    c = curator_admin
+    _ingest_history(c)
+    _accepted_candidate(c)
+    mfa = db.scalars(select(AnswerVersion.id).where(AnswerVersion.text.ilike("MFA is enforced%"))).first()
+    db.execute(
+        update(AnswerRestriction)
+        .where(AnswerRestriction.answer_version_id == mfa)
+        .values(manual="restricted", restricted=True)
+    )
+    db.commit()
+    curator = client_for(app, c, "c9@example.test", ["compliance"], curation=True)
+    assert curator.get("/api/knowledge/summary").json()["accepted_unadded"] == 0
+    assert curator.post("/api/knowledge/from-accepted").json() == {"created": 0}
+
+
+def test_an_accepted_suggestion_reworded_with_something_restricted_is_not_revealed(
+    curator_admin: Any, app: Any, db: Session
+) -> None:
+    from sqp.models import Proposal
+
+    c = curator_admin
+    _ingest_history(c)
+    cand = _accepted_candidate(c)
+    # Its sources are open to every curator; what the reviewer wrote instead is not.
+    p = db.get(Proposal, uuid.UUID(cand["id"]))
+    assert p is not None
+    p.status, p.edited_statement, p.flags = (
+        "edited_accepted",
+        "Gateway gw-7.internal is unpatched.",
+        ["sensitive"],
+    )
+    db.commit()
+    curator = client_for(app, c, "c9@example.test", ["compliance"], curation=True)
+    assert curator.get("/api/knowledge/summary").json()["accepted_unadded"] == 0
+    assert curator.post("/api/knowledge/from-accepted").json() == {"created": 0}
+    r = curator.post("/api/knowledge/from-candidate", json={"proposal_id": cand["id"]})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "restricted_sources"
+    grant(c, curation=True, restricted=True)
+    assert c.post("/api/knowledge/from-accepted").json() == {"created": 1}
+    (item,) = c.get("/api/knowledge").json()["items"]
+    assert item["disclosure"] == "restricted"
+    viewer = client_for(app, c, "v9@example.test", ["viewer"])
+    assert "unpatched" not in viewer.get("/api/knowledge").text
+
+
 # --------------------------------------------------------------------- AC 2: case answers stay out
 
 
@@ -671,6 +768,14 @@ def test_ac07_nda_disclosure_is_constrained(admin_client: Any) -> None:
     assert listed["id"] in eligible_ids(c, bank)  # NDA in place and customer listed
     assert reasons_for(c, globex, listed) == ["nda_customer_not_authorized"]  # NDA alone is not enough
     assert reasons_for(c, bank, case) == ["nda_grant_required"]
+
+    def allowable(qn: str) -> set[str]:
+        found = c.get(f"/api/knowledge/for-questionnaire/{qn}", params={"q": ""}).json()["ineligible"]
+        return {i["item_id"] for i in found if i["allowable"]}
+
+    # Permission for one questionnaire is offered only where nothing else is missing.
+    assert allowable(bank) == {case["id"]} and allowable(globex) == {case["id"], listed["id"]}
+    assert allowable(no_nda) == set()
     rid = detail(c, case)["approved_revision_id"]
     r = c.post(
         "/api/knowledge/grants", json={"revision_id": rid, "questionnaire_id": bank, "reason": "Legal OK"}
@@ -1436,8 +1541,10 @@ def test_closeout_holds_and_authorization_survive_consolidation_and_revision(
 
     c = admin_client
     dest, _ = ready(w)
-    folded = mk(c, "MFA is enforced for all staff.")
-    target = mk(c, "MFA is enforced for all employees and contractors.")
+    # Classified, because a statement nobody has classified is never sent at all.
+    who = {"applicability": "general", "disclosure": "external"}
+    folded = mk(c, "MFA is enforced for all staff.", **who)
+    target = mk(c, "MFA is enforced for all employees and contractors.", **who)
     folded_rev = uuid.UUID(detail(c, folded)["latest_revision_id"])
     r = c.post(f"/api/knowledge/{target['id']}/consolidate", json={"item_ids": [folded["id"]]})
     assert r.status_code == 200, r.text
@@ -1474,9 +1581,11 @@ def test_closeout_nested_consolidation_is_followed_and_fails_closed(w: Any, admi
 
     c = admin_client
     dest, _ = ready(w)
-    inner = mk(c, "Backups are encrypted.")
-    middle = mk(c, "Backups are encrypted with AES-256.")
-    outer = mk(c, "Backups are encrypted with AES-256 and tested quarterly.")
+    # Classified, because a statement nobody has classified is never sent at all.
+    who = {"applicability": "general", "disclosure": "external"}
+    inner = mk(c, "Backups are encrypted.", **who)
+    middle = mk(c, "Backups are encrypted with AES-256.", **who)
+    outer = mk(c, "Backups are encrypted with AES-256 and tested quarterly.", **who)
     assert (
         c.post(f"/api/knowledge/{middle['id']}/consolidate", json={"item_ids": [inner["id"]]}).status_code
         == 200
@@ -1675,3 +1784,33 @@ def test_closeout_retrieval_reports_discovery_on_a_realistic_corpus(admin_client
     # A narrow query is not limited: everything eligible is returned.
     narrow = retrieve(c, qn, "Synthetic control 1234")
     assert any(e["display_id"] == "KN-S01234" for e in narrow["eligible"])
+
+
+def test_the_views_of_the_library_list_exactly_what_they_count(admin_client: Any) -> None:
+    c = admin_client
+    ready = external(c, "Backups are kept for 35 days.")
+    flagged = external(c, "Access is revoked within a day.")
+    mk(c, "Training happens every year.")
+    r = revise(c, ready, statement="Backups are kept for 90 days.")
+    assert r.status_code in (200, 201), r.text
+    r = c.post(f"/api/knowledge/{flagged['id']}/flags", json={"trigger": "manual"})
+    assert r.status_code in (200, 201), r.text
+    s = c.get("/api/knowledge/summary").json()
+
+    def shown(**params: Any) -> list[str]:
+        return sorted(i["statement"] for i in c.get("/api/knowledge", params=params).json()["items"])
+
+    day, week = external(c, "Logs are kept for a day."), external(c, "Logs are kept for a week.")
+    r = c.post(
+        "/api/knowledge/relations",
+        json={"item_a_id": day["id"], "item_b_id": week["id"], "kind": "contradiction"},
+    )
+    assert r.status_code == 201, r.text
+    assert c.get("/api/knowledge/summary").json()["contradicting"] == 2
+    assert shown(contradicting=True) == ["Logs are kept for a day.", "Logs are kept for a week."]
+    assert detail(c, day)["relations"][0]["item"]["statement"] == "Logs are kept for a week."
+    assert c.post(f"/api/knowledge/{day['id']}/suspend", json={"reason": "Wrong."}).status_code == 200
+    assert c.get("/api/knowledge/summary").json()["contradicting"] == 0 and shown(contradicting=True) == []
+
+    assert len(shown(awaiting_approval=True)) == s["by_status"]["draft"] + s["pending_revisions"] == 2
+    assert shown(flagged=True) == ["Access is revoked within a day."] and s["flagged"] == 1

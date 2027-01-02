@@ -1,0 +1,9 @@
+#,Question,Answer
+1,Are company laptops encrypted?,"Yes, every company laptop is protected with full-disk encryption."
+2,How long do you keep access logs?,Access logs are retained for one year.
+3,Who monitors security alerts?,Security alerts are monitored around the clock by our in-house security team.
+4,Are changes to production reviewed before release?,A second engineer must approve each change before it is released to production.
+5,Is there a yearly penetration test?,Yes. Lumen is tested by an independent firm every year.
+6,Do administrators use hardware security keys?,All of our administrators use hardware security keys to sign in.
+7,How is your management network reached?,Through a jump host with multi-factor authentication.
+8,Do staff complete security training?,Contractors complete security training when they start.
