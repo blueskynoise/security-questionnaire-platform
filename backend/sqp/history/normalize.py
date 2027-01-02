@@ -372,11 +372,14 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
     ).all()
     superseded = len(superseded_rows)
     replaced: dict[uuid.UUID, set[str]] = defaultdict(set, lost)
+    were_open: dict[uuid.UUID, list[set[str]]] = defaultdict(list, {i: [x] for i, x in lost.items()})
     bare = keys.sources(db, [r.id for r in superseded_rows if not r.digests])
     for row in superseded_rows:
         if row.topic_id is not None:
             # Stored before its sentences were: they are what its past answers say there now.
-            replaced[row.topic_id] |= set(row.digests or []) or {k for s in bare[row.id] for k in s.now}
+            said = set(row.digests or []) or {k for s in bare[row.id] for k in s.now}
+            replaced[row.topic_id] |= said
+            were_open[row.topic_id].append(said)
     # A replaced open candidate hands its reviewer-set restriction state to its successor: a manual
     # mark stays, and flags cleared as incorrect stay cleared.
     carry = {r.key: ({"manual"} & set(r.flags or []), set(r.cleared_flags or [])) for r in superseded_rows}
@@ -431,9 +434,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
             "wordings_recognized": sum(x["wordings"] for x in absorbed),
             "recognized": absorbed[:200],
         }
-    groups += topics.still_waiting(
-        db, result, questions, groups, replaced, {k for d in earlier for k in d.digests}
-    )
+    groups += topics.still_open(db, result, groups, were_open, {k for d in earlier for k in d.digests})
     for d in (d for g in groups for d in g.drafts):
         kept, cleared = marks(d)
         d.flags = (d.flags | kept) - cleared

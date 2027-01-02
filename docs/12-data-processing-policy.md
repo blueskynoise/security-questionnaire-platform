@@ -88,8 +88,15 @@ decided once for the workspace, in the policy, by whoever may authorize processi
   once (`knowledge:-nda`).
 - The policy reads the class that the approver chose, because the classes are how an organization says how
   sensitive a statement is. Moving a statement from *internal* to *for customers* therefore brings it under
-  a policy that covers statements for customers. The confirmation says that new statements are covered, and
-  organizations that want to decide each one choose *One by one* in Advanced.
+  a policy that covers statements for customers. The confirmation says that new statements are covered.
+- Organizations that want to decide each one choose *One by one* in Advanced. That is this policy without the
+  standing permission: every import, questionnaire and statement is allowed by itself. The older mode
+  `explicit_records` goes further and wants an authorization for every single question and answer. It is
+  left for the API, and the pages don't say that a whole questionnaire is allowed while it is on.
+- A restricted or undecided statement is refused in every mode, also when a record authorization for it
+  exists.
+- A confirmation counts only for the settings it described. If somebody changed them in between, the page
+  asks again with what applies now. With two-person approval, the second person sees the same description.
 
 ## 3. What every model input must satisfy (decision 2)
 

@@ -42,7 +42,14 @@ from sqp.models._types import utcnow
 from sqp.models.processing import HOLD_KINDS, RECORD_KINDS, STANDING_KINDS
 from sqp.processing import credentials
 from sqp.processing.boundary import EXTERNALLY_DISCLOSABLE, current_policy, record_digest
-from sqp.processing.eligibility import EXCLUDABLE, Identifiers, Mode, Sensitivity, Workload
+from sqp.processing.eligibility import (
+    EXCLUDABLE,
+    Identifiers,
+    Mode,
+    Sensitivity,
+    Workload,
+    left_out,
+)
 
 
 class AdminError(Exception):
@@ -561,6 +568,12 @@ def authorize_record(
     current = record_digest(db, kind, subject_id)
     if current is None:
         raise AdminError(404, "subject_not_found", "The record does not exist.")
+    if kind == "knowledge_revision":
+        rev = db.get(KnowledgeRevision, subject_id)
+        if rev is not None and left_out(rev.disclosure, frozenset()) is not None:
+            raise AdminError(
+                409, "statement_never_sent", "A restricted or undecided statement is never sent to AI."
+            )
     if not confirm:
         raise AdminError(
             409,

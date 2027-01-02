@@ -48,6 +48,7 @@ from sqp.questionnaires.common import Ctx, ServiceError, conflict, not_found
 
 # Where a decision stood before it was settled or set aside, kept with its outcome: undoing goes back there.
 BEFORE = "before"
+DECIDED = "decided"  # the suggestions it was about
 VIEWS = ("open", "waiting", "deferred", "settled", "kept_out")
 # A rules-only analysis knows no product limits, and a model's are only suggestions: these words name
 # everything, so they are not a limit.
@@ -581,6 +582,7 @@ def _settle(
     t.status, t.decided_by, t.decided_at = "settled", ctx.principal.person_id, utcnow()
     t.outcome = {
         BEFORE: before,
+        DECIDED: [str(c.id) for c in choices],
         "items": [
             {
                 "id": str(m.item.id),
@@ -806,10 +808,12 @@ def _reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> LibraryTopic:
                 {"item_id": str(item.id), "display_id": item.display_id},
             )
         service.archive(ctx, item_id, f"Undone in review ({t.display_id})")
+    # What had been decided by itself before is not part of this decision. Older ones don't say.
+    mine = set(t.outcome.get(DECIDED) or ()) & {str(p.id) for p in members}
     for p in members:
         if p.knowledge_item_id in made:
             p.knowledge_item_id = None
-        if p.status != "open":
+        if p.status != "open" and (not mine or str(p.id) in mine):
             normalize.decide(ctx, p.id, "reopen", revision=p.revision)
     before = t.status
     _back(ctx, t, t.outcome.get(BEFORE) or {})
@@ -875,9 +879,10 @@ def mark_restricted(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, 
     """Marks the suggestion and the answers it rests on, and with them every suggestion that shares one."""
     restriction.lock(ctx.db)
     answers = select(ProposalSource.answer_version_id).where(ProposalSource.proposal_id == proposal_id)
-    near = topics.resting_on(ctx.db, list(ctx.db.scalars(answers)))
+    alike = restriction.saying(ctx.db, proposal_id)
+    near = topics.resting_on(ctx.db, [*ctx.db.scalars(answers), *alike])
     held = topics.hold(ctx.db, [*near, _topic_id(ctx.db, proposal_id)])
-    out = restriction.mark_candidate(ctx, proposal_id, reason)
+    out = restriction.mark_candidate(ctx, proposal_id, reason, alike)
     for i in held:
         topics.part(ctx.db, i)
     return {**out, "decision": _decision(ctx.db, proposal_id)}

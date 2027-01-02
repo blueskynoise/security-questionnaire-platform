@@ -506,6 +506,8 @@ class SetupIn(_In):
     # Approved statements for customers under NDA. Omitted: kept as it is.
     include_nda: bool | None = None
     confirm: bool = False
+    # From the question that is being confirmed (`details.version`).
+    confirmed_version: int | None = None
 
 
 class AccessIn(_In):
@@ -564,7 +566,7 @@ def get_setup(
     settings = request.app.state.settings
     policy = current_policy(db)
     dest = setup.primary_destination(db, policy)
-    purposes = setup.purposes_on(policy, dest)
+    purposes = setup.purposes_on(db, policy)
     usage = budget.summary(db, settings)
     last = None
     if dest is not None:
@@ -605,6 +607,7 @@ def get_setup(
             "version": pending.version,
             "created_by": pending.created_by,
             "mine": pending.created_by == principal.person_id,
+            "summary": setup.describe_policy(db, pending, usage.monthly_limit_micros / 1_000_000),
         }
         if pending
         else None,
@@ -642,7 +645,13 @@ def put_setup(
         db,
         principal.person_id,
         setup.SetupInput(
-            body.provider, body.model, body.credential_ref, body.answers, body.library, body.include_nda
+            body.provider,
+            body.model,
+            body.credential_ref,
+            body.answers,
+            body.library,
+            body.include_nda,
+            body.confirmed_version,
         ),
         confirm=body.confirm,
         may_change_connection=can(principal, Action.PROCESSING_DESTINATION_MANAGE),

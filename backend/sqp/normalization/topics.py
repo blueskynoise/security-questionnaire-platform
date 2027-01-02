@@ -462,13 +462,24 @@ def disagree(a: Wording, b: Wording) -> bool:
     return len(fa.subject & fb.subject) >= 0.7 * len(fa.subject | fb.subject)
 
 
+# Words people use for one another when they say how long something is kept.
+_SAME_WORD = {
+    s: "keep"
+    for w in ("keep", "kept", "retain", "retained", "retention", "store", "stored")
+    for s in content_stems(w)
+}
+
+
 def clash(a: str, b: str, names: Collection[str] = ()) -> bool:
     """Whether two statements about the same thing can't both be true of the same product: the same words
     with another quantity, or with a denial. Whoever approves both is asked, whatever a model called them."""
     x, y = stance(a, names), stance(b, names)
-    if x.names != y.names or x.time != y.time or len(x.topic & y.topic) < 0.6 * len(x.topic | y.topic):
+    if x.names != y.names or x.time != y.time or x.people and y.people and not x.people & y.people:
         return False
-    return differences.material(x, y) in ("quantity", "contradiction") or x.denies != y.denies
+    p, q = (frozenset(_SAME_WORD.get(w, w) for w in s.topic) for s in (x, y))
+    if len(p & q) < max(0.5 * min(len(p), len(q)), 0.4 * len(p | q)):
+        return False
+    return differences.material(x, y) in ("quantity", "contradiction", "strength") or x.denies != y.denies
 
 
 @dataclass(frozen=True)
@@ -501,7 +512,7 @@ def apart(
     if disagree(x, y):
         return "contradiction"
     if x.choice and y.choice:
-        return None
+        return differences.rival(r.stances[a], r.stances[b]) if x.choice == y.choice == "yes" else None
     if x.choice or y.choice:
         answer, other = (a, b) if x.choice else (b, a)
         if r.ws[answer].choice == "no":
@@ -565,7 +576,13 @@ def _supported(
         return "scope_dropped"
     if all(x.limited for x in each) and not stance(f"{text} {scope}").limited:
         return "limit_dropped"
-    return None
+    # What another statement already says for a sentence isn't missing here.
+    whole = [
+        x
+        for i, x in zip(spoken, each, strict=True)
+        if not (elsewhere and elsewhere.get(i, Facts()) != Facts())
+    ]
+    return differences.misquotes(stance(f"{text} {scope}", r.names), whole) if whole else None
 
 
 def _numbers(text: str) -> set[str]:
@@ -747,13 +764,23 @@ def _statement(
         p = waiting.pop(0)
         members = [ws[i] for i in p]
         spoken = [r.stances[i] for i in p if ws[i].choice is None]
+        partly = {d for n, a in enumerate(spoken) for b in spoken[n + 1 :] for d in differences.minor(a, b)}
+        partly |= _unsaid(r, p)
         # A limit or a time the model read from all sentences together may belong to another part.
         limit = scope if len(p) == len(ids) or _about(scope, members) else ""
         when = time if len(p) == len(ids) or not spoken else _TIME_OF[spoken[0].time]
         why = _supported(text, r, p, limit, elsewhere) if text else "empty"
+        if not why and len(p) != len(ids):
+            # It was written for all of them, and may say what the others do.
+            here = stance(f"{text} {limit}", r.names)
+            if any(
+                differences.material(x, here, elsewhere.get(i, Facts()), carried=here.names)
+                for i, x in zip([i for i in p if ws[i].choice is None], spoken, strict=True)
+            ):
+                why = "other_claim"
         if not why and any(o.text == text for o in out):
             why = "repeated"  # it speaks for a part already, and the reader has to see what differs
-        own = None
+        own, notes = None, [d for d in differences.NOTES if d in partly]
         if why:
             corrections[f"wording_{why}"] += 1
             own = _fair_source(r, p, limit, elsewhere)
@@ -763,7 +790,8 @@ def _statement(
                 found.add("strength")
                 waiting = [*reaches, *waiting]
                 continue
-        partly = {d for n, a in enumerate(spoken) for b in spoken[n + 1 :] for d in differences.minor(a, b)}
+        if why and own is None and not notes:
+            notes = ["detail"]
         out.append(
             Statement(
                 text=(own or _usual_source(r, p)) if why else text,
@@ -772,13 +800,46 @@ def _statement(
                 time=when,
                 share=_option(s.get("share"), SHARE, "unsure"),
                 check=_note(s.get("check"), 300) or (only_no(members) if why else ""),
-                differs=[t for d, t in differences.NOTES.items() if d in partly],
+                differs=[differences.NOTES[d] for d in notes],
                 reworded=not why and all(text != m.text for m in members),
             )
         )
     if len(out) > 1:
         corrections["merge_undone"] += 1
     return out
+
+
+def _unsaid(r: Reading, members: Sequence[int]) -> set[str]:
+    """What to tell a reader about a bare "yes" beside a sentence that says something does not happen."""
+    yes = [r.stances[i] for i in members if r.ws[i].choice == "yes"]
+    said = [r.stances[i] for i in members if r.ws[i].choice is None]
+    return {"denies"} if any(x.denies and not (q.denies or q.hinders) for q in yes for x in said) else set()
+
+
+NEW_SINCE = (
+    "Something similar was decided before. This came in later and isn't quite the same. Compare the two."
+)
+
+
+def later(ws: Sequence[Wording], members: Sequence[int], decided: str) -> Statement | None:
+    """What past answers found after `decided` was decided say differently, as a statement of its own."""
+    names = differences.names([decided, *(t for i in members for t in (ws[i].text, ws[i].question))])
+    r, known = read(ws, members, names), stance(decided, names)
+
+    def differs(i: int) -> bool:
+        if ws[i].choice == "no":
+            return not (known.denies or known.hinders)
+        if ws[i].choice:
+            return bool(differences.rival(r.stances[i], known)) or known.denies and not r.stances[i].denies
+        return bool(differences.news(r.stances[i], known)) or disagree(
+            ws[i], Wording("", decided, "", extract(decided))
+        )
+
+    found = sorted(i for i in members if differs(i))
+    if not found:
+        return None
+    text = as_sentence(_fair_source(r, found) or _usual_source(r, found))
+    return Statement(text, found, time=_TIME_OF[r.stances[found[0]].time], check=NEW_SINCE)
 
 
 def _relates(why: str, a: Stance, b: Stance) -> str:

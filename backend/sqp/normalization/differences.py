@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from sqp.normalization.text import content_stems, nfkc, numberize
@@ -39,6 +39,14 @@ _QUANTITY = re.compile(
     r"(?![a-z])"
 )
 _SAID_AS = (
+    (re.compile(r"\b(?:\d+|[a-z]+(?:[- ][a-z]+)?) \((\d+)\)(?= )"), r"\1"),  # "seventy-two (72) hours"
+    (
+        re.compile(
+            r"\b24 ?[/x\u00d7] ?7(?: ?[/x\u00d7] ?365)?\b|\b(?:a|the )?round[- ]the[- ]clock\b|"
+            r"\b24 hours (?:a|per|every|each) day(?:,? (?:and )?(?:7|seven) days (?:a|per) week)?\b"
+        ),
+        "nonstop",
+    ),
     (re.compile(r"\bhalf a year\b"), "6 months"),
     (re.compile(r"\bquarter of an hour\b"), "15 minutes"),
     (re.compile(r"\bhalf an hour\b"), "30 minutes"),
@@ -95,11 +103,35 @@ _REGION = re.compile(
     r"\b(?:(?P<eu>EU|European Union)|(?P<us>US|U\.S\.|USA|United States|American)|"
     r"(?P<uk>UK|United Kingdom|British)|"
     r"(?P<de>German(?:y)?)|(?P<fr>France|French)|(?P<ie>Ireland|Irish)|(?P<nl>(?:The )?Netherlands|Dutch)|"
-    r"(?P<ch>Switzerland|Swiss)|(?P<ca>Canada|Canadian)|(?P<au>Australian?)|(?P<in>India)|(?P<jp>Japan(?:ese)?))\b"
+    r"(?P<ch>Switzerland|Swiss)|(?P<ca>Canada|Canadian)|(?P<au>Australian?)|(?P<in>India)|(?P<jp>Japan(?:ese)?)|"
+    r"(?P<sg>Singapore)|(?P<es>Spain|Spanish)|(?P<it>Italy|Italian)|(?P<se>Sweden|Swedish)|"
+    r"(?P<pl>Poland|Polish)|(?P<br>Brazil(?:ian)?)|(?P<il>Israeli?)|(?P<cn>China|Chinese)|(?P<kr>Korean?)|"
+    r"(?P<mx>Mexic(?:o|an))|(?P<eea>EEA|European Economic Area))\b"
 )
 # Periods people use for one another. They are different claims side by side, but not inside one sentence:
 # "a quarterly, 90-day cycle" states one period.
 _ABOUT = ({"3 month", "2160h"}, {"1 month", "720h"}, {"6 month", "4320h"}, {"168h", "7 day"})
+
+
+_MONEY = re.compile(
+    r"(?:(?:usd|eur|gbp|us\$|[$\u20ac\u00a3]) ?(\d[\d,]{0,14}(?:\.\d+)?)"
+    r" ?(k|m|bn|b|thousand|million|billion)?\b"
+    r"|(?<![\d,])(\d[\d,]{0,14}(?:\.\d+)?) ?(k|m|bn|thousand|million|billion)?"
+    r" ?(?:dollars|euros?|pounds|usd|eur|gbp)\b)"
+)
+_TIMES = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
+_AT_ONCE = re.compile(
+    r"\b(?:immediately|instantly|right away)(?! (?:\w+ing|after|before|upon|available|searchable))\b"
+)
+_WITHIN = re.compile(r"\b(?:within|less than|fewer than|under|inside|before) \d")
+_OFFICE_HOURS = re.compile(r"\b(?:business|office|working) hours\b")
+# Which way a quantity is a limit: "at least a year" and "up to a year" agree on nothing but the number.
+_AT_LEAST = re.compile(
+    r"\b(?:at least|a minimum of|minimum|no less than|not less than)\b|\bor (?:more|longer)\b"
+)
+_AT_MOST = re.compile(
+    r"\b(?:up to|at most|a maximum of|maximum|no (?:more|longer) than|not (?:more|longer) than)\b"
+)
 
 
 def _plain(text: str) -> str:
@@ -134,6 +166,13 @@ def measures(text: str) -> dict[str, set[str]]:
         out[name].update(re.findall(r"\d+(?:\.\d+)?", versions))
     for t in _REPORT_TYPE.findall(low):
         out["report"].add(_ROMAN.get(t, t))
+    if _AT_ONCE.search(low):
+        out["time"].add("0h")
+    for a, x, b, y in _MONEY.findall(low):
+        out["money"].add(f"{float((a or b).replace(',', '')) * _TIMES.get(x or y, 1):g}")
+    out["hours"].update(
+        k for k, found in (("nonstop", "nonstop" in low), ("office", _OFFICE_HOURS.search(low))) if found
+    )
     out["region"].update(str(m.lastgroup) for m in _REGION.finditer(raw))
     out["aes"].update(a or b for a, b in _KEY_BITS.findall(low))
     if "aes" in low:
@@ -203,11 +242,13 @@ _OUR_PRODUCTS = _rx(r"our (?:products|services|platforms)")
 _NUMBERS = {"both": 2, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 _N_PRODUCTS = re.compile(rf"\b({'|'.join(_NUMBERS)})(?: of)?(?: our| the| its)? (?:products|platforms)\b")
 _PLANNED = _rx(
-    r"planned|will (?:\w+ )?(?:be|come|begin|start|launch|arrive|introduce|add|support|offer|have)|roadmap|"
-    r"(?:begins?|starts?|comes?|arrives?|launch(?:es)?) in (?:20\d\d|{_MONTHS})|"
+    rf"planned|will (?:\w+ )?(?:be|come|begin|start|launch|arrive|introduce|add|support|offer|have)|roadmap|"
+    rf"(?:begins?|starts?|comes?|arrives?|launch(?:es)?) in (?:20\d\d|{_MONTHS})|"
+    r"in progress|under ?way|pursuing|in the process of|(?:we|are|is) (?:\w+ )?(?:seeking|preparing for)|"
     r"by (?:q[1-4]|the end of|end of)|intend\w*|migrating|upcoming|"
     r"expect(?:ed)? to (?:be|become|complete)|targeted for|"
-    r"next (?:year|quarter|month)|working towards?|pilot\w*|(?:we|they|and|also|currently|still) plan to|"
+    r"next (?:year|quarter|month)|working towards?|pilot\w*|"
+    r"^plan(?:ning)? to|(?:we|you|they|and|also|currently|still) plan(?:ning)? to|"
     r"planning (?:to|on|for)|later this year|being rolled out|rolling out|"
     r"(?:not|never|no)\b.{0,80}\b(?:yet|so far|to date)|"
     r"once it is (?:complete|live|ready|finished|issued|available|in place)"
@@ -225,13 +266,24 @@ _TEAM = (
     r"(?:team|staff|employees|colleagues|people|engineers|analysts|specialists|consultants|personnel|"
     r"department)"
 )
+_DONE = (
+    "managed|held|owned|controlled|run|operated|performed|done|hosted|handled|monitored|conducted|"
+    "administered|maintained|carried out|provided|configured|reviewed|tested"
+)
+# The sentence is about a supplier, not about the company itself.
+_SUPPLIER = re.compile(
+    r"^(?:our|the|all our) (?:[\w-]+ ){0,3}(?:provider|supplier|vendor|host|processor)s?(?:'s?)? "
+    r"(?:[\w-]+ ){0,3}?(?:is|are|has|have|holds?|maintains?|carr(?:y|ies))\b"
+)
 _OUTSIDE = _rx(
     r"outsourc\w*|"
     r"external(?:ly)? (?:\w+ ){0,2}"
     r"(?:provider|firm|company|auditor|assessor|tester|specialist|partner|vendor|team)s?|"
     r"(?:managed|specialist|external|certified|third[- ]party) (?:\w+[ -]){0,4}"
     r"(?:providers?|partners?|vendors?|firms?|specialists?|compan(?:y|ies)|consultanc(?:y|ies)|agenc(?:y|ies))|"
-    r"third[- ]party (?:does|runs|performs|handles|operates)|"
+    r"third[- ]party (?:\w+ly )?(?:does|runs|performs|handles|operates|monitors|manages|conducts|hosts|"
+    r"provides|tests|audits|reviews|maintains|administers)|"
+    r"(?<!used )(?<!accessed )by (?:an? |the )?(?:\w+ )?third[- ]part(?:y|ies)|"
     r"independent (?:\w+ ){0,3}(?:firm|company|assessor|tester)s?|"
     r"outside (?:firm|company|provider)s?"
 )
@@ -239,11 +291,13 @@ _NOT_OUTSIDE = re.compile(
     rf"\b(?:no|not|never|nor|without|rather than)\W+(?:\w+\W+){{0,4}}?{_OUTSIDE.pattern}", re.I
 )
 _INSIDE = _rx(
-    r"in[- ]house|internal(?:ly)? (?:\w+ )?(?:team|staff|employees|personnel)|"
+    r"in[- ]house|internally|"
+    rf"(?:{_DONE}) by us|internal(?:ly)? (?:\w+ )?(?:team|staff|employees|personnel)|"
     rf"our own (?:\w+[ -]){{0,4}}(?:{_TEAM}|cent(?:er|re))|"
     rf"(?:by|from) our (?:\w+ ){{0,3}}{_TEAM}|our (?:\w+ ){{1,3}}team|our it staff"
 )
 _CUSTOMER_DOES = _rx(
+    rf"(?:{_DONE}) by (?:the |each |our |your )?(?:customers?|clients?|tenants?)|"
     r"(?:customers?|clients?|tenants?)(?:'s?)? "
     r"(?:(?:is|are|remains?) (?:\w+ )?responsible|must|should|need to|ha(?:s|ve) to)|"
     r"(?:customer|client|tenant)[- ](?:managed|controlled|operated)|"
@@ -270,7 +324,7 @@ _DENIAL_LIMITED = _rx(r"without|unless|until|outside|except|other than|only|but|
 # Where a claim stops: "all users except service accounts", "most systems", "where supported".
 _LIMITED = _rx(
     r"except(?:ions?)?(?! to)|excluding|apart from|aside from|but not|some|most|certain|"
-    r"save for|^(?:where|unless)\b.{3,80}|"
+    r"save for|^where\b.{3,80}|(?:unless|provided that|only if|only when)\b.{3,}|"
     r"other than(?! (?:the|its|their) (?:one|author|developer|requester|requestor|person|submitter))|"
     r"selected(?! (?:at|by|in|on|during|from|when|for|as|and))|majority|a subset|"
     r"gaps?|partially|in part|generally|typically|usually|mostly|"
@@ -308,8 +362,35 @@ _ENFORCED = _rx(
 # What someone means to do. Against a plain statement, or a duty, it promises less.
 _AIMS = _rx(
     r"should(?! (?:an|a|the|any|you|there|it)\b)|(?:aims?|strives?|seeks?|tries|try|endeavou?rs?) to|"
-    r"best[- ]efforts?|(?:goal|aim|ambition) is to"
+    r"best[- ]efforts?|(?:goal|aim|ambition|target) is|(?:we|our) (?:\w+ )?targets?"
 )
+# Certified by somebody, or only built along the same lines.
+_CERTIFIED = _rx(r"certif\w+|accredit\w+|attest\w+")
+_ALIGNED = _rx(
+    r"align(?:ed|s|ment)?|in line with|based on|modell?ed (?:on|after)|"
+    r"(?:consistent|compliant|comply|complies) with|"
+    r"(?:\w+ )?compliant|follow(?:s|ing)?"
+)
+# Who is told.
+_TOLD = re.compile(
+    r"\b(?:notif(?:y|ies|ied)|inform(?:s|ed)?|tell|tells|told|alert(?:s|ed)?|reported to|report to) "
+    r"(?:(?:all|any|the|our|your|affected|impacted|relevant|competent) ){0,3}([\w-]+(?: [\w-]+)?)"
+)
+_WHO_IS_TOLD = (
+    ("customers", _rx(r"customers?|clients?|tenants?|you")),
+    ("authorities", _rx(r"regulators?|authorit(?:y|ies)|regulatory|supervisory")),
+    ("individuals", _rx(r"individuals?|data subjects?|people|persons")),
+    ("staff", _rx(r"employees?|staff|management|security team")),
+)
+# One kind of a thing where another sentence speaks of the thing: "critical systems", "full-time employees".
+_PART = re.compile(
+    r"\b(critical|high[- ]risk|in[- ]scope|sensitive|confidential|production|regulated|full[- ]time|"
+    r"permanent|corporate|internal|external|internet[- ]facing|mobile|remote|enterprise|new)"
+    r"(?= (?:[\w-]+ )?(?:systems?|applications?|apps?|services?|servers?|environments?|changes?|data|"
+    r"employees?|staff|access|devices?|laptops?|accounts?|networks?|findings?|vulnerabilit(?:y|ies)|plans?|customers?|"
+    r"hires?|joiners?|suppliers?|vendors?|workstations?|endpoints?|databases?|code|repositor(?:y|ies))\b)"
+)
+_STATES = re.compile(r"\b(?:at|in)[- ](rest|transit|motion|use)\b")
 _NDA = _rx(r"ndas?|non[- ]?disclosure|confidentiality agreements?")
 _ON_REQUEST = _rx(r"(?:on|upon|at) (?:\w+ )?(?:request|demand)|(?:when|if) (?:asked|requested)")
 _PRIVILEGED = _rx(r"privileged|admin(?:istrator|istrative)?s?|superusers?")
@@ -399,6 +480,12 @@ class Stance(Facts):
     aims: bool = False  # "should", "we aim to"
     asked: bool = False  # "on request"
     nda: bool = False
+    bound: str = ""  # least | most | within: which way its quantity is a limit
+    states: frozenset[str] = frozenset()  # of data: at rest | in transit | in use
+    supplier: bool = False  # it is about a supplier of the company
+    standing: frozenset[str] = frozenset()  # certified | aligned
+    told: frozenset[str] = frozenset()  # who is notified
+    parts: frozenset[str] = frozenset()  # "critical", "full-time": it speaks of these only
 
     @property
     def topic(self) -> frozenset[str]:
@@ -435,8 +522,11 @@ def stance(text: str, known: Collection[str] = ()) -> Stance:
         ("inside", _INSIDE.search(low)),
         ("customer", _CUSTOMER_DOES.search(low)),
     )
+    told = " ".join(_TOLD.findall(low))
+    least, most = bool(_AT_LEAST.search(low)), bool(_AT_MOST.search(low))
+    words = frozenset(re.findall(r"\w+", low))
     return Stance(
-        names=frozenset(n for n in known if re.search(rf"\b{re.escape(n)}\b", low)),
+        names=frozenset(n for n in known if _named(n, low, words)),
         measures={k: frozenset(v) for k, v in measures(text).items()},
         strengths=frozenset(what for what, found in strengths if found),
         people=frozenset(what for what, found in people if found),
@@ -461,7 +551,29 @@ def stance(text: str, known: Collection[str] = ()) -> Stance:
         aims=bool(_AIMS.search(low)),
         asked=bool(_ON_REQUEST.search(low)),
         nda=bool(_NDA.search(low)),
+        bound="least"
+        if least and not most
+        else "most"
+        if most and not least
+        else "within"
+        if _WITHIN.search(low)
+        else "",
+        states=frozenset(_STATES.findall(low)),
+        supplier=bool(_SUPPLIER.search(low)),
+        standing=frozenset(
+            what for what, rx in (("certified", _CERTIFIED), ("aligned", _ALIGNED)) if rx.search(low)
+        ),
+        told=frozenset(who for who, rx in _WHO_IS_TOLD if rx.search(told)),
+        parts=frozenset(p.replace("-", " ") for p in _PART.findall(low)),
     )
+
+
+def _named(name: str, low: str, words: frozenset[str]) -> bool:
+    """Whether a sentence names it. Most names are one word, which the words of the sentence answer."""
+    if name in words:
+        return True
+    parts = re.findall(r"\w+", name)
+    return len(parts) > 1 and words.issuperset(parts) and bool(re.search(rf"\b{re.escape(name)}\b", low))
 
 
 def _products(a: Stance, b: Stance, x: frozenset[str], y: frozenset[str], carried: frozenset[str]) -> bool:
@@ -530,12 +642,18 @@ def material(
             return "quantity"
     if any(not a.counts[k] & b.counts[k] for k in a.counts.keys() & b.counts.keys()):
         return "quantity"
+    if a.measures.keys() & b.measures.keys() and {a.bound, b.bound} == {"least", "most"}:
+        return "quantity"
     if a.time != b.time or a.years and b.years and not a.years & b.years:
         return "time"
     if "region" in a.measures and "region" in b.measures and (a.only or a.all) != (b.only or b.all):
         return "applicability"  # kept in the EU, and nothing kept anywhere else
-    if a.by and b.by and a.by != b.by:
+    if a.by and b.by and a.by != b.by or a.supplier != b.supplier:
         return "party"
+    if a.told and b.told and not a.told & b.told:
+        return "people"
+    if a.standing and b.standing and not a.standing & b.standing:
+        return "strength"
     x, y = rest(a.strengths, elsewhere_a.strengths, b.strengths, elsewhere_b.strengths)
     if x and y and max(map(_RANK.__getitem__, x)) != max(map(_RANK.__getitem__, y)) or a.aims != b.aims:
         return "strength"
@@ -563,13 +681,98 @@ def minor(a: Stance, b: Stance) -> set[str]:
         ("nda", a.nda, b.nda),
         ("people", "contractors" in a.people, "contractors" in b.people),
         ("denies", a.denies or a.hinders, b.denies or b.hinders),
+        ("told", a.told, b.told),
+        ("parts", a.parts, b.parts),
+        ("bound", a.bound == "least", b.bound == "least"),
+        ("bound", a.bound == "most" and b.bound != "within", b.bound == "most" and a.bound != "within"),
     )
     return {what for what, x, y in each if x != y}
 
 
+def rival(a: Stance, b: Stance) -> str | None:
+    """A respect in which both state something, and not the same. For a bare "yes", which states what its
+    question asks: questions are worded in many ways, so what only one of them mentions says little."""
+    if _opposed(a, b):
+        return "contradiction"
+    if a.names and b.names and a.names != b.names:
+        return "product"
+    if any(not a.measures[k] & b.measures[k] for k in a.measures.keys() & b.measures.keys()):
+        return "quantity"
+    if a.time != b.time and "planned" in (a.time, b.time):
+        return "time"
+    if a.by and b.by and a.by != b.by:
+        return "party"
+    if a.standing and b.standing and not a.standing & b.standing:
+        return "strength"
+    if any(x and y and not x & y for x, y in ((a.people, b.people), (a.told, b.told))):
+        return "people"
+    return None
+
+
+def news(said: Stance, decided: Stance) -> str | None:
+    """Whether a past answer found later tells whoever decided on `decided` something they should hear: that
+    it is not so, or not for everybody, or only meant to be. Saying it in less detail is nothing new."""
+    if why := rival(said, decided):
+        return why
+    if said.time != decided.time and "now" in (said.time, decided.time) and said.time != "dated":
+        return "time"
+    if said.strengths and decided.strengths and said.strength != decided.strength:
+        return "strength"
+    each = (
+        ("limited", said.limited and not decided.limited),
+        ("aims", said.aims and not decided.aims),
+        ("only", said.only and not decided.only),
+        ("bound", {said.bound, decided.bound} == {"least", "most"}),
+        ("denies", said.denies and not (decided.denies or decided.hinders)),
+        ("people", "contractors" in said.people - decided.people),
+        ("told", decided.told and said.told - decided.told),
+    )
+    return next((what for what, found in each if found), None)
+
+
+def misquotes(text: Stance, each: Sequence[Stance]) -> str | None:
+    """Why a wording can't speak for its sources, or None: in some respect it claims more than one of them,
+    or it leaves out what limits all of them."""
+    for x in each:
+        if _opposed(text, x):
+            return "contradicts_source"
+        if any(not text.counts[k] & x.counts[k] for k in text.counts.keys() & x.counts.keys()):
+            return "new_number"
+        if {text.bound, x.bound} == {"least", "most"} or text.bound == "least" != x.bound:
+            return "new_number"
+        if text.by and text.by != x.by or text.supplier != x.supplier:
+            return "party"
+        if text.aims != x.aims or "certified" in text.standing and "certified" not in x.standing:
+            return "stronger"
+        if text.strength and x.strength and _RANK[text.strength] > _RANK[x.strength]:
+            return "stronger"
+        if (
+            text.people
+            and x.people
+            and ("contractors" in text.people - x.people or not text.people & x.people)
+        ):
+            return "broader"
+        if text.told - x.told or x.states and text.states - x.states:
+            return "broader"
+        if text.time != x.time and "planned" in (text.time, x.time):
+            return "time_dropped"
+    if all(x.strength == "offered" for x in each) and text.strength != "offered":
+        return "stronger"
+    if all(x.asked for x in each) and not text.asked or all(x.nda for x in each) and not text.nda:
+        return "limit_dropped"
+    if all(x.bound == "most" for x in each) and not text.bound:
+        return "limit_dropped"
+    for of in ("people", "parts", "states"):
+        if frozenset.intersection(*(getattr(x, of) for x in each)) - getattr(text, of) - {"anyone"}:
+            return "scope_dropped"
+    return None
+
+
 def exceeds(answer: Stance, other: Stance) -> str | None:
-    """Why a bare "yes" can't stand behind `other`: the question it answers asks for more. `answer` is the
-    stance of that question. The other way round there is nothing to keep apart: a yes to less is no rival."""
+    """Why a bare "yes" can't stand behind `other`: the question it answers asks for more, or for something
+    else. `answer` is the stance of that question. A yes to less is no rival."""
+    if why := rival(answer, other):
+        return why
     if answer.every_product and other.names and answer.products != len(other.names):
         return "product"
     if answer.names and other.names and answer.names - other.names:
@@ -594,5 +797,9 @@ NOTES = {
     "nda": "Some of these past answers mention an NDA, others don't.",
     "asked": "Some of these past answers say this happens on request, others don't.",
     "people": "Some of these past answers include contractors, others don't.",
+    "told": "These past answers don't all say the same about who is notified.",
+    "parts": "Some of these past answers speak of one kind only, such as production or critical systems.",
+    "bound": "Some of these past answers say \u201cat least\u201d or \u201cup to\u201d, others don't.",
+    "detail": "These past answers differ in detail. Compare them before you use this wording.",
     "denies": "One of these past answers says what does not happen, another what does. Do they agree?",
 }

@@ -197,3 +197,194 @@ def test_a_disagreement_is_called_one_whatever_the_model_says() -> None:
     _, corrections = checked(said, said[0])
     assert corrections["relation_conflict"] == 1
     assert topics.clash(*said) and not topics.clash("Atlas is encrypted.", "Beacon is not encrypted.", NAMES)
+
+
+# --- what an independent review found: nothing here may be merged without a word --------------------------
+
+SILENT = [
+    # quantity
+    (
+        "We notify customers within seventy-two (72) hours.",
+        "We notify customers within twenty-four (24) hours.",
+    ),
+    ("Backups are retained for thirty (30) days.", "Backups are retained for ninety (90) days."),
+    ("We carry cyber insurance of $5 million.", "We carry cyber insurance of $10 million."),
+    ("Logs are kept for at least one year.", "Logs are kept for up to one year."),
+    ("Support is available 24/7.", "Support is available during business hours."),
+    # responsibility
+    ("Encryption keys are managed by us.", "Encryption keys are managed by the customer."),
+    ("Penetration tests are performed by a third party.", "Penetration tests are performed internally."),
+    ("Our hosting provider is certified to ISO 27001.", "We are certified to ISO 27001."),
+    # applicability
+    (
+        "We do not share customer data with third parties.",
+        "We do not share customer data with third parties unless required by law.",
+    ),
+    (
+        "Production data is not used in testing.",
+        "Production data is not used in testing unless it is anonymized.",
+    ),
+    (
+        "Access reviews are performed quarterly.",
+        "Access reviews are performed quarterly for critical systems.",
+    ),
+    # time
+    ("MFA is in place.", "MFA launches in March."),
+    ("We have a SOC 2 Type II report.", "We are pursuing a SOC 2 Type II report."),
+    ("We are ISO 27001 certified.", "ISO 27001 certification is in progress."),
+    # population
+    ("We notify customers of a breach within 72 hours.", "We notify regulators of a breach within 72 hours."),
+    ("Employees sign a confidentiality agreement.", "Full-time employees sign a confidentiality agreement."),
+    # strength
+    ("We guarantee 99.9% availability.", "We target 99.9% availability."),
+    ("We are certified to ISO 27001.", "We are aligned with ISO 27001."),
+]
+
+
+@pytest.mark.parametrize(("a", "b"), SILENT)
+def test_realistic_differences_are_not_merged_silently(a: str, b: str) -> None:
+    for text in (a, b):
+        assert apart(a, b, text) or noted(a, b, text), text
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("Two reviewers approve each change.", "Three reviewers approve each change."),
+        ("Changes must be reviewed by a second person.", "Changes should be reviewed by a second person."),
+        ("Contractors complete security training.", "Employees complete security training."),
+        ("Accounts lock after five failed attempts.", "Accounts lock after ten failed attempts."),
+        ("Data is stored in the EU.", "Data is stored in Singapore."),
+        ("Personal devices are permitted with approval.", "Personal devices are not permitted."),
+        ("Access is removed within 24 hours.", "Access is removed immediately."),
+        ("Our own team monitors alerts.", "A third party monitors alerts."),
+    ],
+)
+def test_an_undone_merge_shows_both_claims(first: str, second: str) -> None:
+    statements, _ = checked([first, second], second)
+    assert {s.text for s in statements} == {first, second}
+
+
+def bare(rows: list[tuple[str, str | None, str]], text: str) -> list[topics.Statement]:
+    records = [
+        Record(f"r{i}", f"r{i}", q, a, c, date(2025, 1, 1), f"r{i}", "x") for i, (q, c, a) in enumerate(rows)
+    ]
+    result = engine.run(records, Config(mode="exact"))
+    ws, _ = topics.from_result(result, {r.id: r.question for r in records}, frozenset())
+    numbers = {n: n - 1 for n in range(1, len(ws) + 1)}
+    statement = {"text": text, "from": list(numbers)}
+    j = topics.check({"topics": [{"question": "Q", "statements": [statement]}]}, ws, numbers)
+    assert j is not None
+    return [s for t in j.topics for s in t.statements]
+
+
+@pytest.mark.parametrize(
+    ("rows", "text"),
+    [
+        (
+            [
+                ("Do you share customer data with third parties for marketing?", "Yes", ""),
+                ("Describe sharing.", None, "We never share customer data."),
+            ],
+            "We never share customer data.",
+        ),
+        (
+            [
+                ("Have you had a security breach in the last three years?", "Yes", ""),
+                ("Any incidents?", None, "We have not had any security incidents."),
+            ],
+            "We have not had any security incidents.",
+        ),
+        (
+            [
+                ("Is security monitoring outsourced?", "Yes", ""),
+                ("Who monitors?", None, "Our own team monitors security alerts."),
+            ],
+            "Our own team monitors security alerts.",
+        ),
+        (
+            [
+                ("Do you plan to obtain ISO 27001 certification?", "Yes", ""),
+                ("Are you ISO 27001 certified?", "Yes", ""),
+            ],
+            "We are ISO 27001 certified.",
+        ),
+        (
+            [
+                ("Does Atlas support single sign-on?", "Yes", ""),
+                ("Does Beacon support single sign-on?", "Yes", ""),
+            ],
+            "Atlas supports single sign-on.",
+        ),
+    ],
+)
+def test_a_bare_yes_is_compared_too(rows: list[tuple[str, str | None, str]], text: str) -> None:
+    out = bare(rows, text)
+    assert len(out) > 1 or out[0].differs or out[0].check, [(s.text, s.members) for s in out]
+
+
+@pytest.mark.parametrize(
+    ("said", "text"),
+    [
+        (["MFA is required for administrators.", "Administrators must use MFA."], "MFA is required."),
+        (["We aim to fix critical findings in 7 days."], "We fix critical findings in 7 days."),
+        (
+            ["Customers can enable MFA.", "MFA can be turned on by customers."],
+            "MFA is enabled for customers.",
+        ),
+        (["Customer data is deleted on request."], "Customer data is deleted."),
+        (["A third party monitors our systems."], "Our own team monitors our systems."),
+        (["Logs are kept for up to one year."], "Logs are kept for at least one year."),
+        (["We do not share customer data unless required by law."], "We do not share customer data."),
+        (["Our hosting provider is certified to ISO 27001."], "We are certified to ISO 27001."),
+        (["Customer data is encrypted at rest."], "Customer data is encrypted at rest and in transit."),
+        (
+            ["Production changes are reviewed by a second engineer."],
+            "Changes are reviewed by a second engineer.",
+        ),
+    ],
+)
+def test_a_wording_that_claims_more_is_replaced(said: list[str], text: str) -> None:
+    statements, _ = checked(said, text, time="current")
+    assert text not in [s.text for s in statements] or any(s.differs or s.check for s in statements)
+
+
+def test_a_condition_first_or_last_is_one_claim_and_is_kept() -> None:
+    said = [
+        "Production data is not used in testing unless it is anonymized.",
+        "Unless anonymized, production data is not used in testing.",
+    ]
+    statements, _ = checked(said, "Production data is not used in testing.")
+    assert all("nonymized" in s.text for s in statements), [s.text for s in statements]
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "both"),
+    [
+        ("Access logs are kept for 12 months.", "We keep access logs for 6 months.", False),
+        ("Backups are kept for 30 days.", "We retain database backups for 90 days.", False),
+        ("We never store card numbers.", "We store card numbers in an encrypted vault.", False),
+        ("MFA is optional for customers.", "MFA is enforced for customers.", False),
+        ("Access logs are kept for 12 months.", "Backups are kept for 30 days.", True),
+        ("MFA is enforced for employees.", "MFA is optional for customer users.", True),
+        ("Atlas logs are kept for 12 months.", "Beacon logs are kept for 6 months.", True),
+    ],
+)
+def test_which_statements_cannot_both_be_approved_without_a_word(a: str, b: str, both: bool) -> None:
+    assert topics.clash(a, b, NAMES) is not both
+
+
+@pytest.mark.parametrize(
+    ("later", "told"),
+    [
+        ("Employees and contractors complete security training.", True),
+        ("Employees should complete security training.", True),
+        ("Employees complete security training, except for part-time staff.", True),
+        ("We plan to have employees complete security training.", True),
+        ("Security training is completed by our employees.", False),
+        ("All of our employees complete security training.", False),
+    ],
+)
+def test_what_a_later_answer_has_to_say_about_something_decided(later: str, told: bool) -> None:
+    said = topics.Wording("k", later, "Tell us about training?", topics.extract(later))
+    assert bool(topics.later([said], [0], "Employees complete security training.")) is told

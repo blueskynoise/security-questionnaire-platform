@@ -243,7 +243,8 @@ def generate_question(
 
     def cancelled() -> bool:
         with sessions() as s2:
-            return s2.scalar(select(GenerationRun.status).where(GenerationRun.id == run_id)) == "cancelling"
+            status = s2.scalar(select(GenerationRun.status).where(GenerationRun.id == run_id))
+            return status not in ("queued", "running")
 
     try:
         result = gateway.invoke(
@@ -395,9 +396,14 @@ def generate_question(
                     extra=payload,
                 )
             return Outcome("insufficient", exc.code[:60], exc.message, flags, extra={**common, **usage})
+        payload["answer_version_id"] = saved["question"]["current"]["id"]
+        out = Outcome("drafted", None, explanation, flags, extra=payload)
+        # Together with the draft: should the worker die here, the question isn't asked and paid for again.
+        res = db.get(GenerationResult, result_id)
+        assert res is not None
+        record(db, res, out)
         db.commit()
-    payload["answer_version_id"] = saved["question"]["current"]["id"]
-    return Outcome("drafted", None, explanation, flags, extra=payload)
+    return out
 
 
 def record(db: Session, res: GenerationResult, out: Outcome) -> None:

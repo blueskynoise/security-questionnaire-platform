@@ -80,9 +80,11 @@ def migrate(database_url: str) -> bool:
     for attempt in range(1, MIGRATION_ATTEMPTS + 1):
         try:
             command.upgrade(_alembic(database_url), "head")
+            print(f"The database is at {schema_state(database_url)[0]}.", file=sys.stderr)
             return True
         except OperationalError as exc:
-            if getattr(exc.orig, "sqlstate", None) != "55P03" or attempt == MIGRATION_ATTEMPTS:
+            # Lock timeout, or the database chose this one to end a deadlock. Nothing was changed.
+            if getattr(exc.orig, "sqlstate", None) not in ("55P03", "40P01") or attempt == MIGRATION_ATTEMPTS:
                 raise
             print("A table is in use. Trying the migration again shortly.", file=sys.stderr)
             time.sleep(MIGRATION_PAUSE_SECONDS)

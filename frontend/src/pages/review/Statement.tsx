@@ -456,7 +456,10 @@ export function StatementCard({
         </div>
         <div className={cn("flex flex-col gap-3", !alone && choice && "pl-7")}>
           <Remarks s={s} />
-          <Evidence s={s} limit={alone ? SHOWN : 1} />
+          <div>
+            {s.reworded && s.status === "open" && <p className="mb-1 text-xs text-fg-muted">Worded by AI from these past answers. Check that it says no more than they do.</p>}
+            <Evidence s={s} limit={alone ? SHOWN : 1} />
+          </div>
           {choice && !on && passedOver && (
             <label className="w-32">
               <span className="sr-only">Why statement {index + 1} is not used</span>

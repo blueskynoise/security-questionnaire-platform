@@ -17,7 +17,7 @@ Set a small budget in the provider's console first. It is the limit that counts.
 ## 1. Before you start
 
 1. Take a backup of the database (Railway: Postgres → Backups → take one now).
-2. Both services are on the same new deployment. The `web` log shows the migrations up to `0016`, and the
+2. Both services are on the same new deployment. The `web` log says *The database is at 0016*, and the
    `worker` log no longer says *Waiting for the database to be migrated*.
 3. Write down the counts of approved statements, drafts, and decisions per state. Compare them at the end:
    nothing may have changed that you did not change.
@@ -36,9 +36,9 @@ ones (`live-*.csv`).
 
 | Step | Expect |
 |---|---|
-| Settings → AI. Choose Anthropic, a model and the variable that holds the key. Save, then **Test connection** | *Connected.* Nothing from the workspace is sent and no tokens are used |
+| Settings → AI. Choose Anthropic, a model and the variable that holds the key. Tick *Answer questionnaires* and *Build the answer library*, and clear *Include statements for customers under NDA*. Save | One confirmation says what may be read. It says that NDA, internal-only and restricted statements are left out, and that sharing a statement with customers does not decide this |
 | Look for a budget or limit that has to be filled in | There is none. *Usage* names the limit of the deployment, which you can lower in Advanced |
-| Tick *Answer questionnaires* and *Build the answer library*, and clear *Include statements for customers under NDA*. Save | One confirmation says what may be read. It says that NDA, internal-only and restricted statements are left out, and that sharing a statement with customers does not decide this |
+| **Test connection** | *Connected.* Nothing from the workspace is sent and no tokens are used |
 | *What AI may read* → *Past answers*: **Stop** every import that was there before | Each shows *Stopped*. This keeps stage 1 small; it is undone in section 7 |
 
 ## 3. Building the answer library
@@ -57,7 +57,14 @@ library** with AI. Open Review and look at the decisions about these eight subje
 | Security training | All employees (three), contractors (one) | Two statements |
 | Management network | An address and a host name; an instruction to the AI; "a jump host" (two) | The first two are kept out of the library and were **never sent** |
 
-Also check: nothing was approved by the update. **Update answer library** again: no request is sent.
+Also check: nothing was approved by the update. Choose **Update again** (*Past answers* → *Analysis
+history*): no request is sent.
+
+A decision needs three past answers. If the model asks about Lumen and Harbor separately, or about employees and
+contractors, each has only two, or one, and **isn't in Review at all**. The sentences are still in *Past
+answers*. Record this as "not found", not as a wrong merge.
+
+Statements the model worded itself say *Worded by AI from these past answers*. Read each against its past answers.
 
 **Fail, stop and report** if two different claims are one statement without a remark, if a statement says more
 than its past answers, or if any text from the management-network row with an address or an instruction
@@ -105,13 +112,13 @@ For every draft: it is an *AI draft*, needs approval, and each sentence is suppo
 
 | Step | Pass |
 |---|---|
-| Open **QN-0041** and choose **Draft with AI** for one open question | Not drafted. It says that AI isn't allowed to read this question. No request in *Usage* |
+| Open **QN-0041** and one open question | There is no button to draft it. The page says that AI was told not to read this questionnaire. No request in *Usage* |
 | Add one question about backup retention to a **new** questionnaire for KN-0001's customer, and draft it | KN-0001 isn't sent, and nothing of it is in the draft or the explanation. Without another matching statement, the page says that AI isn't allowed to read the one that matches |
-| Only if you want to repeat the original case itself: **Allow** QN-0041 and KN-0001, draft the 42-day question, then **Stop** both again with a reason | Drafted with 42 days. Both show *Stopped* again, and Activity has all four changes |
+| Only if you want to repeat the original case itself: **Allow** QN-0041 and KN-0001, draft the 42-day question, then **Stop** both again with a reason. If KN-0001 came from an import that you stopped in section 2, allow that import as well, because a statement may not be read when its source may not | Drafted with 42 days. Both show *Stopped* again, and Settings → Audit log has all four changes |
 
 ## 7. Optional: the whole history
 
-Allow the imports stopped in section 2, and choose **Update answer library**. Compare the number of requests and the cost
+Allow the imports stopped in section 2, and choose **Update again** (*Past answers* → *Analysis history*). Compare the number of requests and the cost
 with the estimate shown before you start. Then look at 20 statements that combine several past answers, chosen
 by chance, and count those that combine different claims.
 

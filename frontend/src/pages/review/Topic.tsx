@@ -75,7 +75,9 @@ export function Topic({
   const plan = planOf(t, draft);
   // The server compares the texts as well, and refuses what disagrees whatever the decision is called.
   const refused = error instanceof ApiError && error.code === "statements_disagree";
-  const against = clash(t, draft).length > 0 || (refused && sent === draft.choices);
+  const clashing = refused && sent === draft.choices ? ((error.details as { statements?: string[] }).statements ?? []) : clash(t, draft);
+  const against = clashing.length > 0;
+  const rivalTexts = clashing.map((id) => draft.choices[id]?.body.statement.trim()).filter(Boolean);
   const texts = t.statements.filter((s) => !s.hidden && s.text).map((s) => ({ id: s.id, text: s.text! }));
   const most = Math.max(1, ...t.statements.map((s) => s.questionnaires));
   const set = (id: string, c: Choice) => setDraft((d) => ({ bothHold: false, choices: { ...d.choices, [id]: c } }));
@@ -243,8 +245,10 @@ export function Topic({
           {error && !refused && <Alert tone="danger">{error.message}</Alert>}
           {against && !settled && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-warning-bg px-3 py-2 text-sm text-fg">
-              <span>Both would apply to the same thing. Limit them to different products, keep one, or</span>
-              <Checkbox label="confirm that both are true" checked={draft.bothHold} onChange={(e) => setDraft((d) => ({ ...d, bothHold: e.target.checked }))} />
+              <span>
+                {rivalTexts.length === 2 ? <>“{rivalTexts[0]}” and “{rivalTexts[1]}” would both</> : `${rivalTexts.length || "These"} statements would`} apply to the same thing. Limit them to different products, keep one, or
+              </span>
+              <Checkbox label={rivalTexts.length > 2 ? "confirm that all are true" : "confirm that both are true"} checked={draft.bothHold} onChange={(e) => setDraft((d) => ({ ...d, bothHold: e.target.checked }))} />
             </div>
           )}
           {settled ? (

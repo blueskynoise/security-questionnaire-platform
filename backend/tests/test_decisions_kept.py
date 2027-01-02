@@ -7,10 +7,12 @@ from threading import Thread
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from sqlalchemy import delete, select, update
 
 from sqp.history import ingest, normalize, topics
 from sqp.models import LibraryResult, LibraryTopic, Proposal, Questionnaire
+from sqp.normalization.topics import NEW_SINCE
 from tests.conftest import create_curator
 from tests.m3_helpers import add_file, confirm_waiting, csv_bytes, drain, new_batch, report
 from tests.test_library import MFA, MFA_2, PARAPHRASES, PEN_QUARTER, PEN_YEAR, REST, Library, Model
@@ -292,3 +294,71 @@ def test_an_answer_marked_while_the_library_is_stored_stays_restricted(
     other = Review(lib, signed_in(lib, "reader@example.test", "compliance"))
     shown = [s["text"] for x in other.rows()["items"] for s in x["statements"]]
     assert REST not in shown and rv.about(REST)["category"] == "kept_out"
+
+
+# --- what an update may not hide --------------------------------------------------------------------------
+
+TRAIN = "Employees complete security training."
+TRAIN_ALL = "Employees and contractors complete security training."
+
+
+def test_a_later_answer_that_says_it_differently_is_a_decision_of_its_own(lib: Library) -> None:
+    lib.setup_ai()
+    for n, more in (("2024-a", PEN_YEAR), ("2025-b", REST), ("2025-c", MFA)):
+        lib.add(n, more, TRAIN)
+    lib.build(Model())
+    rv = Review(lib)
+    t = rv.about(TRAIN)
+    done = rv.settle(t, *[rv.choice(s, accurate=True, shareable=True) for s in t["statements"]]).json()
+    said = "All employees complete security training."
+    lib.add("2026-c", MFA_2, TRAIN_ALL, said)
+    lib.add("2026-d", MFA, REST, TRAIN_ALL, said)
+    together = Model(merge=[{TRAIN, TRAIN_ALL, said}])
+    lib.build(together)
+    now = rv.about(TRAIN_ALL)
+    [s] = now["statements"]
+    assert s["text"] == TRAIN_ALL and s["check"] == NEW_SINCE and now["category"] == "expert"
+    assert [e["text"] for e in now["earlier"]] == [TRAIN]
+    assert rv.open(done["id"])["status"] == "settled"
+    assert not [x for x in rv.rows()["items"] if said in str(x)]  # says nothing else, so nobody is asked
+    # Once decided, it stays decided.
+    assert rv.settle(now, rv.choice(s, "history")).status_code == 200
+    lib.build(together)
+    assert not [x for x in rv.rows()["items"] if TRAIN_ALL in str(x)]
+
+
+class SetsAside(Model):
+    def complete(self, request: Any) -> Any:
+        out = super().complete(request)
+        n = [k for k, i in enumerate(request.items, 1) if i.text == PEN_QUARTER]
+        for x in out.output["topics"]:
+            x["statements"] = [s for s in x["statements"] if s["from"] != n]
+        out.output["set_aside"] = [{"items": n, "reason": "unclear"}]
+        return out
+
+
+@pytest.mark.parametrize("asked", [True, False])
+def test_an_update_does_not_take_one_side_out_of_a_disagreement(three: Library, asked: bool) -> None:
+    three.add("2025-d", PEN_YEAR, MFA)
+    three.build(Model(**PARAPHRASES))
+    rv = Review(three)
+    before = rv.about(PEN_QUARTER)
+    assert before["relation"] == "conflict"
+    if asked:
+        ask_sam(rv, before)
+    three.add("2025-e", "Visitors sign in at reception.", REST)  # so that it is read again
+    three.build(SetsAside(**PARAPHRASES))
+    now = rv.about(PEN_YEAR)
+    assert {s["text"] for s in now["statements"]} == {PEN_YEAR, PEN_QUARTER}
+    assert (now["id"], now["relation"], now["category"]) == (before["id"], "conflict", "conflict")
+    assert now["status"] == ("waiting" if asked else "open")
+
+
+def test_undo_leaves_alone_what_was_decided_before(rv: Review) -> None:
+    p = next(p for p in rv.lib.statements() if p.proposed_statement == PEN_YEAR)
+    rv.lib.decide(p, "reject")
+    t = rv.about(PEN_QUARTER)
+    left = [s for s in t["statements"] if s["status"] == "open"]
+    t = rv.settle(t, *[rv.choice(s, "history") for s in left]).json()
+    t = rv.post(t, "reopen").json()
+    assert {s["text"]: s["status"] for s in t["statements"]} == {PEN_YEAR: "rejected", PEN_QUARTER: "open"}

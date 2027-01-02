@@ -190,10 +190,13 @@ def _generation_data(
 ) -> list[dict[str, Any]]:
     out = []
     if questionnaire_id is not None and dest is not None:
-        q = db.scalar(select(Question.id).where(Question.questionnaire_id == questionnaire_id).limit(1))
-        reasons = (
-            _item_reasons(db, settings, dest, Workload.GENERATION, [Ref("question", q)])[0] if q else set()
-        )
+        # One question speaks for all, unless the workspace allows single records only.
+        policy = current_policy(db)
+        single = policy is not None and policy.mode == Mode.EXPLICIT_RECORDS.value
+        ids = select(Question.id).where(Question.questionnaire_id == questionnaire_id).order_by(Question.id)
+        refs = [Ref("question", q) for q in db.scalars(ids.limit(_SCAN if single else 1))]
+        each = _item_reasons(db, settings, dest, Workload.GENERATION, refs) if refs else []
+        reasons = set() if any(not r for r in each) else set().union(*each)
         allow = {"subject_kind": "questionnaire", "subject_id": str(questionnaire_id)}
         # Shown even while AI is off, so turning it on does not reveal one more obstacle.
         stopped = access_one(db, "questionnaire", questionnaire_id)["state"] == "stopped"
@@ -203,6 +206,9 @@ def _generation_data(
                     "questionnaire_stopped", "AI was told not to read this questionnaire.", ALLOW, **allow
                 )
             )
+        elif single and reasons & {Reason.RECORD_UNAUTHORIZED, Reason.RECORD_CHANGED}:
+            message = "This workspace lets AI read single questions only, and none of these is allowed."
+            out.append(_problem("questionnaire_not_allowed", message, SETTINGS))
         elif reasons & {Reason.SOURCE_UNAUTHORIZED, Reason.SOURCE_WORKLOAD}:
             out.append(
                 _problem(

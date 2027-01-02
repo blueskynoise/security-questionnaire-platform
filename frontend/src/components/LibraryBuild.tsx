@@ -81,6 +81,11 @@ function Progress({ run, canRun }: { run: Run; canRun: boolean }) {
   );
 }
 
+function needsBuild(s: LibraryState): boolean {
+  const ai = s.last?.stats.ai;
+  return !s.last || s.behind || Boolean(ai?.stopped && ai.groups_without_result) || Boolean(s.failed);
+}
+
 /**
  * The step from past answers to an answer library: one button, its progress, and what came out of it.
  * With `onlyWhenNeeded`, nothing is shown while the library is up to date.
@@ -126,7 +131,10 @@ export function LibraryBuild({ session, onlyWhenNeeded }: { session: SessionInfo
           : open
             ? whatIsLeft(s.decisions.by_category)
             : "The library is up to date with everything you have imported.";
-  const needed = first || s.behind || unread > 0 || Boolean(s.failed);
+  // Nothing new was imported, but AI can read more than last time: it was turned on, or something was allowed.
+  const withoutAI = !needsBuild(s) && s.ai.ready && s.last?.mode !== "ai_assisted";
+  const unheard = s.ai.ready && !withoutAI ? (ai?.wordings_not_readable ?? 0) : 0;
+  const needed = needsBuild(s);
   return (
     <Card className="flex flex-col gap-3 px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
@@ -145,6 +153,11 @@ export function LibraryBuild({ session, onlyWhenNeeded }: { session: SessionInfo
               {first ? "Build answer library" : unread && !s.behind ? "Continue" : s.failed ? "Try again" : "Update answer library"}
             </Button>
           )}
+          {!needed && canRun && (
+            <Button variant="ghost" onClick={() => build.mutate(undefined)} loading={build.isPending}>
+              {withoutAI ? "Update with AI" : "Update again"}
+            </Button>
+          )}
           {!needed && open > 0 && (
             <Link to="/review" className={buttonClass("primary")}>
               Review {plural(open, "decision")} <ArrowRight size={14} aria-hidden="true" />
@@ -152,6 +165,13 @@ export function LibraryBuild({ session, onlyWhenNeeded }: { session: SessionInfo
           )}
         </div>
       </div>
+      {!needed && canRun && (withoutAI || unheard > 0) && (
+        <p className="text-xs text-fg-muted">
+          {withoutAI
+            ? `So far answers were sorted by wording only. With AI, different wordings are merged and contradictions found.${cost ? ` Uses ${cost}.` : ""}`
+            : `AI didn't read ${plural(unheard, "sentence")}, because ${unheard === 1 ? "it is" : "they are"} restricted, flagged as sensitive or stopped. Update again after allowing any of them.`}
+        </p>
+      )}
       {needed && canRun && (
         <p className="text-xs text-fg-muted">
           {s.ai.ready ? (

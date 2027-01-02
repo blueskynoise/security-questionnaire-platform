@@ -276,6 +276,13 @@ def arranged(
                 known = next(d for d in hits if d.id == first)
                 new = {ws[i].key for i in s.members if uses[i] == 1} - known.digests
                 new -= {k for k in new if k in by_digest}
+                at = [i for i in s.members if ws[i].key in new]
+                fresh = topics.later(ws, at, known.statement) if at and not known.closed else None
+                if fresh is not None:
+                    new -= {ws[i].key for i in fresh.members}
+                    g.drafts.append(
+                        _draft(result, ws, clusters, fresh, t, claims_of(fresh.members), used_keys)
+                    )
                 if new:
                     out.absorbed[first] |= new
                 g.context = list(dict.fromkeys([*g.context, *(d.id for d in hits)]))
@@ -288,43 +295,66 @@ def arranged(
     return out
 
 
-def still_waiting(
+def still_open(
     db: Session,
     result: engine.Result,
-    questions: Mapping[str, str],
     groups: Sequence[Group],
-    replaced: Mapping[uuid.UUID, set[str]],
+    replaced: Mapping[uuid.UUID, Sequence[set[str]]],
     decided: Collection[str],
 ) -> list[Group]:
-    """Statements somebody was asked about that an analysis no longer proposes, because a model set them
-    aside or they are rarely said. The question stands until it is answered, so they are proposed again as
-    past answers say them. One whose past answers are all gone is not."""
-    asked = db.scalars(
-        select(LibraryTopic.id).where(LibraryTopic.id.in_(replaced), LibraryTopic.status == "waiting")
+    """Statements that an analysis no longer proposes, because a model set them aside or they are rarely said,
+    although a person is looking at them: somebody was asked about them, or they disagree with others. Such a
+    decision stands until it is taken, so they are proposed again as past answers say them: beside what is
+    left of it, or else by themselves (returned). One whose past answers are all gone is not. `replaced`
+    holds, per decision, what each of its open statements covered."""
+    rows = db.scalars(
+        select(LibraryTopic)
+        .where(LibraryTopic.id.in_(replaced), LibraryTopic.status.in_(("open", "waiting")))
+        .order_by(LibraryTopic.id)
     )
-    covered = {k for g in groups for d in g.drafts for k in d.digests} | set(decided)
-    lost = {k for i in asked if not replaced[i] & covered for k in replaced[i]}
-    drafts = []
-    for c in result.clusters if lost else ():
-        if not lost & set(c.digests):
+    home = {k: g for g in groups for d in g.drafts for k in d.digests}
+    covered = home.keys() | set(decided)
+    said = {k: c for c in result.clusters for k in c.digests}
+    out: list[Group] = []
+    for t in rows:
+        # Without a model everything stands beside everything, and sorting that out is what a model is for.
+        if t.status != "waiting" and (t.origin != "ai" or t.relation not in ("conflict", "strength", "time")):
             continue
-        claims = [result.claims[i] for i in c.claims]
-        drafts.append(
-            Draft(
-                key=c.key,
-                route="recurrence",
-                statement=as_sentence(claims[0].text),
-                wording=claims[0],
-                claims=claims,
-                cluster=c.id,
-                representatives=engine._representatives(claims),
-                flags=set(c.features.flags),
-                priority={**_measure(claims), "contradictions": 0, "flags": sorted(c.features.flags)},
-                digests=list(c.digests),
-                details=rules_details(claims),
-            )
-        )
-    return by_subject(drafts, result, questions)
+        lost = [x for x in replaced[t.id] if not x & covered]
+        clusters = {c.id: c for x in lost for k in sorted(x) if (c := said.get(k)) is not None}
+        if not clusters:
+            continue
+        drafts = [_as_said(result, c) for c in clusters.values()]
+        covered |= {k for d in drafts for k in d.digests}
+        near = [home[k] for x in replaced[t.id] for k in sorted(x) if k in home and not home[k].kept_out]
+        if near:
+            at = max(near, key=lambda g: sum(g is x for x in near))
+            at.drafts += drafts
+            at.relation = next((r for r in _WORST if r in (at.relation, t.relation)), "similar")
+        else:
+            relation = t.relation if len(drafts) > 1 else "single"
+            out.append(Group(t.question, drafts, t.area, relation, t.decide or "", t.origin))
+    return out
+
+
+_WORST = ("conflict", "strength", "time", "scope", "question", "similar")
+
+
+def _as_said(result: engine.Result, c: engine.Cluster) -> Draft:
+    claims = [result.claims[i] for i in c.claims]
+    return Draft(
+        key=c.key,
+        route="recurrence",
+        statement=as_sentence(claims[0].text),
+        wording=claims[0],
+        claims=claims,
+        cluster=c.id,
+        representatives=engine._representatives(claims),
+        flags=set(c.features.flags),
+        priority={**_measure(claims), "contradictions": 0, "flags": sorted(c.features.flags)},
+        digests=list(c.digests),
+        details=rules_details(claims),
+    )
 
 
 def rules_details(claims: Sequence[engine.Claim]) -> dict[str, Any]:

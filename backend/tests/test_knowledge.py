@@ -1541,8 +1541,10 @@ def test_closeout_holds_and_authorization_survive_consolidation_and_revision(
 
     c = admin_client
     dest, _ = ready(w)
-    folded = mk(c, "MFA is enforced for all staff.")
-    target = mk(c, "MFA is enforced for all employees and contractors.")
+    # Classified, because a statement nobody has classified is never sent at all.
+    who = {"applicability": "general", "disclosure": "external"}
+    folded = mk(c, "MFA is enforced for all staff.", **who)
+    target = mk(c, "MFA is enforced for all employees and contractors.", **who)
     folded_rev = uuid.UUID(detail(c, folded)["latest_revision_id"])
     r = c.post(f"/api/knowledge/{target['id']}/consolidate", json={"item_ids": [folded["id"]]})
     assert r.status_code == 200, r.text
@@ -1579,9 +1581,11 @@ def test_closeout_nested_consolidation_is_followed_and_fails_closed(w: Any, admi
 
     c = admin_client
     dest, _ = ready(w)
-    inner = mk(c, "Backups are encrypted.")
-    middle = mk(c, "Backups are encrypted with AES-256.")
-    outer = mk(c, "Backups are encrypted with AES-256 and tested quarterly.")
+    # Classified, because a statement nobody has classified is never sent at all.
+    who = {"applicability": "general", "disclosure": "external"}
+    inner = mk(c, "Backups are encrypted.", **who)
+    middle = mk(c, "Backups are encrypted with AES-256.", **who)
+    outer = mk(c, "Backups are encrypted with AES-256 and tested quarterly.", **who)
     assert (
         c.post(f"/api/knowledge/{middle['id']}/consolidate", json={"item_ids": [inner["id"]]}).status_code
         == 200

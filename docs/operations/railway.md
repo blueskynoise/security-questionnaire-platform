@@ -101,8 +101,17 @@ What to expect on the earlier release:
   If that matters, choose **Turn off all AI** before going back.
 - Decisions show as single suggestions. Notes and questions to colleagues are not visible, but are kept.
 - A file that was left out of an import shows an unknown state, and its import doesn't show as finished.
+- **Don't change AI settings there**, except to turn AI off. Any change, turning it off included, is saved
+  without the workspace-wide permission and the NDA choice, so both have to be set again after going forward.
 
-**Forward again:** deploy the newer release. Decisions made in between are kept, and the next *Update answer
+**Forward again:** revert the revert, and deploy. Merging the branch again isn't enough: git says *Already up
+to date*, because its commits are in the history already.
+
+```bash
+git revert <commit that went back>
+```
+
+Then look at Settings → AI, and save it again if AI settings were changed in between. Decisions made in between are kept, and the next *Update answer
 library* brings decisions and suggestions back in step. Rehearsed in both directions: evidence X9 §5.
 
 **Going back to the old schema** (`alembic downgrade 0011`) is needed only if the newer database has to be

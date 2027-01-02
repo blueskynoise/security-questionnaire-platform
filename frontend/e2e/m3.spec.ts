@@ -260,7 +260,7 @@ test("statements that disagree can't both be added for the same thing", async ()
   await expect(question()).toHaveText(before);
   await page.keyboard.press("1");
   await page.keyboard.press("2");
-  await expect(page.getByText(/Both would apply to the same thing/)).toBeVisible();
+  await expect(page.getByText(/would both apply to the same thing/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await bothThemes(page, "review-conflict", false);
   await page.keyboard.press("2");
@@ -319,7 +319,7 @@ test("several answers to one question are one decision, and none of them is pick
   // More than one of them can be true, so picking two is fine.
   await page.keyboard.press("1");
   await page.keyboard.press("2");
-  await expect(page.getByText(/Both would apply to the same thing/)).toHaveCount(0);
+  await expect(page.getByText(/would both apply to the same thing/)).toHaveCount(0);
   await expect(page.getByLabel(/^Accurate today/)).toHaveCount(2);
   await page.getByLabel("Kind of decision").selectOption({ index: 0 });
 });

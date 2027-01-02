@@ -325,3 +325,22 @@ def test_a_hold_on_a_suggestion_keeps_its_sentence_from_the_model(lib: Library) 
     model = Model()
     lib.build(model, with_ai=True)
     assert MFA not in model.sent
+
+
+def test_marking_a_decided_statement_closes_what_came_in_later(lib: Library) -> None:
+    """The sentence was decided, then said again in a new import that was analysed. Marking it now has to
+    close the new past answer as well ('The mark is kept on every past answer that says it')."""
+    for n, more in (("2025-b", PEN_YEAR), ("2025-c", PEN_QUARTER), ("2025-d", REST)):
+        lib.add(n, MFA, more)
+    lib.build()
+    rv, other = Review(lib), signed_in(lib, "reader@example.test", "compliance")
+    t = rv.about(MFA)
+    assert rv.settle(t, *(rv.choice(s, "history") for s in t["statements"])).status_code == 200
+    lib.add("2026-e", MFA, MFA_2)
+    lib.build()
+    mark(rv, MFA)
+    assert "manual" in flags(rv, MFA)
+    assert not [x for x in found(other, "employees") if MFA in x]
+    # Lifted again, it opens all of them.
+    mark(rv, MFA, on=False)
+    assert [x for x in found(other, "employees") if MFA in x]

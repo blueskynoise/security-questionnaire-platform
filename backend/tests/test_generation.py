@@ -1114,3 +1114,64 @@ def test_a_run_has_one_worker_at_a_time(w: World, admin_client: Any, db: Any) ->
         assert env.execute(run) == "queued"  # a second copy of the job leaves it to the first
     make, cfg = env.app.state.sessionmaker, env.app.state.settings
     assert run_generation_job(run["id"], make, cfg, env.gateway()) == "completed"
+
+
+def _job(env: Env) -> tuple[Any, Any, Any]:
+    return env.app.state.sessionmaker, env.app.state.settings, env.gateway()
+
+
+def test_a_run_that_waits_its_turn_is_not_called_interrupted(w: World, admin_client: Any, db: Any) -> None:
+    """One worker takes one job at a time, so a run can wait behind a long update of the library."""
+    env = ready_env(w, admin_client, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    url, age = f"/api/generation/runs/{run['id']}", "update generation_runs set created_at = now() - interval"
+    db.execute(text(f"{age} '20 minutes'"))
+    db.commit()
+    assert admin_client.get(url).json()["status"] == "queued"
+    assert env.start(status=409)["error"]["code"] == "run_in_progress"
+    db.execute(text("update procrastinate_jobs set status = 'failed' where args ->> 'run_id' is not null"))
+    db.commit()
+    assert admin_client.get(url).json()["status"] != "queued"  # nobody will come for it
+
+
+def test_a_worker_whose_run_was_ended_sends_nothing_more(w: World, admin_client: Any, db: Any) -> None:
+    qs = ("Is customer data encrypted at rest?", "Is all customer data encrypted at rest with AES-256?")
+    answer, later = citing_first(), []
+
+    def slow(req: Any) -> Any:
+        if not later:
+            ago(db, first["id"], 20)
+            later.append(env.start()["id"])  # ends the first run as interrupted
+        return answer(req)
+
+    rec = RecordingProvider(respond=slow)
+    env = ready_env(w, admin_client, rec, questions=qs)
+    first = env.start()
+    assert run_generation_job(first["id"], *_job(env)) == "failed"
+    got = admin_client.get(f"/api/generation/runs/{first['id']}").json()
+    assert len(rec.requests) == 1 and (got["done"], got["total"]) == (2, 2)
+    assert got["counts"] == {"drafted": 1, "cancelled": 1}
+
+
+def test_a_draft_saved_just_before_a_worker_died_is_not_paid_for_twice(
+    w: World, admin_client: Any, monkeypatch: Any
+) -> None:
+    from sqp.generation import runs
+
+    rec = RecordingProvider(respond=citing_first())
+    env = ready_env(w, admin_client, rec, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+
+    class Killed(BaseException):
+        pass
+
+    def die(*_: Any) -> None:
+        raise Killed
+
+    with monkeypatch.context() as m:
+        m.setattr(runs, "record", die)
+        with pytest.raises(Killed):
+            run_generation_job(run["id"], *_job(env))
+    assert run_generation_job(run["id"], *_job(env)) == "completed"
+    got = admin_client.get(f"/api/generation/runs/{run['id']}").json()
+    assert len(rec.requests) == 1 and got["counts"] == {"drafted": 1} and got["done"] == 1

@@ -210,6 +210,32 @@ def test_two_person_approval_still_needs_two_people(rv: Review) -> None:
 # --- Disagreement ---------------------------------------------------------------------------------------
 
 
+class CallsItScope(Model):
+    def complete(self, request: Any) -> Any:
+        out = super().complete(request)
+        for t in out.output["topics"]:
+            if len(t["statements"]) > 1:
+                t["relation"] = "scope"
+        return out
+
+
+@pytest.mark.parametrize("with_ai", [True, False])
+def test_two_figures_for_one_thing_need_a_word_whatever_a_model_calls_them(
+    lib: Library, with_ai: bool
+) -> None:
+    a, b = "Access logs are kept for 12 months.", "We keep access logs for 6 months."
+    lib.setup_ai()
+    for n, more in (("2024-a", MFA), ("2025-b", REST), ("2025-c", PEN_YEAR)):
+        lib.add(n, more, a, b)
+    lib.build(CallsItScope(together=[{a, b}]), with_ai=with_ai)
+    rv = Review(lib)
+    t = rv.about(a)
+    both = [rv.choice(s, accurate=True, shareable=True) for s in t["statements"]]
+    r = rv.settle(t, *both)
+    assert error(r) == (409, "statements_disagree")
+    assert set(r.json()["error"]["details"]["statements"]) == {s["id"] for s in t["statements"]}
+
+
 def test_every_statement_needs_an_answer(rv: Review) -> None:
     t = rv.about(PEN_QUARTER)
     assert error(rv.settle(t, rv.choice(t["statements"][0]))) == (422, "undecided")

@@ -12,9 +12,11 @@ from sqlalchemy.orm import Session
 
 from sqp.ai.providers.anthropic import AnthropicProvider
 from sqp.ai.providers.base import ProviderError
-from sqp.models import AIDestination, Event, ProcessingPolicy
+from sqp.ai.providers.recording import RecordingProvider
+from sqp.models import AIDestination, Event, ProcessingPolicy, ProcessingRecordAuthorization
+from sqp.models._types import utcnow
 from sqp.processing import admin
-from sqp.processing.boundary import Ref, filter_eligible
+from sqp.processing.boundary import Ref, digest, filter_eligible
 from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
 from tests.conftest import create_login_person, grant, login_ready, new_client
 from tests.test_generation import ENCRYPTED
@@ -270,14 +272,134 @@ def test_an_older_permission_does_not_outlive_the_choice_to_leave_nda_out(w: Wor
     assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
 
 
-def test_a_restricted_statement_cannot_be_allowed(w: World, c: Any) -> None:
+def advanced(c: Any, **kw: Any) -> dict[str, Any]:
+    """A change made in Advanced: everything else stays as it is."""
+    now = c.get("/api/processing/policy").json()["current"]
+    body = {
+        "mode": now["mode"],
+        "sensitivity": now["sensitivity"],
+        "identifiers": now["identifiers"],
+        "dual_approval": now["dual_approval"],
+        "destinations": {k: v["workloads"] for k, v in now["destinations"].items()},
+        "confirm_expansion": True,
+        **kw,
+    }
+    r = c.post("/api/processing/policy", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()  # type: ignore[no-any-return]
+
+
+def test_a_restricted_statement_cannot_be_allowed_in_any_way(w: World, c: Any) -> None:
     grant(c, curation=True, processing=True, restricted=True)
     setup(c)
     item = approve(c, mk(c, "A limited disclosure.", applicability="general", disclosure="restricted"))
+    rev = item["approved_revision_id"]
     body = {"kind": "knowledge_item", "id": item["id"], "confirm": True}
+    record = {"subject_kind": "knowledge_revision", "subject_id": rev, "confirm": True}
+    for change in ({}, {"standing": {}}, {"mode": "explicit_records"}):
+        if change:
+            advanced(c, **change)
+        for url, asked in (("/api/processing/access/allow", body), ("/api/processing/records", record)):
+            r = c.post(url, json=asked)
+            assert r.status_code == 409 and r.json()["error"]["code"] == "statement_never_sent"
+        assert c.get(f"/api/processing/access/knowledge_item/{item['id']}").json()["rule"] == "restricted"
+    # Nor does a permission from before that was refused.
+    with w.db() as db:
+        db.add(
+            ProcessingRecordAuthorization(
+                subject_kind="knowledge_revision",
+                subject_id=uuid.UUID(rev),
+                content_digest=digest("A limited disclosure."),
+                status="authorized",
+                created_by=w.actor,
+                created_at=utcnow(),
+            )
+        )
+        db.commit()
+    assert reasons(w, G, "knowledge_revision", rev) == {"record_unauthorized"}
+
+
+def test_deciding_one_by_one_works_and_says_what_is_allowed(w: World, c: Any) -> None:
+    """Advanced, Permission: One by one. Everything is allowed by itself, and new things are not included."""
+    from tests.test_generation import Env, citing_first
+
+    env = Env(w, c, RecordingProvider(respond=citing_first()), ("Is customer data encrypted at rest?",))
+    item = external(c, ENCRYPTED)
+    setup(c)
+    advanced(c, standing={})
+    url = f"/api/generation/status/{env.qn}"
+    assert not c.get(url).json()["readiness"]["ready"]
+    for kind, sid in (("questionnaire", env.qn), ("knowledge_item", item["id"])):
+        one = f"/api/processing/access/{kind}/{sid}"
+        assert c.get(one).json()["state"] == "not_included"
+        r = c.post("/api/processing/access/allow", json={"kind": kind, "id": sid, "confirm": True})
+        assert r.status_code == 200 and c.get(one).json()["state"] == "allowed"
+    assert c.get(url).json()["readiness"]["ready"]
+    _, results = env.run()
+    assert [r["outcome"] for r in results.values()] == ["drafted"]
+
+
+def test_single_records_only_never_says_that_a_questionnaire_is_allowed(w: World, c: Any) -> None:
+    setup(c)
+    external(c, ENCRYPTED)
+    advanced(c, mode="explicit_records")
+    qn, q = live(c)
+    body = {"kind": "questionnaire", "id": qn, "confirm": True}
     r = c.post("/api/processing/access/allow", json=body)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "statement_never_sent"
-    assert reasons(w, G, "knowledge_revision", item["approved_revision_id"]) == {"record_unauthorized"}
+    assert r.status_code == 409 and r.json()["error"]["code"] == "single_records_only"
+    assert c.get(f"/api/processing/access/questionnaire/{qn}").json()["state"] == "not_included"
+    codes = [p["code"] for p in c.get(f"/api/generation/status/{qn}").json()["readiness"]["problems"]]
+    assert "questionnaire_not_allowed" in codes
+    with w.db() as db:
+        admin.authorize_record(db, w.actor, "question", uuid.UUID(q), confirm=True)
+        db.commit()
+    codes = [p["code"] for p in c.get(f"/api/generation/status/{qn}").json()["readiness"]["problems"]]
+    assert "questionnaire_not_allowed" not in codes
+    # A stop can still be taken back.
+    c.post("/api/processing/access/stop", json={"kind": "questionnaire", "id": qn, "reason": "x"})
+    assert c.post("/api/processing/access/allow", json=body).status_code == 200
+
+
+def test_a_purpose_that_is_off_is_off_on_every_connection(w: World, c: Any) -> None:
+    first = w.destination(provider="deterministic", model="deterministic-v1", cred=None)
+    second = w.destination(provider="anthropic", model="claude-haiku-5-5", cred="env:ANTHROPIC_API_KEY")
+    answers, library = ["generation"], ["normalization"]
+    both = {"knowledge": answers, "questionnaire": answers, "import_batch": [*answers, *library]}
+    body = {
+        "mode": "authorized_sources",
+        "destinations": {first: ["normalization"], second: ["generation"]},
+        "standing": both,
+        "confirm_expansion": True,
+    }
+    assert c.post("/api/processing/policy", json=body).status_code == 201
+    assert state(c)["purposes"] == {"answers": True, "library": True}
+    # What stays on keeps the connection it has.
+    setup(c, answers=True, library=False, confirm=False)
+    grants = c.get("/api/processing/policy").json()["current"]["destinations"]
+    assert {k: v["workloads"] for k, v in grants.items()} == {second: ["generation"]}
+    setup(c, answers=False, library=False, confirm=False)
+    assert c.get("/api/processing/policy").json()["current"]["mode"] == "disabled"
+
+
+def test_confirming_counts_only_for_what_was_shown(w: World, c: Any) -> None:
+    setup(c)
+    asked = setup(c, library=True, confirm=False, status=409)["error"]["details"]
+    assert any("Names of customers are replaced" in x for x in asked["summary"]) and not asked["changed"]
+    advanced(c, identifiers="original")  # somebody else, meanwhile
+    again = setup(c, library=True, confirmed_version=asked["version"], status=409)["error"]["details"]
+    assert any("sent as they are" in x for x in again["summary"]) and again["changed"]
+    assert not state(c)["purposes"]["library"]
+    setup(c, library=True, confirmed_version=again["version"])
+    assert state(c)["purposes"]["library"]
+
+
+def test_a_second_person_sees_what_they_approve(w: World, c: Any) -> None:
+    setup(c)
+    advanced(c, dual_approval=True)
+    asked = setup(c, library=True, confirm=False, status=409)["error"]["details"]["summary"]
+    assert setup(c, library=True)["status"] == "pending"
+    assert state(c)["pending"]["summary"] == asked
+    assert any("build the answer library" in x for x in asked)
 
 
 def test_ai_access_hides_what_the_library_hides(w: World, c: Any, app: Any) -> None:

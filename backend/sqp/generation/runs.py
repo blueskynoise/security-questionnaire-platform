@@ -65,7 +65,13 @@ def _last_activity(db: Session, run: GenerationRun) -> Any:
 
 
 def is_stale(db: Session, run: GenerationRun) -> bool:
-    return run.status in ACTIVE and utcnow() - _last_activity(db, run) >= STALE_AFTER
+    from sqp.jobs.enqueue import waiting
+    from sqp.jobs.tasks import generate_answers
+
+    if run.status not in ACTIVE or utcnow() - _last_activity(db, run) < STALE_AFTER:
+        return False
+    # Not begun: it waits behind other work, such as a long update of the library, unless its job is gone.
+    return run.status != "queued" or not waiting(db, generate_answers, run_id=str(run.id))
 
 
 def finish_if_stale(db: Session, run: GenerationRun) -> bool:
@@ -83,10 +89,8 @@ def finish_if_stale(db: Session, run: GenerationRun) -> bool:
     )
     for res in pending:
         record(db, res, Outcome("cancelled", "worker_interrupted", STOP_MESSAGES["worker_interrupted"]))
-    counts = Counter(run.counts or {})
-    if pending:
-        counts["cancelled"] += len(pending)
-    run.counts, run.done = dict(counts), run.done + len(pending)
+    db.flush()
+    _count(db, run)
     run.status, run.error_code, run.finished_at = "failed", "worker_interrupted", utcnow()
     _event(
         db,
@@ -219,6 +223,13 @@ def cancel(ctx: Ctx, run_id: uuid.UUID) -> GenerationRun:
     return run
 
 
+def _count(db: Session, run: GenerationRun) -> None:
+    """From the results themselves, so that a question saved just before a worker died counts once."""
+    outcomes = db.scalars(select(GenerationResult.outcome).where(GenerationResult.run_id == run.id))
+    counts = Counter(o for o in outcomes if o != "pending")
+    run.counts, run.done = dict(counts), counts.total()
+
+
 def _stop_kind(code: str) -> str:
     """Outcome of the questions not attempted after a run stopped."""
     if code in ("monthly_limit", "daily_limit", "daily_requests", "price_unknown"):
@@ -292,8 +303,11 @@ def _execute(
             )
         )
     for rid in pending:
-        if stop is None and _status(sessions, run_id) == "cancelling":
-            stop = "cancelled"
+        if stop is None:
+            now = _status(sessions, run_id)
+            if now not in ACTIVE:  # ended meanwhile, because this worker seemed to be gone
+                return now or "missing"
+            stop = "cancelled" if now == "cancelling" else None
         if stop is not None:
             message = "Cancelled." if stop == "cancelled" else STOP_MESSAGES.get(stop, "Stopped.")
             out = Outcome(_stop_kind(stop), stop, message)
@@ -324,9 +338,8 @@ def _execute(
             res = db.get(GenerationResult, rid)
             assert run is not None and res is not None
             record(db, res, out)
-            counts = Counter(run.counts or {})
-            counts[out.outcome] += 1
-            run.counts, run.done = dict(counts), run.done + 1
+            db.flush()
+            _count(db, run)
             _event(
                 db,
                 "generation.question_completed",
@@ -351,6 +364,9 @@ def _execute(
     with sessions() as db:
         run = db.get(GenerationRun, run_id, with_for_update=True)
         assert run is not None
+        if run.status not in ACTIVE:
+            return run.status
+        _count(db, run)
         if stop == "cancelled":
             run.status = "cancelled"
         elif stop is not None:

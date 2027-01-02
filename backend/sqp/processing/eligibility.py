@@ -295,6 +295,9 @@ def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Rea
             and b.approved
             and s.workload in p.standing.get("knowledge", frozenset())
         )
+        if left_out(b.disclosure, frozenset()) is not None:
+            out.append(Reason.RECORD_UNAUTHORIZED)  # restricted or undecided: no permission covers it
+            return out
         gap = left_out(b.disclosure, p.knowledge_excluded) if standing else Reason.RECORD_UNAUTHORIZED
         if gap is None and (ra is None or ra.authorized):
             return out

@@ -34,10 +34,7 @@ from sqp.history import keys
 from sqp.models import (
     AnswerRestriction,
     AnswerVersion,
-    Cluster,
-    ClusterMember,
     LibraryTopic,
-    NormalizationRun,
     ProcessingHold,
     Proposal,
     ProposalSource,
@@ -415,26 +412,18 @@ def mark_alike(db: Session, answers: Collection[uuid.UUID] | None = None) -> int
     return closed
 
 
-def _not_analyzed(db: Session) -> list[uuid.UUID]:
-    """Past answers that came in since the last analysis: no suggestion knows yet that they say the same."""
-    last = db.scalar(
-        select(NormalizationRun.id)
-        .where(NormalizationRun.status == "completed")
-        .order_by(NormalizationRun.finished_at.desc())
-        .limit(1)
+def saying(db: Session, proposal_id: uuid.UUID) -> list[uuid.UUID]:
+    """Every past answer that says one of a suggestion's sentences, whether or not it is among its sources:
+    one that came in later, or one behind a sentence that had been decided before."""
+    p = db.get(Proposal, proposal_id)
+    own = keys.of(db, p) if p is not None else set()
+    rows = db.execute(
+        select(AnswerVersion.id, Question.text, AnswerVersion.choice, AnswerVersion.text)
+        .join(Question, Question.id == AnswerVersion.question_id)
+        .where(AnswerVersion.origin == "historical")
+        .order_by(AnswerVersion.id)
     )
-    read = (
-        select(ClusterMember.answer_version_id)
-        .join(Cluster, Cluster.id == ClusterMember.cluster_id)
-        .where(Cluster.run_id == last)
-    )
-    return list(
-        db.scalars(
-            select(AnswerVersion.id).where(
-                AnswerVersion.origin == "historical", AnswerVersion.id.notin_(read)
-            )
-        )
-    )
+    return [i for i, question, choice, text in rows if answer_keys(question, choice, text) & own]
 
 
 def unreadable_wordings(db: Session) -> set[str]:
@@ -593,9 +582,12 @@ def _source_answers(db: Session, proposal_id: uuid.UUID) -> list[uuid.UUID]:
     )
 
 
-def mark_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
+def mark_candidate(
+    ctx: Ctx, proposal_id: uuid.UUID, reason: str, alike: Collection[uuid.UUID] = ()
+) -> dict[str, Any]:
     """Restrict a candidate. The mark is stored on every source answer (manual), so it also hides those
-    answers in search and source views and survives runs that re-cluster the wording."""
+    answers in search and source views and survives runs that re-cluster the wording. `alike` are the other
+    past answers that say the same (`saying`)."""
     db = ctx.db
     p = db.get(Proposal, proposal_id, with_for_update=True)
     if p is None or p.status in INACTIVE_STATUSES:
@@ -607,7 +599,7 @@ def mark_candidate(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, A
     answers = sorted(said)
     for av_id in answers:
         _mark(ctx, av_id, reason, p, said[av_id] or own)
-    mark_alike(db, _not_analyzed(db))
+    mark_alike(db, alike)
     p.flags = sorted(set(p.flags) | {"manual"})
     p.cleared_flags = sorted(set(p.cleared_flags) - {"manual"})
     p.revision += 1

@@ -13,9 +13,12 @@ import { AI_KEY, aiAdminApi, PROVIDER_LABEL, usd, type AdminDestination, type AI
 
 const MODE_LABEL: Record<string, string> = {
   disabled: "Off",
-  explicit_records: "One by one",
-  authorized_sources: "General permission",
+  explicit_records: "Single records",
+  authorized_sources: "On",
 };
+
+// What a general permission covers, by what AI is used for.
+const COVERS: Record<string, string[]> = { knowledge: ["generation"], questionnaire: ["generation"], import_batch: ["generation", "normalization"] };
 
 const WORKLOAD_LABEL: Record<string, string> = { generation: "answering questionnaires", normalization: "building the answer library" };
 
@@ -80,13 +83,18 @@ function HandlingSection({ policy }: { policy: PolicyResponse }) {
   const qc = useQueryClient();
   const toast = useToast();
   const cur = policy.current;
-  const initial = { mode: cur?.mode ?? "disabled", sensitivity: cur?.sensitivity ?? "withhold_flagged", identifiers: cur?.identifiers ?? "pseudonymize", dual: cur?.dual_approval ?? false };
+  const general = Object.values(cur?.standing ?? {}).some((x) => x.length > 0);
+  const permission = cur?.mode === "explicit_records" ? "single_records" : general ? "general" : "one_by_one";
+  const used = Object.values(cur?.destinations ?? {}).flatMap((d) => d.workloads);
+  const initial = { permission, sensitivity: cur?.sensitivity ?? "withhold_flagged", identifiers: cur?.identifiers ?? "pseudonymize", dual: cur?.dual_approval ?? false };
   const [v, setV] = useState(initial);
   useEffect(() => setV(initial), [cur?.version]);
   const save = useConfirmable(
     (confirm) =>
       aiAdminApi.proposePolicy({
-        mode: v.mode,
+        mode: v.permission === "single_records" ? "explicit_records" : "authorized_sources",
+        // Left out when it stays as it is.
+        standing: v.permission === permission ? undefined : Object.fromEntries(Object.entries(COVERS).map(([kind, w]) => [kind, v.permission === "general" ? w.filter((x) => used.includes(x)) : []])),
         sensitivity: v.sensitivity,
         identifiers: v.identifiers,
         dual_approval: v.dual,
@@ -110,9 +118,10 @@ function HandlingSection({ policy }: { policy: PolicyResponse }) {
         }}
       >
         <Field label="Permission" hint="One by one: every import, questionnaire and statement must be allowed separately, and new ones are not included.">
-          <Select value={v.mode} onChange={(e) => setV((x) => ({ ...x, mode: e.target.value }))}>
-            <option value="authorized_sources">General permission, minus what you stop</option>
-            <option value="explicit_records">One by one</option>
+          <Select value={v.permission} onChange={(e) => setV((x) => ({ ...x, permission: e.target.value }))}>
+            <option value="general">General permission, minus what you stop</option>
+            <option value="one_by_one">One by one</option>
+            {permission === "single_records" && <option value="single_records">Single records, allowed through the API</option>}
           </Select>
         </Field>
         <Field label="Customer names and identifiers">

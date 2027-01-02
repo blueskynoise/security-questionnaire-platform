@@ -73,21 +73,21 @@ function SetupSection({ s }: { s: Setup }) {
   const key = JSON.stringify(saved);
   const [v, setV] = useState(saved);
   useEffect(() => setV(JSON.parse(key) as typeof saved), [key]);
-  const [confirm, setConfirm] = useState<string[] | null>(null);
+  const [confirm, setConfirm] = useState<Asked | null>(null);
   const [turningOff, setTurningOff] = useState(false);
   const on = s.purposes.answers || s.purposes.library;
   const connectionChanged = !c || v.provider !== saved.provider || v.model !== saved.model || (v.provider !== "deterministic" && v.ref !== saved.ref);
   const dirty = connectionChanged ? !!c || v.answers || v.library : v.answers !== saved.answers || v.library !== saved.library || (v.answers && v.nda !== saved.nda);
   const save = useMutation({
     mutationFn: (confirmed: boolean) =>
-      aiAdminApi.saveSetup({ provider: v.provider, model: v.model, credential_ref: v.provider === "deterministic" ? null : v.ref.trim(), answers: v.answers, library: v.library, include_nda: v.nda, confirm: confirmed }),
+      aiAdminApi.saveSetup({ provider: v.provider, model: v.model, credential_ref: v.provider === "deterministic" ? null : v.ref.trim(), answers: v.answers, library: v.library, include_nda: v.nda, confirm: confirmed, confirmed_version: confirmed ? confirm?.version : undefined }),
     onSuccess: (r) => {
       setConfirm(null);
       refresh();
       toast(r.status === "pending" ? "Saved. A second person must approve it before it applies." : "AI settings saved.");
     },
     onError: (e) => {
-      if (e instanceof ApiError && e.code === "expansion_requires_confirmation") setConfirm((e.details as { summary?: string[] }).summary ?? [e.message]);
+      if (e instanceof ApiError && e.code === "expansion_requires_confirmation") setConfirm({ summary: [e.message], ...(e.details as Partial<Asked>) });
     },
   });
   const test = useMutation({ mutationFn: aiAdminApi.testConnection, onSuccess: refresh });
@@ -226,14 +226,8 @@ function SetupSection({ s }: { s: Setup }) {
       </SettingsSection>
 
       <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} title="Let AI read this?" wide>
-        <ul className="flex flex-col gap-3 text-sm text-fg">
-          {confirm?.map((line) => (
-            <li key={line} className="flex gap-2.5">
-              <Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-fg-muted" />
-              {line}
-            </li>
-          ))}
-        </ul>
+        {confirm?.changed && <div className="mb-3"><Alert tone="warning">Someone changed the AI settings meanwhile. This is what would apply now.</Alert></div>}
+        <Allows lines={confirm?.summary ?? []} />
         {saveError && <div className="mt-3"><Alert tone="danger">{errMsg(saveError)}</Alert></div>}
         <div className="mt-5 flex justify-end gap-2">
           <Button onClick={() => setConfirm(null)}>Cancel</Button>
@@ -253,6 +247,26 @@ function SetupSection({ s }: { s: Setup }) {
         </div>
       </Dialog>
     </>
+  );
+}
+
+/** What was asked, and for which version of the settings: confirming counts only for that one. */
+interface Asked {
+  summary: string[];
+  version?: number;
+  changed?: boolean;
+}
+
+function Allows({ lines }: { lines: string[] }) {
+  return (
+    <ul className="flex flex-col gap-3 text-sm text-fg">
+      {lines.map((line) => (
+        <li key={line} className="flex gap-2.5">
+          <Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-fg-muted" />
+          {line}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -278,7 +292,8 @@ function PendingChange({ s }: { s: Setup }) {
   return (
     <div className="mb-8">
       <Alert tone="warning" title="A change is waiting for a second person">
-        <p>{s.pending!.mine ? "You made this change, so someone else has to approve it." : "It applies as soon as you approve it."}</p>
+        <p>{s.pending!.mine ? "You made this change, so someone else has to approve it." : "It applies as soon as you approve it. It would allow this:"}</p>
+        {!s.pending!.mine && <div className="my-3"><Allows lines={s.pending!.summary} /></div>}
         <div className="mt-2 flex gap-2">
           {!s.pending!.mine && (
             <Button size="sm" onClick={() => decide.mutate(true)} loading={decide.isPending}>

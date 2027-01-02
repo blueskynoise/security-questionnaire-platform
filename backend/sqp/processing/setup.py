@@ -10,7 +10,7 @@ confirmed, dual approval applies, revocations and holds win, and every request i
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -68,13 +68,24 @@ def primary_destination(db: Session, policy: ProcessingPolicy | None = None) -> 
     return next((d for d in rows if d.status == "enabled"), rows[0] if rows else None)
 
 
-def purposes_on(policy: ProcessingPolicy | None, dest: AIDestination | None) -> dict[str, bool]:
-    """A purpose is on when its workload is authorized for the connection as configured now."""
-    if policy is None or dest is None or policy.mode == Mode.DISABLED.value:
-        return dict.fromkeys(PURPOSES, False)
-    grant = (policy.destinations or {}).get(str(dest.id)) or {}
-    valid = str(grant.get("config_digest")) == dest.config_digest
-    return {k: valid and p.workload in grant.get("workloads", []) for k, p in PURPOSES.items()}
+def serving(db: Session, policy: ProcessingPolicy | None) -> dict[str, AIDestination]:
+    """The connection each purpose that is on uses. A purpose is on when its workload is authorized for an
+    enabled connection as that is configured now. It is usually one connection for everything."""
+    if policy is None or policy.mode == Mode.DISABLED.value:
+        return {}
+    out: dict[str, AIDestination] = {}
+    for dest_id, grant in (policy.destinations or {}).items():
+        dest = db.get(AIDestination, uuid.UUID(dest_id))
+        if dest is None or dest.status != "enabled" or str(grant.get("config_digest")) != dest.config_digest:
+            continue
+        for name, p in PURPOSES.items():
+            if p.workload in grant.get("workloads", []):
+                out.setdefault(name, dest)
+    return out
+
+
+def purposes_on(db: Session, policy: ProcessingPolicy | None) -> dict[str, bool]:
+    return {name: name in serving(db, policy) for name in PURPOSES}
 
 
 def one_by_one(policy: ProcessingPolicy | None, on: dict[str, bool]) -> dict[str, bool]:
@@ -88,32 +99,47 @@ def one_by_one(policy: ProcessingPolicy | None, on: dict[str, bool]) -> dict[str
     }
 
 
+def _who(provider: str, model: str) -> str:
+    return (
+        f"{model} at {provider.capitalize()}" if provider != "deterministic" else "the built-in test provider"
+    )
+
+
 def describe(
     provider: str,
     model: str,
     on: dict[str, bool],
     limit_usd: float | None,
     *,
+    elsewhere: Mapping[str, AIDestination] | None = None,
+    single: bool = False,
     excluded: Collection[str] = ("internal",),
     sensitivity: Sensitivity = Sensitivity.WITHHOLD_FLAGGED,
     identifiers: Identifiers = Identifiers.PSEUDONYMIZE,
 ) -> list[str]:
     """What confirming will allow, in the words the person confirms. It describes the policy that will
     apply, including what was chosen in Advanced, never just the usual one."""
-    who = (
-        f"{model} at {provider.capitalize()}" if provider != "deterministic" else "the built-in test provider"
-    )
+    by = {k: _who(d.provider, d.model) for k, d in (elsewhere or {}).items()}
+    who = _who(provider, model)
     out = []
     if on.get("answers"):
         nda = "except those for customers under NDA" if "nda" in excluded else "also those under NDA"
+        statements = (
+            f"approved statements that someone allowed one by one, {nda}."
+            if single
+            else f"every approved statement that answers may use, {nda}, whether it was written here or from "
+            "past answers."
+        )
         out.append(
-            f"To draft answers, {who} may read: the question, which customer asks it, and every approved "
-            f"statement that answers may use, {nda}, whether it was written here or from past answers. "
-            "Saying that a statement may be shared with customers does not decide this. This setting does."
+            f"To draft answers, {by.get('answers', who)} may read: the question, which customer asks it, and "
+            f"{statements} Saying that a statement may be shared with customers does not decide this. This "
+            "setting does."
         )
     if on.get("library"):
+        imports = "the imports that someone allowed one by one" if single else "every import"
         out.append(
-            f"To build the answer library, {who} may read: past questions and answers from every import."
+            f"To build the answer library, {by.get('library', who)} may read: past questions and answers "
+            f"from {imports}."
         )
     if out:
         names = (
@@ -123,8 +149,9 @@ def describe(
         )
         kinds = "Internal-only and restricted" if "internal" in excluded else "Restricted"
         flagged = sensitivity is Sensitivity.WITHHOLD_FLAGGED
+        later = "What is added later is not covered." if single else "This covers what you add later too."
         out.append(
-            f"This covers what you add later too. {names} {kinds} statements, answers a person restricted, "
+            f"{later} {names} {kinds} statements, answers a person restricted, "
             f"{'answers flagged as sensitive, ' if flagged else ''}and anything you stop are never sent."
         )
         if not flagged:
@@ -148,6 +175,9 @@ class SetupInput:
     library: bool
     # Whether approved statements for customers under NDA are included. None keeps the current choice.
     include_nda: bool | None = None
+    # The version of the settings that the person was shown when asked to confirm. Confirming counts only
+    # for that one: if somebody changed them since, the question is asked again with what applies now.
+    confirmed_version: int | None = None
 
 
 def leaves_out(policy: ProcessingPolicy | None) -> list[str]:
@@ -164,8 +194,11 @@ def apply(
     limit_usd: float | None,
 ) -> ProcessingPolicy | None:
     policy = current_policy(db)
+    version = policy.version if policy else 0
+    moved_on = confirm and body.confirmed_version is not None and body.confirmed_version != version
     dest = primary_destination(db, policy)
-    was = purposes_on(policy, dest)
+    used = serving(db, policy)
+    was = {name: name in used for name in PURPOSES}
     on = {"answers": body.answers, "library": body.library}
     ref = None if body.provider == "deterministic" else body.credential_ref
     changed = dest is None or (dest.provider, dest.model, dest.credential_ref, dest.status) != (
@@ -201,14 +234,18 @@ def apply(
     if not any(on.values()) and not any(was.values()) and policy is None and same:
         return None  # a connection on its own authorizes nothing and needs no policy
     simple = {p.workload for p in PURPOSES.values()}
-    wanted = {PURPOSES[k].workload for k, v in on.items() if v}
+    # A purpose that stays on keeps the connection it has, unless the connection is what was changed.
+    kept = {k: d for k, d in used.items() if on[k] and not changed and d.id != dest.id}
+    wanted = {PURPOSES[k].workload for k, v in on.items() if v and k not in kept}
     grants: dict[str, set[str]] = {}
     for dest_id, g in ((policy.destinations or {}) if policy else {}).items():
         other = db.get(AIDestination, uuid.UUID(dest_id))
         if other is None or other.status != "enabled" or dest_id == str(dest.id):
             continue
         if str(g.get("config_digest")) == other.config_digest:
-            grants[dest_id] = set(g.get("workloads", [])) - wanted  # one connection per purpose
+            # One connection per purpose, and none for a purpose that is off.
+            stays = {PURPOSES[k].workload for k, d in kept.items() if str(d.id) == dest_id}
+            grants[dest_id] = (set(g.get("workloads", [])) - simple) | stays
     current = (((policy.destinations or {}) if policy else {}).get(str(dest.id)) or {}).get("workloads", [])
     grants[str(dest.id)] = (set(current) - simple) | wanted
     standing = {k: set(v) for k, v in ((policy.standing or {}) if policy else {}).items()}
@@ -233,7 +270,7 @@ def apply(
                 knowledge_excluded=sorted(excluded),
                 note="Changed in AI settings",
             ),
-            confirm_expansion=confirm,
+            confirm_expansion=confirm and not moved_on,
         )
     except AdminError as exc:
         if exc.code == "expansion_requires_confirmation":
@@ -242,12 +279,32 @@ def apply(
                 body.model,
                 on,
                 limit_usd,
+                elsewhere=kept,
                 excluded=excluded,
                 sensitivity=sensitivity,
                 identifiers=identifiers,
             )
-            exc.details = {**exc.details, "summary": summary}
+            exc.details = {**exc.details, "summary": summary, "version": version, "changed": moved_on}
         raise
+
+
+def describe_policy(db: Session, row: ProcessingPolicy, limit_usd: float | None) -> list[str]:
+    """What a policy that waits for a second person would allow, in the words the first one confirmed."""
+    used = serving(db, row)
+    main = primary_destination(db, row)
+    if main is None:
+        return []
+    return describe(
+        main.provider,
+        main.model,
+        {name: name in used for name in PURPOSES},
+        limit_usd,
+        elsewhere=used,
+        single=any(one_by_one(row, {name: name in used for name in PURPOSES}).values()),
+        excluded=row.knowledge_excluded,
+        sensitivity=Sensitivity(row.sensitivity),
+        identifiers=Identifiers(row.identifiers),
+    )
 
 
 def _free_name(db: Session, provider: str) -> str:
@@ -276,6 +333,8 @@ def _latest_one(db: Session, model: Any, kind: str, subject_id: uuid.UUID) -> An
 def _statement_rule(db: Session, policy: ProcessingPolicy | None, rev: KnowledgeRevision, rec: Any) -> str:
     """Why AI may, or may not, read a statement in force: the policy's answer for its kind, or a decision
     about this one. Stops and holds are looked at separately and always win."""
+    if left_out(rev.disclosure, frozenset()) is not None:
+        return "restricted" if rev.disclosure == "restricted" else "undecided"
     covers = (
         policy is not None
         and policy.mode == Mode.AUTHORIZED_SOURCES.value
@@ -289,7 +348,7 @@ def _statement_rule(db: Session, policy: ProcessingPolicy | None, rev: Knowledge
         return "one_by_one"
     if left_out(rev.disclosure, frozenset(leaves_out(policy))) is None:
         return "policy"
-    return rev.disclosure if rev.disclosure in ("nda", "internal", "restricted") else "undecided"
+    return rev.disclosure
 
 
 def _reads(
@@ -297,6 +356,8 @@ def _reads(
 ) -> dict[str, bool]:
     standing = set(((policy.standing or {}) if policy else {}).get(kind, []))
     explicit = row is not None and row.status == "authorized"
+    if policy is not None and policy.mode == Mode.EXPLICIT_RECORDS.value:
+        standing, explicit = set(), False  # only single records count: see `allow`
     out = {}
     for name, p in PURPOSES.items():
         if kind in p.reads:
@@ -469,7 +530,16 @@ def allow(db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID, *, co
         admin.set_hold(db, actor, kind, subject_id, False, None, confirm=True)
     if kind in ("import_batch", "questionnaire"):
         row = _latest_one(db, ProcessingSourceAuthorization, kind, subject_id)
-        reads = _reads(current_policy(db), kind, row)
+        policy = current_policy(db)
+        stopped = row is not None and row.status == "revoked"  # undoing a stop is always possible
+        if policy is not None and policy.mode == Mode.EXPLICIT_RECORDS.value and not stopped:
+            raise AdminError(
+                409,
+                "single_records_only",
+                "This workspace lets AI read single records only. Choose another permission in Settings, AI, "
+                "Advanced to allow whole questionnaires and imports.",
+            )
+        reads = _reads(policy, kind, row)
         if row is None or row.status == "revoked" or not all(reads.values()):
             admin.authorize_source(db, actor, kind, subject_id, None, "allowed in AI settings", confirm=True)
     elif kind == "knowledge_item":

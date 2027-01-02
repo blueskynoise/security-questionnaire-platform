@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 
 from sqp.ai.providers.base import OutboundRequest, ProviderResult
+from sqp.models import ProposalSource
 from tests.conftest import grant
 from tests.m3_helpers import add_file, confirm_waiting, drain, new_batch, report
 from tests.test_ai_setup import setup, state
@@ -89,6 +91,16 @@ def test_different_claims_stay_apart_even_if_the_model_merges_them(lib: Library)
     topics = {p.proposed_statement: p.topic_id for p in lib.statements()}
     for name in ("logs", "monitoring", "changes", "tests", "keys", "training"):
         assert len({topics[t] for t in by[name]}) == 1, name
+
+
+@pytest.mark.parametrize("pick", [0, 1, 2, 3, -1])
+def test_no_statement_rests_on_an_answer_that_says_something_else(lib: Library, pick: int) -> None:
+    """Whichever of the merged answers the model words its statement after."""
+    lib.build(MergesEverything(text=lambda said: said[min(pick, len(said) - 1)]))
+    with lib.app.state.sessionmaker() as db:
+        for p in lib.statements():
+            rests = select(ProposalSource.claim_text).where(ProposalSource.proposal_id == p.id)
+            assert p.proposed_statement in set(db.scalars(rests)), p.proposed_statement
 
 
 def questions(name: str) -> tuple[str, ...]:

@@ -262,6 +262,7 @@ export interface Policy {
   sensitivity: string;
   identifiers: string;
   dual_approval: boolean;
+  standing: Record<string, string[]>;
   destinations: Record<string, { workloads: string[]; config_digest: string }>;
   change: string | null;
   note: string | null;
@@ -329,7 +330,7 @@ export interface Setup {
   include_nda: boolean;
   readiness: Record<Purpose, Readiness>;
   usage: Usage;
-  pending: { version: number; created_by: string | null; mine: boolean } | null;
+  pending: { version: number; created_by: string | null; mine: boolean; summary: string[] } | null;
   can: { manage: boolean; connection: boolean; limits: boolean };
   options: { providers: string[]; models: Record<string, string[]>; prices: Record<string, { input_per_mtok: number; output_per_mtok: number }> };
 }
@@ -375,7 +376,7 @@ export const AI_KEY = ["ai-admin"] as const;
 
 export const aiAdminApi = {
   setup: () => api<Setup>("/api/processing/setup"),
-  saveSetup: (body: { provider: string; model: string; credential_ref: string | null; answers: boolean; library: boolean; include_nda: boolean; confirm: boolean }) =>
+  saveSetup: (body: { provider: string; model: string; credential_ref: string | null; answers: boolean; library: boolean; include_nda: boolean; confirm: boolean; confirmed_version?: number }) =>
     api<{ status: string; version: number | null }>("/api/processing/setup", { method: "PUT", body }),
   testConnection: () => api<{ ok: boolean; message: string }>("/api/processing/setup/test", { method: "POST" }),
   access: () => api<Access>("/api/processing/access"),
@@ -399,6 +400,7 @@ export const aiAdminApi = {
     dual_approval?: boolean;
     destinations: Record<string, string[]>;
     note?: string | null;
+    standing?: Record<string, string[]>;
     confirm_expansion: boolean;
   }) => api<Policy>("/api/processing/policy", { method: "POST", body }),
   approvePolicy: (v: number) => api<Policy>(`/api/processing/policy/${v}/approve`, { method: "POST" }),
