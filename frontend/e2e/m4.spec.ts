@@ -259,15 +259,15 @@ test("compose an answer from eligible knowledge with a citation and keep it for 
   await page.getByRole("group", { name: "Panel" }).getByRole("button", { name: "Knowledge" }).click();
   const panel = page.getByRole("region", { name: "Knowledge for this question" });
   await expect(panel.getByText("Customer data is encrypted at rest with AES-256.")).toBeVisible();
-  await panel.getByRole("button", { name: /not usable here/ }).click();
+  await panel.getByRole("button", { name: /can't be used here/ }).click();
   await expect(panel.getByText(/Unresolved contradiction|Internal only|Stale/).first()).toBeVisible();
   await panel.locator("li", { hasText: "Customer data is encrypted at rest with AES-256." }).getByRole("button", { name: "Insert" }).click();
   await expect(page.getByText("Inserted with a citation")).toBeVisible();
   await expect(page.getByText(/Cites/)).toBeVisible();
   await bothThemes(page, "workspace-knowledge-insert");
   await page.getByLabel("On approval").selectOption("reuse_on_demand");
-  await page.getByRole("button", { name: /^Approve Keyboard/ }).click();
-  await expect(page.getByText(/A knowledge draft was created/)).toBeVisible();
+  await page.getByRole("button", { name: /^Approve and next/ }).click();
+  await expect(page.getByText(/A draft statement was created/)).toBeVisible();
   // The customer-specific item is eligible for this customer only.
   await page.getByRole("listbox", { name: "Questions" }).getByRole("option", { name: /Where is our data hosted/ }).click();
   await expect(panel.getByText("Fictional Bank's data is hosted in a dedicated EU tenant.")).toBeVisible();

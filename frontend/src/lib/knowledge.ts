@@ -348,10 +348,10 @@ export const FRESHNESS_LABELS: Record<FreshnessState, string> = {
 };
 
 export const PERSISTENCE_LABELS: Record<Persistence, { label: string; hint: string }> = {
-  archive_only: { label: "Archive only", hint: "Keep with this questionnaire. Creates nothing to maintain." },
-  reuse_on_demand: { label: "Keep for reuse", hint: "Creates a knowledge draft (on-demand). It needs approval before reuse." },
-  promote: { label: "Promote to maintained knowledge", hint: "Creates a maintained draft with a review cycle. It needs approval." },
-  update_existing: { label: "Update an existing item", hint: "Proposes a new revision of an item. It needs approval." },
+  archive_only: { label: "This questionnaire only", hint: "Kept here and in history. Creates nothing to maintain." },
+  reuse_on_demand: { label: "Also keep for reuse", hint: "Creates a draft statement. It needs approval before it is reused." },
+  promote: { label: "Keep for reuse, reviewed regularly", hint: "Creates a draft statement with a review cycle. It needs approval before it is reused." },
+  update_existing: { label: "Update an existing statement", hint: "Proposes new wording for it. The current wording stays in use until that is approved." },
 };
 
 export const RELATION_LABELS: Record<string, string> = {

@@ -114,7 +114,7 @@ test("answer and approve from the keyboard", async () => {
   await expect(page.getByLabel("Explanation")).toBeFocused();
   await page.keyboard.type("Passwords follow NIST SP 800-63B: 12+ characters, breach screening, no forced rotation.");
   await expect(page.getByText("Pick a response to approve.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Approve Keyboard/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Approve and next/ })).toBeDisabled();
   await page.keyboard.press("Escape");
   await page.keyboard.press("1");
   await expect(page.getByText("Pick a response to approve.")).toHaveCount(0);
@@ -129,14 +129,19 @@ test("answer and approve from the keyboard", async () => {
   await page.keyboard.type("SSO via SAML is enforced; local accounts are disabled.");
   await page.keyboard.press("Control+Enter");
   await expect(page.getByText("2 of 320 resolved")).toBeVisible();
-  // Third: not applicable with n.
+  // Third: not applicable with n, which also moves on; u takes it back, n again keeps it.
   await page.keyboard.press("Escape");
   await page.keyboard.press("n");
   await expect(page.getByText("3 of 320 resolved")).toBeVisible();
-  // Moving on keeps work: type, leave with j at once, come back.
-  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Not applicable");
-  await page.keyboard.press("j");
+  await expect(page.getByText("KA-0003 marked not applicable.")).toBeVisible();
   const target = "KA-0004";
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText(target);
+  await page.keyboard.press("u");
+  await expect(page.getByText("2 of 320 resolved")).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("KA-0003");
+  await page.keyboard.press("n");
+  await expect(page.getByText("3 of 320 resolved")).toBeVisible();
+  // Moving on keeps work: type, leave with j at once, come back.
   await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText(target);
   await page.keyboard.press("Enter");
   await page.keyboard.type("Draft kept while moving around.");
@@ -274,28 +279,41 @@ test("every workspace action is reachable from the keyboard alone", async () => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await kb.press("Shift+A");
   await expect(page.getByText("2 approved.")).toBeVisible();
-  // Restricted with t, reopened with r; versions with v; copy with c.
+  // Restricted with t, which moves on; k goes back and r reopens it. Versions with v; copy with c.
   await page.getByRole("listbox", { name: "Questions" }).focus();
-  await kb.press("j");
   await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Open");
+  const marked = (await page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true }).textContent())!.slice(0, 7);
   expect(first).toMatch(/^KA-/);
+  expect(marked).not.toBe(first);
   await kb.press("t");
-  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Restricted");
-  await kb.press("r");
+  await expect(page.getByText(`${marked} marked restricted.`)).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).not.toContainText(marked);
+  await kb.press("u");
+  await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText(marked);
   await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("Open");
+  const panel = page.getByRole("group", { name: "Panel" });
   await kb.press("v");
-  await expect(page.getByRole("button", { name: "Versions" }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Details", exact: true })).toHaveAttribute("aria-pressed", "true");
   await kb.press("v");
+  await expect(panel).toHaveCount(0);
+  await kb.press("]");
+  await expect(panel).toBeVisible();
   await kb.press("c");
   await expect(page.getByText(/Nothing to copy yet|Answer copied/)).toBeVisible();
-  // Header actions are ordinary buttons in the tab order.
+  // Header actions are ordinary buttons and a menu in the tab order.
+  await tabTo(/^More actions$/);
+  await kb.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Edit details" })).toBeFocused();
+  await kb.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Add follow-up questions" })).toBeFocused();
+  await kb.press("Enter");
+  const adding = page.getByRole("dialog", { name: "Add follow-up questions" });
+  await expect(adding).toBeVisible();
+  await kb.type("Follow-up sent by email: who owns the vendor risk register?");
   await tabTo(/^Add question$/);
   await kb.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Add a question" })).toBeVisible();
-  await kb.type("Follow-up sent by email: who owns the vendor risk register?");
-  await tabTo(/^Add$/);
-  await kb.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Add a question" })).toHaveCount(0);
+  await expect(adding).toHaveCount(0);
   await expect(page.getByRole("listbox", { name: "Questions" }).getByRole("option", { selected: true })).toContainText("who owns the vendor risk register");
   await page.getByRole("listbox", { name: "Questions" }).focus();
   await tabTo(/^Export$/);

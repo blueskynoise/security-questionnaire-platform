@@ -56,17 +56,42 @@ export type Outcome =
   | "budget"
   | "cancelled";
 
-export const OUTCOME_LABEL: Record<Outcome, { label: string; tone: "neutral" | "accent" | "success" | "warning" | "danger" | "info" }> = {
-  pending: { label: "Pending", tone: "neutral" },
-  drafted: { label: "AI draft saved", tone: "accent" },
-  suggested: { label: "AI suggestion", tone: "info" },
-  insufficient: { label: "Not enough knowledge", tone: "warning" },
-  skipped: { label: "Skipped", tone: "neutral" },
-  not_authorized: { label: "Not authorized for AI", tone: "warning" },
-  refused: { label: "Provider declined", tone: "warning" },
-  failed: { label: "Failed", tone: "danger" },
-  budget: { label: "Stopped by limit", tone: "warning" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+/** What a result means to the person reading it (sqp/generation/outcomes.py): one per distinct next step. */
+export type Category =
+  | "drafted"
+  | "suggested"
+  | "no_match"
+  | "locked"
+  | "ai_not_permitted"
+  | "insufficient_evidence"
+  | "conflicting"
+  | "needs_scope"
+  | "false_premise"
+  | "changed"
+  | "validation_failed"
+  | "provider_error"
+  | "refused"
+  | "stopped"
+  | "skipped";
+
+type Tone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+/** `label` heads the result, `short` is its badge in the list, `next` says what to do about it. */
+export const CATEGORY: Record<Category, { label: string; short: string; tone: Tone; next: string }> = {
+  drafted: { label: "AI draft", short: "AI draft", tone: "accent", next: "Check it against the statements it cites, then approve." },
+  suggested: { label: "AI suggestion", short: "Suggestion", tone: "info", next: "Your answer was not changed. Use the suggestion or dismiss it." },
+  no_match: { label: "No matching statement", short: "No match", tone: "neutral", next: "Nothing approved covers this yet. Answer it yourself; on approval you can keep the answer for reuse." },
+  locked: { label: "The match can't be used here", short: "Match locked", tone: "warning", next: "See what is missing under Knowledge, fix the statement or this questionnaire's details, then try again." },
+  ai_not_permitted: { label: "AI may not read a matching statement", short: "AI not permitted", tone: "warning", next: "You can still insert it yourself from Knowledge, or ask an administrator to allow it for AI." },
+  insufficient_evidence: { label: "The statements don't answer this", short: "Not covered", tone: "warning", next: "Insert a close statement and adapt it, or answer it yourself." },
+  conflicting: { label: "Approved statements disagree", short: "Conflict", tone: "danger", next: "Decide which one applies before answering, and correct the other." },
+  needs_scope: { label: "The question is unclear", short: "Needs clarifying", tone: "warning", next: "It can mean different things. Ask the customer, or answer for the reading you choose and say so." },
+  false_premise: { label: "The question assumes something untrue", short: "Check the premise", tone: "warning", next: "Answer by correcting the assumption." },
+  changed: { label: "Knowledge changed while drafting", short: "Try again", tone: "warning", next: "A statement stopped being usable before the draft was saved. Draft it again." },
+  validation_failed: { label: "Draft discarded by the checks", short: "Draft discarded", tone: "warning", next: "The AI's answer wasn't properly supported, so it was not kept. Try again or answer it yourself." },
+  provider_error: { label: "The AI service failed", short: "AI error", tone: "danger", next: "Nothing was saved. Try again." },
+  refused: { label: "The AI declined to answer", short: "AI declined", tone: "warning", next: "Answer it yourself." },
+  stopped: { label: "Not attempted", short: "Not attempted", tone: "neutral", next: "The run ended first. Draft it again when you're ready." },
+  skipped: { label: "Skipped", short: "Skipped", tone: "neutral", next: "It was already resolved or changed." },
 };
 
 export const FLAG_LABEL: Record<string, string> = {
@@ -79,6 +104,10 @@ export const FLAG_LABEL: Record<string, string> = {
   long_answer: "Longer than the template allows",
   partial_support: "The knowledge covers only part of the question",
   false_premise: "The question may assume something the knowledge contradicts",
+  choice_needs_review: "Pick the response yourself: the AI's choice isn't one the form accepts",
+  citation_withdrawn: "A statement it cited stopped being usable and was removed",
+  knowledge_withheld: "Another matching statement was left out because AI may not read it",
+  cited_limitations: "A cited statement has limits the draft may not mention",
   unrecognized_customer_reference: "Mentions an identifier the knowledge does not",
 };
 
@@ -99,6 +128,7 @@ export interface GenResult {
   question_id: string;
   outcome: Outcome;
   reason: string | null;
+  category: Category;
   explanation: string | null;
   flags: string[];
   model_status: string | null;
@@ -111,8 +141,13 @@ export interface GenResult {
     eligible_total?: number | null;
     ranking_limit_applied?: boolean | null;
     discovery_complete?: boolean | null;
+    closer_ineligible?: number;
+    closer_ineligible_reasons?: string[];
+    withheld?: number;
   };
   cited: CitedStatement[];
+  /** The best matches the AI read, when it left the question unanswered. */
+  closest: CitedStatement[];
   considered_count: number;
   suggestion: { choice: string | null; text: string | null; base_version_id: string | null } | null;
   answer_version_id: string | null;
@@ -120,6 +155,12 @@ export interface GenResult {
   input_tokens: number | null;
   output_tokens: number | null;
   updated_at: string;
+}
+
+export interface GenResults {
+  results: GenResult[];
+  /** Questions a run in progress has still to draft: their earlier result no longer stands. */
+  pending: string[];
 }
 
 export interface Metrics {
@@ -136,7 +177,7 @@ export const generationApi = {
     api<Run>("/api/generation/runs", { method: "POST", body, idempotencyKey: newIdempotencyKey() }),
   run: (id: string) => api<Run>(`/api/generation/runs/${id}`),
   cancel: (id: string) => api<Run>(`/api/generation/runs/${id}/cancel`, { method: "POST" }),
-  results: (qn: string) => api<{ results: GenResult[] }>(`/api/generation/questionnaires/${qn}/results`),
+  results: (qn: string) => api<GenResults>(`/api/generation/questionnaires/${qn}/results`),
   apply: (id: string, base_version_id: string | null) =>
     api<unknown>(`/api/generation/results/${id}/apply`, { method: "POST", body: { base_version_id } }),
   dismiss: (id: string) => api<void>(`/api/generation/results/${id}/dismiss`, { method: "POST" }),

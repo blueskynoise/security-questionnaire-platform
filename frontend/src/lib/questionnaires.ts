@@ -223,6 +223,7 @@ export interface Question {
   slots: ("choice" | "text")[];
   status: QuestionStatus;
   revision: number;
+  is_follow_up: boolean;
   current: AnswerVersion | null;
   approved_version_id: string | null;
   /** M4: knowledge revisions the current answer cites, and the derived disposition. */

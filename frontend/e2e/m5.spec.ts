@@ -135,24 +135,23 @@ test("draft every unresolved question; drafts wait for a person", async () => {
   await page.goto(`/questionnaires/${qnId}`);
   await page.getByRole("button", { name: "Draft with AI" }).click();
   const dialog = page.getByRole("dialog", { name: "Draft answers with AI" });
-  await dialog.getByLabel(/All unresolved/).check();
-  await expect(dialog.getByText("Drafts are never approved or exported automatically.")).toBeVisible();
+  await dialog.getByLabel(/All unanswered/).check();
+  await expect(dialog.getByText(/Drafts are never approved or exported automatically\./)).toBeVisible();
   await axe(page, "draft-dialog");
   await dialog.getByRole("button", { name: "Start drafting" }).click();
   // The worker drafts in the background; the list refreshes as questions finish.
   const list = page.getByRole("listbox");
   await expect(list.getByText("AI draft", { exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(list.getByText("No knowledge", { exact: true })).toBeVisible();
+  await expect(list.getByText("No match", { exact: true }).or(list.getByText("Not covered", { exact: true }))).toBeVisible();
 
   await list.getByText("Are backups of the E2E synthetic service encrypted", { exact: false }).click();
-  await page.getByRole("group", { name: "Panel" }).getByRole("button", { name: "AI", exact: true }).click();
   const panel = page.getByRole("region", { name: "AI drafting result" });
   await expect(panel.getByText("AI draft saved")).toBeVisible();
   await expect(panel.getByText(STATEMENT)).toBeVisible();
   await expect(page.getByRole("region", { name: "Answer" }).getByText("Drafted", { exact: true }).first()).toBeVisible();
 
   await list.getByText("cyber insurance carrier", { exact: false }).click();
-  await expect(panel.getByText("Not enough knowledge")).toBeVisible();
+  await expect(panel.getByRole("heading", { name: /No matching statement|The statements don't answer this/ })).toBeVisible();
   await bothThemes(page, "workspace-ai-result");
 
   const questions = await call<{ status: string }[]>("GET", `/api/questionnaires/${qnId}/questions`);
