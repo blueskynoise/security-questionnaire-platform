@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
@@ -22,6 +22,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from sqp.history import keys
 from sqp.history.restriction import RESTRICTED_FLAGS, text_flags
 from sqp.ids import uuid7
 from sqp.models import (
@@ -35,7 +36,7 @@ from sqp.models import (
 )
 from sqp.models._types import utcnow
 from sqp.normalization import engine, topics
-from sqp.normalization.text import content_stems, digest
+from sqp.normalization.text import as_sentence, content_stems, digest
 from sqp.questionnaires.common import next_display_ids
 
 ACTIVE = ("open", "waiting", "deferred")
@@ -98,6 +99,7 @@ class Decided:
     id: uuid.UUID
     statement: str
     digests: set[str]
+    closed: bool = False  # restricted: nothing written with it in view may show on the other statements
 
 
 @dataclass
@@ -156,7 +158,23 @@ def _still_asked(question: str, asked: Counter[str]) -> str:
     return question if question in asked or not asked else min(asked, key=lambda q: (-asked[q], q))
 
 
-def set_apart(groups: Sequence[Group], questions: dict[str, str]) -> list[Group]:
+def _without_closed(g: Group, drafts: list[Draft], questions: Mapping[str, str]) -> Group:
+    """The decision on `drafts` alone, without anything written while restricted wording was in view: the
+    question to settle and what to check can tell what that wording says."""
+    for d in drafts:
+        if d.details.get("check") not in (None, "", topics.ONLY_NO):
+            d.details = {**d.details, "check": ""}
+    asked = Counter(questions.get(c.record, "") for d in drafts for c in d.claims)
+    return replace(
+        g,
+        question=_still_asked(g.question, asked),
+        drafts=drafts,
+        relation="single" if len(drafts) == 1 else g.relation,
+        decide="",
+    )
+
+
+def set_apart(groups: Sequence[Group], questions: Mapping[str, str]) -> list[Group]:
     """Wording that someone marked as restricted stands alone, like wording the engine recognizes. What was
     written about all statements of a decision goes with it, because it can tell what the wording says."""
     out: list[Group] = []
@@ -168,15 +186,7 @@ def set_apart(groups: Sequence[Group], questions: dict[str, str]) -> list[Group]
             continue
         home = None
         if rest:
-            home = replace(
-                g,
-                question=_still_asked(
-                    g.question, Counter(questions.get(c.record, "") for d in rest for c in d.claims)
-                ),
-                drafts=rest,
-                relation="single" if len(rest) == 1 else g.relation,
-                decide="",
-            )
+            home = _without_closed(g, rest, questions)
             out.append(home)
         for d in closed:
             out.append(replace(g, drafts=[d], relation="single", kept_out=True, apart_from=home))
@@ -187,7 +197,7 @@ def set_apart(groups: Sequence[Group], questions: dict[str, str]) -> list[Group]
 # --- Without AI -------------------------------------------------------------------------------------
 
 
-def by_subject(drafts: list[Draft], result: engine.Result, questions: dict[str, str]) -> list[Group]:
+def by_subject(drafts: list[Draft], result: engine.Result, questions: Mapping[str, str]) -> list[Group]:
     """Group the engine's candidates by subject. Restricted ones stand alone: they are kept out of the
     library unless someone with restricted access decides otherwise."""
     groups = [
@@ -219,6 +229,7 @@ def arranged(
     clusters: Sequence[int],
     arrangement: topics.Arrangement,
     decided: Sequence[Decided],
+    questions: Mapping[str, str],
 ) -> Arranged:
     """Turn arranged wordings into groups of candidates, leaving out what was already decided."""
     cfg = result.config
@@ -256,9 +267,11 @@ def arranged(
             decide=t.decide,
             origin="rules" if n in arrangement.by_rules else "ai",
         )
+        closed = False
         for s in t.statements:
             hits = earlier(s)
             if hits:
+                closed = closed or any(d.closed for d in hits)
                 first = Counter(d.id for d in hits).most_common(1)[0][0]
                 known = next(d for d in hits if d.id == first)
                 new = {ws[i].key for i in s.members if uses[i] == 1} - known.digests
@@ -269,10 +282,55 @@ def arranged(
                 continue
             g.drafts.append(_draft(result, ws, clusters, s, t, claims_of(s.members), used_keys))
         if g.drafts:
-            out.groups.append(g)
+            out.groups.append(_without_closed(g, g.drafts, questions) if closed else g)
         else:
             out.settled += 1
     return out
+
+
+def still_waiting(
+    db: Session,
+    result: engine.Result,
+    questions: Mapping[str, str],
+    groups: Sequence[Group],
+    replaced: Mapping[uuid.UUID, set[str]],
+    decided: Collection[str],
+) -> list[Group]:
+    """Statements somebody was asked about that an analysis no longer proposes, because a model set them
+    aside or they are rarely said. The question stands until it is answered, so they are proposed again as
+    past answers say them. One whose past answers are all gone is not."""
+    asked = db.scalars(
+        select(LibraryTopic.id).where(LibraryTopic.id.in_(replaced), LibraryTopic.status == "waiting")
+    )
+    covered = {k for g in groups for d in g.drafts for k in d.digests} | set(decided)
+    lost = {k for i in asked if not replaced[i] & covered for k in replaced[i]}
+    drafts = []
+    for c in result.clusters if lost else ():
+        if not lost & set(c.digests):
+            continue
+        claims = [result.claims[i] for i in c.claims]
+        drafts.append(
+            Draft(
+                key=c.key,
+                route="recurrence",
+                statement=as_sentence(claims[0].text),
+                wording=claims[0],
+                claims=claims,
+                cluster=c.id,
+                representatives=engine._representatives(claims),
+                flags=set(c.features.flags),
+                priority={**_measure(claims), "contradictions": 0, "flags": sorted(c.features.flags)},
+                digests=list(c.digests),
+                details=rules_details(claims),
+            )
+        )
+    return by_subject(drafts, result, questions)
+
+
+def rules_details(claims: Sequence[engine.Claim]) -> dict[str, Any]:
+    """What a person has to check on a statement taken from past answers as they are."""
+    bare = all(c.derived and c.digest.endswith("|no") for c in claims)
+    return {"check": topics.ONLY_NO} if bare else {}
 
 
 def _alike(a: str, b: str) -> bool:
@@ -311,6 +369,7 @@ def _draft(
         flags=flags,
         priority={**_measure(claims), "contradictions": rivals, "flags": sorted(flags)},
         digests=sorted({ws[i].key for i in s.members}),
+        notes=list(s.differs),
         details={
             "scope": s.scope,
             "time": s.time,
@@ -324,24 +383,26 @@ def _draft(
 def load_decided(db: Session) -> list[Decided]:
     """Candidates a person has dealt with: decided, deferred, or reshaped by hand (split, merged or picked
     out of past answers) and still open."""
-    rows = list(
-        db.execute(
-            select(Proposal.id, Proposal.proposed_statement, Proposal.edited_statement, Proposal.digests)
-            .where(Proposal.status != "superseded")
-            .where((Proposal.status != "open") | Proposal.run_id.is_(None))
+    rows = db.execute(
+        select(
+            Proposal.id,
+            Proposal.proposed_statement,
+            Proposal.edited_statement,
+            Proposal.digests,
+            Proposal.flags,
         )
-    )
-    bare = [r.id for r in rows if not r.digests]  # stored before wordings were recorded
-    texts: dict[uuid.UUID, set[str]] = defaultdict(set)
-    if bare:
-        for pid, claim in db.execute(
-            select(ProposalSource.proposal_id, ProposalSource.claim_text)
-            .where(ProposalSource.proposal_id.in_(bare))
-            .distinct()
-        ):
-            texts[pid].add(digest(claim))
+        .where(Proposal.status != "superseded")
+        .where((Proposal.status != "open") | Proposal.run_id.is_(None))
+    ).all()
+    bare = keys.sources(db, [r.id for r in rows if not r.digests])  # stored before they were recorded
     return [
-        Decided(r.id, r.edited_statement or r.proposed_statement, set(r.digests) or texts[r.id]) for r in rows
+        Decided(
+            r.id,
+            r.edited_statement or r.proposed_statement,
+            set(r.digests) or {k for s in bare.get(r.id, ()) for k in (s.key, *s.now)},
+            bool(KEPT_OUT & set(r.flags)),
+        )
+        for r in rows
     ]
 
 
@@ -349,11 +410,11 @@ def absorb(db: Session, found: dict[uuid.UUID, set[str]]) -> list[dict[str, Any]
     """Remember that new wordings say what a decided candidate already says. Nothing is added to its
     sources or to any statement made from it; the analysis details list them."""
     out = []
-    for pid, keys in sorted(found.items(), key=lambda x: str(x[0])):
+    for pid, more in sorted(found.items(), key=lambda x: str(x[0])):
         p = db.get(Proposal, pid)
         if p is not None:
-            p.digests = sorted(set(p.digests) | keys)
-            out.append({"candidate": p.display_id, "wordings": len(keys)})
+            p.digests = sorted(set(p.digests) | more)
+            out.append({"candidate": p.display_id, "wordings": len(more)})
     return out
 
 
@@ -382,6 +443,50 @@ def lock(db: Session) -> None:
         .order_by(LibraryTopic.id)
         .with_for_update()
     ).all()
+
+
+def reconcile(db: Session) -> dict[uuid.UUID, set[str]]:
+    """Put decisions and suggestions back in step where another version of the application worked on the same
+    database, which knows suggestions and no decisions: after it was rolled back for a while, or while an
+    update replaces it. Returns the open decisions whose suggestions it replaced, and what they covered; an
+    analysis treats them like those it replaces itself. The caller holds the decisions."""
+    for p in db.scalars(
+        select(Proposal)
+        .where(Proposal.topic_id.is_(None), Proposal.status.notin_(("superseded", "merged")))
+        .where((Proposal.status != "open") | Proposal.run_id.is_(None) | (Proposal.route == "explicit"))
+        .order_by(Proposal.id)
+    ).all():
+        question = db.scalar(
+            select(Question.text)
+            .join(AnswerVersion, AnswerVersion.question_id == Question.id)
+            .where(AnswerVersion.id == p.wording_source_id)
+        )
+        attach(db, p, question or p.proposed_statement)
+        sync(db, p.topic_id, p.decided_by)
+    live = defaultdict(set)
+    for tid, status in db.execute(
+        select(Proposal.topic_id, Proposal.status)
+        .where(Proposal.topic_id.is_not(None), Proposal.status.notin_(("superseded", "merged")))
+        .distinct()
+    ):
+        live[tid].add(status)
+    out: dict[uuid.UUID, set[str]] = {}
+    lost = []
+    for t in db.scalars(select(LibraryTopic).where(LibraryTopic.status != "superseded")).all():
+        states = live.get(t.id)
+        if states is None:
+            if t.status in ("open", "waiting"):
+                lost.append(t.id)
+        elif ("open" in states) != (t.status in ("open", "waiting")):
+            sync(db, t.id, None)
+    if lost:
+        was = defaultdict(list)
+        for p in db.scalars(select(Proposal).where(Proposal.topic_id.in_(lost)).order_by(Proposal.id)):
+            was[p.topic_id].append(p)
+        for tid in lost:
+            last = [p for p in was[tid] if p.run_id == was[tid][-1].run_id]
+            out[tid] = set().union(*(keys.of(db, p) for p in last))
+    return out
 
 
 def store(
@@ -616,6 +721,9 @@ def part(db: Session, topic_id: uuid.UUID) -> None:
         if p.status == "deferred":
             own.status, own.decided_by, own.decided_at = "deferred", row.decided_by, row.decided_at
     row.note, row.decide = None, ""
+    for p in rest:
+        if p.details.get("check") not in (None, "", topics.ONLY_NO):
+            p.details = {**p.details, "check": ""}
     asked = Counter(
         q[:500]
         for q in db.scalars(
@@ -661,17 +769,41 @@ def rejoin(db: Session, p: Proposal) -> None:
         own.context = list(dict.fromkeys([*own.context, *(str(x.id) for x in _live(db, home.id))]))
     else:
         p.topic_id = home.id
+        was_asked = own.status == "waiting"
         own.status = "superseded"
         db.flush()
         home.relation = min(home.relation, apart["relation"], key=_RELATIONS.index)
-        home.note, home.decide = _joined(home.note, own.note), home.decide or own.decide
+        others = _apart_from(db, home.id)
+        if others:  # what was written about all of them can tell what the one still restricted says
+            for x in others:
+                x.note, x.decide = _joined(x.note, own.note), x.decide or own.decide
+        else:
+            home.note, home.decide = _joined(home.note, own.note), home.decide or own.decide
+        if home.status == "deferred" and p.status == "open":
+            home.status, home.decided_by, home.decided_at = "open", None, None
+        if was_asked:
+            home.note = _joined(home.note, _also_asked(db, home, own))
+            home.asked_id = home.asked_id or own.asked_id
+            if home.status != "waiting":
+                home.status, home.decided_by, home.decided_at = "waiting", own.decided_by, own.decided_at
         members = _live(db, home.id)
         home.category = _kind(home.relation, len(members), home.category)
         _remeasure(db, home, members)
-        if home.status == "deferred" and p.status == "open":
-            home.status, home.decided_by, home.decided_at = "open", None, None
         home.revision += 1
     db.flush()
+
+
+def _apart_from(db: Session, home: uuid.UUID) -> list[LibraryTopic]:
+    """The restricted statements still set apart from a decision."""
+    return list(
+        db.scalars(
+            select(LibraryTopic)
+            .where(
+                LibraryTopic.priority[APART]["from"].astext == str(home), LibraryTopic.status != "superseded"
+            )
+            .order_by(LibraryTopic.id)
+        )
+    )
 
 
 def sync(db: Session, topic_id: uuid.UUID | None, actor: uuid.UUID | None) -> None:

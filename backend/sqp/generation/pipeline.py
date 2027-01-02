@@ -34,12 +34,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqp.ai.budget import BudgetExceeded, ai_settings
 from sqp.ai.gateway import AIGateway, Cancelled, ProviderUnavailable
 from sqp.ai.providers.base import ProviderError
+from sqp.auth.sessions import principal_of
 from sqp.config import Settings
-from sqp.core.authz import Action, Principal, can, parse_roles
+from sqp.core.authz import Action, Principal, can
 from sqp.generation import validate
 from sqp.generation.prompts import ANSWER_PROMPT
 from sqp.knowledge import retrieval, semantic
-from sqp.models import GenerationResult, GenerationRun, Person, Question, Questionnaire
+from sqp.models import GenerationResult, GenerationRun, Question, Questionnaire
 from sqp.models._types import utcnow
 from sqp.models.questionnaires import RESOLVED_STATUSES
 from sqp.processing.boundary import Item, Metadata, ProcessingDenied, Ref, filter_eligible
@@ -85,25 +86,10 @@ def interpret(q: Question) -> str:
     return text[:1000]
 
 
-def requester_principal(db: Session, person_id: uuid.UUID) -> Principal | None:
-    """The requester's *current* access, re-read for every question: losing access stops the run."""
-    p = db.get(Person, person_id)
-    if p is None or p.status != "active":
-        return None
-    return Principal(
-        person_id=p.id,
-        display_name=p.display_name,
-        roles=parse_roles(p.roles),
-        restricted_access=p.restricted_access,
-        curation_access=p.curation_access,
-        processing_access=p.processing_access,
-    )
-
-
 def current_requester(db: Session, person_id: uuid.UUID) -> Principal:
     """Re-read before every question and before every save: deactivation stops the run, and so does losing
     the right to generate or to edit answers (a demotion mid-run)."""
-    principal = requester_principal(db, person_id)
+    principal = principal_of(db, person_id)
     if principal is None:
         raise StopRun("requester_inactive")
     if not (can(principal, Action.AI_GENERATE) and can(principal, Action.ANSWER_EDIT)):
@@ -167,6 +153,16 @@ def _sendable(
     if question not in ok or not statements:
         return [question, *found], 0
     return ok, len(found) - len(statements)
+
+
+def _not_permitted(reasons: list[str]) -> str:
+    if "excluded_by_policy" in reasons:
+        why = "The statements that match are for customers under NDA, and AI settings leave those out."
+    elif "held" in reasons or "source_revoked" in reasons or "record_revoked" in reasons:
+        why = "Someone stopped AI from reading this question, or the statements that match it."
+    else:
+        why = "AI may not read this question, or the statements that match it."
+    return f"{why} Answer it yourself, or ask someone who manages AI settings."
 
 
 def generate_question(
@@ -267,8 +263,7 @@ def generate_question(
         return Outcome(
             "not_authorized",
             "processing_denied",
-            "External AI processing is not authorized for this question or the knowledge it would use "
-            f"({', '.join(reasons[:4])}). An administrator can review this under AI processing.",
+            _not_permitted(reasons),
             extra={**common, "denial_reasons": reasons, "decision_id": str(exc.decision_id)},
         )
     except BudgetExceeded as exc:

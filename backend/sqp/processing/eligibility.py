@@ -62,6 +62,7 @@ class Reason(StrEnum):
     RECORD_CHANGED = "record_changed"
     RECORD_REVOKED = "record_revoked"
     TEXT_NOT_AUTHORIZED = "text_not_authorized"
+    EXCLUDED_BY_POLICY = "excluded_by_policy"
     SOURCE_UNAUTHORIZED = "source_unauthorized"
     SOURCE_REVOKED = "source_revoked"
     SOURCE_WORKLOAD = "source_workload"
@@ -73,6 +74,11 @@ class Reason(StrEnum):
 
 
 Subject = tuple[str, str]  # (kind, id)
+
+# Who may see a statement and whether AI may read it are two decisions. The second is made in the policy, for
+# approved statements as a whole. These are the classes it can leave out, and the ones it never covers.
+EXCLUDABLE = ("nda", "internal")
+NEVER_COVERED = frozenset({"restricted", "unknown"})
 
 
 @dataclass(frozen=True)
@@ -91,6 +97,8 @@ class PolicyState:
     # Kind -> workloads authorized for every record of the kind ("knowledge", "questionnaire",
     # "import_batch"), in authorized_sources mode only. Revocations and holds win over it.
     standing: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    # Classes of approved statements the standing authorization of "knowledge" leaves out.
+    knowledge_excluded: frozenset[str] = frozenset({"internal"})
 
 
 @dataclass(frozen=True)
@@ -128,9 +136,10 @@ class BaseRecord:
     batch_id: str | None
     flags: frozenset[str] | None = frozenset()
     manual_restricted: bool = False
-    # Knowledge statements only: an approver decided this text may be shared outside the organization, and
-    # it is the wording in force. Only such statements are covered by a standing authorization.
-    shareable: bool = False
+    # Knowledge statements only. `approved`: this is the wording in force, or it was folded into it. Only
+    # approved statements are covered by a standing authorization, minus the classes the policy leaves out.
+    approved: bool = False
+    disclosure: str = "unknown"
 
 
 @dataclass(frozen=True)
@@ -246,6 +255,15 @@ def _source_reasons(b: BaseRecord, s: Snapshot, p: PolicyState) -> list[Reason]:
     return out
 
 
+def left_out(disclosure: str, excluded: frozenset[str]) -> Reason | None:
+    """Why a policy that covers approved statements does not cover this one."""
+    if disclosure in excluded:
+        return Reason.EXCLUDED_BY_POLICY
+    if disclosure in NEVER_COVERED or disclosure not in ("external", *EXCLUDABLE):
+        return Reason.RECORD_UNAUTHORIZED
+    return None
+
+
 def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Reason]:
     if b.digest is None:
         return [Reason.RECORD_MISSING]
@@ -259,16 +277,19 @@ def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Rea
     ra = s.record_auths.get((b.kind, b.id))
     if b.kind == "knowledge_revision":
         # A curated statement has no import batch: it is authorized individually, at its current text, in
-        # every active mode, or by a standing authorization of shareable statements. Its sources are
-        # separate bases and must be eligible too.
+        # every active mode, or by the policy's standing authorization of approved statements. Being cleared
+        # for customers authorizes nothing by itself. Its sources are separate bases and must be eligible too.
         standing = (
             p.mode is Mode.AUTHORIZED_SOURCES
-            and b.shareable
+            and b.approved
             and s.workload in p.standing.get("knowledge", frozenset())
         )
-        if standing and (ra is None or ra.authorized):
+        gap = left_out(b.disclosure, p.knowledge_excluded) if standing else Reason.RECORD_UNAUTHORIZED
+        if gap is None and (ra is None or ra.authorized):
             return out
-        if ra is None or not ra.authorized:
+        if ra is None:
+            out.append(gap or Reason.RECORD_UNAUTHORIZED)
+        elif not ra.authorized:
             out.append(Reason.RECORD_UNAUTHORIZED)
         elif ra.content_digest != b.digest:
             out.append(Reason.RECORD_CHANGED)

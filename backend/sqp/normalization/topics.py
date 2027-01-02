@@ -16,15 +16,19 @@ from __future__ import annotations
 import hashlib
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import reduce
+from itertools import combinations
+from operator import or_
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from sqp.normalization import engine
+from sqp.normalization import differences, engine
 from sqp.normalization.cluster import leader_cluster
+from sqp.normalization.differences import Facts, Stance, measures, stance
 from sqp.normalization.engine import classify
 from sqp.normalization.features import MODALITY_RANK, Features, extract
 from sqp.normalization.text import as_sentence, canonical, content_stems, nfkc, numberize
@@ -76,6 +80,7 @@ class Wording:
     features: Features
     weight: int = 1  # questionnaires that used it
     choice: str | None = None  # "yes" or "no" when the answer was only a choice
+    about: str = ""  # what it affirms or denies, used to find what belongs together
 
 
 def from_result(
@@ -98,6 +103,7 @@ def from_result(
                 features=c.features,
                 weight=c.questionnaires,
                 choice=("no" if first.digest.endswith("|no") else "yes") if first.derived else None,
+                about=first.about,
             )
         )
         ids.append(c.id)
@@ -112,6 +118,8 @@ class Statement:
     time: str = "current"
     share: str = "unsure"
     check: str = ""
+    # What its past answers don't all say, in words for the person who decides.
+    differs: list[str] = field(default_factory=list)
     # False when the text is taken from a past answer rather than written by a model.
     reworded: bool = False
 
@@ -403,7 +411,10 @@ def by_rules(ws: Sequence[Wording], ids: Sequence[int] | None = None, similarity
     asked: dict[str, list[Topic]] = defaultdict(list)
     for g in groups:
         members = [chosen[k] for k in g]
-        statements = [Statement(as_sentence(ws[i].text), [i], time=_time(ws[i].features)) for i in members]
+        statements = [
+            Statement(as_sentence(ws[i].text), [i], time=_time(ws[i].features), check=only_no([ws[i]]))
+            for i in members
+        ]
         t = Topic(_usual_question(ws, members), "other", _relation(ws, statements), statements)
         same = asked[canonical(t.question)] if t.question else []
         home = next((x for x in same if len(x.statements) + len(statements) <= MAX_TOGETHER), None)
@@ -419,6 +430,14 @@ def by_rules(ws: Sequence[Wording], ids: Sequence[int] | None = None, similarity
     return topics
 
 
+ONLY_NO = "Past answers only say \u201cNo\u201d here. Write out what that means before you use it."
+
+
+def only_no(ws: Sequence[Wording]) -> str:
+    """What to check on a statement whose past answers say nothing but "No"."""
+    return ONLY_NO if all(w.choice == "no" for w in ws) else ""
+
+
 def _time(f: Features) -> str:
     return {"planned": "planned", "historical": "past", "time_specific": "dated"}.get(f.timing, "current")
 
@@ -428,58 +447,6 @@ def _time(f: Features) -> str:
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 # What a customer name is replaced with before text leaves (`sqp.processing.identifiers`).
 _STAND_IN = re.compile(r"\bCustomer-[0-9a-f]{8}\b")
-_ABSOLUTE = re.compile(r"\b(?:all|every|always|never|any|only|100|entire|everyone)\b", re.IGNORECASE)
-_A_YEAR = re.compile(r"\b(?:12[ -]months?|365[ -]days?|1[ -]years?)\b")
-_HOURS = {"hour": 1, "hr": 1, "day": 24, "week": 168}
-_QUANTITY = re.compile(
-    r"\b(\d+(?:\.\d+)?)[ -]?"
-    r"(percent|%|business day|day|hour|hr|week|minute|min|month|year|character|char|bit)s?(?![a-z])"
-)
-_RHYTHM = {
-    "daily": "24h",
-    "weekly": "168h",
-    "biweekly": "336h",
-    "monthly": "1 month",
-    "quarterly": "3 month",
-    "semi-annually": "6 month",
-    "annually": "1 year",
-    "annual": "1 year",
-    "yearly": "1 year",
-}
-_EVERY = re.compile(r"\b(?:every|each|once (?:a|per|every)) (day|week|month|quarter|year)\b")
-_PERIOD = {"day": "24h", "week": "168h", "month": "1 month", "quarter": "3 month", "year": "1 year"}
-_RHYTHMS = re.compile(r"\b(?:" + "|".join(_RHYTHM) + r")\b")
-_VERSION = re.compile(r"\b(aes|rsa|sha|tls|ssl)[ v-]{0,2}(\d+(?:\.\d+)?)")
-_REPORT_TYPE = re.compile(r"\btype (iii|ii|i|[123])\b")
-_ROMAN = {"i": "1", "ii": "2", "iii": "3"}
-# Written forms only: "us" in lower case is a pronoun.
-_REGION = re.compile(r"\b(?:(EU|European Union)|(US|U\.S\.|USA|United States)|(UK|United Kingdom))\b")
-
-
-def measures(text: str) -> dict[str, set[str]]:
-    """The quantities a sentence states, by kind, in one spelling. A year, 12 months and 365 days are the
-    same period; three months and 90 days are not."""
-    raw = nfkc(text)
-    low = numberize(raw.lower())
-    out: dict[str, set[str]] = defaultdict(set)
-    for n, unit_ in _QUANTITY.findall(_A_YEAR.sub("1 year", low)):
-        if unit_ in _HOURS:
-            out["time"].add(f"{float(n) * _HOURS[unit_]:g}h")
-        elif unit_ in ("percent", "%"):
-            out["percent"].add(f"{float(n):g}")
-        elif unit_ in ("character", "char", "bit"):
-            out[unit_[:3]].add(f"{float(n):g}")
-        else:
-            out["time"].add(f"{float(n):g} {unit_}")
-    out["time"].update(_RHYTHM[r] for r in _RHYTHMS.findall(low))
-    out["time"].update(_PERIOD[p] for p in _EVERY.findall(low))
-    for name, v in _VERSION.findall(low):
-        out[name].add(v)
-    for t in _REPORT_TYPE.findall(low):
-        out["report"].add(_ROMAN.get(t, t))
-    for eu, us, _uk in _REGION.findall(raw):
-        out["region"].add("eu" if eu else "us" if us else "uk")
-    return {k: v for k, v in out.items() if v}
 
 
 def disagree(a: Wording, b: Wording) -> bool:
@@ -495,38 +462,148 @@ def disagree(a: Wording, b: Wording) -> bool:
     return len(fa.subject & fb.subject) >= 0.7 * len(fa.subject | fb.subject)
 
 
-def _supported(text: str, members: Sequence[Wording], scope: str) -> str | None:
-    """Why `text` may not stand for `members`, or None. It may say less than they do, never more."""
+def clash(a: str, b: str, names: Collection[str] = ()) -> bool:
+    """Whether two statements about the same thing can't both be true of the same product: the same words
+    with another quantity, or with a denial. Whoever approves both is asked, whatever a model called them."""
+    x, y = stance(a, names), stance(b, names)
+    if x.names != y.names or x.time != y.time or len(x.topic & y.topic) < 0.6 * len(x.topic | y.topic):
+        return False
+    return differences.material(x, y) in ("quantity", "contradiction") or x.denies != y.denies
+
+
+@dataclass(frozen=True)
+class Reading:
+    """The wordings a reply is checked against, and what each commits to."""
+
+    ws: Sequence[Wording]
+    names: frozenset[str]
+    stances: dict[int, Stance]
+
+
+def read(ws: Sequence[Wording], ids: Sequence[int], names: frozenset[str] | None = None) -> Reading:
+    """`names` are the names these wordings may use (`differences.names`), found in them when not given."""
+    if names is None:
+        names = differences.names(t for i in ids for t in (ws[i].text, ws[i].question))
+    return Reading(ws, names, {i: stance(ws[i].text, names) for i in ids})
+
+
+def apart(
+    r: Reading,
+    a: int,
+    b: int,
+    elsewhere: Mapping[int, Facts] | None = None,
+    carried: frozenset[str] = frozenset(),
+) -> str | None:
+    """Why two wordings can't be one statement, or None. `elsewhere` holds, per wording, what other
+    statements say for it, and `carried` the names in the text proposed for both."""
+    also = elsewhere or {}
+    x, y = r.ws[a], r.ws[b]
+    if disagree(x, y):
+        return "contradiction"
+    if x.choice and y.choice:
+        return None
+    if x.choice or y.choice:
+        answer, other = (a, b) if x.choice else (b, a)
+        if r.ws[answer].choice == "no":
+            return None if r.stances[other].denies or r.stances[other].hinders else "choice"
+        return differences.exceeds(r.stances[answer], r.stances[other])
+    return differences.material(
+        r.stances[a], r.stances[b], also.get(a, Facts()), also.get(b, Facts()), carried
+    )
+
+
+def _said_for(elsewhere: Mapping[int, Facts] | None, i: int) -> frozenset[str]:
+    return elsewhere[i].names if elsewhere and i in elsewhere else frozenset()
+
+
+def _supported(
+    text: str,
+    r: Reading,
+    members: Sequence[int],
+    scope: str,
+    elsewhere: Mapping[int, Facts] | None = None,
+) -> str | None:
+    """Why `text` may not stand for `members`, or None. It may say less than any of them, never more."""
     if _STAND_IN.search(text):
         return "customer"
+    ws = [r.ws[i] for i in members]
     f = extract(text)
-    support = " ".join(m.text for m in members)
-    stated = measures(support)
-    if any(v - stated.get(k, set()) for k, v in measures(text).items()):
+    here = stance(text, r.names)
+    # A bare yes or no states nothing of its own; the sentences beside it do.
+    spoken = [i for i in members if r.ws[i].choice is None] or list(members)
+    each = [r.stances[i] for i in spoken]
+    if any(differences.beyond(v, x.measures.get(k, set())) for k, v in here.measures.items() for x in each):
         return "new_number"
-    if _numbers(text) - _numbers(support):
+    if _numbers(text) - _numbers(" ".join(w.text for w in ws)):
         return "new_number"
-    if any(disagree(Wording("", text, "", f), m) for m in members):
+    if any(disagree(Wording("", text, "", f), w) for w in ws):
         return "contradicts_source"
-    if _ABSOLUTE.search(text) and not _ABSOLUTE.search(support) and f.quantifier == "all":
+    if all(w.choice == "no" for w in ws) and not (here.denies or here.hinders):
+        return "contradicts_source"
+    if here.all and not all(x.all for x in each):
         return "broader"
-    strongest = max(MODALITY_RANK.get(m.features.modality, 0) for m in members)
+    if here.only and not all(x.only for x in each):
+        return "broader"
+    if here.every_product and not any(x.every_product for x in each):
+        return "broader"
+    strongest = max(MODALITY_RANK.get(w.features.modality, 0) for w in ws)
     if f.modality in ("policy", "enforced", "verified") and MODALITY_RANK[f.modality] > strongest:
         return "stronger"
-    named = set.intersection(*(set(m.features.entities) for m in members))
-    here = f"{text} {scope}".lower()
-    if any(e not in here for e in named):
+    if here.time == "now" and all(x.time in ("planned", "past") for x in each):
+        return "time_dropped"
+    low = f"{text} {scope}".lower()
+    if any(e not in low for e in set.intersection(*(set(r.ws[i].features.entities) for i in spoken))):
         return "scope_dropped"
+    # Where a sentence names none, its own words hold without a name. Any other says it of what it names.
+    carried = stance(low, r.names).names
+    named = [x.names - _said_for(elsewhere, i) for i, x in zip(spoken, each, strict=True)]
+    if (
+        all(named)
+        and not carried
+        or any(n and not carried <= x.names for n, x in zip(named, each, strict=True))
+    ):
+        return "scope_dropped"
+    if all(x.limited for x in each) and not stance(f"{text} {scope}").limited:
+        return "limit_dropped"
     return None
 
 
 def _numbers(text: str) -> set[str]:
-    return {n.replace(",", "") for n in _NUMBER.findall(_A_YEAR.sub("1 year", numberize(nfkc(text).lower())))}
+    return {
+        n.replace(",", "")
+        for n in _NUMBER.findall(differences.A_YEAR.sub("1 year", numberize(nfkc(text).lower())))
+    }
 
 
-def _best_source(ws: Sequence[Wording], members: Sequence[int]) -> str:
+def _fair_source(
+    r: Reading, members: Sequence[int], scope: str = "", elsewhere: Mapping[int, Facts] | None = None
+) -> str | None:
+    """The most used wording that says no more than the others, if there is one."""
+    ws = r.ws
     pool = [i for i in members if ws[i].choice is None] or list(members)
-    return ws[max(pool, key=lambda i: (ws[i].weight, -len(ws[i].text), ws[i].text))].text
+    pool.sort(key=lambda i: (-ws[i].weight, len(ws[i].text), ws[i].text))
+    if len(pool) == 1:
+        return ws[pool[0]].text
+    return next(
+        (ws[i].text for i in pool if _supported(ws[i].text, r, members, scope, elsewhere) is None), None
+    )
+
+
+def _usual_source(r: Reading, members: Sequence[int]) -> str:
+    pool = [i for i in members if r.ws[i].choice is None] or list(members)
+    return r.ws[min(pool, key=lambda i: (-r.ws[i].weight, len(r.ws[i].text), r.ws[i].text))].text
+
+
+def _by_reach(r: Reading, members: Sequence[int]) -> list[list[int]]:
+    """Wordings that say it of everything, or of nothing else, apart from those that don't."""
+    groups: dict[tuple[bool, bool], list[int]] = {}
+    for i in sorted(members, key=lambda i: r.ws[i].choice is not None):
+        x = r.stances[i]
+        key = (x.all, x.only)
+        if r.ws[i].choice is not None and groups:
+            key = next(iter(groups))
+        groups.setdefault(key, []).append(i)
+    return list(groups.values())
 
 
 def _rows(value: Any) -> list[Any]:
@@ -547,7 +624,9 @@ def _option(value: Any, allowed: Sequence[str], default: str) -> str:
     return value if value in allowed else default
 
 
-def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Judgement | None:
+def check(
+    output: Any, ws: Sequence[Wording], numbers: Mapping[int, int], names: frozenset[str] | None = None
+) -> Judgement | None:
     """Turn a model's output into topics over `ws`, undoing whatever the evidence does not allow.
 
     `numbers` maps the item numbers the model saw to wordings. Returns None when the output does not have
@@ -557,10 +636,13 @@ def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Jud
         return None
     j = Judgement()
     used: set[int] = set()
+    r = read(ws, sorted(set(numbers.values())), names)
+    others = _said(output["topics"], numbers, r.names)
     for t in output["topics"]:
         if not isinstance(t, Mapping):
             continue
         made: list[Statement] = []
+        found: set[str] = set()  # how the parts of a merge that was undone relate
         for s in _rows(t.get("statements")):
             if not isinstance(s, Mapping) or not isinstance(s.get("from"), list):
                 continue
@@ -568,7 +650,7 @@ def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Jud
             if len(ids) != len(s["from"]):
                 j.corrections["unknown_item"] += 1
             if ids:
-                made += _statement(s, ids, ws, j.corrections)
+                made += _statement(s, ids, r, others(s, ids), j.corrections, found)
         made = _distinct(made)
         if not made:
             continue
@@ -576,9 +658,17 @@ def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Jud
         relation = _option(t.get("relation"), MODEL_RELATIONS, "single")
         if len(made) == 1:
             relation = "single"
-        elif relation == "single":
-            relation = _relation(ws, made)
-            relation = "strength" if relation == "similar" else relation
+        else:
+            if relation == "single" and not found:
+                relation = _relation(ws, made)
+                relation = "strength" if relation == "similar" else relation
+            if relation not in ("conflict", "strength", "time") and any(
+                clash(a.text, b.text, r.names) for a, b in combinations(made, 2)
+            ):
+                j.corrections["relation_conflict"] += 1
+                relation = "conflict"
+            # What sets the parts of an undone merge apart may matter more than what the model saw.
+            relation = next((x for x in MODEL_RELATIONS[1:] if x in found | {relation}), relation)
         members = [i for s in made for i in s.members]
         question = _note(t.get("question"), 200) or _usual_question(ws, members)
         j.topics.append(
@@ -603,39 +693,111 @@ def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Jud
     return j
 
 
+def _said(
+    rows: Sequence[Any], numbers: Mapping[int, int], names: frozenset[str]
+) -> Callable[[Any, Sequence[int]], dict[int, Facts]]:
+    """For a statement of a reply: what the reply's other statements say for each of its wordings."""
+    uses: dict[int, list[tuple[int, Facts]]] = defaultdict(list)
+    for t in rows:
+        for s in _rows(t.get("statements")) if isinstance(t, Mapping) else []:
+            if isinstance(s, Mapping):
+                said = stance(f"{_string(s.get('text'), MAX_TEXT)} {_note(s.get('scope'), 120)}", names)
+                for n in {n for n in _rows(s.get("from")) if type(n) is int and n in numbers}:
+                    uses[numbers[n]].append((id(s), said))
+
+    def others(s: Any, ids: Sequence[int]) -> dict[int, Facts]:
+        return {i: reduce(or_, (said for at, said in uses[i] if at != id(s)), Facts()) for i in ids}
+
+    return others
+
+
 def _statement(
-    s: Mapping[str, Any], ids: list[int], ws: Sequence[Wording], corrections: Counter[str]
+    s: Mapping[str, Any],
+    ids: list[int],
+    r: Reading,
+    elsewhere: Mapping[int, Facts],
+    corrections: Counter[str],
+    found: set[str],
 ) -> list[Statement]:
-    """One proposed statement, or several when its sources plainly say different things."""
+    """One proposed statement, or several when its sources claim different things. How those relate is added
+    to `found`."""
+    ws = r.ws
+    text, scope = _string(s.get("text"), MAX_TEXT), _note(s.get("scope"), 120)
+    carried = stance(f"{text} {scope}", r.names).names
     parts: list[list[int]] = []
-    for i in sorted(ids, key=lambda i: (-ws[i].weight, i)):
+    # Sentences first: a bare yes joins the one it can stand behind.
+    for i in sorted(ids, key=lambda i: (ws[i].choice is not None, -ws[i].weight, i)):
+        against: list[tuple[int, str]] = []
         for p in parts:
-            if not any(disagree(ws[i], ws[k]) for k in p):
+            differ = ((k, apart(r, i, k, elsewhere, carried)) for k in p)
+            rival = next(((k, w) for k, w in differ if w), None)
+            if rival is None:
                 p.append(i)
                 break
+            against.append(rival)
         else:
             parts.append([i])
-    if len(parts) > 1:
-        corrections["merge_undone"] += 1
-    text, scope = _string(s.get("text"), MAX_TEXT), _note(s.get("scope"), 120)
-    out = []
-    for p in parts:
+            for k, w in against:
+                corrections[f"kept_apart_{w}"] += 1
+                found.add(_relates(w, r.stances[i], r.stances[k]))
+    time = _option(s.get("time"), TIMES, "current")
+    out: list[Statement] = []
+    waiting = list(parts)
+    while waiting:
+        p = waiting.pop(0)
         members = [ws[i] for i in p]
-        why = _supported(text, members, scope) if text else "empty"
+        spoken = [r.stances[i] for i in p if ws[i].choice is None]
+        # A limit or a time the model read from all sentences together may belong to another part.
+        limit = scope if len(p) == len(ids) or _about(scope, members) else ""
+        when = time if len(p) == len(ids) or not spoken else _TIME_OF[spoken[0].time]
+        why = _supported(text, r, p, limit, elsewhere) if text else "empty"
+        if not why and any(o.text == text for o in out):
+            why = "repeated"  # it speaks for a part already, and the reader has to see what differs
+        own = None
         if why:
             corrections[f"wording_{why}"] += 1
+            own = _fair_source(r, p, limit, elsewhere)
+            if own is None and len(reaches := _by_reach(r, p)) > 1:
+                # No sentence here says only what all of them say, so none can speak for the others.
+                corrections["kept_apart_reach"] += 1
+                found.add("strength")
+                waiting = [*reaches, *waiting]
+                continue
+        partly = {d for n, a in enumerate(spoken) for b in spoken[n + 1 :] for d in differences.minor(a, b)}
         out.append(
             Statement(
-                text=_best_source(ws, p) if why else text,
+                text=(own or _usual_source(r, p)) if why else text,
                 members=sorted(p),
-                scope=scope,
-                time=_option(s.get("time"), TIMES, "current"),
+                scope=limit,
+                time=when,
                 share=_option(s.get("share"), SHARE, "unsure"),
-                check=_note(s.get("check"), 300),
+                check=_note(s.get("check"), 300) or (only_no(members) if why else ""),
+                differs=[t for d, t in differences.NOTES.items() if d in partly],
                 reworded=not why and all(text != m.text for m in members),
             )
         )
+    if len(out) > 1:
+        corrections["merge_undone"] += 1
     return out
+
+
+def _relates(why: str, a: Stance, b: Stance) -> str:
+    """How two claims that differ in this respect relate, for whoever decides."""
+    if why == "product":
+        if a.names and b.names and not (a.every_product or b.every_product or a.only or b.only):
+            return "scope"  # each can be true of its own product
+        return "conflict" if a.only or b.only else "strength"
+    if why in ("people", "applicability", "strength", "choice"):
+        return "strength"
+    return "time" if why == "time" else "conflict"
+
+
+_TIME_OF = {"now": "current", "planned": "planned", "past": "past", "dated": "dated"}
+
+
+def _about(scope: str, members: Sequence[Wording]) -> bool:
+    words = set(content_stems(scope))
+    return bool(words) and all(words <= set(content_stems(m.text)) for m in members if m.choice is None)
 
 
 def _distinct(statements: list[Statement]) -> list[Statement]:

@@ -239,11 +239,12 @@ def _generation_data(
             return out
         worst |= set().union(*found)
     if len(revisions) < _SCAN:
-        message = (
-            "AI may not read your approved statements yet."
-            if Reason.RECORD_UNAUTHORIZED in worst
-            else "AI may not read the past answers your approved statements were written from."
-        )
+        if Reason.RECORD_UNAUTHORIZED in worst:
+            message = "AI may not read your approved statements yet."
+        elif Reason.EXCLUDED_BY_POLICY in worst:
+            message = "AI settings leave out statements for customers under NDA, and no other can be used."
+        else:
+            message = "AI may not read the past answers your approved statements were written from."
         out.append(_problem("statements_not_allowed", message, SETTINGS))
     return out
 

@@ -8,7 +8,7 @@ import { Button, IconButton } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Feedback";
 import { Checkbox } from "../../components/ui/Form";
 import { Menu } from "../../components/ui/Menu";
-import { api, type Scope, type SessionInfo } from "../../lib/api";
+import { api, ApiError, type Scope, type SessionInfo } from "../../lib/api";
 import { formatMonth, formatRelative, plural } from "../../lib/format";
 import { historyApi, type TopicCategory } from "../../lib/history";
 import { STATUS_LABELS as ITEM_STATUS } from "../../lib/knowledge";
@@ -64,6 +64,7 @@ export function Topic({
   const [draft, setDraft] = useDecision(t);
   const [editing, setEditing] = useState<Set<string>>(new Set());
   const [asking, setAsking] = useState(false);
+  const [sent, setSent] = useState<Draft["choices"] | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
   const [restricting, setRestricting] = useState<{ id: string; on: boolean } | null>(null);
   const scopes = useQuery({ queryKey: ["scopes"], queryFn: () => api<Scope[]>("/api/scopes"), enabled: can.readScopes(session), staleTime: 60_000 });
@@ -72,7 +73,9 @@ export function Topic({
   const settled = t.status === "settled";
   const mayDecide = t.can.decide && !settled;
   const plan = planOf(t, draft);
-  const against = clash(t, draft);
+  // The server compares the texts as well, and refuses what disagrees whatever the decision is called.
+  const refused = error instanceof ApiError && error.code === "statements_disagree";
+  const against = clash(t, draft).length > 0 || (refused && sent === draft.choices);
   const texts = t.statements.filter((s) => !s.hidden && s.text).map((s) => ({ id: s.id, text: s.text! }));
   const most = Math.max(1, ...t.statements.map((s) => s.questionnaires));
   const set = (id: string, c: Choice) => setDraft((d) => ({ bothHold: false, choices: { ...d.choices, [id]: c } }));
@@ -82,7 +85,9 @@ export function Topic({
     requestAnimationFrame(() => fields.current[id]?.focus());
   };
   const commit = () => {
-    if (mayDecide && !plan.blocked && (t.can.add || !plan.used)) onSettle(draft);
+    if (!mayDecide || plan.blocked || (!t.can.add && plan.used)) return;
+    setSent(draft.choices);
+    onSettle(draft);
   };
 
   useLayoutEffect(() => {
@@ -235,8 +240,8 @@ export function Topic({
 
       {(mayDecide || settled) && (
         <footer className="flex flex-col gap-2 border-t border-border bg-surface px-5 py-3 @2xl:px-8">
-          {error && <Alert tone="danger">{error.message}</Alert>}
-          {against.length > 0 && !settled && (
+          {error && !refused && <Alert tone="danger">{error.message}</Alert>}
+          {against && !settled && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-warning-bg px-3 py-2 text-sm text-fg">
               <span>Both would apply to the same thing. Limit them to different products, keep one, or</span>
               <Checkbox label="confirm that both are true" checked={draft.bothHold} onChange={(e) => setDraft((d) => ({ ...d, bothHold: e.target.checked }))} />

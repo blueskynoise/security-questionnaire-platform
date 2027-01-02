@@ -17,6 +17,7 @@ import uuid
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from itertools import combinations
 from typing import Any, Literal
 
@@ -40,9 +41,13 @@ from sqp.models import (
     ScopeEntity,
 )
 from sqp.models._types import utcnow
+from sqp.normalization import differences
+from sqp.normalization import topics as wording
 from sqp.normalization.text import digest
 from sqp.questionnaires.common import Ctx, ServiceError, conflict, not_found
 
+# Where a decision stood before it was settled or set aside, kept with its outcome: undoing goes back there.
+BEFORE = "before"
 VIEWS = ("open", "waiting", "deferred", "settled", "kept_out")
 # A rules-only analysis knows no product limits, and a model's are only suggestions: these words name
 # everything, so they are not a limit.
@@ -98,7 +103,9 @@ class Made:
 
 
 def _topic(db: Session, topic_id: uuid.UUID, *, lock: bool = False) -> LibraryTopic:
-    t = db.get(LibraryTopic, topic_id, with_for_update=lock)
+    if lock:
+        db.flush()  # reading it again must not undo what this request has changed
+    t = db.get(LibraryTopic, topic_id, with_for_update=lock, populate_existing=lock)
     if t is None or t.status == "superseded":
         raise not_found("Topic")
     return t
@@ -371,7 +378,8 @@ def _outcome(ctx: Ctx, t: LibraryTopic) -> dict[str, Any]:
     """What was added, as far as this person can see it in the library."""
     made = t.outcome.get("items", [])
     shown = [x for x in made if service._visible_item(ctx, uuid.UUID(x["id"]))]
-    return {**t.outcome, "items": shown, "hidden": len(made) - len(shown)} if made else t.outcome
+    told = {k: v for k, v in t.outcome.items() if k != BEFORE}
+    return {**told, "items": shown, "hidden": len(made) - len(shown)} if made else told
 
 
 def _limit(p: Proposal) -> str | None:
@@ -523,6 +531,7 @@ def _settle(
     _check_revision(t, revision)
     if t.status == "settled":
         raise conflict("already_settled", "This was already decided. Undo that first.")
+    before = _stand(t)
     members = {p.id: p for p in _open(ctx, t)}
     by = {c.id: c for c in choices}
     if set(by) != set(members) or len(by) != len(choices):
@@ -537,8 +546,8 @@ def _settle(
         raise ServiceError(403, "forbidden", "Your role can't add statements to the library.")
     if any(c.accurate or c.shareable for c in used) and not can(ctx.principal, Action.KNOWLEDGE_APPROVE):
         raise ServiceError(403, "forbidden", "Your role can't approve statements.")
-    if t.relation in ("conflict", "strength", "time") and not both_hold:
-        clash = _same_place(used)
+    if not both_hold:
+        clash = _same_place(used, db, all(x != t.relation for x in ("conflict", "strength", "time")))
         if clash:
             raise conflict(
                 "statements_disagree",
@@ -571,6 +580,7 @@ def _settle(
         service.decide_relation(ctx, a.item.id, b.item.id, kind, f"Decided together in {t.display_id}")
     t.status, t.decided_by, t.decided_at = "settled", ctx.principal.person_id, utcnow()
     t.outcome = {
+        BEFORE: before,
         "items": [
             {
                 "id": str(m.item.id),
@@ -652,13 +662,48 @@ def _overlap(a: RevisionInput, b: RevisionInput) -> bool:
     return True
 
 
-def _same_place(used: Sequence[Choice]) -> list[uuid.UUID]:
+def _same_place(used: Sequence[Choice], db: Session, only_clashing: bool) -> list[uuid.UUID]:
+    """Statements that would both apply to the same thing and disagree. Where nobody has said that they do,
+    `only_clashing` leaves it to their texts: whatever an analysis called them, two figures for one thing
+    need a person who says that both are true."""
     found: set[uuid.UUID] = set()
-    for a, b in combinations(used, 2):
+    pairs = [(a, b) for a, b in combinations(used, 2) if a.input and b.input and _overlap(a.input, b.input)]
+    known = [e.lower() for e in db.scalars(select(ScopeEntity.name))] if pairs and only_clashing else []
+    for a, b in pairs:
         assert a.input is not None and b.input is not None
-        if _overlap(a.input, b.input):
+        texts = a.input.statement, b.input.statement
+        if not only_clashing or wording.clash(*texts, differences.names(texts, known)):
             found |= {a.id, b.id}
     return sorted(found, key=str)
+
+
+def _stand(t: LibraryTopic) -> dict[str, Any]:
+    return {
+        "status": t.status,
+        "asked_id": str(t.asked_id) if t.asked_id else None,
+        "note": t.note,
+        "decided_by": str(t.decided_by) if t.decided_by else None,
+        "decided_at": t.decided_at.isoformat() if t.decided_at else None,
+        "outcome": t.outcome,
+    }
+
+
+def _back(ctx: Ctx, t: LibraryTopic, stood: dict[str, Any]) -> None:
+    """Put a decision back where it stood: a question to someone is still a question to them."""
+
+    def person(key: str) -> uuid.UUID | None:
+        found = ctx.db.get(Person, uuid.UUID(stood[key])) if stood.get(key) else None
+        return found.id if found is not None else None
+
+    if stood.get("status") == "deferred":
+        for p in _members(ctx.db, [t.id])[t.id]:
+            if p.status == "open":
+                normalize.decide(ctx, p.id, "defer", revision=p.revision)
+    t.status, t.note = stood.get("status", "open"), stood.get("note", t.note)
+    t.asked_id, t.decided_by = person("asked_id"), person("decided_by")
+    at = stood.get("decided_at")
+    t.decided_at = datetime.fromisoformat(at) if at else None
+    t.outcome = stood.get("outcome") or {}
 
 
 def ask(
@@ -679,7 +724,7 @@ def ask(
     if person_id is None and note is None:
         raise ServiceError(422, "ask_whom", "Say whom you are asking, or what you are waiting for.")
     _reopen_deferred(ctx, t)
-    t.status, t.asked_id, t.note = "waiting", person_id, note
+    t.status, t.asked_id, t.note, t.outcome = "waiting", person_id, note, {}
     t.decided_by, t.decided_at = ctx.principal.person_id, utcnow()
     t.revision += 1
     _event(ctx, "library.topic_waiting", t, {"asked": person_id is not None})
@@ -697,9 +742,12 @@ def _defer(ctx: Ctx, topic_id: uuid.UUID, revision: int, note: str | None = None
     _check_revision(t, revision)
     if t.status == "settled":
         raise conflict("already_settled", "This was already decided. Undo that first.")
+    stood = _stand(t)
     for p in _open(ctx, t):
         if p.status == "open":
             normalize.decide(ctx, p.id, "defer", revision=p.revision)
+    if stood["status"] != "deferred":
+        t.outcome = {BEFORE: stood}
     t.status, t.note = "deferred", (note or "").strip()[:2000] or t.note
     t.asked_id = None
     t.decided_by, t.decided_at = ctx.principal.person_id, utcnow()
@@ -717,8 +765,9 @@ def _reopen_deferred(ctx: Ctx, t: LibraryTopic) -> None:
 
 
 def reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> dict[str, Any]:
-    """Undo a decision. Statements it added are archived (their history stays); one that was changed or
-    approved by someone since keeps the decision, because undoing it would undo their work too."""
+    """Undo a decision, back to where it stood before. Statements it added are archived (their history stays);
+    one that was changed or approved by someone since keeps the decision, because undoing it would undo their
+    work too."""
     return detail(ctx, _reopen(ctx, topic_id, revision).id)
 
 
@@ -763,8 +812,7 @@ def _reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> LibraryTopic:
         if p.status != "open":
             normalize.decide(ctx, p.id, "reopen", revision=p.revision)
     before = t.status
-    t.status, t.decided_by, t.decided_at = "open", None, None
-    t.asked_id, t.outcome = None, {}
+    _back(ctx, t, t.outcome.get(BEFORE) or {})
     t.revision += 1
     _event(ctx, "library.topic_reopened", t, {"was": before, "archived": len(made)})
     db.flush()
@@ -825,6 +873,7 @@ def _decision(db: Session, proposal_id: uuid.UUID) -> dict[str, str] | None:
 
 def mark_restricted(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
     """Marks the suggestion and the answers it rests on, and with them every suggestion that shares one."""
+    restriction.lock(ctx.db)
     answers = select(ProposalSource.answer_version_id).where(ProposalSource.proposal_id == proposal_id)
     near = topics.resting_on(ctx.db, list(ctx.db.scalars(answers)))
     held = topics.hold(ctx.db, [*near, _topic_id(ctx.db, proposal_id)])
@@ -836,6 +885,7 @@ def mark_restricted(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, 
 
 def mark_answers(ctx: Ctx, answers: Sequence[uuid.UUID], reason: str) -> dict[str, Any]:
     """Marks past answers with the same wording. Returns the state of the first."""
+    restriction.lock(ctx.db)
     held = topics.hold(ctx.db, topics.resting_on(ctx.db, answers))
     out = [restriction.mark_answer(ctx, a, reason) for a in answers]
     for i in held:
@@ -845,6 +895,7 @@ def mark_answers(ctx: Ctx, answers: Sequence[uuid.UUID], reason: str) -> dict[st
 
 def clear_restriction(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
     """Lifts it from the suggestion and its answers, and from others that only had it from them."""
+    restriction.lock(ctx.db)
     answers = select(ProposalSource.answer_version_id).where(ProposalSource.proposal_id == proposal_id)
     near = topics.resting_on(ctx.db, list(ctx.db.scalars(answers)))
     _hold_with_origins(ctx.db, [*near, _topic_id(ctx.db, proposal_id)])
@@ -855,6 +906,7 @@ def clear_restriction(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str
 
 def clear_answers(ctx: Ctx, answers: Sequence[uuid.UUID], reason: str) -> dict[str, Any]:
     """Lifts the restriction from past answers with the same wording. Returns the state of the first."""
+    restriction.lock(ctx.db)
     _hold_with_origins(ctx.db, topics.resting_on(ctx.db, answers))
     out = [restriction.clear_answer(ctx, a, reason) for a in answers]
     _rejoin(ctx.db, [p for o in out for p in o["candidates_cleared"]])

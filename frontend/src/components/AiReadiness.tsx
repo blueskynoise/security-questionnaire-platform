@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AI_KEY, aiAdminApi, GEN_KEY, type AccessKind, type Problem } from "../lib/generation";
+import { AI_KEY, aiAdminApi, GEN_KEY, type AccessKind, type AccessRule, type Problem } from "../lib/generation";
 import { Button, buttonClass } from "./ui/Button";
 import { Alert } from "./ui/Feedback";
 import { Field, Input } from "./ui/Form";
@@ -108,6 +108,18 @@ export function StopDialog({ subject, onClose }: { subject: { kind: AccessKind; 
   );
 }
 
+/** Who may see a statement and whether AI may read it are separate. This says what decided the second. */
+const RULE: Record<AccessRule, string> = {
+  policy: "AI settings include approved statements like this one.",
+  allowed_itself: "Allowed for this wording.",
+  nda: "AI settings leave out statements for customers under NDA.",
+  internal: "Internal-only statements are not sent.",
+  restricted: "Restricted statements are never sent.",
+  undecided: "Nobody has decided who may see it.",
+  one_by_one: "AI settings allow statements one by one.",
+  not_approved: "It is not approved yet.",
+};
+
 /** One line beside a questionnaire, import or statement: whether AI may read it, and the way to change it. */
 export function AiAccessLine({ kind, id, title }: { kind: "import_batch" | "questionnaire" | "knowledge_item"; id: string; title: string }) {
   const refresh = useAiRefresh();
@@ -116,22 +128,22 @@ export function AiAccessLine({ kind, id, title }: { kind: "import_batch" | "ques
   const allow = useMutation({ mutationFn: () => aiAdminApi.allow(kind, id), onSuccess: refresh });
   const a = access.data;
   if (!a || (!a.ai_on && a.state !== "stopped")) return null; // AI is off: there is nothing to decide here
+  const never = a.rule === "restricted" || a.rule === "undecided" || a.rule === "not_approved" || a.rule === "internal";
+  const why = a.state === "stopped" ? [a.reason, a.changed_by && `stopped by ${a.changed_by}`].filter(Boolean).join(" · ") : a.rule && RULE[a.rule];
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      <span className="text-fg">{a.state === "allowed" ? "AI may read this" : a.state === "stopped" ? "AI may not read this" : "Not included in what AI may read"}</span>
+      <span className="text-fg">{a.state === "allowed" ? "AI may read this" : a.state === "stopped" || kind === "knowledge_item" ? "AI may not read this" : "Not included in what AI may read"}</span>
       {a.state === "allowed" && a.can_stop && (
         <Button size="sm" variant="ghost" className="h-7" onClick={() => setStopping(true)}>
           Stop
         </Button>
       )}
-      {a.state !== "allowed" && a.can_allow && (kind !== "knowledge_item" || a.state === "stopped") && (
+      {a.state !== "allowed" && a.can_allow && !never && (
         <Button size="sm" variant="ghost" className="h-7" onClick={() => allow.mutate()} loading={allow.isPending}>
           Allow
         </Button>
       )}
-      {a.state === "stopped" && (a.reason || a.changed_by) && (
-        <p className="w-full text-xs text-fg-muted">{[a.reason, a.changed_by && `stopped by ${a.changed_by}`].filter(Boolean).join(" · ")}</p>
-      )}
+      {why && <p className="w-full text-xs text-fg-muted">{why}</p>}
       {allow.error && <Alert tone="danger">{allow.error.message}</Alert>}
       <StopDialog subject={stopping ? { kind, id, title } : null} onClose={() => setStopping(false)} />
     </div>

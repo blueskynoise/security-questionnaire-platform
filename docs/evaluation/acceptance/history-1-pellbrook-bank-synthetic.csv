@@ -1,0 +1,9 @@
+#,Question,Answer
+1,Are company laptops encrypted?,All company laptops use full-disk encryption.
+2,How long do you keep access logs?,Access logs are kept for 12 months.
+3,Who monitors security alerts?,Our own security team monitors alerts around the clock.
+4,Are changes to production reviewed before release?,Every production change must be approved by a second engineer before release.
+5,Is there a yearly penetration test?,Yes. An independent firm tests Lumen every year.
+6,Do administrators use hardware security keys?,Yes. All administrators sign in with hardware security keys.
+7,How is your management network reached?,The management network is 10.20.30.0/24 and is reached through bastion-01.corp.example.internal.
+8,Do staff complete security training?,All employees complete security training every year.

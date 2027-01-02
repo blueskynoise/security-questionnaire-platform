@@ -43,7 +43,7 @@ Your actions, in order:
 5. **Add your Anthropic key** (shared `ANTHROPIC_API_KEY`) only when you are ready to test real
    inference, and redeploy both services. Then turn AI on in Settings → AI and use *Test connection*.
    Until then, no request can be sent.
-6. **Back up** before and after your session (§6).
+6. **Back up** before and after your session, and before each deployment that changes the database (§6).
 
 ## 2a. Deployment pipeline
 
@@ -57,10 +57,57 @@ until it is merged.
 4. Railway watches `main` on both `web` and `worker` with **Wait for CI** enabled (service → Settings →
    Source), so it builds only after every GitHub check on the `main` commit has passed. A red `main`
    commit is not deployed; the previous deployment keeps serving.
-5. `web` runs migrations at start, then the health check (`/api/health`) gates the switch-over.
+5. `web` runs migrations at start, then the health check (`/api/health`) gates the switch-over. A migration
+   waits at most 5 seconds for a table in use, undoes itself and tries again for about a minute, so the
+   version that is still serving is never blocked for long. If it cannot finish, nothing is changed and the
+   previous deployment keeps serving.
+6. `worker` waits until `web` has migrated before it takes a job (*Waiting for the database to be migrated*
+   in its log). The worker of the previous release can still be running for a moment. A job that fails then
+   is shown as failed and can be started again.
 
-To roll back, revert the commit on `main` (a new commit, so the history stays intact), or use
-**Redeploy** on an earlier successful deployment in Railway while the fix is prepared.
+## 2b. Going back to an earlier release
+
+First choose the smallest step that helps:
+
+| Situation | Step |
+|---|---|
+| AI behaves badly or costs too much | Settings → AI → **Turn off all AI**. No deployment needed, and it works at once |
+| The application misbehaves, the data is fine | Go back to the earlier code and **keep the database as it is** (below) |
+| Data was damaged | Restore the backup taken before the deployment (§6). Everything recorded since is lost |
+
+**Keep the database as it is.** The migrations of the answer library release (0012–0016) only add tables,
+columns and allowed values. The release before them (`d6a3850`, database 0011) runs on the newer database.
+Everything it knows is unchanged, and what it does not know stays stored for the way forward. Don't run
+`alembic downgrade` for this: it deletes the decisions' notes, who was asked, and the stored AI results.
+
+The release before this one has one gap: its `migrate` command stops with *Can't locate revision* on a newer
+database, so **its image does not start, and Railway's *Rollback* and *Redeploy* of that deployment fail**
+(the deployment that is serving stays up). Revert the merge, and keep the two files that close the gap:
+
+```bash
+git revert -m 1 --no-commit <merge commit>
+git checkout <merge commit> -- backend/sqp/cli.py backend/sqp/migrations/env.py
+git commit -m "Go back to the release before the answer library; keep the newer database"
+```
+
+Push this through a pull request as usual. CI passes on it, and `web` logs *The database is at 0016, which
+is newer than this version. Left as it is.* From this release on, *Rollback* works directly.
+
+What to expect on the earlier release:
+
+- Drafting with AI pauses. That release does not know the workspace-wide permission and sends only what was
+  authorized record by record, so it sends less, never more. Holds and restrictions apply as before.
+- Decisions show as single suggestions. Notes and questions to colleagues are not visible, but are kept.
+- A file that was left out of an import shows an unknown state, and its import doesn't show as finished.
+
+**Forward again:** deploy the newer release. Decisions made in between are kept, and the next *Update answer
+library* brings decisions and suggestions back in step. Rehearsed in both directions: evidence X9 §5.
+
+**Going back to the old schema** (`alembic downgrade 0011`) is needed only if the newer database has to be
+abandoned without restoring a backup. Take a backup first. It removes topics with their notes, people asked
+and undo information, stored AI results, the workspace-wide AI permission and its exclusions. Files left out
+of an import return to the state they had. Approvals, statements, restrictions, holds, sources and the
+decision on each suggestion stay.
 
 Do not point a Railway service at a task branch. If a branch must be tried on Railway before merging,
 create a separate Railway environment for it rather than changing `production`.

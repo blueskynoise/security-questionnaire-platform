@@ -808,6 +808,7 @@ def set_customers(ctx: Ctx, names: dict[uuid.UUID, str | None]) -> dict[str, Any
         doc.detected_metadata, qn.metadata_basis, qn.customer_name = md, basis, name
         changed = True
     if changed:
+        ctx.db.flush()  # the names just set decide which questionnaires are copies of one another
         refresh_families(ctx)
     return {"files": [document_out(d) for d in docs]}
 

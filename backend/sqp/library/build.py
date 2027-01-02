@@ -22,7 +22,9 @@ from sqp.ai.access import gateway_for
 from sqp.ai.gateway import AIGateway, Cancelled
 from sqp.ai.pricing import micros, price
 from sqp.ai.readiness import assess
+from sqp.auth.sessions import principal_of
 from sqp.config import Settings, get_settings
+from sqp.core.authz import Action, can
 from sqp.history import normalize, restriction
 from sqp.history import topics as decisions
 from sqp.history.ingest import history_ctx, refresh_families
@@ -37,6 +39,7 @@ from sqp.models import (
     LibraryResult,
     NormalizationRun,
     Questionnaire,
+    Workspace,
 )
 from sqp.models._types import utcnow
 from sqp.normalization import engine, topics
@@ -61,6 +64,7 @@ STOP_MESSAGES = {
     "bad_request": "The AI provider did not accept the request.",
     "provider_unavailable": "The AI connection is not available on this server.",
     "repeated_failures": "The AI provider failed several times in a row.",
+    "requester_not_authorized": "The person who started this no longer has access, so AI was not asked.",
 }
 
 
@@ -187,7 +191,7 @@ def execute(
     end. Each step with the database is repeated by itself when someone else was in its way, so that nothing
     is ever read, or paid for, twice."""
 
-    def begin() -> tuple[uuid.UUID | None, dict[str, Any], list[list[str]]] | str:
+    def begin() -> tuple[uuid.UUID | None, dict[str, Any], list[list[str]], list[str]] | str:
         with sessions() as db:
             run = db.get(NormalizationRun, run_id, with_for_update=True)
             if run is None:
@@ -198,16 +202,22 @@ def execute(
             if run.status == "queued":
                 run.status, run.started_at = "running", utcnow()
             ctx = system_ctx(db, settings, owner)
+            restriction.classify_answers(db)  # first, as an import does: both take a lock
             refresh_families(ctx)
-            restriction.classify_answers(db)
+            if config.get("send") and owner is not None:
+                who = principal_of(db, owner)
+                if who is None or not can(who, Action.HISTORY_IMPORT):
+                    # Nothing more is sent for them. What was read before is still arranged.
+                    config.update(send=False, stopped="requester_not_authorized")
             previous = _previous_blocks(db)
+            called = list(db.scalars(select(Workspace.name)))
             db.commit()
-            return owner, config, previous
+            return owner, config, previous, called
 
     begun = _repeated(begin, run_id)
     if isinstance(begun, str):
         return begun
-    owner, config, previous = begun
+    owner, config, previous, called = begun
 
     def note(stage: str, done: int = 0, total: int = 0) -> None:
         with sessions() as own:
@@ -234,7 +244,9 @@ def execute(
         str(config.get("model") or ""),
         cancelled,
         lambda done, total: note("reading", done, total),
+        own=called,
     )
+    reader.stopped = config.get("stopped")
     place = _Places(settings)  # remembers vectors, so arranging twice computes them once
     try:
         note("sorting")
@@ -259,7 +271,7 @@ def execute(
         db: Session, result: engine.Result, questions: dict[str, str], decided: Any
     ) -> decisions.Arranged:
         """The same arrangement again, from stored results, over the history as it is at this moment."""
-        stored = Reader(sessions, settings, None, run_id, None, "")
+        stored = Reader(sessions, settings, None, run_id, None, "", own=called)
         stored._known = reader._known
         ws, clusters = topics.from_result(result, questions, decisions.KEPT_OUT)
         arrangement = topics.arrange(ws, place.wordings(ws), stored.ask(ws), previous, place.embed)
@@ -271,7 +283,7 @@ def execute(
                 "blocks": [[ws[i].key for i in b] for b in arrangement.blocks],
             }
         )
-        return decisions.arranged(result, ws, clusters, arrangement, decided)
+        return decisions.arranged(result, ws, clusters, arrangement, decided, questions)
 
     def store() -> str:
         made.clear()
@@ -371,8 +383,9 @@ class _Places:
         if not ws:
             return np.zeros((0, 1), dtype=np.float32)
         if self._embedder is None:
-            return topics.vectors([f"{w.text} {w.question}" for w in ws])
-        return topics.unit(self.embed([w.text for w in ws]) + 0.5 * self.embed([w.question for w in ws]))
+            return topics.vectors([f"{w.about or w.text} {w.question}" for w in ws])
+        said = self.embed([w.about or w.text for w in ws])
+        return topics.unit(said + 0.5 * self.embed([w.question for w in ws]))
 
 
 def run_build_job(

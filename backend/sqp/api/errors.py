@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 
 from sqp.db import transient
 
@@ -29,7 +30,13 @@ async def api_error_handler(_: Request, exc: Exception) -> JSONResponse:
 
 
 async def database_error_handler(_: Request, exc: Exception) -> JSONResponse:
-    """Two people changing the same thing at once is nobody's fault: one of them is asked to repeat it."""
+    """Two people changing the same thing at once is nobody's fault: one of them is asked to repeat it. A NUL
+    character, which no text column can hold, is a mistake in what was sent."""
+    if isinstance(exc, DataError) and "NUL" in str(exc.orig):
+        return JSONResponse(
+            error_body("validation_error", "The text contains a character that can't be stored."),
+            status_code=422,
+        )
     if not transient(exc):
         raise exc
     message = "Someone else was changing the same thing at that moment, so nothing was saved. Try again."

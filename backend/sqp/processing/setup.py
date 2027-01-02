@@ -10,12 +10,14 @@ confirmed, dual approval applies, revocations and holds win, and every request i
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from sqp.knowledge.eligibility import can_view
 from sqp.models import (
     AIDestination,
     AnswerVersion,
@@ -34,8 +36,8 @@ from sqp.models import (
 )
 from sqp.processing import admin
 from sqp.processing.admin import AdminError, PolicyInput
-from sqp.processing.boundary import EXTERNALLY_DISCLOSABLE, current_policy
-from sqp.processing.eligibility import Identifiers, Mode, Sensitivity
+from sqp.processing.boundary import current_policy, digest
+from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, left_out
 
 
 @dataclass(frozen=True)
@@ -86,26 +88,47 @@ def one_by_one(policy: ProcessingPolicy | None, on: dict[str, bool]) -> dict[str
     }
 
 
-def describe(provider: str, model: str, on: dict[str, bool], limit_usd: float | None) -> list[str]:
-    """What confirming will allow, in the words the person confirms."""
+def describe(
+    provider: str,
+    model: str,
+    on: dict[str, bool],
+    limit_usd: float | None,
+    *,
+    excluded: Collection[str] = ("internal",),
+    sensitivity: Sensitivity = Sensitivity.WITHHOLD_FLAGGED,
+    identifiers: Identifiers = Identifiers.PSEUDONYMIZE,
+) -> list[str]:
+    """What confirming will allow, in the words the person confirms. It describes the policy that will
+    apply, including what was chosen in Advanced, never just the usual one."""
     who = (
         f"{model} at {provider.capitalize()}" if provider != "deterministic" else "the built-in test provider"
     )
     out = []
     if on.get("answers"):
+        nda = "except those for customers under NDA" if "nda" in excluded else "also those under NDA"
         out.append(
-            f"To draft answers, {who} may read: the question, the questionnaire's title, and approved "
-            "statements marked OK to share, including those written from past answers."
+            f"To draft answers, {who} may read: the question, the questionnaire's title, and every approved "
+            f"statement that answers may use, {nda}, whether it was written here or from past answers. "
+            "Saying that a statement may be shared with customers does not decide this. This setting does."
         )
     if on.get("library"):
         out.append(
             f"To build the answer library, {who} may read: past questions and answers from every import."
         )
     if out:
-        out.append(
-            "This covers what you add later too. Names of customers are replaced before anything is sent. "
-            "Restricted answers, answers flagged as sensitive, and anything you stop are never sent."
+        names = (
+            "Names of customers are replaced before anything is sent."
+            if identifiers is Identifiers.PSEUDONYMIZE
+            else "Names of customers are sent as they are, as chosen in Advanced."
         )
+        kinds = "Internal-only and restricted" if "internal" in excluded else "Restricted"
+        flagged = sensitivity is Sensitivity.WITHHOLD_FLAGGED
+        out.append(
+            f"This covers what you add later too. {names} {kinds} statements, answers a person restricted, "
+            f"{'answers flagged as sensitive, ' if flagged else ''}and anything you stop are never sent."
+        )
+        if not flagged:
+            out.append("Answers that were only flagged as sensitive are sent, as chosen in Advanced.")
         out.append("Nothing is approved by AI. Every draft and every suggested statement waits for a person.")
         if provider != "deterministic" and limit_usd is not None:
             out.append(
@@ -123,6 +146,12 @@ class SetupInput:
     credential_ref: str | None
     answers: bool
     library: bool
+    # Whether approved statements for customers under NDA are included. None keeps the current choice.
+    include_nda: bool | None = None
+
+
+def leaves_out(policy: ProcessingPolicy | None) -> list[str]:
+    return list(policy.knowledge_excluded) if policy is not None else ["internal"]
 
 
 def apply(
@@ -163,9 +192,13 @@ def apply(
             status="enabled",
         )
     assert dest is not None
-    if not changed and on == was and not any(one_by_one(policy, on).values()):
+    excluded = set(leaves_out(policy))
+    if body.include_nda is not None:
+        (excluded.discard if body.include_nda else excluded.add)("nda")
+    same = excluded == set(leaves_out(policy))
+    if not changed and same and on == was and not any(one_by_one(policy, on).values()):
         return policy
-    if not any(on.values()) and not any(was.values()) and policy is None:
+    if not any(on.values()) and not any(was.values()) and policy is None and same:
         return None  # a connection on its own authorizes nothing and needs no policy
     simple = {p.workload for p in PURPOSES.values()}
     wanted = {PURPOSES[k].workload for k, v in on.items() if v}
@@ -184,24 +217,36 @@ def apply(
             cell = standing.setdefault(kind, set())
             (cell.add if on[name] else cell.discard)(purpose.workload)
     active = any(grants.values())
+    sensitivity = Sensitivity(policy.sensitivity) if policy else Sensitivity.WITHHOLD_FLAGGED
+    identifiers = Identifiers(policy.identifiers) if policy else Identifiers.PSEUDONYMIZE
     try:
         return admin.propose_policy(
             db,
             actor,
             PolicyInput(
                 mode=Mode.AUTHORIZED_SOURCES if active else Mode.DISABLED,
-                sensitivity=Sensitivity(policy.sensitivity) if policy else Sensitivity.WITHHOLD_FLAGGED,
-                identifiers=Identifiers(policy.identifiers) if policy else Identifiers.PSEUDONYMIZE,
+                sensitivity=sensitivity,
+                identifiers=identifiers,
                 dual_approval=policy.dual_approval if policy else False,
                 destinations={k: sorted(v) for k, v in grants.items() if v},
                 standing={k: sorted(v) for k, v in standing.items()},
+                knowledge_excluded=sorted(excluded),
                 note="Changed in AI settings",
             ),
             confirm_expansion=confirm,
         )
     except AdminError as exc:
         if exc.code == "expansion_requires_confirmation":
-            exc.details = {**exc.details, "summary": describe(body.provider, body.model, on, limit_usd)}
+            summary = describe(
+                body.provider,
+                body.model,
+                on,
+                limit_usd,
+                excluded=excluded,
+                sensitivity=sensitivity,
+                identifiers=identifiers,
+            )
+            exc.details = {**exc.details, "summary": summary}
         raise
 
 
@@ -228,8 +273,21 @@ def _latest_one(db: Session, model: Any, kind: str, subject_id: uuid.UUID) -> An
     )
 
 
-def _standing_statements(policy: ProcessingPolicy | None) -> bool:
-    return policy is not None and "generation" in (policy.standing or {}).get("knowledge", [])
+def _statement_rule(policy: ProcessingPolicy | None, rev: KnowledgeRevision, rec: Any) -> str:
+    """Why AI may, or may not, read a statement in force: the policy's answer for its kind, or a decision
+    about this one. Stops and holds are looked at separately and always win."""
+    if rec is not None and rec.status == "authorized" and rec.content_digest == digest(rev.statement):
+        return "allowed_itself"
+    covers = (
+        policy is not None
+        and policy.mode == Mode.AUTHORIZED_SOURCES.value
+        and "generation" in (policy.standing or {}).get("knowledge", [])
+    )
+    if not covers:
+        return "one_by_one"
+    if left_out(rev.disclosure, frozenset(leaves_out(policy))) is None:
+        return "policy"
+    return rev.disclosure if rev.disclosure in ("nda", "internal", "restricted") else "undecided"
 
 
 def _reads(
@@ -345,13 +403,15 @@ def _statements(
         hold = holds.get(item.id)
         revoked = _revoked(records.get(rev.id))
         if (hold is not None and hold.active) or revoked is not None:
-            hidden = rev.disclosure == "restricted" and not restricted
+            # The rule of the library: a statement is hidden when any current wording of it is restricted.
+            latest = db.get(KnowledgeRevision, item.latest_revision_id) if item.latest_revision_id else None
+            hidden = not all(can_view(r.disclosure, restricted) for r in (rev, latest) if r is not None)
             stopped.append(
                 _entry(
                     "knowledge_item",
                     item.id,
                     "A restricted statement" if hidden else rev.statement,
-                    item.display_id,
+                    "" if hidden else item.display_id,
                     hold=hold,
                     stopped=revoked,
                     reads={"answers": False},
@@ -412,14 +472,21 @@ def allow(db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID, *, co
             admin.authorize_source(db, actor, kind, subject_id, None, "allowed in AI settings", confirm=True)
     elif kind == "knowledge_item":
         item = db.get(KnowledgeItem, subject_id)
-        if item is not None and item.approved_revision_id is not None:
-            rec = _latest_one(
-                db, ProcessingRecordAuthorization, "knowledge_revision", item.approved_revision_id
-            )
-            if _revoked(rec) is not None:
-                admin.authorize_record(
-                    db, actor, "knowledge_revision", item.approved_revision_id, confirm=True
+        rev = (
+            db.get(KnowledgeRevision, item.approved_revision_id)
+            if item and item.approved_revision_id
+            else None
+        )
+        if rev is not None:
+            rec = _latest_one(db, ProcessingRecordAuthorization, "knowledge_revision", rev.id)
+            rule = _statement_rule(current_policy(db), rev, rec)
+            if rule in ("restricted", "undecided"):
+                raise AdminError(
+                    409, "statement_never_sent", "A restricted or undecided statement is never sent to AI."
                 )
+            # An exception to the policy is made for this wording only; a new wording is asked about again.
+            if _revoked(rec) is not None or rule not in ("policy", "allowed_itself"):
+                admin.authorize_record(db, actor, "knowledge_revision", rev.id, confirm=True)
 
 
 def access_one(db: Session, kind: str, subject_id: uuid.UUID) -> dict[str, Any]:
@@ -427,6 +494,7 @@ def access_one(db: Session, kind: str, subject_id: uuid.UUID) -> dict[str, Any]:
     policy = current_policy(db)
     people = {p.id: p.display_name for p in db.scalars(select(Person))}
     hold = _latest_one(db, ProcessingHold, kind, subject_id)
+    rule = None
     if kind == "knowledge_item":
         item = db.get(KnowledgeItem, subject_id)
         revision_id = item.approved_revision_id if item else None
@@ -436,9 +504,8 @@ def access_one(db: Session, kind: str, subject_id: uuid.UUID) -> dict[str, Any]:
             if revision_id
             else None
         )
-        standing = _standing_statements(policy)
-        ok = rev is not None and rev.disclosure in EXTERNALLY_DISCLOSABLE and (standing or rec is not None)
-        stopped, reads = _revoked(rec), {"answers": ok}
+        rule = _statement_rule(policy, rev, rec) if rev is not None else "not_approved"
+        stopped, reads = _revoked(rec), {"answers": rule in ("policy", "allowed_itself")}
     elif kind in ("import_batch", "questionnaire"):
         row = _latest_one(db, ProcessingSourceAuthorization, kind, subject_id)
         stopped, reads = _revoked(row), _reads(policy, kind, row)
@@ -446,4 +513,5 @@ def access_one(db: Session, kind: str, subject_id: uuid.UUID) -> dict[str, Any]:
         raise AdminError(422, "subject_kind", "Unknown kind of record.")
     out = _entry(kind, subject_id, "", "", hold=hold, stopped=stopped, reads=reads, people=people)
     out["ai_on"] = policy is not None and policy.mode != Mode.DISABLED.value
+    out["rule"] = rule
     return out

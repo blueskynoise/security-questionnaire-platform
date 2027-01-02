@@ -451,7 +451,7 @@ class _Loader:
         item = self.db.get(KnowledgeItem, rev.item_id)
         if item is None or item.status != "approved" or item.approved_revision_id != rev.id:
             # Only the wording in force is covered by a standing authorization.
-            bases[0] = dataclasses.replace(bases[0], shareable=False)
+            bases[0] = dataclasses.replace(bases[0], approved=False)
         own = bases[0]
         return ItemState("knowledge_revision", rid, own.digest, tuple(bases), tuple(holds)), rev.statement
 
@@ -475,7 +475,8 @@ class _Loader:
                 (("knowledge_revision", rid), item_subject),
                 None,
                 None,
-                shareable=rev.disclosure in EXTERNALLY_DISCLOSABLE,
+                approved=True,
+                disclosure=rev.disclosure,
             )
         )
         holds.append(item_subject)
@@ -550,6 +551,7 @@ def policy_state(row: ProcessingPolicy | None) -> PolicyState | None:
         identifiers=Identifiers(row.identifiers),
         destinations=grants,
         standing={k: frozenset(v) for k, v in (row.standing or {}).items()},
+        knowledge_excluded=frozenset(row.knowledge_excluded),
     )
 
 

@@ -15,7 +15,7 @@ from sqp.ai.providers.base import ProviderError
 from sqp.models import AIDestination, Event, ProcessingPolicy
 from sqp.processing import admin
 from sqp.processing.boundary import Ref, filter_eligible
-from sqp.processing.eligibility import Mode, Workload
+from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
 from tests.conftest import create_login_person, grant, login_ready, new_client
 from tests.test_generation import ENCRYPTED
 from tests.test_generation import settings as settings  # noqa: PLC0414 - fixture
@@ -79,7 +79,7 @@ def test_one_confirmed_step_makes_drafting_ready(w: World, c: Any, db: Session) 
     refused = setup(c, status=409, confirm=False)
     assert refused["error"]["code"] == "expansion_requires_confirmation"
     summary = " ".join(refused["error"]["details"]["summary"])
-    assert "approved statements marked OK to share" in summary and "add later too" in summary
+    assert "every approved statement that answers may use" in summary and "add later too" in summary
     assert db.scalar(select(AIDestination)) is None, "an unconfirmed setup changes nothing at all"
 
     setup(c)
@@ -173,14 +173,14 @@ def test_only_an_administrator_changes_the_connection(w: World, c: Any, app: Any
 # --- standing permission never outranks a narrower decision ----------------------------------------------
 
 
-def test_standing_permission_covers_only_shareable_wording_in_force(w: World, c: Any) -> None:
+def test_standing_permission_covers_only_approved_wording_in_force(w: World, c: Any) -> None:
     setup(c)
     shared = external(c, ENCRYPTED)
     internal = approve(
         c, mk(c, "Keys are kept in a hardware module.", applicability="general", disclosure="internal")
     )
     assert reasons(w, G, "knowledge_revision", shared["approved_revision_id"]) == set()
-    assert "record_unauthorized" in reasons(w, G, "knowledge_revision", internal["approved_revision_id"])
+    assert reasons(w, G, "knowledge_revision", internal["approved_revision_id"]) == {"excluded_by_policy"}
     draft = mk(c, "Backups are encrypted.", applicability="general", disclosure="external")
     assert reasons(w, G, "knowledge_revision", draft["latest_revision_id"])
     # New wording is not covered until it is approved.
@@ -189,6 +189,104 @@ def test_standing_permission_covers_only_shareable_wording_in_force(w: World, c:
     newest = c.get(f"/api/knowledge/{shared['id']}").json()["latest_revision_id"]
     assert newest != shared["approved_revision_id"]
     assert reasons(w, G, "knowledge_revision", newest)
+
+
+NDA: dict[str, Any] = {"disclosure": "nda", "nda_authorization": "any_customer_with_nda"}
+
+
+def test_sharing_with_customers_and_reading_by_ai_are_separate_decisions(w: World, c: Any) -> None:
+    """Approving a statement for customers authorizes no AI by itself, and the other way round."""
+    nda = approve(c, mk(c, "Penetration tests are run every year.", applicability="general", **NDA))
+    rev = nda["approved_revision_id"]
+    w.policy(
+        Mode.AUTHORIZED_SOURCES, w.destination(provider="deterministic", model="deterministic-v1", cred=None)
+    )
+    assert reasons(w, G, "knowledge_revision", rev) >= {"record_unauthorized"}
+    # The setting decides for every approved statement at once, and what it leaves out is part of it.
+    setup(c, include_nda=False)
+    assert state(c)["include_nda"] is False
+    assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
+    one = c.get(f"/api/processing/access/knowledge_item/{nda['id']}").json()
+    assert (one["state"], one["rule"]) == ("not_included", "nda")
+    # Nothing about sharing changed: the statement is still approved for customers under NDA.
+    assert c.get(f"/api/knowledge/{nda['id']}").json()["status"] == "approved"
+    # Leaving the choice out keeps it, also when something else is changed.
+    setup(c, library=True)
+    assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
+
+
+def test_including_nda_statements_is_confirmed_and_leaving_them_out_is_not(w: World, c: Any) -> None:
+    setup(c, include_nda=True)
+    assert setup(c, include_nda=False, confirm=False)["status"] == "active"
+    r = setup(c, include_nda=True, confirm=False, status=409)["error"]
+    assert r["code"] == "expansion_requires_confirmation" and r["details"]["expansions"] == ["knowledge:+nda"]
+    assert "also those under NDA" in r["details"]["summary"][0]
+    out = setup(c, include_nda=False, library=True, confirm=False, status=409)["error"]["details"]
+    assert "except those for customers under NDA" in out["summary"][0]
+    bad = c.post(
+        "/api/processing/policy",
+        json={"mode": "authorized_sources", "knowledge_excluded": ["restricted"], "confirm_expansion": True},
+    )
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "knowledge_excluded"
+
+
+def test_one_statement_can_be_an_exception_either_way(w: World, c: Any) -> None:
+    setup(c, include_nda=False)
+    nda = approve(c, mk(c, "Penetration tests are run every year.", applicability="general", **NDA))
+    open_ = external(c, ENCRYPTED)
+    rev = nda["approved_revision_id"]
+    body = {"kind": "knowledge_item", "id": nda["id"], "confirm": True}
+    assert c.post("/api/processing/access/allow", json=body).status_code == 200
+    assert reasons(w, G, "knowledge_revision", rev) == set()
+    assert c.get(f"/api/processing/access/knowledge_item/{nda['id']}").json()["rule"] == "allowed_itself"
+    # The exception is for this wording. Another one is left out again until someone says so.
+    changed = approve(c, revise(c, nda, statement="Penetration tests are run twice a year.", **NDA).json())
+    assert reasons(w, G, "knowledge_revision", changed["approved_revision_id"]) == {"excluded_by_policy"}
+    # A stop wins over the policy, and stays when the wording changes.
+    c.post("/api/processing/access/stop", json={"kind": "knowledge_item", "id": open_["id"], "reason": "x"})
+    newer = approve(
+        c, revise(c, open_, statement="Customer data is encrypted at rest with AES-256-GCM.").json()
+    )
+    assert "held" in reasons(w, G, "knowledge_revision", newer["approved_revision_id"])
+
+
+def test_a_restricted_statement_cannot_be_allowed(w: World, c: Any) -> None:
+    grant(c, curation=True, processing=True, restricted=True)
+    setup(c)
+    item = approve(c, mk(c, "A limited disclosure.", applicability="general", disclosure="restricted"))
+    body = {"kind": "knowledge_item", "id": item["id"], "confirm": True}
+    r = c.post("/api/processing/access/allow", json=body)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "statement_never_sent"
+    assert reasons(w, G, "knowledge_revision", item["approved_revision_id"]) == {"record_unauthorized"}
+
+
+def test_ai_access_hides_what_the_library_hides(w: World, c: Any, app: Any) -> None:
+    grant(c, curation=True, processing=True, restricted=True)
+    item = external(c, ENCRYPTED)
+    setup(c)
+    assert revise(c, item, disclosure="restricted", statement=ENCRYPTED).status_code in (200, 201)
+    c.post("/api/processing/access/stop", json={"kind": "knowledge_item", "id": item["id"], "reason": "x"})
+    person = create_login_person(c, "ops@example.test", ["compliance"])
+    grant(c, person, curation=True, processing=True)
+    other = new_client(app)
+    login_ready(other, "ops@example.test", "a fine long password 1")
+    assert other.get(f"/api/knowledge/{item['id']}").status_code == 404
+    assert ENCRYPTED not in str(other.get("/api/processing/access").json())
+
+
+def test_the_confirmation_describes_the_policy_that_will_apply(w: World, c: Any) -> None:
+    dest = w.destination(provider="deterministic", model="deterministic-v1", cred=None)
+    w.policy(
+        Mode.AUTHORIZED_SOURCES,
+        dest,
+        workloads=["generation"],
+        identifiers=Identifiers.ORIGINAL,
+        sensitivity=Sensitivity.NOT_APPLIED,
+    )
+    asked = setup(c, library=True, confirm=False, status=409)["error"]["details"]["summary"]
+    text = " ".join(asked)
+    assert "Names of customers are sent as they are" in text
+    assert "only flagged as sensitive are sent" in text and "answers flagged as sensitive, and" not in text
 
 
 def test_revocations_holds_and_narrower_authorizations_win(w: World, c: Any) -> None:

@@ -42,7 +42,7 @@ from sqp.models._types import utcnow
 from sqp.models.processing import HOLD_KINDS, RECORD_KINDS, STANDING_KINDS
 from sqp.processing import credentials
 from sqp.processing.boundary import EXTERNALLY_DISCLOSABLE, current_policy, record_digest
-from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
+from sqp.processing.eligibility import EXCLUDABLE, Identifiers, Mode, Sensitivity, Workload
 
 
 class AdminError(Exception):
@@ -62,6 +62,8 @@ class PolicyInput:
     note: str | None = None
     # {kind: [workloads]}. None keeps what the policy in force says.
     standing: dict[str, list[str]] | None = None
+    # Approved statements left out of it, by who may see them. None keeps what the policy in force says.
+    knowledge_excluded: list[str] | None = None
 
 
 def config_digest(
@@ -123,6 +125,7 @@ def _values(row: ProcessingPolicy | None) -> dict[str, Any]:
             "dual_approval": False,
             "destinations": {},
             "standing": {},
+            "knowledge_excluded": ["internal"],
         }
     return {
         "mode": Mode(row.mode),
@@ -131,6 +134,7 @@ def _values(row: ProcessingPolicy | None) -> dict[str, Any]:
         "dual_approval": row.dual_approval,
         "destinations": row.destinations or {},
         "standing": row.standing or {},
+        "knowledge_excluded": row.knowledge_excluded,
     }
 
 
@@ -172,6 +176,9 @@ def classify(old: dict[str, Any], new: dict[str, Any]) -> tuple[list[str], list[
         before, after = set(old["standing"].get(kind, [])), set(new["standing"].get(kind, []))
         exp.extend(f"standing:{kind}:+{w}" for w in sorted(after - before))
         res.extend(f"standing:{kind}:-{w}" for w in sorted(before - after))
+    out_before, out_after = set(old["knowledge_excluded"]), set(new["knowledge_excluded"])
+    exp.extend(f"knowledge:+{c}" for c in sorted(out_before - out_after))
+    res.extend(f"knowledge:-{c}" for c in sorted(out_after - out_before))
     return exp, res
 
 
@@ -248,7 +255,12 @@ def propose_policy(
         "dual_approval": body.dual_approval,
         "destinations": _resolve_destinations(db, body.destinations or {}),
         "standing": old["standing"] if body.standing is None else _resolve_standing(body.standing),
+        "knowledge_excluded": old["knowledge_excluded"]
+        if body.knowledge_excluded is None
+        else sorted(set(body.knowledge_excluded)),
     }
+    if not set(new["knowledge_excluded"]) <= set(EXCLUDABLE):
+        raise AdminError(422, "knowledge_excluded", "Only NDA and internal statements can be left out.")
     exp, res = classify(old, new)
     if exp and not confirm_expansion:
         raise AdminError(
@@ -272,6 +284,7 @@ def propose_policy(
         dual_approval=new["dual_approval"],
         destinations=new["destinations"],
         standing=new["standing"],
+        knowledge_excluded=new["knowledge_excluded"],
         change=change,
         changes={"expansions": exp, "restrictions": res},
         note=body.note,
@@ -370,6 +383,7 @@ def suspend(db: Session, actor: uuid.UUID, note: str | None) -> ProcessingPolicy
         dual_approval=old["dual_approval"],
         destinations=old["destinations"],
         standing=old["standing"],
+        knowledge_excluded=old["knowledge_excluded"],
         change="restriction" if res else ("initial" if current is None else "unchanged"),
         changes={"expansions": exp, "restrictions": res, "suspension": True},
         note=note,
@@ -663,20 +677,21 @@ def knowledge_lineage_revisions(db: Session, item: KnowledgeItem, seen: set[uuid
 
 def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool) -> dict[str, int]:
     """Authorize, for external processing, the approved revision of every currently approved knowledge
-    item whose disclosure is external or NDA, and the externally disclosable statements folded into it.
+    item that answers may use and the policy does not leave out, and the statements folded into it.
     Each authorization is pinned to the statement's digest, so a later revision needs authorizing
     again. Holds and the policy still apply."""
     items = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.status == "approved")))
+    classes = set(EXTERNALLY_DISCLOSABLE) - set(_values(current_policy(db))["knowledge_excluded"])
     wanted: list[uuid.UUID] = []
     skipped = 0
     for it in items:
         approved = db.get(KnowledgeRevision, it.approved_revision_id) if it.approved_revision_id else None
-        if approved is None or approved.disclosure not in EXTERNALLY_DISCLOSABLE:
+        if approved is None or approved.disclosure not in classes:
             skipped += 1  # internal, restricted or undecided statements are authorized one by one, if ever
             continue
         for rid in knowledge_lineage_revisions(db, it, set()):
             rev = db.get(KnowledgeRevision, rid)
-            if rev is not None and rev.disclosure in EXTERNALLY_DISCLOSABLE:
+            if rev is not None and rev.disclosure in classes:
                 wanted.append(rid)
     wanted = list(dict.fromkeys(wanted))
     todo = []

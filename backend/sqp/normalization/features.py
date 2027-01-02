@@ -306,7 +306,7 @@ _KINDS = [
 ]
 
 _SENSITIVE = _rx(
-    r"\b\d+\.\d+\.\d+\b|\bv\d+\.\d+\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[a-z0-9-]+\.(?:internal|corp|local|lan|intra)\b|"
+    r"\b\d+\.\d+\.\d+\b|\bv\d+\.\d+\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?<![a-z0-9-])[a-z0-9-]+\.(?:internal|corp|local|lan|intra)\b|"
     r"\b(?:unpatched|vulnerable|cve-\d{4}-\d+|known (?:gaps?|issues?|vulnerabilit\w*|weakness\w*)|not (?:yet )?covered|"
     r"exception list|hostnames?|ip address\w*|firewall rules?|subnets?|no ci\b|does not have ci|without ci|root password|"
     r"shared (?:admin |root )?(?:account|password|credential)s?)\b",

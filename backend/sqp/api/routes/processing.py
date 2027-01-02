@@ -40,6 +40,8 @@ class PolicyIn(_In):
     destinations: dict[str, list[str]] = Field(default_factory=dict)
     # Omitted: the standing authorization in force is kept.
     standing: dict[str, list[str]] | None = None
+    # Approved statements it leaves out: "nda", "internal". Omitted: kept as it is.
+    knowledge_excluded: list[str] | None = None
     note: str | None = Field(default=None, max_length=2000)
     confirm_expansion: bool = False
 
@@ -109,6 +111,7 @@ def _policy_out(p: ProcessingPolicy | None) -> dict[str, Any] | None:
         "dual_approval": p.dual_approval,
         "destinations": p.destinations,
         "standing": p.standing,
+        "knowledge_excluded": p.knowledge_excluded,
         "change": p.change,
         "changes": p.changes,
         "note": p.note,
@@ -178,6 +181,7 @@ def change_policy(
             dual_approval=body.dual_approval,
             destinations=body.destinations,
             standing=body.standing,
+            knowledge_excluded=body.knowledge_excluded,
             note=body.note,
         ),
         confirm_expansion=body.confirm_expansion,
@@ -499,6 +503,8 @@ class SetupIn(_In):
     credential_ref: str | None = Field(default="env:ANTHROPIC_API_KEY", max_length=200)
     answers: bool
     library: bool
+    # Approved statements for customers under NDA. Omitted: kept as it is.
+    include_nda: bool | None = None
     confirm: bool = False
 
 
@@ -588,6 +594,7 @@ def get_setup(
         if dest
         else None,
         "purposes": purposes,
+        "include_nda": "nda" not in setup.leaves_out(policy),
         "one_by_one": setup.one_by_one(policy, purposes),
         "readiness": {
             "answers": assess(db, settings, Workload.GENERATION),
@@ -634,7 +641,9 @@ def put_setup(
     row = setup.apply(
         db,
         principal.person_id,
-        setup.SetupInput(body.provider, body.model, body.credential_ref, body.answers, body.library),
+        setup.SetupInput(
+            body.provider, body.model, body.credential_ref, body.answers, body.library, body.include_nda
+        ),
         confirm=body.confirm,
         may_change_connection=can(principal, Action.PROCESSING_DESTINATION_MANAGE),
         limit_usd=usage.monthly_limit_micros / 1_000_000,

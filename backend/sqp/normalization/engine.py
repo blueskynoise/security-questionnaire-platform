@@ -72,6 +72,7 @@ class Claim:
     features: Features
     answered_on: date | None
     question_digest: str
+    about: str  # the statement it affirms or denies; the same as `text` unless the answer was only "No"
     cluster: int = -1
 
 
@@ -177,6 +178,12 @@ def question_as_statement(question: str) -> str:
     return q[:1].upper() + q[1:] if q else q
 
 
+def said_no(question: str) -> str:
+    """What a past answer says that was only "No". The statement in the question is what it denies, and no
+    rule can turn every question into a correct negative sentence, so it is quoted instead."""
+    return f"Answered \u201cNo\u201d to: {re.sub(r'\s+', ' ', question).strip()}"
+
+
 def _choice_kind(choice: str | None) -> str | None:
     if not choice:
         return None
@@ -233,6 +240,28 @@ def _claims_for(r: Record, cfg: Config) -> tuple[list[tuple[str, bool]], str | N
     if body and is_boilerplate(body):
         return [], "boilerplate", ck
     return [], "no_claim", ck
+
+
+def _key_of(text: str, derived: bool, choice: str | None) -> str:
+    return digest(text) + ("|no" if derived and choice == "no" else "")
+
+
+def claim_keys(question: str, choice: str | None, answer: str | None, claim: str) -> tuple[str, set[str]]:
+    """The key of a claim stored earlier: the one it was stored under, and those of what the same answer says
+    at that place now. They differ when sentences have been divided differently since."""
+    record = Record("", "", question, answer or "", choice, None, None, "")
+    parts, _, kind = _claims_for(record, Config())
+    if parts and parts[0][1]:
+        key = _key_of(parts[0][0], True, kind)
+        return key, {key}
+    said = canonical(claim)
+    return digest(claim), {digest(p) for p, _ in parts if said and said in canonical(p)}
+
+
+def answer_keys(question: str, choice: str | None, answer: str | None) -> set[str]:
+    """The keys of everything a past answer says."""
+    parts, _, kind = _claims_for(Record("", "", question, answer or "", choice, None, None, ""), Config())
+    return {_key_of(text, derived, kind) for text, derived in parts}
 
 
 def _stable_key(digests: Sequence[str]) -> str:
@@ -385,7 +414,7 @@ def run(records: Sequence[Record], cfg: Config | None = None) -> Result:
             continue
         kept = 0
         for n, (text, derived) in enumerate(parts):
-            d = digest(text) + ("|no" if derived and ck == "no" else "")
+            d = _key_of(text, derived, ck)
             feats = feature_cache.get((d, r.customer))
             if feats is None:
                 feats = extract(
@@ -408,7 +437,8 @@ def run(records: Sequence[Record], cfg: Config | None = None) -> Result:
                     record=r.id,
                     questionnaire=r.questionnaire,
                     family=families.family_of.get(r.questionnaire, r.questionnaire),
-                    text=text,
+                    text=said_no(r.question) if derived and ck == "no" else text,
+                    about=text,
                     digest=d,
                     derived=derived,
                     features=feats,
@@ -430,7 +460,7 @@ def run(records: Sequence[Record], cfg: Config | None = None) -> Result:
     if cfg.mode == "exact":
         groups = [[d] for d in uniques]
     elif cfg.mode == "semantic":
-        items = [(d, token_set(claims[by_digest[d][0]].text)) for d in uniques]
+        items = [(d, token_set(claims[by_digest[d][0]].about)) for d in uniques]
         groups = [
             [uniques[k] for k in g]
             for g in leader_cluster(
@@ -574,10 +604,10 @@ def _representatives(members: list[Claim], n: int = 3) -> list[str]:
     if ordered[0].digest != picks[0].digest:
         picks.append(ordered[0])
     seen = {p.digest for p in picks}
-    base = picks[0].features.subject | frozenset(tokens(picks[0].text))
+    base = picks[0].features.subject | frozenset(tokens(picks[0].about))
     rest = sorted(
         (m for m in members if m.digest not in seen),
-        key=lambda m: (jaccard(frozenset(tokens(m.text)), base), m.id),
+        key=lambda m: (jaccard(frozenset(tokens(m.about)), base), m.id),
     )
     for m in rest:
         if len(picks) >= n:

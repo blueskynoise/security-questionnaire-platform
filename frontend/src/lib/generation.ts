@@ -325,6 +325,8 @@ export interface Setup {
   purposes: Record<Purpose, boolean>;
   /** On, but covering only what was allowed item by item: nothing added since is read. */
   one_by_one: Record<Purpose, boolean>;
+  /** Whether AI may read approved statements for customers under NDA. Independent of who they may be shared with. */
+  include_nda: boolean;
   readiness: Record<Purpose, Readiness>;
   usage: Usage;
   pending: { version: number; created_by: string | null; mine: boolean } | null;
@@ -345,6 +347,9 @@ export interface AccessEntry {
   changed_at: string | null;
   changed_by: string | null;
 }
+
+/** Why AI may, or may not, read one statement: the AI settings for its kind, or a decision about this one. */
+export type AccessRule = "policy" | "allowed_itself" | "nda" | "internal" | "restricted" | "undecided" | "one_by_one" | "not_approved";
 
 export interface Access {
   imports: AccessEntry[];
@@ -370,11 +375,11 @@ export const AI_KEY = ["ai-admin"] as const;
 
 export const aiAdminApi = {
   setup: () => api<Setup>("/api/processing/setup"),
-  saveSetup: (body: { provider: string; model: string; credential_ref: string | null; answers: boolean; library: boolean; confirm: boolean }) =>
+  saveSetup: (body: { provider: string; model: string; credential_ref: string | null; answers: boolean; library: boolean; include_nda: boolean; confirm: boolean }) =>
     api<{ status: string; version: number | null }>("/api/processing/setup", { method: "PUT", body }),
   testConnection: () => api<{ ok: boolean; message: string }>("/api/processing/setup/test", { method: "POST" }),
   access: () => api<Access>("/api/processing/access"),
-  accessOf: (kind: AccessKind, id: string) => api<AccessEntry & { ai_on: boolean; can_allow: boolean; can_stop: boolean }>(`/api/processing/access/${kind}/${id}`),
+  accessOf: (kind: AccessKind, id: string) => api<AccessEntry & { ai_on: boolean; can_allow: boolean; can_stop: boolean; rule: AccessRule | null }>(`/api/processing/access/${kind}/${id}`),
   stop: (kind: AccessKind, id: string, reason: string | null) => api<unknown>("/api/processing/access/stop", { method: "POST", body: { kind, id, reason } }),
   /** The person has just confirmed, by pressing a button that says what it allows. */
   allow: (kind: AccessKind, id: string) => api<unknown>("/api/processing/access/allow", { method: "POST", body: { kind, id, confirm: true } }),

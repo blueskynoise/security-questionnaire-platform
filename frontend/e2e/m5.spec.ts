@@ -109,7 +109,7 @@ test("turn AI on in one confirmed step", async () => {
   await page.getByLabel("Answer questionnaires").check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const confirm = page.getByRole("dialog", { name: "Let AI read this?" });
-  await expect(confirm.getByText(/approved statements marked OK to share/)).toBeVisible();
+  await expect(confirm.getByText(/every approved statement that answers may use/)).toBeVisible();
   await axe(page, "confirm-ai");
   await confirm.getByRole("button", { name: "Allow and save" }).click();
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();

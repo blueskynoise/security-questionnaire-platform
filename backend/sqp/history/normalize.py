@@ -48,7 +48,7 @@ from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, ne
 ENGINE_VERSION = "deterministic-1"
 ACTIVE_RUNS = ("queued", "running", "cancelling")
 STALLED_AFTER = timedelta(minutes=30)
-from sqp.history import restriction, topics  # noqa: E402
+from sqp.history import keys, restriction, topics  # noqa: E402
 from sqp.history.restriction import RESTRICTED_FLAGS, classifier_version, text_flags  # noqa: E402,F401
 
 DECISIONS = {
@@ -252,6 +252,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
         return run.status if run else "missing"
     watch = Stopwatch()
     run.status, run.started_at = "running", utcnow()
+    # Restrictions are carried over from what this replaces, so none may be made or lifted meanwhile.
+    restriction.lock(db)
     families = refresh_families(ctx)
     # Classify only new, changed or older-classifier answers (stored per answer; review M5).
     classified = restriction.classify_answers(db)
@@ -349,6 +351,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
         )
     )
     topics.lock(db)
+    lost = topics.reconcile(db)
     superseded_rows = db.execute(
         update(Proposal)
         .where(
@@ -358,20 +361,33 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
             Proposal.key.notin_(restructured),
         )
         .values(status="superseded")
-        .returning(Proposal.key, Proposal.flags, Proposal.cleared_flags, Proposal.topic_id, Proposal.digests)
+        .returning(
+            Proposal.id,
+            Proposal.key,
+            Proposal.flags,
+            Proposal.cleared_flags,
+            Proposal.topic_id,
+            Proposal.digests,
+        )
     ).all()
     superseded = len(superseded_rows)
-    replaced: dict[uuid.UUID, set[str]] = defaultdict(set)
+    replaced: dict[uuid.UUID, set[str]] = defaultdict(set, lost)
+    bare = keys.sources(db, [r.id for r in superseded_rows if not r.digests])
     for row in superseded_rows:
         if row.topic_id is not None:
-            replaced[row.topic_id] |= set(row.digests or [])
+            # Stored before its sentences were: they are what its past answers say there now.
+            replaced[row.topic_id] |= set(row.digests or []) or {k for s in bare[row.id] for k in s.now}
     # A replaced open candidate hands its reviewer-set restriction state to its successor: a manual
     # mark stays, and flags cleared as incorrect stay cleared.
     carry = {r.key: ({"manual"} & set(r.flags or []), set(r.cleared_flags or [])) for r in superseded_rows}
 
     def marks(d: topics.Draft) -> tuple[set[str], set[str]]:
         kept, cleared = carry.get(d.key, (set(), set()))
-        if any(uuid.UUID(m.record) in manual_answers for m in d.claims):
+        if (
+            set(d.digests) & marked
+            or "manual" not in cleared
+            and any(uuid.UUID(m.record) in manual_answers for m in d.claims)
+        ):
             kept = kept | {"manual"}
         return kept, cleared - kept
 
@@ -387,12 +403,14 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
     by_record = _flags_by_record(result)
     # Answers holding a restricted claim become restricted themselves (stored, sticky).
     restriction.add_flags(db, {uuid.UUID(r): f for r, f in by_record.items()})
+    restriction.mark_alike(db)
+    marked = restriction.marked_wordings(db)
     manual_answers = set(
         db.scalars(
             select(AnswerRestriction.answer_version_id).where(AnswerRestriction.manual == "restricted")
         )
     )
-    reflagged = _reflag_decided(db, by_record, manual_answers)
+    reflagged = _reflag_decided(db, by_record, manual_answers, marked)
     questions = {r.id: r.question for r in records}
     drafts = _engine_drafts(result, only_restricted=plan is not None)
     carried = sum(1 for d in drafts if d.key in decided)
@@ -401,8 +419,9 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
         d.flags = d.flags - marks(d)[1]
     extra: dict[str, Any] = {}
     groups = topics.by_subject(drafts, result, questions)
+    earlier = topics.load_decided(db)
     if plan is not None:
-        found = plan(db, result, questions, topics.load_decided(db))
+        found = plan(db, result, questions, earlier)
         groups += found.groups
         absorbed = topics.absorb(db, found.absorbed)
         carried += found.settled
@@ -412,6 +431,9 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
             "wordings_recognized": sum(x["wordings"] for x in absorbed),
             "recognized": absorbed[:200],
         }
+    groups += topics.still_waiting(
+        db, result, questions, groups, replaced, {k for d in earlier for k in d.digests}
+    )
     for d in (d for g in groups for d in g.drafts):
         kept, cleared = marks(d)
         d.flags = (d.flags | kept) - cleared
@@ -465,6 +487,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
                 )
     _bulk(db, Proposal, prop_rows)
     _bulk(db, ProposalSource, source_rows)
+    for topic_id in sorted({p.topic_id for p in reflagged if p.topic_id is not None}):
+        topics.part(db, topic_id)  # made by hand and now restricted: it can't stay beside the others
 
     stats = dict(result.stats)
     stats.pop("skipped_tokens", None)
@@ -473,7 +497,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
             "skipped_tokens": len(result.bounds.skipped_tokens),
             "families_refresh": families,
             "carried_over_decisions": carried,
-            "decided_candidates_newly_restricted": reflagged,
+            "decided_candidates_newly_restricted": len(reflagged),
             "answers_classified": classified,
             "superseded_open_candidates": superseded,
             "proposals_created": sum(1 for r in prop_rows if r["route"] != "attention"),
@@ -529,6 +553,7 @@ def _engine_drafts(result: engine.Result, *, only_restricted: bool) -> list[topi
                     priority=p.priority,
                     digests=list(c.digests),
                     notes=p.notes,
+                    details=topics.rules_details(members),
                 )
             )
     for a in result.attention:
@@ -558,6 +583,7 @@ def _engine_drafts(result: engine.Result, *, only_restricted: bool) -> list[topi
                     "reasons": list(a.reasons),
                 },
                 digests=list(c.digests),
+                details=topics.rules_details(members),
                 notes=[_ATTENTION_NOTE.get(r, r.replace("_", " ")) for r in a.reasons],
                 kind="conflict"
                 if {"contradiction", "value_conflict", "overstatement"} & set(a.reasons)
@@ -641,7 +667,9 @@ def _flags_by_record(result: engine.Result) -> dict[str, set[str]]:
     return by_record
 
 
-def _reflag_decided(db: Session, by_record: dict[str, set[str]], manual_answers: set[uuid.UUID]) -> int:
+def _reflag_decided(
+    db: Session, by_record: dict[str, set[str]], manual_answers: set[uuid.UUID], marked: set[str]
+) -> list[Proposal]:
     """Every active candidate not replaced by this run (decided ones, and open promoted, split or merged
     ones) is carried over, so its flags must follow what this run knows about its sources; a decision
     never freezes a classification (review M3.1-R2). Flags are only ever added, never ones a reviewer
@@ -667,17 +695,23 @@ def _reflag_decided(db: Session, by_record: dict[str, set[str]], manual_answers:
         if pver != version:
             stale.add(pid)
             add[pid] |= text_flags(claim, None)
-    changed = 0
+    says = {
+        pid: set(digests)
+        for pid, digests in db.execute(
+            select(Proposal.id, Proposal.digests).where(Proposal.status.notin_(INACTIVE_STATUSES))
+        )
+    }
+    changed = []
     for pid, new_flags in add.items():
-        if not new_flags:
+        if not new_flags and not says[pid] & marked:
             continue
         p = db.get(Proposal, pid)
         if p is None:
             continue
-        new_flags = new_flags - set(p.cleared_flags)
+        new_flags = new_flags - set(p.cleared_flags) | ({"manual"} if says[pid] & marked else set())
         if not new_flags <= set(p.flags):
             p.flags = sorted(set(p.flags) | new_flags)
-            changed += 1
+            changed.append(p)
     if stale:
         db.execute(update(Proposal).where(Proposal.id.in_(stale)).values(classifier_version=version))
     return changed
@@ -806,7 +840,9 @@ def queue(
 
 
 def _proposal(db: Session, pid: uuid.UUID, *, lock: bool = False) -> Proposal:
-    p = db.get(Proposal, pid, with_for_update=lock)
+    if lock:
+        db.flush()  # reading it again must not undo what this request has changed
+    p = db.get(Proposal, pid, with_for_update=lock, populate_existing=lock)
     if p is None:
         raise not_found("Suggestion")
     return p
@@ -1069,7 +1105,8 @@ def _new_from_sources(
     hist = _hist_context(db, list({s.answer_version_id for s in sources}))
     fams = {h.get("family") for h in hist.values()}
     dates = sorted(d for h in hist.values() if (d := h.get("date")))
-    key = hashlib.sha256("\n".join(sorted({digest(s.claim_text) for s in sources})).encode()).hexdigest()[:20]
+    said = _keys(db, sources)
+    key = topics.stable_key(said)
     p = Proposal(
         display_id=next_display_ids(db, "proposal_display_seq", "C", 1)[0],
         run_id=run_id,
@@ -1099,12 +1136,25 @@ def _new_from_sources(
         flags=flags,
         status="open",
         derived_from=derived_from,
-        digests=sorted({digest(s.claim_text) for s in sources}),
+        digests=sorted(said),
         revision=0,
     )
     db.add(p)
     db.flush()
     return p
+
+
+def _keys(db: Session, sources: list[ProposalSource]) -> set[str]:
+    """What these past answers say, as an analysis recognizes it: a bare "No" is not its "Yes"."""
+    rows = {
+        r[0]: r[1:]
+        for r in db.execute(
+            select(AnswerVersion.id, Question.text, AnswerVersion.choice, AnswerVersion.text)
+            .join(Question, Question.id == AnswerVersion.question_id)
+            .where(AnswerVersion.id.in_({s.answer_version_id for s in sources}))
+        )
+    }
+    return {engine.claim_keys(*rows[s.answer_version_id], s.claim_text)[0] for s in sources}
 
 
 def _copy_sources(db: Session, pid: uuid.UUID, sources: list[ProposalSource]) -> None:

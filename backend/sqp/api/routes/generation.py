@@ -92,7 +92,7 @@ def status(
         "readiness": assess(db, settings, Workload.GENERATION, questionnaire_id),
         "destinations": dests,
         "default_destination_id": next((d["id"] for d in dests if d["ready"]), None),
-        "latest_run": runs.run_out(active) if active else None,
+        "latest_run": runs.run_out(active, interrupted=runs.is_stale(db, active)) if active else None,
         "usage": {
             "month_estimated_usd": usage.as_dict()["month_estimated_usd"],
             "monthly_limit_usd": usage.as_dict()["monthly_limit_usd"],
@@ -129,7 +129,7 @@ def get_run(
     if run is None:
         raise not_found("Generation run")
     _live(db, run.questionnaire_id)
-    return runs.run_out(run)
+    return runs.run_out(run, interrupted=runs.is_stale(db, run))
 
 
 @router.post("/runs/{run_id}/cancel")

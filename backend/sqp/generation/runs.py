@@ -11,6 +11,8 @@ from __future__ import annotations
 import logging
 import uuid
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
@@ -20,10 +22,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqp.ai.budget import ai_settings
 from sqp.ai.gateway import AIGateway
 from sqp.ai.readiness import readiness
+from sqp.auth.sessions import principal_of
 from sqp.config import Settings
 from sqp.core.events import record_event
 from sqp.generation.outcomes import category
-from sqp.generation.pipeline import Outcome, StopRun, generate_question, record, requester_principal
+from sqp.generation.pipeline import Outcome, StopRun, generate_question, record
 from sqp.models import AIDestination, GenerationResult, GenerationRun, Question, Questionnaire
 from sqp.models._types import utcnow
 from sqp.models.questionnaires import RESOLVED_STATUSES
@@ -61,11 +64,15 @@ def _last_activity(db: Session, run: GenerationRun) -> Any:
     return max(t for t in (run.created_at, run.started_at, latest) if t is not None)
 
 
+def is_stale(db: Session, run: GenerationRun) -> bool:
+    return run.status in ACTIVE and utcnow() - _last_activity(db, run) >= STALE_AFTER
+
+
 def finish_if_stale(db: Session, run: GenerationRun) -> bool:
     """Finish an active run whose worker stopped making progress (crash or redeploy), so the
     questionnaire is not blocked by a run that will never end. Unattempted questions are marked
     cancelled with the reason. Returns True if the run was finished here."""
-    if run.status not in ACTIVE or utcnow() - _last_activity(db, run) < STALE_AFTER:
+    if not is_stale(db, run):
         return False
     pending = list(
         db.scalars(
@@ -238,15 +245,39 @@ def _event(db: Session, type_: str, run: GenerationRun, payload: dict[str, Any])
     )
 
 
+@contextmanager
+def _alone(sessions: sessionmaker[Session], run_id: uuid.UUID) -> Iterator[bool]:
+    """Whether this is the only worker on a run. The database forgets it when the worker's connection ends,
+    so a run whose worker died can be taken over, and one whose worker is only slow can't."""
+    key = int.from_bytes(run_id.bytes[-8:], signed=True)
+    with sessions.kw["bind"].connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        mine = bool(conn.scalar(select(func.pg_try_advisory_lock(key))))
+        try:
+            yield mine
+        finally:
+            if mine:
+                conn.execute(select(func.pg_advisory_unlock(key)))
+
+
 def execute(
+    run_id: uuid.UUID, sessions: sessionmaker[Session], settings: Settings, gateway: AIGateway
+) -> str:
+    with _alone(sessions, run_id) as mine:
+        if not mine:
+            return _status(sessions, run_id) or "missing"
+        return _execute(run_id, sessions, settings, gateway)
+
+
+def _execute(
     run_id: uuid.UUID, sessions: sessionmaker[Session], settings: Settings, gateway: AIGateway
 ) -> str:
     with sessions() as db:
         run = db.get(GenerationRun, run_id, with_for_update=True)
         if run is None:
             return "missing"
-        if run.status not in ("queued", "cancelling"):
+        if run.status not in ACTIVE:
             return run.status  # already executed (a retried job)
+        # A run whose worker died goes on with the questions that are left.
         if run.status == "queued":
             run.status, run.started_at = "running", utcnow()
         db.commit()
@@ -389,18 +420,20 @@ def dismiss_suggestion(ctx: Ctx, result_id: uuid.UUID) -> None:
     )
 
 
-def run_out(run: GenerationRun) -> dict[str, Any]:
+def run_out(run: GenerationRun, *, interrupted: bool = False) -> dict[str, Any]:
+    """`interrupted`: its worker is gone (`is_stale`), and the next action on it will record that."""
+    error = "worker_interrupted" if interrupted else run.error_code
     return {
         "id": str(run.id),
         "questionnaire_id": str(run.questionnaire_id),
         "scope": run.scope,
-        "status": run.status,
+        "status": "failed" if interrupted else run.status,
         "model": run.model,
         "total": run.total,
         "done": run.done,
         "counts": run.counts or {},
-        "error_code": run.error_code,
-        "error_message": STOP_MESSAGES.get(run.error_code or "") if run.error_code else None,
+        "error_code": error,
+        "error_message": STOP_MESSAGES.get(error) if error else None,
         "created_at": run.created_at.isoformat(),
         "finished_at": run.finished_at.isoformat() if run.finished_at else None,
     }
@@ -478,4 +511,4 @@ def pending_questions(db: Session, questionnaire_id: uuid.UUID) -> list[uuid.UUI
 
 
 def principal_ok(db: Session, run: GenerationRun) -> bool:
-    return requester_principal(db, run.requested_by) is not None
+    return principal_of(db, run.requested_by) is not None

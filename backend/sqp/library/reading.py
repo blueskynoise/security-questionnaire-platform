@@ -24,10 +24,11 @@ from sqp.ai.budget import BudgetExceeded
 from sqp.ai.gateway import AIGateway, Cancelled, ProviderUnavailable
 from sqp.ai.providers.base import ProviderError
 from sqp.config import Settings
+from sqp.history import restriction
 from sqp.ids import uuid7
 from sqp.library.prompts import ARRANGE
 from sqp.models import LibraryResult
-from sqp.normalization import engine, topics
+from sqp.normalization import differences, engine, topics
 from sqp.normalization.text import nfkc
 from sqp.processing.boundary import Derived, Excerpt, Item, ProcessingDenied, Ref, filter_eligible
 from sqp.processing.eligibility import Workload
@@ -71,10 +72,12 @@ class Reader:
         model: str,
         cancelled: Callable[[], bool] = lambda: False,
         progress: Callable[[int, int], None] = lambda done, total: None,
+        own: Sequence[str] = (),
     ) -> None:
         self._sessions, self._settings, self._gateway = sessions, settings, gateway
         self._run_id, self._dest, self._model = run_id, destination_id, model
         self._cancelled, self._progress = cancelled, progress
+        self._own = own  # what the company calls itself: not the name of a product
         self._send = gateway is not None and destination_id is not None
         self._items: dict[str, tuple[Item, uuid.UUID, str]] = {}  # wording -> what to send for it
         self._known: dict[str, tuple[list[str | None], Any]] = {}
@@ -84,6 +87,7 @@ class Reader:
         self._failures = 0
         self._done = self._total = 0
         self.used: set[str] = set()
+        self._names: frozenset[str] = frozenset()
 
     # --- What may be sent ---------------------------------------------------------------------------
 
@@ -96,7 +100,12 @@ class Reader:
         if not self._send:
             return
         assert self._dest is not None
-        waiting = {w.key: list(result.clusters[c].claims) for w, c in zip(ws, clusters, strict=True)}
+        closed = restriction.unreadable_wordings(db)  # restricted or on hold, whoever else said the same
+        waiting = {
+            w.key: list(result.clusters[c].claims)
+            for w, c in zip(ws, clusters, strict=True)
+            if not closed & set(result.clusters[c].digests)
+        }
         choices = {w.key: w.choice for w in ws}
         for _ in range(5):
             tries: list[tuple[str, Item, uuid.UUID, str]] = []
@@ -140,6 +149,9 @@ class Reader:
     # --- Asking -------------------------------------------------------------------------------------
 
     def ask(self, ws: Sequence[topics.Wording]) -> topics.Ask:
+        # Names are found in everything at once: one that is a plain word elsewhere is no name.
+        self._names = differences.names((t for w in ws for t in (w.text, w.question)), own=self._own)
+
         def groups(ids: list[list[int]]) -> list[topics.Judgement | None]:
             keys = [_group_key([ws[i] for i in g]) for g in ids]
             self._recall(keys)
@@ -180,7 +192,7 @@ class Reader:
         self.used.add(key)
         items, output = known
         numbers = _numbers(items, ids, ws)
-        j = topics.check(output, ws, numbers)
+        j = topics.check(output, ws, numbers, self._names)
         if j is None:
             return None
         unread = [i for i in ids if i not in set(numbers.values())]
@@ -193,7 +205,7 @@ class Reader:
     ) -> bool:
         """Only what can be read back is kept: a reply that breaks the reading would break it every time."""
         try:
-            return topics.check(output, ws, _numbers(keys, ids, ws)) is not None
+            return topics.check(output, ws, _numbers(keys, ids, ws), self._names) is not None
         except Exception as exc:  # a shape nobody thought of
             logger.warning("a reply about past answers could not be read: %s", type(exc).__name__)
             return False

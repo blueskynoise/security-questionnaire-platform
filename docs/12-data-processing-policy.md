@@ -60,7 +60,9 @@ and future, is authorized for those workloads.
 | A source was revoked, or a record, source or statement is on hold | Wins. Nothing is sent, nor anything derived from it |
 | A questionnaire inside an import was authorized for fewer workloads | Wins for that questionnaire |
 | An answer is restricted, flagged or unclassified | Withheld as before (§2) |
-| A statement is internal, restricted or undecided, or the wording is not the approved one in force | Not covered. It still needs its own record authorization |
+| The wording is not the approved one in force | Not covered |
+| The policy leaves out the statement's class (`knowledge_excluded`) | Not covered (`excluded_by_policy`). One statement can still be allowed on its own, for that wording only |
+| A statement is restricted, or nobody decided who may see it | Never covered, and cannot be allowed on its own in AI settings |
 | The connection's configuration changed | The destination's authorization lapses as before, so nothing is sent |
 | `explicit_records` mode | Standing authorization is ignored |
 
@@ -69,9 +71,25 @@ It is part of the policy version, so it is classified as an expansion (`standing
 confirmed deliberately, subject to dual approval, audited, and ends at once when processing is suspended.
 Purposes stay separate: permission to build the library never lets past questions be used for drafting.
 
-**What was given up.** An approver's *OK to share* now also lets an approved statement reach the AI
-provider, where it previously needed a separate step for each approved wording. That is stated in the
-confirmation. Organizations that want the separate step choose *One by one* in Advanced.
+**Sharing with customers and processing by AI are separate decisions.** *OK to share* says who outside the
+organization may see a statement. It authorizes no processing. Whether AI may read approved statements is
+decided once for the workspace, in the policy, by whoever may authorize processing:
+
+| Approved statement | Usual setting | Can be changed |
+|---|---|---|
+| For customers | Included when *Answer questionnaires* is on | Stop it, one statement at a time |
+| For customers under NDA | Included; one checkbox leaves the whole class out | Checkbox, and single statements either way |
+| Internal only | Left out (drafts never use these either) | In the policy (Advanced) |
+| Restricted, or undecided | Never | No |
+
+- **Stop** is a hold on the statement. It stays when the wording changes, and wins over everything.
+- **Allow** is an exception for one wording. A new wording is not covered by it.
+- Widening what the policy covers (`knowledge:+nda`) is an expansion and is confirmed; narrowing applies at
+  once (`knowledge:-nda`).
+- The policy reads the class that the approver chose, because the classes are how an organization says how
+  sensitive a statement is. Moving a statement from *internal* to *for customers* therefore brings it under
+  a policy that covers statements for customers. The confirmation says that new statements are covered, and
+  organizations that want to decide each one choose *One by one* in Advanced.
 
 ## 3. What every model input must satisfy (decision 2)
 

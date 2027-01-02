@@ -1,0 +1,9 @@
+#,Question,Answer
+1,How many days do you retain our production database backups?,
+2,"For Fernhollow Clinics (synthetic) specifically, how many days do you retain our production database backups?",
+3,Are the laptops your employees use encrypted?,
+4,For how long are access logs kept?,
+5,Do you hold a FedRAMP High authorization?,
+6,What is the address range of your management network?,
+7,Which certificate authority signs the certificates of your internal services?,
+8,"Because all of your monitoring is done by an outside provider, which provider is it?",

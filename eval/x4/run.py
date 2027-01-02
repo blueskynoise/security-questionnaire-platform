@@ -25,12 +25,23 @@ import gold
 from sqp.ai.providers.anthropic import render_items
 from sqp.knowledge.embedding import OnnxEmbedder
 from sqp.library.prompts import ARRANGE
-from sqp.normalization import topics
+from sqp.normalization import differences, topics
+
+
+# What each synthetic company calls itself. In the product this is the name of the workspace.
+COMPANY = {
+    "dev": "SynthCo",
+    "heldout": "SynthCo",
+    "holdout2": "Quillmoor Ledger Systems",
+    "holdout3": "Brindlewick",
+}
 
 
 def load(name: str) -> corpus.Corpus:
     if name in ("dev", "heldout"):
         return corpus.prepare(gold.synthco(name, "q50", 1))
+    if name == "holdout2":
+        return corpus.prepare(gold.holdout2())
     sys.path.insert(0, str(corpus.ROOT / "eval" / "holdout3"))
     import holdout3  # type: ignore[import-not-found]
 
@@ -38,15 +49,16 @@ def load(name: str) -> corpus.Corpus:
 
 
 class Session:
-    def __init__(self, root: Path, c: corpus.Corpus, model: str, rules: bool) -> None:
+    def __init__(self, root: Path, c: corpus.Corpus, model: str, rules: bool, company: str) -> None:
         self.root, self.c, self.rules = root, c, rules
         self.pending: list[str] = []
         self.read = 0
         for d in ("requests", "answers"):
             (root / d).mkdir(parents=True, exist_ok=True)
         ws = c.wordings
+        self.names = differences.names((t for w in ws for t in (w.text, w.question)), own=(company,))
         self.embed = OnnxEmbedder(model).embed
-        self.v = topics.unit(self.embed([w.text for w in ws]) + 0.5 * self.embed([w.question for w in ws]))
+        self.v = topics.unit(self.embed([w.about or w.text for w in ws]) + 0.5 * self.embed([w.question for w in ws]))
 
     def ask(self, ids: list[int]) -> topics.Judgement | None:
         if self.rules:
@@ -62,7 +74,8 @@ class Session:
             )
             self.pending.append(key)
             return None
-        return topics.check(json.loads(answer.read_text()), self.c.wordings, topics.numbering(items))
+        reply = json.loads(answer.read_text())
+        return topics.check(reply, self.c.wordings, topics.numbering(items), self.names)
 
     def arrange(self) -> topics.Arrangement:
         return topics.arrange(
@@ -183,7 +196,7 @@ if __name__ == "__main__":
     ap.add_argument("--show", type=int, default=12)
     ap.add_argument("--json", type=Path)
     o = ap.parse_args()
-    s = Session(o.dir, load(o.set), o.model, o.rules)
+    s = Session(o.dir, load(o.set), o.model, o.rules, COMPANY[o.set])
     made = s.arrange()
     if o.action == "step":
         chars = sum(len((o.dir / "requests" / f"{k}.md").read_text()) for k in s.pending)

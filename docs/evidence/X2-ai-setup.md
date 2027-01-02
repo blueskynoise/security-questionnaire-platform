@@ -25,7 +25,10 @@ draft. The server's key is set in the hosting platform in both cases.
 | One confirmed step makes drafting ready, and covers questionnaires added later | same | Pass |
 | Permission to build the library never authorizes drafting, and the reverse | same | Pass |
 | Revocations, holds and narrower authorizations win over the standing permission | same | Pass |
-| Only approved wording in force that is marked OK to share is covered; a new revision is not | same | Pass |
+| Only approved wording in force is covered; a new revision is not | same | Pass |
+| Permission for AI is the policy's own decision: statements under NDA can be left out as a class, internal ones are by default, restricted and undecided ones are never covered | same | Pass |
+| Single statements can be stopped, or allowed for one wording; a restricted one cannot be allowed | same | Pass |
+| The confirmation describes the policy that will apply, including what was chosen in Advanced | same | Pass |
 | Flagged answers stay withheld; one-by-one mode ignores the standing permission | same | Pass |
 | Everything missing is listed at once, each with its fix | same | Pass |
 | The connection test sends no workspace content and records only codes | same | Pass |
@@ -39,5 +42,5 @@ Viewed at 1100, 1280 and 1440 px. `x2/shots/` holds the page and the confirmatio
 
 - *Test connection* has not been run against the real provider: this environment's key is restricted by
   network policy. Its handling of each provider error is tested with the SDK's own error types.
-- An approver's *OK to share* now also allows use by the AI provider. This is a deliberate trade
-  (`12-data-processing-policy.md` §2.1), stated in the confirmation and reversible in Advanced.
+- *OK to share* no longer allows use by the AI provider, as it did in the first version of this page. The
+  workspace's policy decides that (`12-data-processing-policy.md` §2.1, evidence X9 §3).

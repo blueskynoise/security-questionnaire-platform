@@ -111,3 +111,18 @@ class SessionService:
         if except_session is not None:
             stmt = stmt.where(UserSession.id != except_session)
         db.execute(stmt.values(revoked_at=datetime.now(UTC)))
+
+
+def principal_of(db: Session, person_id: uuid.UUID) -> Principal | None:
+    """Someone's access as it is now, for work done later on their behalf: losing it stops that work."""
+    p = db.get(Person, person_id)
+    if p is None or p.status != "active":
+        return None
+    return Principal(
+        person_id=p.id,
+        display_name=p.display_name,
+        roles=parse_roles(p.roles),
+        restricted_access=p.restricted_access,
+        curation_access=p.curation_access,
+        processing_access=p.processing_access,
+    )

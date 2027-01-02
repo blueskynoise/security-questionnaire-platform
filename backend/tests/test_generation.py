@@ -1064,3 +1064,53 @@ def test_results_say_which_questions_are_still_being_drafted(w: World, admin_cli
     assert set(c.get(url).json()["pending"]) == {q["id"] for q in env.questions}
     assert env.execute(run) == "completed"
     assert c.get(url).json()["pending"] == []
+
+
+# --- a worker that died --------------------------------------------------------------------------------
+
+
+def ago(db: Any, run_id: str, minutes: int) -> None:
+    for table, col in (("generation_runs", "id"), ("generation_results", "run_id")):
+        cols = "created_at = {t}, started_at = {t}" if table == "generation_runs" else "updated_at = {t}"
+        t = f"now() - interval '{minutes} minutes'"
+        db.execute(text(f"update {table} set {cols.format(t=t)} where {col} = :id"), {"id": run_id})
+    db.commit()
+
+
+def test_a_retried_job_goes_on_where_a_dead_worker_stopped(w: World, admin_client: Any, db: Any) -> None:
+    """A deploy ends the worker while it drafts, and the job is retried."""
+    c = admin_client
+    env = ready_env(w, c, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    db.execute(
+        text("update generation_runs set status='running', started_at=now() where id=:i"), {"i": run["id"]}
+    )
+    db.commit()
+    assert env.execute(run) == "completed"  # the retried job goes on with what is still pending
+
+
+def test_a_stopped_run_whose_worker_died_is_over_some_day(w: World, admin_client: Any, db: Any) -> None:
+    c = admin_client
+    env = ready_env(w, c, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    db.execute(
+        text("update generation_runs set status='running', started_at=now() where id=:i"), {"i": run["id"]}
+    )
+    db.commit()
+    assert c.post(f"/api/generation/runs/{run['id']}/cancel").json()["status"] == "cancelling"
+    ago(db, run["id"], 60 * 24)
+    qid = run["questionnaire_id"]
+    seen = c.get(f"/api/generation/status/{qid}").json()["latest_run"]["status"]
+    assert seen not in ("queued", "running", "cancelling")  # the page offers nothing else while it is active
+
+
+def test_a_run_has_one_worker_at_a_time(w: World, admin_client: Any, db: Any) -> None:
+    from sqp.generation.runs import _alone
+
+    env = ready_env(w, admin_client, questions=("Is customer data encrypted at rest?",))
+    run = env.start()
+    with _alone(w.app.state.sessionmaker, uuid.UUID(run["id"])) as mine:
+        assert mine
+        assert env.execute(run) == "queued"  # a second copy of the job leaves it to the first
+    make, cfg = env.app.state.sessionmaker, env.app.state.settings
+    assert run_generation_job(run["id"], make, cfg, env.gateway()) == "completed"

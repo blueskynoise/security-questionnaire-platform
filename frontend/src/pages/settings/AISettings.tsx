@@ -68,6 +68,7 @@ function SetupSection({ s }: { s: Setup }) {
     ref: c?.credential_ref ?? "env:ANTHROPIC_API_KEY",
     answers: s.purposes.answers,
     library: s.purposes.library,
+    nda: s.include_nda,
   };
   const key = JSON.stringify(saved);
   const [v, setV] = useState(saved);
@@ -76,10 +77,10 @@ function SetupSection({ s }: { s: Setup }) {
   const [turningOff, setTurningOff] = useState(false);
   const on = s.purposes.answers || s.purposes.library;
   const connectionChanged = !c || v.provider !== saved.provider || v.model !== saved.model || (v.provider !== "deterministic" && v.ref !== saved.ref);
-  const dirty = connectionChanged ? !!c || v.answers || v.library : v.answers !== saved.answers || v.library !== saved.library;
+  const dirty = connectionChanged ? !!c || v.answers || v.library : v.answers !== saved.answers || v.library !== saved.library || (v.answers && v.nda !== saved.nda);
   const save = useMutation({
     mutationFn: (confirmed: boolean) =>
-      aiAdminApi.saveSetup({ provider: v.provider, model: v.model, credential_ref: v.provider === "deterministic" ? null : v.ref.trim(), answers: v.answers, library: v.library, confirm: confirmed }),
+      aiAdminApi.saveSetup({ provider: v.provider, model: v.model, credential_ref: v.provider === "deterministic" ? null : v.ref.trim(), answers: v.answers, library: v.library, include_nda: v.nda, confirm: confirmed }),
     onSuccess: (r) => {
       setConfirm(null);
       refresh();
@@ -183,6 +184,17 @@ function SetupSection({ s }: { s: Setup }) {
           {PURPOSES.map((p) => (
             <div key={p.key} className="flex flex-col gap-3 p-5">
               <Checkbox checked={v[p.key]} onChange={(e) => setV((x) => ({ ...x, [p.key]: e.target.checked }))} label={p.label} description={p.description} disabled={!s.can.manage} />
+              {p.key === "answers" && v.answers && (
+                <div className="pl-6">
+                  <Checkbox
+                    checked={v.nda}
+                    onChange={(e) => setV((x) => ({ ...x, nda: e.target.checked }))}
+                    label="Include statements for customers under NDA"
+                    description="AI reads approved statements only. Internal-only and restricted ones are never sent."
+                    disabled={!s.can.manage}
+                  />
+                </div>
+              )}
               {s.purposes[p.key] && v[p.key] && !s.one_by_one[p.key] && <PurposeState problems={s.readiness[p.key].problems.filter((x) => !sharedCodes.has(x.code))} waiting={shared.length > 0} canFix={s.can.manage} />}
               {s.purposes[p.key] && v[p.key] && s.one_by_one[p.key] && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6 text-sm text-warning">
@@ -317,7 +329,7 @@ function statementSummary({ approved, usable, stopped }: { approved: number; usa
   if (!approved) return "None approved yet";
   if (usable == null) return [`${approved} approved`, stopped.length ? `${stopped.length} stopped` : ""].filter(Boolean).join(", ");
   if (usable === approved) return `All ${approved} may be used`;
-  return `${usable} of ${approved} may be used. The others are not marked OK to share, or were stopped.`;
+  return `${usable} of ${approved} may be used. The others are internal, left out above, or were stopped.`;
 }
 
 function tally(items: AccessEntry[], noun: string, total = items.length): string {
