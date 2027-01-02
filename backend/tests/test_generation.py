@@ -7,9 +7,12 @@ eligibility, never overwriting, never approving, validation flags, limits, telem
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import socket
 import threading
+import time
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -731,7 +734,6 @@ def test_a_reply_is_read_as_it_arrives_through_the_real_client(monkeypatch: Any)
     import anthropic
     import httpx2 as httpx  # what this SDK is built on
 
-    from sqp.ai.providers import anthropic as adapter
     from sqp.ai.providers.base import _GATEWAY_TOKEN
 
     monkeypatch.setenv("SQP_AI_KEY_TEST", SECRET)
@@ -808,10 +810,57 @@ def test_a_reply_is_read_as_it_arrives_through_the_real_client(monkeypatch: Any)
 
     assert fails(Breaks(httpx.ReadTimeout("slow"))) == ("timeout", True, None)
     assert fails(Breaks(httpx.RemoteProtocolError("gone"))) == ("connection_error", True, None)
-    # One that keeps trickling is given up once it is slower than any useful reply.
+    # What the provider says went wrong after it had begun to answer. The HTTP status was 200 by then.
+    for kind, code in (
+        ("overloaded_error", "provider_status_529"),
+        ("api_error", "provider_status_500"),
+        ("rate_limit_error", "rate_limited"),
+    ):
+        broken = {"type": "error", "error": {"type": kind, "message": "details of the request"}}
+        assert fails(_sse(start, block, text("{"), broken)) == (code, True, None)
+    unknown = {"type": "error", "error": {"type": "something_new", "message": "x"}}
+    assert fails(_sse(start, unknown)) == ("provider_error", False, None)
+
+
+def test_a_reply_that_stands_still_is_given_up_although_the_connection_lives(monkeypatch: Any) -> None:
+    """Keep-alives reset the read timeout and never reach the code that reads the reply."""
+    import anthropic
+    import httpx2 as httpx
+
+    from sqp.ai.providers import anthropic as adapter
+    from sqp.ai.providers.base import _GATEWAY_TOKEN
+
+    monkeypatch.setenv("SQP_AI_KEY_TEST", SECRET)
     monkeypatch.setattr(adapter, "SLOWEST_TOKENS_PER_SECOND", float("inf"))
-    monkeypatch.setattr(adapter.time, "monotonic", iter([0.0, 1.0, 99.0]).__next__)
-    assert fails(whole) == ("timeout", True, None)
+    server = socket.create_server(("127.0.0.1", 0))
+    hung_up = threading.Event()
+
+    def serve() -> None:
+        with server, server.accept()[0] as c:
+            c.recv(65536)
+            c.sendall(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n")
+            with contextlib.suppress(OSError):
+                for _ in range(200):  # ten seconds
+                    c.sendall(_sse({"type": "ping"}))
+                    time.sleep(0.05)
+                return
+            hung_up.set()
+
+    threading.Thread(target=serve, daemon=True).start()
+    provider = AnthropicProvider(
+        1,
+        client_factory=lambda key, t: anthropic.Anthropic(
+            api_key=key,
+            max_retries=0,
+            base_url=f"http://127.0.0.1:{server.getsockname()[1]}",
+            http_client=httpx.Client(timeout=t, trust_env=False),
+        ),
+    )
+    begun = time.monotonic()
+    with pytest.raises(ProviderError) as e:
+        provider.complete(_fake_request(_GATEWAY_TOKEN))
+    assert (e.value.code, e.value.retryable, e.value.billed) == ("timeout", True, None)
+    assert time.monotonic() - begun < 5 and hung_up.wait(5)
 
 
 def _fake_request(token: Any) -> OutboundRequest:

@@ -32,6 +32,7 @@ from sqp.models import (
     LibraryResult,
     LibraryTopic,
     NormalizationRun,
+    Person,
     Proposal,
     ProposalSource,
 )
@@ -519,6 +520,17 @@ def test_a_build_ended_by_the_database_is_done_again(three: Library, monkeypatch
     model = Model(**PARAPHRASES)
     assert lib.build(model)["status"] == "completed" and len(calls) == 2
     assert len({r.items[0].id for r in model.requests}) == len(model.requests)  # nothing was sent twice
+    # Nor what could not be used: it is not kept, and the next library update may ask again, not this one.
+    calls.clear()
+    lib.add("2026-a", MFA, "Vendors sign confidentiality agreements.", "Laptops use full disk encryption.")
+    useless = Model(raw={"topics": 5})
+    run = lib.build(useless)
+    assert run["status"] == "completed" and len(calls) == 2
+    assert (
+        run["stats"]["ai"]["requests"]
+        == len(useless.requests)
+        == len({str([i.text for i in r.items]) for r in useless.requests})
+    )
 
 
 # --- Building again --------------------------------------------------------------------------------------
@@ -628,15 +640,39 @@ def test_two_questions_to_people_that_turn_out_to_be_one_keep_both_notes(lib: Li
     lib.build(Model())  # everything apart: nothing was recognized as the same
     asked = {p.topic_id: p for p in lib.statements() if p.proposed_statement in (MFA, MFA_2)}
     assert len(asked) == 2
+    people = [create_curator(lib.c, f"{x}@example.test", ["compliance"]) for x in ("sam", "kim")]
     with lib.app.state.sessionmaker() as db:
-        for tid, note in zip(asked, ("Asked Sam", "Asked Kim"), strict=True):
+        for tid, note, who in zip(asked, ("Asked Sam", "Asked Kim"), people, strict=True):
             row = db.get(LibraryTopic, tid)
-            row.status, row.note = "waiting", note
+            row.status, row.note, row.asked_id = "waiting", note, uuid.UUID(who)
         db.execute(delete(LibraryResult))  # as after a change of model: the same material is read again
         db.commit()
     lib.build(Model(**PARAPHRASES))
     [one] = lib.topics("waiting")
     assert one.id in asked and "Asked Sam" in one.note and "Asked Kim" in one.note
+    # A decision names one person. The other is not forgotten.
+    other = next(p for p in people if p != str(one.asked_id))
+    with lib.app.state.sessionmaker() as db:
+        assert f"Also put to {db.get(Person, uuid.UUID(other)).display_name}." in one.note
+
+
+def test_a_question_to_someone_stays_when_its_decision_is_divided(lib: Library) -> None:
+    lib.setup_ai()
+    said = (
+        "Access is reviewed by managers each quarter.",
+        "Laptops use full disk encryption.",
+        "Vendors sign confidentiality agreements.",
+    )
+    for n, more in (("2024-a", MFA), ("2025-b", PEN_YEAR), ("2025-c", "Logs are kept.")):
+        lib.add(n, *said, more)
+    lib.build(with_ai=False)
+    t = next(x for x in lib.topics() if len(lib.statements(x)) == 3)  # different answers to one question
+    url = f"/api/history/topics/{t.id}/ask"
+    assert lib.c.post(url, json={"revision": t.revision, "note": "Asked Sam"}).status_code == 200
+    lib.build(Model())  # read with AI, these are three decisions
+    [waiting] = lib.topics("waiting")
+    assert (waiting.id, waiting.note) == (t.id, "Asked Sam")
+    assert sum(len(lib.statements(x)) for x in lib.topics("open")) >= 2
 
 
 def test_turning_ai_off_keeps_the_library_as_it_was_arranged(three: Library) -> None:

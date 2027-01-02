@@ -11,10 +11,10 @@ import { Dialog } from "../../components/ui/Overlay";
 import { ProgressBar } from "../../components/ui/Page";
 import { useToast } from "../../components/ui/Toast";
 import { useAddress } from "../../lib/address";
-import { ApiError, type SessionInfo } from "../../lib/api";
+import { ApiError, peopleQuery, type SessionInfo } from "../../lib/api";
 import { formatNumber, plural } from "../../lib/format";
 import { HISTORY_KEY, LIBRARY_KEY, historyApi, type TopicCategory } from "../../lib/history";
-import { isTyping } from "../../lib/keys";
+import { covered, isTyping } from "../../lib/keys";
 import { KNOWLEDGE_KEY } from "../../lib/knowledge";
 import { REVIEW_KEY, reviewApi, settleBody, VIEW_LABELS, type BulkResult, type Draft, type Seen, type TopicDetail, type TopicPage, type View } from "../../lib/review";
 import { can } from "../../lib/session";
@@ -103,6 +103,10 @@ function Review({ session }: { session: SessionInfo }) {
     if (nextId) void qc.prefetchQuery({ queryKey: [...REVIEW_KEY, "one", nextId], queryFn: () => reviewApi.topic(nextId), staleTime: 10_000 });
   }, [nextId, qc]);
   const library = useQuery({ queryKey: LIBRARY_KEY, queryFn: historyApi.library });
+  const mayAsk = reviewer && can.readPeople(session);
+  useEffect(() => {
+    if (mayAsk) void qc.prefetchQuery(peopleQuery);
+  }, [mayAsk, qc]);
 
   // Where the keyboard is. The address follows a moment later, so quick presses count from here.
   const pos = useRef(currentId);
@@ -143,15 +147,19 @@ function Review({ session }: { session: SessionInfo }) {
 
   const undo = useMutation({
     mutationFn: (d: { id: string; revision: number }) => reviewApi.reopen(d.id, d.revision),
-    onSuccess: (t) => {
+    onMutate: () => window.location.href,
+    onSuccess: (t, _, from) => {
       setLast(null);
       qc.setQueryData([...REVIEW_KEY, "one", t.id], t);
       void qc.invalidateQueries({ queryKey: HISTORY_KEY });
       void qc.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
       const view = t.category === "kept_out" ? "kept_out" : null;
-      // Undo in the message works from any page, and leads back to the decision.
-      if (!go({ view, kind: null, topic: t.id })) navigate(`/review?${new URLSearchParams({ ...(view && { view }), topic: t.id })}`);
-      toast("Undone. It is open again.", "info");
+      const show = () => navigate(`/review?${new URLSearchParams({ ...(view && { view }), topic: t.id })}`);
+      // Undo in the message works from any page, and leads back to the decision. Someone who has gone on
+      // while it was being undone stays where they are.
+      const stayed = window.location.href === from;
+      if (stayed && !go({ view, kind: null, topic: t.id })) show();
+      toast("Undone. It is open again.", "info", stayed ? undefined : { label: "Show", onClick: show });
     },
     onError: (e) => toast(e.message, "danger"),
   });
@@ -210,7 +218,7 @@ function Review({ session }: { session: SessionInfo }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('[role="dialog"],[role="menu"]')) return;
+      if (covered()) return;
       // Keys decide only what is on screen: after a quick move, not until the next one has loaded.
       const shown = t?.id === pos.current;
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {

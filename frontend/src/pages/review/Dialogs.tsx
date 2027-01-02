@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { Alert, LoadingBlock } from "../../components/ui/Feedback";
 import { Checkbox, Field, Input, Select, Textarea } from "../../components/ui/Form";
 import { Dialog } from "../../components/ui/Overlay";
-import { api, type Person, type SessionInfo } from "../../lib/api";
+import { peopleQuery, type SessionInfo } from "../../lib/api";
 import { formatMonth, plural } from "../../lib/format";
 import { HISTORY_KEY, historyApi } from "../../lib/history";
 import { questionFor, type TopicDetail } from "../../lib/review";
@@ -13,7 +13,9 @@ import { can } from "../../lib/session";
 
 /** Waiting for someone. The app sends nothing: it writes the question and remembers who was asked. */
 export function AskDialog({ t, session, busy, onClose, onAsk }: { t: TopicDetail; session: SessionInfo; busy: boolean; onClose: () => void; onAsk: (person: string | null, note: string | null) => void }) {
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people"), enabled: can.readPeople(session) });
+  const people = useQuery({ ...peopleQuery, enabled: can.readPeople(session) });
+  // Until it is known who has an account, nobody types into a field that is about to become a list.
+  const known = !can.readPeople(session) || !people.isPending;
   const [person, setPerson] = useState(t.asked_id ?? "");
   const [who, setWho] = useState("");
   const [text, setText] = useState(() => t.note ?? questionFor(t));
@@ -56,7 +58,7 @@ export function AskDialog({ t, session, busy, onClose, onAsk }: { t: TopicDetail
         )}
         {!person && (
           <Field label={others.length ? "Their name" : "Whom are you asking?"}>
-            <Input value={who} onChange={(e) => setWho(e.target.value)} maxLength={200} placeholder="e.g. the infrastructure lead" />
+            <Input value={who} onChange={(e) => setWho(e.target.value)} maxLength={200} placeholder={known ? "e.g. the infrastructure lead" : "Loading people…"} disabled={!known} />
           </Field>
         )}
         <Field label="Question">

@@ -142,6 +142,11 @@ def test_a_plan_is_an_intention_only_when_someone_plans_to_do_something() -> Non
         "The team plans on moving to passkeys.",
         "Support for passkeys is planned.",
         "We are planning a second data center.",
+        "We have a plan to encrypt all backups.",
+        "Our plan is to encrypt all backups.",
+        "There are plans for SSO.",
+        "We plan SSO support for all customers.",
+        "We plan to test our incident response plan every quarter.",
     ):
         assert timing(text) == "planned", text
     for text in (
@@ -149,6 +154,9 @@ def test_a_plan_is_an_intention_only_when_someone_plans_to_do_something() -> Non
         "Customers on the Enterprise plan can bring their own keys.",
         "We have a plan to respond to security incidents.",
         "Our disaster recovery plan is tested every year.",
+        "The business continuity plan is to be followed in an emergency.",
+        "There are plans for disasters and outages.",
+        "Business and enterprise plans include SSO.",
         "Capacity planning is reviewed by the operations team.",
     ):
         assert timing(text) == "current", text

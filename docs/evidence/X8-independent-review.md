@@ -1,7 +1,8 @@
 # X8 — Independent review and a walk through a new workspace
 
-Status: **Tested** on synthetic data. Not Independently verified (D19): a separate session reviewed the
-code of X1–X7 without the author's conclusions, and the author fixed and tested what it found.
+Status: **Tested** on synthetic data. Not Independently verified (D19): separate sessions reviewed the code of
+X1–X7, and then the changes made in answer, and the author fixed and tested what they found. Nobody has
+reviewed the changes that answer the second review.
 
 ## 1. What the review found
 
@@ -37,6 +38,30 @@ the whole company and an extra choice on each costs more than it catches. The co
 
 **Left as it is.** People without restricted access see *how many* decisions are restricted, so that nobody
 believes the work is done. Listing a large library makes about a hundred small queries (80 ms).
+
+### The second review: of those changes
+
+Eleven findings, eight of them reproduced by the reviewer. All are changed.
+
+| | Finding | Now |
+|---|---|---|
+| 1 | Marking one statement of a decision as restricted showed the note about it, and the question to settle, to people without that access | Both go with the restricted statement, and the decision is counted and named again from what is left |
+| 2 | "We have a plan to encrypt all backups" was read as something that is done today | It is a plan. Only plans that exist are not: response plans, recovery plans, pricing plans |
+| 3 | A statement marked and then cleared no longer stood beside what it disagrees with, so both could be approved | It goes back to the decision it came from. If that was decided meanwhile, the decision is shown beside it. A mark also lasts when the library is updated |
+| 4 | A question to somebody was still lost when its decision divided into several | The part that keeps most of it keeps the question. When two join, both people are named |
+| 5 | An error the provider reports in the middle of a reply was not tried again, and was booked as free | It is tried again, and its cost counts as unknown |
+| 6 | A reply that stood still was never given up as long as the connection showed signs of life | It is given up after the same time as any other. Tested with a real connection |
+| 7 | Marking, splitting and merging still locked in the other order, as did two group actions | One order everywhere. If the database still ends a request, the person is asked to try again |
+| 8 | A build repeated after a deadlock paid again for replies it could not use | Only the step that failed is repeated |
+| 9 | *Undo* of *Start from this* took out a choice picked afterwards | Only the choice that came with the text. No test in the browser; the rule has its own |
+| 10 | A late *Undo* in Review pulled people back | They stay, and the message offers *Show* |
+| 11 | A published migration had been changed | It is as it was, and a new one follows it |
+
+The build server found two more, because it is slower than the machine this was written on: the field for
+whom to ask turned from a text field into a list while someone could be typing in it, and a selection in the
+library was lost while the list was loading again. Single keys in the library also worked behind an open
+dialog, where they changed what it was about. All three are fixed. The browser tests have since also passed
+on a machine kept busy on purpose.
 
 ## 2. Walking through a new workspace
 

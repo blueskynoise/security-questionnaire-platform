@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sqp.config import Settings, get_settings
 from sqp.core.authz import Principal
-from sqp.db import make_engine, make_sessionmaker
+from sqp.db import make_engine, make_sessionmaker, transient
 from sqp.models import Document, NormalizationRun
 from sqp.questionnaires.common import Ctx
 
@@ -26,17 +26,10 @@ _SYSTEM = uuid.UUID(int=0)
 TRANSIENT_ATTEMPTS = 4
 
 
-def _transient(exc: BaseException) -> bool:
-    from psycopg import errors as pg
-
-    kinds = (pg.DeadlockDetected, pg.SerializationFailure, pg.LockNotAvailable)
-    return isinstance(exc, kinds) or isinstance(getattr(exc, "orig", None), kinds)
-
-
 def again(exc: BaseException, attempt: int, what: str, ref: str) -> bool:
     """Whether to do a job over. A deadlock or a serialization failure between workers, or with someone who
     was deciding at that moment, rolled the work back completely, so it is simply done again."""
-    if not (_transient(exc) and attempt < TRANSIENT_ATTEMPTS):
+    if not (transient(exc) and attempt < TRANSIENT_ATTEMPTS):
         return False
     logger.warning("%s retried after %s", what, type(exc).__name__, extra={"ref": ref, "attempt": attempt})
     time.sleep(0.2 * attempt + random.random() * 0.3)  # noqa: S311 - jitter, not security
@@ -106,7 +99,7 @@ def _settle(make: sessionmaker[Session], cfg: Settings, did: uuid.UUID, owner: u
                 return
             except Exception as exc:
                 db.rollback()
-                if not (_transient(exc) and attempt < TRANSIENT_ATTEMPTS):
+                if not (transient(exc) and attempt < TRANSIENT_ATTEMPTS):
                     # The batch status is derived; the next settle (or the report) recomputes it.
                     logger.error(
                         "batch settle failed: %s %s",

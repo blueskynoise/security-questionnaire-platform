@@ -14,7 +14,8 @@ import { PageHeader } from "../../components/ui/Page";
 import { Tabs } from "../../components/ui/Tabs";
 import { useToast } from "../../components/ui/Toast";
 import { useAddress } from "../../lib/address";
-import { api, type Person, type Scope, type SessionInfo } from "../../lib/api";
+import { api, peopleQuery, type Scope, type SessionInfo } from "../../lib/api";
+import { covered, isTyping } from "../../lib/keys";
 import { cn } from "../../lib/cn";
 import { formatDate, formatDateTime, formatNumber, plural } from "../../lib/format";
 import {
@@ -60,11 +61,6 @@ const FRESH_TONE: Record<FreshnessState, Tone> = { current: "success", due_soon:
 
 function roles(s: SessionInfo): string[] {
   return s.person?.roles ?? [];
-}
-
-function isTyping(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  return !!el?.closest?.("input, textarea, select, [contenteditable], [role=dialog]");
 }
 
 export function FreshnessTag({ f }: { f: Freshness }) {
@@ -460,7 +456,7 @@ function KeyBind({ keys, enabled, run }: { keys: string; enabled: boolean; run: 
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (covered() || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === keys) {
         e.preventDefault();
         run();
@@ -483,7 +479,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 function Overview({ d, session, onDone }: { d: ItemDetail; session: SessionInfo; onDone: (d: ItemDetail) => void }) {
   const shown = d.approved ?? d.latest!;
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people"), enabled: can.readPeople(session) });
+  const people = useQuery({ ...peopleQuery, enabled: can.readPeople(session) });
   const edit = knowledgeCan.edit(roles(session));
   const patch = useMutation({
     mutationFn: (body: Parameters<typeof knowledgeApi.patch>[1]) => knowledgeApi.patch(d.id, body),
@@ -902,7 +898,7 @@ function Detail({ id, session, onChanged }: { id: string; session: SessionInfo; 
   const item = d.data;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || !item) return;
+      if (covered() || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || !item) return;
       if (e.key === "e" && knowledgeCan.edit(r) && item.status !== "archived") {
         e.preventDefault();
         setEditing(true);
@@ -1126,12 +1122,13 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.data]);
   useEffect(() => {
+    if (!list.data) return; // still loading: nothing is known to be gone
     setSelected((s) => {
       const visible = new Set(items.map((i) => i.id));
       const kept = [...s].filter((x) => visible.has(x));
       return kept.length === s.size ? s : new Set(kept);
     });
-  }, [items]);
+  }, [items, list.data]);
   const refresh = () => void qc.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY] });
   const bulk = useMutation({
     mutationFn: ({ action, reason }: { action: "suspend" | "archive" | "verify"; reason: string }) => knowledgeApi.bulk([...selected], action, reason || undefined),
@@ -1153,6 +1150,7 @@ export function CorpusPage({ session }: { session: SessionInfo }) {
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (covered()) return;
       if (e.key === "/" && !isTyping(e.target)) {
         e.preventDefault();
         searchRef.current?.focus();

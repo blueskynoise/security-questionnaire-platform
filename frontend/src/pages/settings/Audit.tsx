@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { DataTable } from "../../components/domain/DataTable";
 import { PermissionDenied } from "../../components/ui/Feedback";
 import { Segmented } from "../../components/ui/Page";
-import { api, type AuditEvent, type Person, type SessionInfo } from "../../lib/api";
+import { api, type AuditEvent, peopleQuery, type SessionInfo } from "../../lib/api";
 import { EVENT_LABELS, SUBJECT_LABELS } from "../../lib/audit";
 import { formatDateTime } from "../../lib/format";
 import type { Questionnaire } from "../../lib/questionnaires";
@@ -49,7 +49,7 @@ export function AuditPage({ session }: { session: SessionInfo }) {
     enabled: can.readAudit(session),
   });
   // Names for the ids in the events. The log itself stores only ids.
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people"), enabled: can.readPeople(session) });
+  const people = useQuery({ ...peopleQuery, enabled: can.readPeople(session) });
   const questionnaires = useQuery({
     queryKey: QUESTIONNAIRES_KEY,
     queryFn: () => api<Questionnaire[]>("/api/questionnaires"),

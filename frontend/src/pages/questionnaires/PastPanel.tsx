@@ -9,10 +9,9 @@ import { Input } from "../../components/ui/Form";
 import { useToast } from "../../components/ui/Toast";
 import { formatMonth, plural } from "../../lib/format";
 import { marked } from "../../lib/highlight";
-import { HISTORY_KEY, historyApi, type PastGroup } from "../../lib/history";
+import { HISTORY_KEY, historyApi, pastText, type PastGroup } from "../../lib/history";
 import type { Question } from "../../lib/questionnaires";
 import { decisionLabel, decisionLink } from "../../lib/search";
-import { pastText } from "../history/HistorySearch";
 
 /** What customers were told when they asked something like this. A record, so it is never cited and never
  *  used without a person: taking one over makes it that person's own unapproved draft. */

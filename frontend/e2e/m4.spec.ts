@@ -192,8 +192,10 @@ test("browse, search and filter the library from the keyboard", async () => {
   // Both that say "encrypted", and the one about TLS through its topic, Encryption.
   await expect(page.getByRole("list", { name: "Statements" }).getByRole("listitem")).toHaveCount(3);
   await page.getByLabel("Search the library").fill("");
+  await expect(page).not.toHaveURL(/q=/);
   await overdue.click();
   await expect(page).toHaveURL(/show=overdue/);
+  await expect(page.getByRole("list", { name: "Statements" }).getByText("Review overdue").first()).toBeVisible();
   await expect(page.getByRole("list", { name: "Statements" }).getByRole("listitem")).toHaveCount(3);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("x");
@@ -201,7 +203,12 @@ test("browse, search and filter the library from the keyboard", async () => {
   await page.keyboard.press("x");
   await expect(page.getByRole("group", { name: "Selected statements" })).toContainText("2 selected");
   await page.getByRole("group", { name: "Selected statements" }).getByRole("button", { name: "Still true" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Still true" }).click();
+  const dialog = page.getByRole("dialog", { name: "Confirm that 2 statements are still true" });
+  // Keys meant for the list don't change what the dialog is about.
+  await dialog.getByRole("button", { name: "Still true" }).focus();
+  await page.keyboard.press("x");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Still true" }).click();
   await expect(page.getByText("2 done")).toBeVisible();
   await expect(page.getByRole("list", { name: "Statements" }).getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: /^All \d/ }).click();

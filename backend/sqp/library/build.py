@@ -10,6 +10,7 @@ import itertools
 import logging
 import math
 import uuid
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -25,7 +26,7 @@ from sqp.config import Settings, get_settings
 from sqp.history import normalize, restriction
 from sqp.history import topics as decisions
 from sqp.history.ingest import history_ctx, refresh_families
-from sqp.history.jobs import system_ctx
+from sqp.history.jobs import again, system_ctx
 from sqp.knowledge import semantic
 from sqp.library import review
 from sqp.library.prompts import ARRANGE
@@ -184,22 +185,31 @@ def cancel(ctx: Ctx, run_id: uuid.UUID) -> dict[str, Any]:
 def execute(
     run_id: uuid.UUID, sessions: sessionmaker[Session], settings: Settings, gateway: AIGateway | None
 ) -> str:
-    """Read past answers in groups, then store the result in one transaction. Safe to run again: groups
-    already read are not sent again, and nothing is stored before the end."""
-    with sessions() as db:
-        run = db.get(NormalizationRun, run_id, with_for_update=True)
-        if run is None:
-            return "missing"
-        if run.status not in normalize.ACTIVE_RUNS:
-            return run.status
-        owner, config = run.requested_by, dict(run.config)
-        if run.status == "queued":
-            run.status, run.started_at = "running", utcnow()
-        ctx = system_ctx(db, settings, owner)
-        refresh_families(ctx)
-        restriction.classify_answers(db)
-        previous = _previous_blocks(db)
-        db.commit()
+    """Read past answers in groups, then store the result in one transaction. Nothing is stored before the
+    end. Each step with the database is repeated by itself when someone else was in its way, so that nothing
+    is ever read, or paid for, twice."""
+
+    def begin() -> tuple[uuid.UUID | None, dict[str, Any], list[list[str]]] | str:
+        with sessions() as db:
+            run = db.get(NormalizationRun, run_id, with_for_update=True)
+            if run is None:
+                return "missing"
+            if run.status not in normalize.ACTIVE_RUNS:
+                return run.status
+            owner, config = run.requested_by, dict(run.config)
+            if run.status == "queued":
+                run.status, run.started_at = "running", utcnow()
+            ctx = system_ctx(db, settings, owner)
+            refresh_families(ctx)
+            restriction.classify_answers(db)
+            previous = _previous_blocks(db)
+            db.commit()
+            return owner, config, previous
+
+    begun = _repeated(begin, run_id)
+    if isinstance(begun, str):
+        return begun
+    owner, config, previous = begun
 
     def note(stage: str, done: int = 0, total: int = 0) -> None:
         with sessions() as own:
@@ -251,56 +261,71 @@ def execute(
         db: Session, result: engine.Result, questions: dict[str, str], decided: Any
     ) -> decisions.Arranged:
         """The same arrangement again, from stored results, over the history as it is at this moment."""
-        again = Reader(sessions, settings, None, run_id, None, "")
-        again._known = reader._known
+        stored = Reader(sessions, settings, None, run_id, None, "")
+        stored._known = reader._known
         ws, clusters = topics.from_result(result, questions, decisions.KEPT_OUT)
-        arrangement = topics.arrange(ws, place.wordings(ws), again.ask(ws), previous, place.embed)
+        arrangement = topics.arrange(ws, place.wordings(ws), stored.ask(ws), previous, place.embed)
         made.append(arrangement)
         found.append(
             {
                 "wordings": len(ws),
-                "used": again.used,
+                "used": stored.used,
                 "blocks": [[ws[i].key for i in b] for b in arrangement.blocks],
             }
         )
         return decisions.arranged(result, ws, clusters, arrangement, decided)
 
-    note("storing")
-    with sessions() as db:
-        status = normalize.execute_run(system_ctx(db, settings, owner), run_id, plan)
-        run = db.get(NormalizationRun, run_id)
-        if status != "completed" or run is None or not made:
-            db.rollback()
-            return _cancelled(sessions, settings, run_id, owner) if status == "cancelling" else status
-        a = made[0]
-        run.blocks = found[0]["blocks"]
-        run.stats = {
-            **run.stats,
-            "model_calls": asked.get("requests", 0),
-            "ai": {
-                "wordings": found[0]["wordings"],
-                "wordings_not_readable": asked.get("wordings_not_readable", 0),
-                "groups": a.asked,
-                "groups_without_result": a.unanswered,
-                "groups_reused": asked.get("groups_reused", 0),
-                "requests": asked.get("requests", 0),
-                "input_tokens": asked.get("input_tokens", 0),
-                "output_tokens": asked.get("output_tokens", 0),
-                "corrections": dict(a.corrections),
-                "set_aside": len(a.set_aside),
-                "stopped": reader.stopped,
-                "stopped_message": STOP_MESSAGES.get(reader.stopped or ""),
-            },
-        }
-        if not a.unanswered:  # results for groups that no longer exist are of no further use
-            db.execute(
-                delete(LibraryResult).where(
-                    LibraryResult.key.notin_(found[0]["used"]),
-                    LibraryResult.created_at < utcnow() - timedelta(days=30),
+    def store() -> str:
+        made.clear()
+        found.clear()
+        with sessions() as db:
+            status = normalize.execute_run(system_ctx(db, settings, owner), run_id, plan)
+            run = db.get(NormalizationRun, run_id)
+            if status != "completed" or run is None or not made:
+                db.rollback()
+                return _cancelled(sessions, settings, run_id, owner) if status == "cancelling" else status
+            a = made[0]
+            run.blocks = found[0]["blocks"]
+            run.stats = {
+                **run.stats,
+                "model_calls": asked.get("requests", 0),
+                "ai": {
+                    "wordings": found[0]["wordings"],
+                    "wordings_not_readable": asked.get("wordings_not_readable", 0),
+                    "groups": a.asked,
+                    "groups_without_result": a.unanswered,
+                    "groups_reused": asked.get("groups_reused", 0),
+                    "requests": asked.get("requests", 0),
+                    "input_tokens": asked.get("input_tokens", 0),
+                    "output_tokens": asked.get("output_tokens", 0),
+                    "corrections": dict(a.corrections),
+                    "set_aside": len(a.set_aside),
+                    "stopped": reader.stopped,
+                    "stopped_message": STOP_MESSAGES.get(reader.stopped or ""),
+                },
+            }
+            if not a.unanswered:  # results for groups that no longer exist are of no further use
+                db.execute(
+                    delete(LibraryResult).where(
+                        LibraryResult.key.notin_(found[0]["used"]),
+                        LibraryResult.created_at < utcnow() - timedelta(days=30),
+                    )
                 )
-            )
-        db.commit()
-        return status
+            db.commit()
+            return status
+
+    note("storing")
+    return _repeated(store, run_id)
+
+
+def _repeated[T](step: Callable[[], T], run_id: uuid.UUID) -> T:
+    for attempt in itertools.count(1):
+        try:
+            return step()
+        except Exception as exc:
+            if not again(exc, attempt, "building the library", str(run_id)):
+                raise
+    raise AssertionError("unreachable")
 
 
 def _cancelled(
@@ -358,23 +383,19 @@ def run_build_job(
     settings: Settings | None = None,
     gateway: AIGateway | None = None,
 ) -> str:
-    from sqp.history.jobs import _factory, _sqlstate, again
+    from sqp.history.jobs import _factory, _sqlstate
 
     make = factory or _factory()
     cfg = settings or get_settings()
     rid = uuid.UUID(run_id)
-    for attempt in itertools.count(1):
-        try:
-            return execute(rid, make, cfg, gateway or gateway_for(make, cfg))
-        except Exception as exc:
-            # Type and SQLSTATE only: exception text can quote answers.
-            error_type = type(exc).__name__
-            if again(exc, attempt, "building the library", run_id):  # nothing read is sent a second time
-                continue
-            logger.error(
-                "building the library failed: %s %s", error_type, _sqlstate(exc), extra={"run_id": run_id}
-            )
-            break
+    try:
+        return execute(rid, make, cfg, gateway or gateway_for(make, cfg))
+    except Exception as exc:
+        # Type and SQLSTATE only: exception text can quote answers.
+        error_type = type(exc).__name__
+        logger.error(
+            "building the library failed: %s %s", error_type, _sqlstate(exc), extra={"run_id": run_id}
+        )
     with make() as db:
         run = db.get(NormalizationRun, rid)
         normalize.mark_run_failed(system_ctx(db, cfg, run.requested_by if run else None), rid, error_type)

@@ -13,7 +13,7 @@ import type { SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatMonth, formatNumber, plural } from "../../lib/format";
 import { marked } from "../../lib/highlight";
-import { HISTORY_KEY, historyApi, type PastGroup, type SearchHit } from "../../lib/history";
+import { HISTORY_KEY, historyApi, pastText, type PastGroup, type SearchHit } from "../../lib/history";
 import { isTyping } from "../../lib/keys";
 import { KNOWLEDGE_KEY, knowledgeApi, knowledgeCan } from "../../lib/knowledge";
 import { decisionLabel, decisionLink } from "../../lib/search";
@@ -22,7 +22,6 @@ import { useTyped } from "../../lib/typed";
 import { RestrictDialog } from "../review/Dialogs";
 
 const PAGE = 20;
-export const pastText = (h: Pick<SearchHit, "choice" | "answer">) => [h.choice && `${h.choice}.`, h.answer].filter(Boolean).join(" ");
 
 /** "21 questionnaires, Mar 2023 to Sep 2026" */
 function span(h: PastGroup): string {

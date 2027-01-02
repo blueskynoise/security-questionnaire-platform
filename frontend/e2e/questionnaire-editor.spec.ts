@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { hold } from "./hold";
 
 // The questionnaire editor as it is used for hours: a manual questionnaire pasted from a spreadsheet and
 // worked through at laptop sizes. Each defect found in the interactive review has its check here.
@@ -214,29 +215,6 @@ test("the layout is remembered", async () => {
 
 // --- Answers that arrive late ------------------------------------------------------------------------
 
-/** Holds the server's reply to one kind of request back until it is let go. */
-async function hold(url: RegExp) {
-  let release = () => {};
-  const gate = new Promise<void>((r) => (release = r));
-  let done = () => {};
-  const finished = new Promise<void>((r) => (done = r));
-  await page.route(
-    url,
-    async (route) => {
-      const response = await route.fetch();
-      await gate;
-      await route.fulfill({ response });
-      done();
-    },
-    { times: 1 },
-  );
-  return async () => {
-    release();
-    await finished;
-    await page.waitForLoadState("networkidle");
-  };
-}
-
 test("an approval that is confirmed late doesn't move someone who has gone on, nor take their typing", async () => {
   const headers = { "X-SQP-Client": "web", "X-CSRF-Token": decodeURIComponent((await page.context().cookies()).find((c) => c.name === "sqp_csrf")?.value ?? "") };
   const made = (await (await page.request.post("/api/questionnaires", { headers, data: { title: "Slow review (synthetic)", customer_name: "Fictional Insurer" } })).json()) as { id: string };
@@ -246,7 +224,7 @@ test("an approval that is confirmed late doesn't move someone who has gone on, n
   await page.keyboard.press("Enter");
   await page.keyboard.type("Yes.");
   await expect(page.getByText("All changes saved")).toBeVisible();
-  const arrives = await hold(/\/approve$/);
+  const arrives = await hold(page, /\/approve$/);
   await page.keyboard.press("Control+Enter");
   await list().getByRole("option").filter({ hasText: "Third?" }).click();
   await page.keyboard.press("Enter");
@@ -263,7 +241,7 @@ test("an approval that is confirmed late doesn't move someone who has gone on, n
 
 test("an approval that is confirmed after leaving doesn't pull anyone back", async () => {
   await page.keyboard.press("Escape");
-  const arrives = await hold(/\/approve$/);
+  const arrives = await hold(page, /\/approve$/);
   await page.keyboard.press("Control+Enter");
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Answer library" }).click();
   await expect(page).toHaveURL(/\/library/);

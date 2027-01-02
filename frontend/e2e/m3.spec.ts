@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { hold } from "./hold";
 
 // M3 journey at realistic volume: a generated synthetic corpus of 50 past questionnaires (about 4,700
 // answers, seven template layouts, copies, revisions, a duplicate file, a ZIP and unsupported, malformed
@@ -289,6 +290,24 @@ test("several answers to one question are one decision, and none of them is pick
   await page.getByLabel("Kind of decision").selectOption({ index: 0 });
 });
 
+test("an undo that is confirmed late leaves people where they went, and can show what it opened", async () => {
+  const before = (await question().textContent())!;
+  await page.keyboard.press("l");
+  await expect(page.getByText("Moved to Later.")).toBeVisible();
+  await movedFrom(before);
+  const arrives = await hold(page, /\/reopen$/);
+  await page.keyboard.press("u");
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Past answers" }).click();
+  await expect(page.getByRole("heading", { name: "Past answers", level: 1 })).toBeVisible();
+  await arrives();
+  const said = page.getByRole("status").filter({ hasText: "Undone. It is open again." });
+  await expect(said).toBeVisible();
+  await expect(page).toHaveURL(/\/past-answers/);
+  await said.getByRole("button", { name: "Show" }).click();
+  await expect(question()).toHaveText(before);
+  await page.waitForLoadState("networkidle");
+});
+
 test("a decision can wait, for later or for someone", async () => {
   let before = (await question().textContent())!;
   await page.keyboard.press("l");
@@ -298,7 +317,8 @@ test("a decision can wait, for later or for someone", async () => {
   await page.keyboard.press("q");
   const dialog = page.getByRole("dialog", { name: "Ask someone who knows" });
   await expect(dialog.getByLabel("Question")).toHaveValue(/What is true today/);
-  await dialog.getByLabel("Whom are you asking?").fill("the infrastructure lead");
+  // A list of people with an account, when there are any, and a name for everyone else.
+  await dialog.getByRole("textbox", { name: /^(Whom are you asking\?|Their name)$/ }).fill("the infrastructure lead");
   await axe(page, "ask dialog");
   await dialog.getByRole("button", { name: "Wait for the answer" }).click();
   await movedFrom(before);
@@ -425,6 +445,7 @@ test("while answering, what was said before is one tab away and becomes a draft,
   await expect(page.getByText("All changes saved")).toBeVisible();
   // Nor does it reach into an approved answer.
   await box.fill("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
   await panel.getByRole("button", { name: "Start from this" }).first().click();
   const undo = page.getByRole("status").filter({ hasText: "Added to your draft" }).last().getByRole("button", { name: "Undo" });
   await page.keyboard.press("Control+Enter");

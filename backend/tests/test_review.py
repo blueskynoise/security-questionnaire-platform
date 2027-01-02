@@ -6,14 +6,25 @@ exactly what was there."""
 
 from __future__ import annotations
 
+import threading
 import uuid
 from typing import Any
 
 import pytest
+from psycopg.errors import DeadlockDetected
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from sqp.library.review import _limit
-from sqp.models import Event, KnowledgeApproval, KnowledgeItem, KnowledgeRelation, LibraryTopic, Proposal
+from sqp.models import (
+    AnswerVersion,
+    Event,
+    KnowledgeApproval,
+    KnowledgeItem,
+    KnowledgeRelation,
+    LibraryTopic,
+    Proposal,
+)
 from tests.conftest import create_curator, login_ready, new_client
 from tests.m3_helpers import add_file, confirm_waiting, csv_bytes, drain, new_batch, report
 from tests.test_knowledge import set_settings
@@ -467,25 +478,130 @@ def test_nobody_locks_themselves_out_with_their_own_wording(rv: Review) -> None:
     assert done["outcome"]["items"][0]["display_id"] not in str(seen)
 
 
+def mark(rv: Review, text: str, on: bool = True) -> dict[str, Any]:
+    """Mark or clear the suggestion with this wording, and return the decision it is in afterwards."""
+    s = next(s for s in rv.about(text)["statements"] if s["text"] == text)
+    url = f"/api/history/candidates/{s['id']}/restriction"
+    r = rv.c.request("POST" if on else "DELETE", url, json={"reason": "Synthetic"})
+    assert r.status_code == 200, r.text
+    return rv.about(text)
+
+
 def test_a_restriction_set_by_hand_moves_the_decision_and_can_be_taken_back(rv: Review) -> None:
-    def mark(s: dict[str, Any], on: bool) -> None:
-        url = f"/api/history/candidates/{s['id']}/restriction"
-        r = rv.c.request("POST" if on else "DELETE", url, json={"reason": "Synthetic"})
-        assert r.status_code == 200, r.text
+    t = rv.about(REST)
+    assert mark(rv, REST)["id"] == t["id"] and rv.open(t["id"])["category"] == "kept_out"
+    assert t["id"] in [x["id"] for x in rv.rows(view="kept_out")["items"]]
+    mark(rv, REST, False)
+    assert rv.open(t["id"])["category"] == "ready" and t["id"] in [x["id"] for x in rv.rows()["items"]]
+
+
+def test_what_was_written_about_a_restricted_statement_goes_with_it(rv: Review) -> None:
+    both = rv.about(PEN_QUARTER)
+    note = "Is it really quarterly? Only one report was delivered."
+    assert rv.post(both, "ask", note=note).status_code == 200
+    moved = mark(rv, PEN_QUARTER)
+    assert moved["id"] != both["id"] and (moved["category"], moved["note"]) == ("kept_out", note)
+    assert moved["decide"] == both["decide"]
+    # The others stay a decision for everyone, and nothing in it tells what left.
+    other = Review(rv.lib, signed_in(rv.lib, "reader@example.test", "compliance"))
+    left = other.open(both["id"])
+    assert [s["text"] for s in left["statements"]] == [PEN_YEAR] and left["status"] == "waiting"
+    assert (left["note"], left["decide"], left["relation"], left["category"]) == (
+        None,
+        None,
+        "single",
+        "ready",
+    )
+    assert (left["questionnaires"], left["sources"], both["questionnaires"]) == (2, 2, 3)
+    seen = other.open(moved["id"])
+    assert seen["note"] is None and seen["decide"] is None and "uarterly" not in str(seen)
+
+
+def test_clearing_a_restriction_puts_the_disagreement_back(rv: Review) -> None:
+    both = rv.about(PEN_YEAR)
+    alone = mark(rv, PEN_YEAR)["id"]
+    again = mark(rv, PEN_YEAR, False)
+    assert again["id"] == both["id"] and again["relation"] == "conflict" and again["decide"] == both["decide"]
+    assert {s["text"] for s in again["statements"]} == {PEN_YEAR, PEN_QUARTER}
+    assert (again["questionnaires"], again["category"]) == (both["questionnaires"], "conflict")
+    assert rv.c.get(f"/api/history/topics/{alone}").status_code == 404
+    r = rv.settle(again, *(rv.choice(s, accurate=True, shareable=True) for s in again["statements"]))
+    assert error(r) == (409, "statements_disagree")
+
+
+def test_a_restriction_set_by_hand_lasts_when_the_library_is_updated(rv: Review) -> None:
+    both, alone = rv.about(PEN_YEAR), mark(rv, PEN_YEAR)
+    for ai in (True, False):
+        rv.lib.build(Model(**PARAPHRASES, scope=""), with_ai=ai)
+        now = rv.about(PEN_YEAR)
+        assert (now["id"], now["category"]) == (alone["id"], "kept_out"), ai
+        assert [s["text"] for s in rv.open(both["id"])["statements"]] == [PEN_QUARTER], ai
+    assert mark(rv, PEN_YEAR, False)["relation"] == "conflict"
+    assert {s["text"] for s in rv.about(PEN_YEAR)["statements"]} == {PEN_YEAR, PEN_QUARTER}
+
+
+def test_clearing_after_the_rest_was_decided_shows_that_decision_beside_it(rv: Review) -> None:
+    mark(rv, PEN_YEAR)
+    left = rv.about(PEN_QUARTER)
+    assert rv.settle(left, rv.choice(left["statements"][0], accurate=True)).status_code == 200
+    now = mark(rv, PEN_YEAR, False)
+    assert now["id"] != left["id"] and now["category"] == "conflict"
+    assert [x["text"] for x in now["earlier"]] == [PEN_QUARTER]
+
+
+def test_marking_a_past_answer_sets_apart_what_rests_on_it(rv: Review) -> None:
+    both = rv.about(PEN_QUARTER)
+    w = next(s for s in both["statements"] if s["text"] == PEN_QUARTER)["wordings"][0]
+    with rv.lib.app.state.sessionmaker() as db:
+        answer = db.scalar(
+            select(AnswerVersion.id).where(AnswerVersion.display_id == w["examples"][0]["hist_id"])
+        )
+    r = rv.c.post(f"/api/history/answers/{answer}/restriction", json={"reason": "Synthetic"})
+    assert r.status_code == 200, r.text
+    other = Review(rv.lib, signed_in(rv.lib, "reader@example.test", "compliance"))
+    left = other.open(both["id"])
+    assert left["can"]["decide"] and [s["text"] for s in left["statements"]] == [PEN_YEAR]
+
+
+def test_two_people_at_the_same_decision_never_end_in_an_error(rv: Review) -> None:
+    """Every action takes the decision before its suggestions. Marking and splitting did it the other way
+    round, and then the database ended one of the two requests."""
+    other = signed_in(rv.lib, "second@example.test", "compliance")
+    for n in range(6):
+        t = rv.about(PEN_YEAR)
+        s = next(s for s in t["statements"] if s["text"] == PEN_YEAR)
+        later = f"/api/history/topics/{t['id']}/defer"
+        seen: list[int] = []
+        gate = threading.Barrier(2)
+
+        def go(
+            c: Any, method: str, url: str, body: dict[str, Any], gate: Any = gate, seen: Any = seen
+        ) -> None:
+            gate.wait(5)
+            seen.append(c.request(method, url, json=body).status_code)
+
+        what = ("POST", f"/api/history/candidates/{s['id']}/restriction", {"reason": "Synthetic"})
+        pair = [
+            threading.Thread(target=go, args=(rv.c, *what)),
+            threading.Thread(target=go, args=(other, "POST", later, {"revision": t["revision"]})),
+        ]
+        for x in pair:
+            x.start()
+        for x in pair:
+            x.join(20)
+        assert len(seen) == 2 and max(seen) < 500, (n, seen)
+        now = mark(rv, PEN_YEAR, False)
+        if now["status"] != "open":
+            assert rv.post(now, "reopen").status_code == 200
+
+
+def test_a_collision_the_database_ends_asks_to_try_again(rv: Review, monkeypatch: pytest.MonkeyPatch) -> None:
+    def collide(*_: Any, **__: Any) -> Any:
+        raise OperationalError("update", {}, DeadlockDetected())
 
     t = rv.about(REST)
-    mark(t["statements"][0], True)
-    assert rv.open(t["id"])["category"] == "kept_out"
-    assert t["id"] in [x["id"] for x in rv.rows(view="kept_out")["items"]]
-    mark(t["statements"][0], False)
-    assert rv.open(t["id"])["category"] == "ready" and t["id"] in [x["id"] for x in rv.rows()["items"]]
-    # One of several: it leaves the others, which anyone may still decide.
-    both = rv.about(PEN_YEAR)
-    year = next(s for s in both["statements"] if s["text"] == PEN_YEAR)
-    mark(year, True)
-    left, moved = rv.open(both["id"]), rv.about(PEN_YEAR)
-    assert [s["text"] for s in left["statements"]] == [PEN_QUARTER] and left["relation"] == "single"
-    assert moved["id"] != both["id"] and moved["category"] == "kept_out"
+    monkeypatch.setattr("sqp.library.review.defer", collide)
+    assert error(rv.post(t, "defer")) == (409, "busy")
 
 
 def test_roles_limit_each_judgement(rv: Review) -> None:

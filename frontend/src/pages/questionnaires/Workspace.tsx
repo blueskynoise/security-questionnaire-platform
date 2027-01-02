@@ -31,9 +31,9 @@ import { useToast } from "../../components/ui/Toast";
 import { useAddress } from "../../lib/address";
 import { api, ApiError, type SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { isTyping } from "../../lib/keys";
+import { covered, isTyping } from "../../lib/keys";
 import type { Run } from "../../lib/generation";
-import type { PastGroup } from "../../lib/history";
+import { beginWith, takeBack, type PastGroup } from "../../lib/history";
 import { knowledgeApi, knowledgeCan, type Persistence } from "../../lib/knowledge";
 import { MOD_KEY } from "../../lib/platform";
 import { usePref } from "../../lib/prefs";
@@ -45,7 +45,6 @@ import { AddQuestionsDialog } from "./AddQuestions";
 import { AnswerEditor } from "./AnswerEditor";
 import { DetailsPanel } from "./DetailsPanel";
 import { EditDetailsDialog } from "./EditDetails";
-import { pastText } from "../history/HistorySearch";
 import { ExportDialog } from "./ExportDialog";
 import { AiResult, GenerationBar, useGeneration } from "./GenerationPanel";
 import { Citations, KnowledgePanel, PersistenceChoice } from "./KnowledgePanel";
@@ -191,23 +190,19 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   };
   /** A past answer as the beginning of this one: the person's own draft, unapproved and without a citation. */
   const startFrom = (x: Question, h: PastGroup) => {
-    const before = draftOf(x.id)?.text ?? x.current?.text ?? "";
-    // The yes or no goes where this question wants it, and stays in the text when it has no place for one:
-    // "Partial" is half of what was said.
-    const options = x.slots.includes("choice") ? (x.constraints.choice?.allowed_values ?? []) : [];
-    const option = h.choice && options.find((o) => o.toLowerCase() === h.choice!.trim().toLowerCase());
-    const said = (option && h.answer?.trim()) || pastText(h);
-    const written = before.trim() ? `${before.trimEnd()}\n${said}` : said;
-    const unpicked = !(draftOf(x.id)?.choice ?? x.current?.choice ?? "").trim();
-    edit(x, { text: written, ...(option && unpicked ? { choice: option } : {}) });
+    const written = (q: Question) => ({ text: draftOf(q.id)?.text ?? q.current?.text ?? "", choice: draftOf(q.id)?.choice ?? q.current?.choice ?? null });
+    const before = written(x);
+    const added = beginWith(h, x.slots.includes("choice") ? (x.constraints.choice?.allowed_values ?? []) : [], before);
+    edit(x, added);
     toast("Added to your draft. Check that it is still true.", "info", {
       label: "Undo",
       onClick: () => {
-        // Saved by now, perhaps, and perhaps written on since: then it is the person's own text.
+        // Saved by now, perhaps, and perhaps written on since.
         const now = fresh(x);
         if (isResolved(now)) return toast("This question has been decided since, so nothing was taken out.", "info");
-        if ((draftOf(x.id)?.text ?? now.current?.text ?? "") !== written) return toast("You have changed the answer since, so nothing was taken out.", "info");
-        edit(now, { text: before, ...(option && unpicked ? { choice: null } : {}) });
+        const back = takeBack(added, before, written(now));
+        if (!back) return toast("You have changed the answer since, so nothing was taken out.", "info");
+        edit(now, back);
       },
     });
   };
@@ -391,7 +386,7 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   // Keyboard map. Single keys act only when not typing; Ctrl/⌘+Enter and Esc work everywhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('[role="dialog"],[role="menu"]')) return;
+      if (covered()) return;
       const typing = isTyping(e.target);
       const x = current;
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {

@@ -15,16 +15,24 @@ import hashlib
 import uuid
 from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from sqp.history.restriction import RESTRICTED_FLAGS, text_flags
 from sqp.ids import uuid7
-from sqp.models import LibraryTopic, Proposal, ProposalSource
+from sqp.models import (
+    AnswerVersion,
+    LibraryTopic,
+    Person,
+    Proposal,
+    ProposalSource,
+    Question,
+    Questionnaire,
+)
 from sqp.models._types import utcnow
 from sqp.normalization import engine, topics
 from sqp.normalization.text import content_stems, digest
@@ -41,6 +49,11 @@ HIGH_RISK = frozenset(
 
 # Wordings kept out of the library unless someone decides otherwise.
 KEPT_OUT = RESTRICTED_FLAGS | {"embedded_instructions"}
+# Where a restricted suggestion stood before it was set apart, so that clearing it puts it back beside what it
+# disagrees with. Kept in the decision's measures.
+APART = "apart"
+# The relation that needs the most care comes first.
+_RELATIONS = ("conflict", "strength", "time", "scope", "question", "similar", "single")
 
 
 @dataclass
@@ -74,6 +87,8 @@ class Group:
     origin: str = "rules"
     kept_out: bool = False
     context: list[uuid.UUID] = field(default_factory=list)  # candidates already decided on this subject
+    apart_from: Group | None = None  # the decision this restricted wording would belong to
+    apart_relation: str = "single"
 
 
 @dataclass
@@ -130,9 +145,35 @@ def category(g: Group, newest: date | None, latest: date | None) -> str:
     return "choice" if len(g.drafts) > 1 else "ready"
 
 
-def _score(g: Group, questionnaires: int) -> int:
+def _score(relation: str, area: str, questionnaires: int) -> int:
     """How much deciding this helps: how many customers ask, and what a wrong answer could cost."""
-    return 10 * questionnaires + 15 * (g.relation in ("conflict", "strength")) + 10 * (g.area in HIGH_RISK)
+    return 10 * questionnaires + 15 * (relation in ("conflict", "strength")) + 10 * (area in HIGH_RISK)
+
+
+def set_apart(groups: Sequence[Group], questions: dict[str, str]) -> list[Group]:
+    """Wording that someone marked as restricted stands alone, like wording the engine recognizes. What was
+    written about all statements of a decision goes with it, because it can tell what the wording says."""
+    out: list[Group] = []
+    for g in groups:
+        closed = [d for d in g.drafts if d.flags & KEPT_OUT]
+        rest = [d for d in g.drafts if not d.flags & KEPT_OUT]
+        if g.kept_out or not closed:
+            out.append(g)
+            continue
+        home = None
+        if rest:
+            home = replace(
+                g,
+                question=questions.get(rest[0].wording.record, ""),
+                drafts=rest,
+                relation="single" if len(rest) == 1 else g.relation,
+                decide="",
+            )
+            out.append(home)
+        for d in closed:
+            out.append(replace(g, drafts=[d], relation="single", kept_out=True, apart_from=home))
+            out[-1].apart_relation = g.relation
+    return out
 
 
 # --- Without AI -------------------------------------------------------------------------------------
@@ -311,6 +352,19 @@ def absorb(db: Session, found: dict[uuid.UUID, set[str]]) -> list[dict[str, Any]
 # --- Storing ----------------------------------------------------------------------------------------
 
 
+def hold(db: Session, ids: Collection[uuid.UUID | None]) -> dict[uuid.UUID, LibraryTopic]:
+    """Lock some decisions, in the one order everything uses, before anything about their suggestions."""
+    db.flush()  # reading them again must not undo what this request has changed
+    rows = db.scalars(
+        select(LibraryTopic)
+        .where(LibraryTopic.id.in_([i for i in ids if i]))
+        .order_by(LibraryTopic.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return {t.id: t for t in rows}
+
+
 def lock(db: Session) -> None:
     """Hold every live decision while an analysis replaces suggestions. Deciding locks a decision first and
     its suggestions second; doing it the other way round here would let the two wait for each other."""
@@ -331,7 +385,8 @@ def store(
 ) -> tuple[list[uuid.UUID], dict[str, int]]:
     """Write the topics and return the topic of each group. `replaced` maps topics that lost open
     candidates to this analysis to the wordings they covered: the topic that now holds most of them keeps
-    its number, its note and whoever was asked, however much has been added to it."""
+    its number, its note and whoever was asked, however much has been added to it. A question to someone is
+    never dropped while any of its wordings is still to decide."""
     sizes = [set().union(*(d.digests for d in g.drafts)) for g in groups]
     asked = {
         t.id: t
@@ -348,7 +403,7 @@ def store(
         near = Counter(t for k in have for t in holders.get(k, ()))
         for tid, both in near.items():
             share = both / len(replaced[tid])
-            if share >= 0.5:
+            if share >= 0.5 or tid in asked:
                 pairs.append((tid not in asked, -share, -both / len(have), n, str(tid), tid))
     same: dict[int, uuid.UUID] = {}
     taken: set[uuid.UUID] = set()
@@ -364,6 +419,8 @@ def store(
             continue
         taken.add(tid)
     ids = [same.get(n) or uuid7() for n in range(len(groups))]
+    place = {id(g): i for g, i in zip(groups, ids, strict=True)}
+    rows: list[LibraryTopic] = []
     fresh = iter(next_display_ids(db, "topic_display_seq", "T", len(groups) - len(same)))
     kept = {t.id: t for t in db.scalars(select(LibraryTopic).where(LibraryTopic.id.in_(taken)))}
     for n, g in enumerate(groups):
@@ -376,16 +433,28 @@ def store(
         else:
             row.revision += 1
         for tid in joins[n]:
-            row.note = "\n\n".join(x for x in (row.note, asked[tid].note) if x) or None
-            row.asked_id = row.asked_id or asked[tid].asked_id
+            other = asked[tid]
+            row.note = _joined(row.note, _also_asked(db, row, other), other.note)
+            row.asked_id = row.asked_id or other.asked_id
         row.run_id = run_id
         row.key = stable_key(sizes[n])
         row.question, row.area, row.relation = g.question[:500], g.area, g.relation
         row.decide, row.origin = g.decide, g.origin
         row.category = category(g, newest, latest)
-        row.score = _score(g, m["questionnaires"])
+        row.score = _score(g.relation, g.area, m["questionnaires"])
         row.priority = {**m, "statements": len(g.drafts)}
+        if g.apart_from is not None:
+            row.priority[APART] = {"from": str(place[id(g.apart_from)]), "relation": g.apart_relation}
         row.context = [str(c) for c in g.context]
+        rows.append(row)
+    # A note about wording that has since been recognized as restricted goes where that wording went.
+    closed = {k: n for n, g in enumerate(groups) if g.kept_out for k in sizes[n]}
+    for row, g in zip(rows, groups, strict=True):
+        went = {closed[k] for k in replaced.get(row.id, ()) if k in closed}
+        if row.note and went and not g.kept_out:
+            for n in went:
+                rows[n].note = _joined(rows[n].note, row.note)
+            row.note = None
     db.flush()
     gone = set(replaced) - set(same.values())
     dropped = 0
@@ -410,6 +479,18 @@ def store(
         "topics_replaced": dropped,
         **{f"topics_{k}": v for k, v in counts.items()},
     }
+
+
+def _joined(*notes: str | None) -> str | None:
+    return "\n\n".join(dict.fromkeys(x for x in notes if x)) or None
+
+
+def _also_asked(db: Session, row: LibraryTopic, other: LibraryTopic) -> str | None:
+    """Two questions to two people can turn out to be one decision, which names one of them."""
+    if not row.asked_id or not other.asked_id or row.asked_id == other.asked_id:
+        return None
+    person = db.get(Person, other.asked_id)
+    return f"Also put to {person.display_name}." if person else None
 
 
 def attach(db: Session, p: Proposal, question: str, beside: uuid.UUID | None = None) -> None:
@@ -437,36 +518,146 @@ def attach(db: Session, p: Proposal, question: str, beside: uuid.UUID | None = N
     db.flush()
 
 
-def rehouse(db: Session, proposal_id: uuid.UUID) -> None:
-    """After someone marked or cleared a suggestion: restricted wording stands alone, and its decision is
-    listed with the restricted ones. What is no longer restricted is an ordinary decision again."""
-    p = db.get(Proposal, proposal_id)
-    if p is None or p.topic_id is None or p.status not in ("open", "deferred"):
-        return
-    row = db.get(LibraryTopic, p.topic_id, with_for_update=True)
-    if row is None:
-        return
-    closed = bool(KEPT_OUT & set(p.flags))
-    others = list(
+def resting_on(db: Session, answers: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """The decisions with a suggestion that rests on one of these past answers."""
+    rows = db.scalars(
+        select(Proposal.topic_id)
+        .join(ProposalSource, ProposalSource.proposal_id == Proposal.id)
+        .where(
+            ProposalSource.answer_version_id.in_(answers), Proposal.status.notin_(("superseded", "merged"))
+        )
+        .distinct()
+    )
+    return {i for i in rows if i is not None}
+
+
+def _live(db: Session, topic_id: uuid.UUID) -> list[Proposal]:
+    return list(
         db.scalars(
-            select(Proposal).where(
-                Proposal.topic_id == row.id,
-                Proposal.id != p.id,
-                Proposal.status.notin_(("superseded", "merged")),
-            )
+            select(Proposal)
+            .where(Proposal.topic_id == topic_id, Proposal.status.notin_(("superseded", "merged")))
+            .order_by(Proposal.display_id)
         )
     )
-    if closed and others:
-        attach(db, p, row.question)
-        row.priority = {**row.priority, "statements": len(others)}
-        if len(others) == 1:
-            row.relation = "single"
-            row.category = "ready" if row.category == "choice" else row.category
-    elif closed:
+
+
+def _remeasure(db: Session, row: LibraryTopic, members: Sequence[Proposal]) -> None:
+    """Count again what a decision rests on, after a suggestion joined or left it."""
+    found = db.execute(
+        select(
+            ProposalSource.claim_text,
+            ProposalSource.answer_version_id,
+            Question.text,
+            func.coalesce(Questionnaire.family_id, Questionnaire.id),
+            Questionnaire.received_at,
+        )
+        .join(AnswerVersion, AnswerVersion.id == ProposalSource.answer_version_id)
+        .join(Question, Question.id == AnswerVersion.question_id)
+        .join(Questionnaire, Questionnaire.id == Question.questionnaire_id)
+        .where(ProposalSource.proposal_id.in_([p.id for p in members]))
+    ).all()
+    dates = [r[4].date() for r in found if r[4]]
+    row.priority = {
+        **{k: v for k, v in row.priority.items() if k == APART},
+        "occurrences": len({(r[3], digest(r[2]), digest(r[0])) for r in found}),
+        "questionnaires": len({r[3] for r in found}),
+        "sources": len({r[1] for r in found}),
+        "distinct_wordings": len({digest(r[0]) for r in found}),
+        "newest": max(dates).isoformat() if dates else None,
+        "oldest": min(dates).isoformat() if dates else None,
+        "statements": len(members),
+    }
+    row.score = _score(row.relation, row.area, row.priority["questionnaires"])
+
+
+def _kind(relation: str, statements: int, before: str) -> str:
+    """The kind of a decision after a suggestion joined or left it."""
+    if relation in ("conflict", "strength"):
+        return "conflict"
+    if relation in ("time", "scope"):
+        return "outdated" if relation == "time" else "scope"
+    if before in ("outdated", "expert"):
+        return before
+    return "choice" if statements > 1 else "ready"
+
+
+def part(db: Session, topic_id: uuid.UUID) -> None:
+    """After someone marked suggestions as restricted: each of them stands alone, listed with the restricted
+    ones, and the others stay a decision for everyone. The note and the question to settle go with the
+    restricted ones, because they can tell what was marked. The caller holds the decision."""
+    row = db.get(LibraryTopic, topic_id)
+    if row is None or row.status not in ACTIVE:
+        return
+    db.flush()
+    members = _live(db, row.id)
+    closed = [p for p in members if KEPT_OUT & set(p.flags) and p.status in ("open", "deferred")]
+    rest = [p for p in members if p not in closed]
+    if not closed:
+        return
+    if not rest:
         row.category = "kept_out"
-    elif row.category == "kept_out":
-        row.category = "ready"
+        row.revision += 1
+        db.flush()
+        return
+    for p in closed:
+        attach(db, p, row.question)
+        own = db.get(LibraryTopic, p.topic_id)
+        assert own is not None
+        own.priority = {**own.priority, APART: {"from": str(row.id), "relation": row.relation}}
+        own.area, own.decide, own.note, own.context = row.area, row.decide, row.note, list(row.context)
+        if p.status == "deferred":
+            own.status, own.decided_by, own.decided_at = "deferred", row.decided_by, row.decided_at
+    row.note, row.decide = None, ""
+    asked = db.scalar(
+        select(Question.text)
+        .join(AnswerVersion, AnswerVersion.question_id == Question.id)
+        .where(AnswerVersion.id == rest[0].wording_source_id)
+    )
+    row.question = (asked or rest[0].edited_statement or rest[0].proposed_statement)[:500]
+    row.relation = "single" if len(rest) == 1 else row.relation
+    row.category = _kind(row.relation, len(rest), row.category)
+    _remeasure(db, row, rest)
     row.revision += 1
+    db.flush()
+
+
+def origin(db: Session, topic_id: uuid.UUID | None) -> uuid.UUID | None:
+    """The decision a restricted suggestion was set apart from."""
+    row = db.get(LibraryTopic, topic_id) if topic_id else None
+    apart = row.priority.get(APART) if row is not None else None
+    return uuid.UUID(apart["from"]) if apart else None
+
+
+def rejoin(db: Session, p: Proposal) -> None:
+    """After a restriction was cleared as incorrect: the suggestion goes back to the decision it came from, so
+    that nobody approves it without seeing what it disagrees with. The caller holds both decisions."""
+    own = db.get(LibraryTopic, p.topic_id) if p.topic_id else None
+    if own is None or own.status not in ACTIVE or KEPT_OUT & set(p.flags):
+        return
+    apart = own.priority.get(APART)
+    home = db.get(LibraryTopic, uuid.UUID(apart["from"])) if apart else None
+    own.priority = {k: v for k, v in own.priority.items() if k != APART}
+    own.revision += 1
+    alone = len(_live(db, own.id)) == 1
+    if not apart or home is None or home.status == "superseded" or not alone:
+        own.category = _kind(own.relation, own.priority.get("statements", 1), "ready")
+    elif home.status == "settled":
+        # Decided without it. It is judged beside what was decided.
+        own.relation = apart["relation"]
+        own.category = _kind(own.relation, 1, "ready")
+        own.context = list(dict.fromkeys([*own.context, *(str(x.id) for x in _live(db, home.id))]))
+    else:
+        p.topic_id = home.id
+        own.status = "superseded"
+        db.flush()
+        home.relation = min(home.relation, apart["relation"], key=_RELATIONS.index)
+        home.note, home.decide = _joined(home.note, own.note), home.decide or own.decide
+        members = _live(db, home.id)
+        home.category = _kind(home.relation, len(members), home.category)
+        _remeasure(db, home, members)
+        if home.status == "deferred" and p.status == "open":
+            home.status, home.decided_by, home.decided_at = "open", None, None
+        home.revision += 1
     db.flush()
 
 

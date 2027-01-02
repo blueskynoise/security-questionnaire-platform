@@ -438,3 +438,25 @@ export const historyApi = {
   /** Every time one wording was given. */
   said: (answerVersionId: string) => api<{ total: number; items: SearchHit[] }>(`/api/history/search?same_as=${answerVersionId}&limit=50`),
 };
+
+/** A past answer in one line: what was picked, and what was said. */
+export const pastText = (h: { choice: string | null; answer: string | null }) => [h.choice?.trim() && `${h.choice.trim()}.`, h.answer].filter(Boolean).join(" ");
+
+interface Written {
+  choice?: string | null;
+  text: string;
+}
+/** A past answer as the beginning of a draft. The yes or no goes where the question wants it, and stays in the text
+ *  when it has no place for one: "Partial" is half of what was said. A choice already made is kept. */
+export function beginWith(h: { choice: string | null; answer: string | null }, options: string[], before: Written): Written {
+  const option = h.choice ? options.find((o) => o.toLowerCase() === h.choice!.trim().toLowerCase()) : undefined;
+  const said = (option && h.answer?.trim()) || pastText(h);
+  const text = before.text.trim() ? `${before.text.trimEnd()}\n${said}` : said;
+  return option && !before.choice?.trim() ? { text, choice: option } : { text };
+}
+/** Takes that out again. What was written or picked since is the person's own: then nothing is taken out of the text,
+ *  and a choice they changed stays. */
+export function takeBack(added: Written, before: Written, now: Written): Written | null {
+  if (now.text !== added.text) return null;
+  return added.choice && now.choice === added.choice ? { text: before.text, choice: null } : { text: before.text };
+}

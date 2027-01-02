@@ -127,8 +127,10 @@ as missing knowledge. The other flags never block saving a draft; they are shown
 - After the call the reservation is settled with provider-reported tokens. If usage is not reported
   (timeout, crash, malformed response) the reserved maximum **stays counted**. Unknown usage is never
   recorded as zero. A request the provider rejected before processing (4xx) is recorded as not billed.
-- Retries are bounded (`SQP_AI_MAX_ATTEMPTS`, default 2, timeout 90 s without any sign of the reply); the SDK's own retries are
-  disabled so every attempt is reserved and recorded.
+- Retries are bounded (`SQP_AI_MAX_ATTEMPTS`, default 2); the SDK's own retries are disabled so every
+  attempt is reserved and recorded. An attempt ends after 90 s of silence, and in any case once the reply
+  takes longer than the longest allowed one would at 20 tokens per second. An error reported after the reply
+  had begun is tried again like any other outage, and its usage counts as unknown.
 - List prices used for estimates (USD per million tokens): Opus 5.6 and 5.5 $4 / $20, Sonnet 5.6 and 5.5
   $2 / $10, Haiku 5.5 $0.10 / $0.50. Estimates are labelled as such; the provider's billing is authoritative.
 

@@ -6,6 +6,8 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from sqp.db import transient
+
 
 class ApiError(Exception):
     def __init__(self, status: int, code: str, message: str, details: Any = None) -> None:
@@ -24,6 +26,14 @@ async def api_error_handler(_: Request, exc: Exception) -> JSONResponse:
     """Serves ApiError and the services' ServiceError, which carry the same four fields."""
     status, code, message, details = exc.status, exc.code, exc.message, exc.details  # type: ignore[attr-defined]
     return JSONResponse(error_body(code, message, details), status_code=status)
+
+
+async def database_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    """Two people changing the same thing at once is nobody's fault: one of them is asked to repeat it."""
+    if not transient(exc):
+        raise exc
+    message = "Someone else was changing the same thing at that moment, so nothing was saved. Try again."
+    return JSONResponse(error_body("busy", message), status_code=409)
 
 
 async def validation_error_handler(_: Request, exc: Exception) -> JSONResponse:

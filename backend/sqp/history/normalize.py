@@ -33,7 +33,6 @@ from sqp.models import (
     Cluster,
     ClusterConflict,
     ClusterMember,
-    LibraryTopic,
     NormalizationRun,
     Proposal,
     ProposalSource,
@@ -369,6 +368,13 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
     # A replaced open candidate hands its reviewer-set restriction state to its successor: a manual
     # mark stays, and flags cleared as incorrect stay cleared.
     carry = {r.key: ({"manual"} & set(r.flags or []), set(r.cleared_flags or [])) for r in superseded_rows}
+
+    def marks(d: topics.Draft) -> tuple[set[str], set[str]]:
+        kept, cleared = carry.get(d.key, (set(), set()))
+        if any(uuid.UUID(m.record) in manual_answers for m in d.claims):
+            kept = kept | {"manual"}
+        return kept, cleared - kept
+
     # Read after the update: a decision committed while this run computed is either visible here or
     # blocks the update above, so it can never be shadowed by a duplicate open candidate.
     decided = restructured | set(
@@ -391,6 +397,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
     drafts = _engine_drafts(result, only_restricted=plan is not None)
     carried = sum(1 for d in drafts if d.key in decided)
     drafts = [d for d in drafts if d.key not in decided]
+    for d in drafts:  # what was cleared as incorrect is arranged like any other wording
+        d.flags = d.flags - marks(d)[1]
     extra: dict[str, Any] = {}
     groups = topics.by_subject(drafts, result, questions)
     if plan is not None:
@@ -404,6 +412,10 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
             "wordings_recognized": sum(x["wordings"] for x in absorbed),
             "recognized": absorbed[:200],
         }
+    for d in (d for g in groups for d in g.drafts):
+        kept, cleared = marks(d)
+        d.flags = (d.flags | kept) - cleared
+    groups = topics.set_apart(groups, questions)
     topic_ids, topic_stats = topics.store(
         db, run.id, groups, max((r.answered_on for r in records if r.answered_on), default=None), replaced
     )
@@ -412,10 +424,6 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
     for g, topic_id in zip(groups, topic_ids, strict=True):
         for d in g.drafts:
             pid = uuid7()
-            keep_manual, cleared = carry.get(d.key, (set(), set()))
-            if any(uuid.UUID(m.record) in manual_answers for m in d.claims):
-                keep_manual = keep_manual | {"manual"}
-            flags = sorted((d.flags | keep_manual) - (cleared - keep_manual))
             prop_rows.append(
                 {
                     "id": pid,
@@ -434,8 +442,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
                     "priority": d.priority,
                     "details": d.details,
                     "digests": d.digests,
-                    "flags": flags,
-                    "cleared_flags": sorted(cleared - keep_manual),
+                    "flags": sorted(d.flags),
+                    "cleared_flags": sorted(marks(d)[1]),
                     "classifier_version": classifier_version(),
                     "status": "open",
                     "decision_reason": None,
@@ -957,7 +965,7 @@ def decide(
         raise ServiceError(422, "bad_action", "Unknown decision.")
     beside = db.scalar(select(Proposal.topic_id).where(Proposal.id == pid))
     if beside is not None:  # a decision before its suggestions, everywhere: otherwise two people can deadlock
-        db.get(LibraryTopic, beside, with_for_update=True)
+        topics.hold(db, [beside])
     p = _proposal(db, pid, lock=True)
     _check_revision(p, revision)
     if p.status in INACTIVE_STATUSES:
@@ -1126,6 +1134,7 @@ def split(
     """Move some sources into a new candidate: for groups that mixed statements that should differ."""
     ctx = history_ctx(ctx)
     db = ctx.db
+    topics.hold(db, [db.scalar(select(Proposal.topic_id).where(Proposal.id == pid))])
     p = _proposal(db, pid, lock=True)
     _check_revision(p, revision)
     if p.status != "open":
@@ -1189,6 +1198,7 @@ def merge(
         raise ServiceError(422, "bad_merge", "Choose at least two suggestions.")
     if not statement.strip():
         raise ServiceError(422, "statement_required", "Write what the merged statement says.")
+    topics.hold(db, list(db.scalars(select(Proposal.topic_id).where(Proposal.id.in_(ids)))))
     props = [_proposal(db, i, lock=True) for i in sorted(set(ids))]
     if any(p.status != "open" for p in props):
         raise conflict("already_decided", "Only open suggestions can be merged.")

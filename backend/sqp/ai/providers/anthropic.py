@@ -13,7 +13,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import threading
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -28,6 +30,14 @@ _EFFORTS = {"low", "medium", "high"}
 # A reply arrives as it is written, so the configured timeout is how long the provider may be silent. A long
 # reply takes longer than that, and may, as long as it keeps coming at no less than this speed.
 SLOWEST_TOKENS_PER_SECOND = 20
+# Errors the provider reports after a reply has begun, when the HTTP status was already 200. Trying again can
+# help, and what was read and written until then may be charged.
+_MID_REPLY = {
+    "overloaded_error": "provider_status_529",
+    "api_error": "provider_status_500",
+    "rate_limit_error": "rate_limited",
+    "timeout_error": "timeout",
+}
 
 
 def items_message(request: OutboundRequest) -> str:
@@ -64,11 +74,20 @@ def _translated(exc: anthropic.APIError) -> ProviderError:
         return ProviderError("connection_error", retryable=True, billed=None)
     if isinstance(exc, anthropic.APIStatusError):
         status = int(getattr(exc, "status_code", 0) or 0)
+        if status < 400:
+            code = _MID_REPLY.get(str(getattr(exc, "type", "")))
+            return ProviderError(code or "provider_error", retryable=code is not None, billed=None)
         retry = status >= 500
         return ProviderError(f"provider_status_{status}", retryable=retry, billed=None if retry else False)
     # Any other SDK error (e.g. a malformed response body): usage unknown, so the reservation stays
     # counted. Raised `from None`, which keeps SDK details, which may echo request content, out of logs.
     return ProviderError("provider_error", retryable=False, billed=None)
+
+
+def _hang_up(stream: Any, late: threading.Event) -> None:
+    late.set()
+    with contextlib.suppress(Exception):  # the reply may end at this very moment
+        stream.close()
 
 
 class AnthropicProvider:
@@ -113,12 +132,22 @@ class AnthropicProvider:
                 messages=[{"role": "user", "content": items_message(request)}],
                 **({"output_config": output_config} if output_config else {}),
             ) as stream:
+                # Keep-alives are not passed on, so a reply that stands still is noticed from outside.
+                late = threading.Event()
+                watch = threading.Timer(max(0.0, latest - time.monotonic()), _hang_up, (stream, late))
+                watch.daemon = True
+                watch.start()
                 begun = False
-                for event in stream:
-                    begun = begun or getattr(event, "type", "") == "message_start"
-                    if time.monotonic() > latest:
-                        raise ProviderError("timeout", retryable=True, billed=None)
-                response = stream.get_final_message() if begun else None
+                try:
+                    for event in stream:
+                        begun = begun or getattr(event, "type", "") == "message_start"
+                    response = stream.get_final_message() if begun else None
+                except Exception:
+                    if late.is_set():
+                        raise ProviderError("timeout", retryable=True, billed=None) from None
+                    raise
+                finally:
+                    watch.cancel()
                 request_id = getattr(stream, "request_id", None)
         except anthropic.APIError as exc:
             raise _translated(exc) from None
@@ -135,7 +164,9 @@ class AnthropicProvider:
             tin += int(getattr(usage, "cache_read_input_tokens", 0) or 0)
         stop = getattr(response, "stop_reason", None)
         if stop is None:  # the connection closed before the reply was complete
-            raise ProviderError("connection_error", retryable=True, billed=None)
+            raise ProviderError(
+                "timeout" if late.is_set() else "connection_error", retryable=True, billed=None
+            )
         if stop == "refusal":
             raise ProviderError("refused", retryable=False, billed=True, input_tokens=tin, output_tokens=tout)
         if stop == "max_tokens":

@@ -9,7 +9,7 @@ import { Alert, EmptyState, PermissionDenied } from "../../components/ui/Feedbac
 import { Checkbox, Field, Input } from "../../components/ui/Form";
 import { Dialog, Sheet } from "../../components/ui/Overlay";
 import { useToast } from "../../components/ui/Toast";
-import { api, ApiError, newIdempotencyKey, type Person, type Role, type SessionInfo } from "../../lib/api";
+import { api, ApiError, newIdempotencyKey, peopleQuery, type Person, type Role, type SessionInfo } from "../../lib/api";
 import { ROLE_LABELS } from "../../lib/format";
 import { can } from "../../lib/session";
 
@@ -24,7 +24,7 @@ const ROLE_HELP: Record<Role, string> = {
 
 export function PeoplePage({ session }: { session: SessionInfo }) {
   const qc = useQueryClient();
-  const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people"), enabled: can.readPeople(session) });
+  const people = useQuery({ ...peopleQuery, enabled: can.readPeople(session) });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Person | null>(null);
   const manage = can.managePeople(session);

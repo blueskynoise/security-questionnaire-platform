@@ -255,9 +255,18 @@ _PARTY = [
     ),
 ]
 
-# An intention, not the document: every questionnaire has a response plan, a recovery plan, a pricing plan.
+# Plans that exist: every questionnaire has a response plan, a recovery plan, a pricing plan. What is left
+# after taking them out is an intention.
+_PLAN_DOCUMENT = _rx(
+    r"\b(?:response|recovery|continuity|contingency|resilience|crisis|incident|disaster|emergency|backup|"
+    r"security|test|testing|audit|training|communications?|capacity|management|treatment|business|enterprise|"
+    r"professional|premium|standard|basic|starter|free|paid|pricing|subscription|support|service) plans?\b|"
+    r"\bplans? (?:to|for) (?:respond\w*|recover\w*|restor\w*|resum\w*|continu\w*|handl\w*|react\w*|contain\w*|"
+    r"deal\w*|incidents?|emergenc\w*|disasters?|outages?|disruptions?)\b"
+)
 _PLANNED = _rx(
-    r"(?<!\ba )(?<!\bthe )(?<!\bour )(?<!\bplan )\b(?:plan(?:s|ning)? (?:to|on)|(?:is|are|were) planning)\b|"
+    r"\b(?:plans? (?:to|on|for)|plans? (?:is|are) to|(?:we|they|team|and|also|currently|still) plans?|"
+    r"planning (?:to|on|for)|(?:is|are|were) planning)\b|"
     r"\b(?:planned|will be|roadmap|by (?:q[1-4]|the end of|end of)|intend\w*|migrating|in progress|"
     r"upcoming|expected to (?:be|complete)|next (?:year|quarter)|working towards?|pilot\w*)\b"
 )
@@ -659,9 +668,9 @@ def extract(
             cues["party"] = [hit]
             break
 
-    if _PLANNED.search(low):
+    if planned := _first(_PLANNED, _PLAN_DOCUMENT.sub(" ", low)):
         timing = "planned"
-        cues["timing"] = [_first(_PLANNED, low) or ""]
+        cues["timing"] = [planned]
     elif _TIME_SPECIFIC.search(low):
         timing = "time_specific"
         cues["timing"] = [_first(_TIME_SPECIFIC, low) or ""]

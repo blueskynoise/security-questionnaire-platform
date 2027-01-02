@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from psycopg import errors as pg
 from sqlalchemy import Engine, MetaData, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -37,3 +38,10 @@ def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:
         raise
     finally:
         session.close()
+
+
+def transient(exc: BaseException) -> bool:
+    """Whether the database ended the work only because someone else was changing the same rows. It was rolled
+    back completely, so doing it again is safe."""
+    kinds = (pg.DeadlockDetected, pg.SerializationFailure, pg.LockNotAvailable)
+    return isinstance(exc, kinds) or isinstance(getattr(exc, "orig", None), kinds)

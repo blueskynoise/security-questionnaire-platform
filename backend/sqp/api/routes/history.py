@@ -638,12 +638,9 @@ def mark_answer_restricted(
     db: Session = Depends(get_db),
 ) -> JSONResponse:
     ctx = _ctx(request, db, principal)
-    out = restriction.mark_answer(ctx, answer_version_id, body.reason)
-    if body.same_wording:
-        for other in history_search.same_wording(ctx, answer_version_id):
-            if other != answer_version_id:
-                restriction.mark_answer(ctx, other, body.reason)
-    return _done(db, out)
+    same = history_search.same_wording(ctx, answer_version_id) if body.same_wording else []
+    answers = [answer_version_id, *(a for a in same if a != answer_version_id)]
+    return _done(db, review.mark_answers(ctx, answers, body.reason))
 
 
 @router.delete("/answers/{answer_version_id}/restriction")

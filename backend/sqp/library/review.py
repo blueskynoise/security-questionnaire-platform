@@ -786,8 +786,9 @@ def bulk(
     somebody else has dealt with since is left as it is."""
     done: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
+    held = topics.hold(ctx.db, picked)
     for i, seen in picked.items():
-        t = ctx.db.get(LibraryTopic, i, with_for_update=True)
+        t = held.get(i)
         if t is None or t.status == "superseded":
             skipped.append({"id": str(i), "reason": "not_found"})
             continue
@@ -811,15 +812,37 @@ def bulk(
     return {"done": done, "skipped": skipped}
 
 
+def _topic_id(db: Session, proposal_id: uuid.UUID) -> uuid.UUID | None:
+    return db.scalar(select(Proposal.topic_id).where(Proposal.id == proposal_id))
+
+
 def mark_restricted(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
+    """Marks the suggestion and the answers it rests on, and with them every suggestion that shares one."""
+    answers = select(ProposalSource.answer_version_id).where(ProposalSource.proposal_id == proposal_id)
+    near = topics.resting_on(ctx.db, list(ctx.db.scalars(answers)))
+    held = topics.hold(ctx.db, [*near, _topic_id(ctx.db, proposal_id)])
     out = restriction.mark_candidate(ctx, proposal_id, reason)
-    topics.rehouse(ctx.db, proposal_id)
+    for i in held:
+        topics.part(ctx.db, i)
     return out
 
 
+def mark_answers(ctx: Ctx, answers: Sequence[uuid.UUID], reason: str) -> dict[str, Any]:
+    """Marks past answers with the same wording. Returns the state of the first."""
+    held = topics.hold(ctx.db, topics.resting_on(ctx.db, answers))
+    out = [restriction.mark_answer(ctx, a, reason) for a in answers]
+    for i in held:
+        topics.part(ctx.db, i)
+    return out[0]
+
+
 def clear_restriction(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
+    own = _topic_id(ctx.db, proposal_id)
+    topics.hold(ctx.db, [own, topics.origin(ctx.db, own)])
     out = restriction.clear_candidate(ctx, proposal_id, reason)
-    topics.rehouse(ctx.db, proposal_id)
+    p = ctx.db.get(Proposal, proposal_id)
+    if p is not None:
+        topics.rejoin(ctx.db, p)
     return out
 
 
@@ -843,6 +866,7 @@ __all__ = [
     "defer",
     "detail",
     "listing",
+    "mark_answers",
     "mark_restricted",
     "reopen",
     "settle",
