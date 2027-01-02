@@ -14,16 +14,18 @@ question, the selected questions or every unresolved question. A background job 
    current, disclosure-eligible statements for this questionnaire's customer, NDA and scope. At most 8
    are offered (10 with semantic retrieval, §1.1); ineligible matches are counted and explained but never sent (restricted statements are
    not even counted, because results are readable by everyone who can read the questionnaire);
-3. if nothing eligible matches, records **Not enough knowledge** without calling a model;
+3. if nothing eligible matches, records **No matching statement** without calling a model;
 4. otherwise asks the D27 boundary (`authorize()`) for a permit covering the question and each statement.
    Processing authorization is separate from relevance, sufficiency, approval and disclosure: a
    statement may be eligible to answer with but not authorized to send to a provider (holds, restricted
-   records, revoked sources, unauthorized workloads, suspension). Denied items are withheld, and the
-   denial is recorded;
+   records, revoked sources, unauthorized workloads, suspension). A statement the AI may not read is
+   left out before the request is built and the result says so; the whole question is refused only when
+   the question itself, or every usable statement, is not permitted;
 5. reserves the worst-case cost in the usage ledger (§4) and calls the provider through
-   `AIGateway.invoke` with the registered prompt `generation.answer.v1`. The prompt text is fixed in code;
+   `AIGateway.invoke` with the registered prompt `generation.answer.v2`. The prompt text is fixed in code;
    question and statements travel only as content items, as JSON data, with customer identifiers
-   pseudonymized;
+   pseudonymized. The instructions say who is asking and what a stand-in means, because a model that is
+   not told refuses questions phrased as "our data" (`evidence/X1-drafting-and-editor.md`);
 6. validates the structured output (§3), restores pseudonyms and re-checks every cited statement just
    before saving;
 7. saves an **AI draft** answer version, with citations, when the question has no current answer.
@@ -80,6 +82,23 @@ more memory in each web and worker process, and about 280 MB more image. English
 | `budget` | not attempted: a spending or request limit stopped the run |
 | `cancelled` / `skipped` | cancelled by a person, or the question was resolved or the questionnaire closed meanwhile |
 
+### 2.1 What the person sees
+
+`generation/outcomes.py` turns outcome, reason and retrieval into one category per distinct next step:
+
+| Category | Shown as | When |
+|---|---|---|
+| `no_match` | No matching statement | nothing approved matched. Never used when something did |
+| `locked` | The match can't be used here | a closer statement exists but is not usable (not approved for sharing, other customer, no NDA, out of scope, under review) |
+| `ai_not_permitted` | AI may not read a matching statement | the processing policy withheld it; a person can still insert it |
+| `insufficient_evidence` | The statements don't answer this | the model read them and they do not cover the question |
+| `conflicting` | Approved statements disagree | the model or a confirmed contradiction says so |
+| `needs_scope` | The question is unclear | materially different readings |
+| `false_premise` | The question assumes something untrue | |
+| `changed` | Knowledge changed while drafting | a cited statement stopped being usable before saving |
+| `validation_failed` | Draft discarded by the checks | no usable citation, or no text (§3) |
+| `provider_error`, `refused`, `stopped`, `skipped` | as named | |
+
 A run stops early on budget exhaustion, a missing or rejected credential, an unavailable provider, three
 consecutive failures, or the requester losing access. The stop reason is shown in plain words.
 
@@ -89,8 +108,8 @@ consecutive failures, or the requester losing access. The stop reason is shown i
 `unsupported_number` (a number absent from the cited statements), `stronger_assertion` (always, all,
 guaranteed…), `new_commitment` (will, commit, agree…), `long_answer` (over the template limit),
 `partial_support`, `false_premise`, `unrecognized_customer_reference`. An answer that cites nothing it
-was given (`uncited`) or has no text (`empty_answer`) is downgraded to *Not enough knowledge* and not
-saved. The other flags never block saving a draft; they are shown as "Check before approving".
+was given (`uncited`) or has no text (`empty_answer`) is discarded and recorded as failed validation, not
+as missing knowledge. The other flags never block saving a draft; they are shown as "Check before approving".
 
 ## 4. Cost and usage safeguards
 
@@ -158,7 +177,7 @@ AI** explains why it is unavailable and says manual answering continues.
 ## 9. Known limitations
 
 - By default retrieval is lexical (word overlap). Paraphrases with no shared vocabulary may find nothing
-  and yield *Not enough knowledge*. Semantic retrieval (§1.1) addresses this and is off by default.
+  and yield *No matching statement*. Semantic retrieval (§1.1) addresses this and is off by default.
 - Semantic retrieval has been measured on 154 synthetic statements only. It compares the question with
   every approved statement in memory; behaviour at several thousand statements is not yet measured.
 - One active run per questionnaire. Runs are sequential per question (no parallel requests within a

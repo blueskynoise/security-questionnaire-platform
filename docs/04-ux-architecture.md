@@ -65,43 +65,47 @@ SYSTEM        Integrations · Settings
 ## 5. Questionnaire workspace
 
 ```
-┌ header: title · customer · due · NDA: yes/no/unknown · scope chips · progress · [Generate drafts ▾] [Export ▾] [Complete] ┐
-├─────────────── question list ───────┬──────────── answer ─────────────────────┬────────── evidence ──────────────┤
-│ filter: All | Open | Drafted |      │ Q-0123 · Section 4.2 · ↑/↓ k/j          │ Tabs: Knowledge | History | SME  │
-│ Needs SME | Approved | Flagged      │ "Is MFA enforced for all users?"         │                                  │
-│ ▸ 4.1 Access control                │ Interpretation: asks enforcement +       │ Knowledge (eligible)             │
-│   ● Q-0122  approved                │ universal scope (AI, collapsible)        │  KN-0007 SSO with MFA enforced   │
-│   ◐ Q-0123  drafted  ⚑1             │ Choice: [Yes][No][Partial][N/A]           │   for workforce accounts  ✓ ext  │
-│   ○ Q-0124  open                    │ ┌─────────────────────────────────────┐  │   [Insert] [Open]                │
-│ …                                   │ │ draft text  ¹ ²  (citations in margin│  │ Not eligible                     │
-│                                     │ └─────────────────────────────────────┘  │  KN-0031 MFA supported for end   │
-│ bulk select → Assign · Generate ·   │ ⚑ Universal claim not supported by       │   users — scope mismatch         │
-│ Request SME (grouped) · Mark N/A    │   cited knowledge (validator)            │ History (not verified) 6 matches │
-│                                     │ [Approve ⏎] [Answer manually m]          │  HIST-0412 · 2026-03 · "Yes,     │
-│                                     │ [Ask SME s] [Versions v]                 │   all users" ⚑ conflicts (2)     │
-└─────────────────────────────────────┴─────────────────────────────────────────┴──────────────────────────────────┘
+┌ Questionnaires / title   ▓▓▓░ 12 of 48 resolved · due Fri      [Draft with AI] [Export] [⋯] ┐
+├──────── questions ───────┬──────────────── answer ─────────────────┬────── Knowledge | Details ─┤
+│ search · section · filter│ AC-2 · Drafted · Access 3 of 9  ✓ saved │ approved statements for    │
+│ ACCESS               3/9 │ How often is access reviewed?           │ this question, each with   │
+│ ☐ AC-2 Drafted  AI draft │ [answer]                                │ its limits and [Insert]    │
+│ ☐ AC-3 Open  Not covered │ AI draft saved · why · what to check ·  │                            │
+│ …                        │ the statements it is based on           │                            │
+│                          ├─────────────────────────────────────────┤                            │
+│ 3 selected [Approve 3][⋯]│ [Approve and next] [N/A] [Restricted] ⌃⌄│                            │
+└──────────────────────────┴─────────────────────────────────────────┴────────────────────────────┘
 ```
 
-- **Navigation** never leaves the page. The URL tracks the selected question, so it can be shared and the back button works.
-- **Generating drafts** runs in the background. Each question shows a progress state, and the user keeps working meanwhile.
-- **Manual first is fine.** The editor is always editable. Typing in it while a draft is pending cancels the draft and records a bypass.
-- **Persistence decision.** When an answer cites no knowledge and is approved, an unobtrusive control shows "Keep as: **Archive only** (default) · Reuse on demand · Promote · Update KN-…". No dialog interrupts approval.
+- **One truth.** The list, the editor, the keys and the ticked questions all follow from the filter and the
+  selection together. A question that the filter hides is never in the editor and never ticked.
+- **The decision stays put.** One row at the bottom of the editor, whatever the answer's length. Approve,
+  Not applicable and Restricted move on to the next unresolved question, wrapping round; the row then
+  offers Undo.
+- **Width.** Three columns from about 1,000 px of content; below that the evidence sits under the editor.
+  The sidebar gives way on this page below 1,280 px. Which panels are open is remembered.
+- **AI results** appear under the answer: what happened, why, what to check and what it rests on. Each
+  reason for not drafting has its own words and next step (14 §2.1). A question being drafted says so and
+  never shows the previous result.
+- **Persistence decision.** On approval an unobtrusive control offers "This questionnaire only" (default),
+  "Also keep for reuse", "Keep for reuse, reviewed regularly" or "Update an existing statement". No dialog
+  interrupts approval.
+- **Adding questions.** A manual questionnaire takes a pasted list or spreadsheet rows. An imported one
+  takes follow-ups only, because its own questions come from the file.
 - **Keyboard map:**
 
 | Keys | Action |
 |---|---|
 | `j` / `k` | Next / previous question |
-| `⏎` (in list) | Focus the editor |
-| `⌘⏎` | Approve |
-| `m` | Answer manually |
-| `g` | Generate draft |
-| `s` | Request SME |
-| `i` | Insert the highlighted evidence |
-| `1`–`4` | Choose an option |
-| `v` | Versions |
-| `n` | Mark N/A |
-| `/` | Search |
-| `?` | Shortcut help |
+| `⏎` | Edit the answer, from anywhere that isn't itself a control |
+| `⌘⏎` | Approve and go to the next |
+| `n` / `t` | Not applicable / restricted |
+| `u` / `r` | Undo the last decision / reopen this question |
+| `1`–`9` | Choose a response |
+| `d` | Draft with AI |
+| `x`, Shift-click, `⇧A` | Select, select a range, approve the selected |
+| `[` / `]` / `v` | Question list / side panel / versions and details |
+| `c`, `/`, `?` | Copy, search, help |
 
   Shortcuts are disabled while focus is in a text field, except those using `⌘`.
 
