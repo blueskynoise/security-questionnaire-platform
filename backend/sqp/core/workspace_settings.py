@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -58,3 +58,11 @@ class WorkspaceSettings(BaseModel):
     approvals: ApprovalSettings = Field(default_factory=ApprovalSettings)
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
     ai: AISettings = Field(default_factory=AISettings)
+
+    def stored(self) -> dict[str, Any]:
+        """As the workspace's row keeps them. "No monthly limit" is left out rather than written as null: the
+        release before this one can't read a null there, and would fail on every page after a rollback."""
+        out = self.model_dump(mode="json")
+        if out["ai"]["monthly_limit_usd"] is None:
+            del out["ai"]["monthly_limit_usd"]
+        return out

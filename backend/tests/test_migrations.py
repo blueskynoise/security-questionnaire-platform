@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from collections.abc import Iterator
@@ -176,6 +177,34 @@ def snapshot(dsn: str, only: dict[str, set[str]] | None = None) -> dict[str, lis
             what = f"jsonb_build_object({', '.join(f"'{c}', {c}" for c in names)})" if only else "to_jsonb(x)"
             out[t] = sorted(str(r[0]) for r in conn.execute(f'select ({what})::text from "{t}" x'))  # type: ignore[arg-type]
     return out
+
+
+LIMIT = "select settings #>> '{ai,monthly_limit_usd}', settings #>> '{ai,effort}' from workspace"
+
+
+@pytest.mark.parametrize(
+    ("stored", "changed", "after"),
+    [("0.0", False, None), ("0.0", True, "0.0"), ("20.0", True, "20.0"), ("20.0", False, "20.0")],
+)
+def test_a_spending_limit_nobody_set_does_not_block_ai_after_the_upgrade(
+    dsn: str, stored: str, changed: bool, after: str | None
+) -> None:
+    command.upgrade(config(dsn), BEFORE)
+    paths = ["name", "ai.monthly_limit_usd"] if changed else ["name"]
+    with psycopg.connect(dsn) as conn:
+        conn.execute(
+            "insert into workspace (id, name, environment, settings, branding, created_at)"
+            " values (1, 'W (synthetic)', 'demo', %s, '{}', now())",
+            [f'{{"ai": {{"effort": "low", "monthly_limit_usd": {stored}}}}}'],
+        )
+        conn.execute(
+            "insert into events (id, type, schema_version, category, occurred_at, recorded_at, origin,"
+            " actor_type, subject_type, subject_id, idempotency_key, payload) values (gen_random_uuid(),"
+            " 'settings.changed', 1, 'audit', now(), now(), 'live', 'user', 'workspace', '1', 'k', %s)",
+            [json.dumps({"paths": paths})],
+        )
+    assert cli.migrate(url(dsn)) is True
+    assert rows(dsn, LIMIT) == [(after, "low")]
 
 
 def test_everything_recorded_before_is_there_afterwards_and_after_going_back(dsn: str) -> None:

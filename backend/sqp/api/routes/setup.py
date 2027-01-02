@@ -75,7 +75,7 @@ def run_setup(
         id=1,
         name=body.workspace_name.strip(),
         environment=settings.environment.value,
-        settings=WorkspaceSettings().model_dump(mode="json"),
+        settings=WorkspaceSettings().stored(),
     )
     person = Person(
         display_name=body.admin_display_name.strip(),

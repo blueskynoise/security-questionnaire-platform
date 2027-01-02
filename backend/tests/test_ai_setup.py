@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from sqp.ai.providers.anthropic import AnthropicProvider
 from sqp.ai.providers.base import ProviderError
 from sqp.ai.providers.recording import RecordingProvider
-from sqp.models import AIDestination, Event, ProcessingPolicy, ProcessingRecordAuthorization
+from sqp.models import AIDestination, Event, ProcessingPolicy, ProcessingRecordAuthorization, Workspace
 from sqp.models._types import utcnow
 from sqp.processing import admin
 from sqp.processing.boundary import Ref, digest, filter_eligible
@@ -560,6 +560,10 @@ def test_no_limit_needs_setting_and_a_higher_one_is_refused(w: World, c: Any) ->
     assert state(c)["usage"]["monthly_limit_usd"] == ceiling / 2
     assert c.patch("/api/settings", json={"settings": {"ai": {"monthly_limit_usd": None}}}).status_code == 200
     assert state(c)["usage"]["monthly_limit_usd"] == ceiling
+    assert c.get("/api/settings").json()["settings"]["ai"]["monthly_limit_usd"] is None
+    # Not written as null, which the release before this one can't read after a rollback.
+    with w.app.state.sessionmaker() as db:
+        assert "monthly_limit_usd" not in db.get(Workspace, 1).settings["ai"]
 
 
 # --- testing the connection ------------------------------------------------------------------------------

@@ -76,7 +76,8 @@ First choose the smallest step that helps:
 | Data was damaged | Restore the backup taken before the deployment (§6). Everything recorded since is lost |
 
 **Keep the database as it is.** The migrations of the answer library release (0012–0016) only add tables,
-columns and allowed values. The release before them (`d6a3850`, database 0011) runs on the newer database.
+columns and allowed values. One stored value changes: the monthly AI limit of $0 that the earlier release wrote into every
+workspace is removed if nobody ever changed it, because no limit has to be set any more. The release before them (`d6a3850`, database 0011) runs on the newer database.
 Everything it knows is unchanged, and what it does not know stays stored for the way forward. Don't run
 `alembic downgrade` for this: it deletes the decisions' notes, who was asked, and the stored AI results.
 
@@ -103,6 +104,8 @@ What to expect on the earlier release:
 - A file that was left out of an import shows an unknown state, and its import doesn't show as finished.
 - **Don't change AI settings there**, except to turn AI off. Any change, turning it off included, is saved
   without the workspace-wide permission and the NDA choice, so both have to be set again after going forward.
+- A workspace without a monthly limit of its own shows $0 there, and sends nothing to a paid provider.
+  Saving any setting there writes this $0 down. After going forward, the AI page offers to remove it.
 
 **Forward again:** revert the revert, and deploy. Merging the branch again isn't enough: git says *Already up
 to date*, because its commits are in the history already.

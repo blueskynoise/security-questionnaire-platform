@@ -104,7 +104,7 @@ def patch_workspace_settings(
     if name is not None and name.strip() != ws.name:
         ws.name = name.strip()
         paths.append("name")
-    ws.settings = after
+    ws.settings = merged.stored()
     if paths:
         record_event(
             db,
