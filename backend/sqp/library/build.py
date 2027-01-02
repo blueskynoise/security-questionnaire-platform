@@ -36,7 +36,6 @@ from sqp.models import (
     AnswerVersion,
     LibraryResult,
     NormalizationRun,
-    Proposal,
     Questionnaire,
 )
 from sqp.models._types import utcnow
@@ -93,23 +92,22 @@ def state(ctx: Ctx, settings: Settings) -> dict[str, Any]:
     latest = db.scalars(select(NormalizationRun).order_by(NormalizationRun.created_at.desc())).first()
     counts = review.tally(ctx)
     todo = sum(n for (s, c), n in counts.items() if s == "open" and c != "kept_out")
-    # Suggestions from before decisions were grouped into topics: the next analysis arranges them.
-    loose = db.scalar(
-        select(Proposal.id).where(Proposal.status == "open", Proposal.topic_id.is_(None)).limit(1)
-    )
+    # Analysed before wordings were grouped into decisions: each is one of its own until the next analysis.
+    older = last is not None and "topics_new" not in last.stats
     return {
         "answers": answers,
         "questionnaires": db.scalar(
             select(func.count()).select_from(Questionnaire).where(Questionnaire.origin == "historical")
         ),
-        # Something was imported, or left out, after the last analysis.
+        # Something was imported, or left out, after the last analysis, or that was done the earlier way.
         "behind": bool(answers)
         and (
             last is None
-            or loose is not None
+            or older
             or last.input_count != answers
             or (newest is not None and newest > last.created_at)
         ),
+        "older": older,
         "ai": {**ai, "estimate": _estimate(db, ai["model"], distinct, last)},
         "active": normalize.run_out(active) if active else None,
         "last": normalize.run_out(last) if last else None,

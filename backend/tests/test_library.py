@@ -248,6 +248,20 @@ def test_without_ai_recurring_answers_are_grouped_by_subject(lib: Library) -> No
     assert all(t.origin == "rules" for t in lib.topics())
 
 
+def test_a_library_from_before_decisions_were_grouped_asks_for_an_update(three: Library) -> None:
+    """Upgrading keeps every suggestion as a decision of its own. Nothing was imported since, so only this
+    tells the operator that one update leaves fewer to decide."""
+    three.build(with_ai=False)
+    assert not three.state["older"] and not three.state["behind"]
+    with three.app.state.sessionmaker() as db:
+        run = db.scalars(select(NormalizationRun)).one()
+        run.stats = {k: v for k, v in run.stats.items() if not k.startswith("topics_")}
+        db.commit()
+    assert three.state["older"] and three.state["behind"]
+    three.build(with_ai=False)
+    assert not three.state["older"] and not three.state["behind"]
+
+
 def test_asking_for_ai_before_it_is_set_up_says_what_is_missing(lib: Library) -> None:
     lib.add("2024-a", REST)
     r = lib.c.post("/api/history/library/build", json={"with_ai": True})

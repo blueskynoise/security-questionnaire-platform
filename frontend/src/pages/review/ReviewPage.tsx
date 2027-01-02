@@ -4,7 +4,7 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { GrantGate } from "../../components/GrantGate";
 import { LibraryBuild } from "../../components/LibraryBuild";
-import { Button, IconButton } from "../../components/ui/Button";
+import { Button, buttonClass, IconButton } from "../../components/ui/Button";
 import { EmptyState, ErrorState, KeyboardHint, LoadingBlock } from "../../components/ui/Feedback";
 import { Menu } from "../../components/ui/Menu";
 import { Dialog } from "../../components/ui/Overlay";
@@ -71,6 +71,7 @@ function Review({ session }: { session: SessionInfo }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const keys = useRef<TopicKeys | null>(null);
   const reviewer = can.reviewCandidates(session);
+  const canBuild = can.runNormalization(session);
   usePageTitle("Review");
 
   const listKey = [...REVIEW_KEY, "list", view, category, q] as const;
@@ -265,6 +266,8 @@ function Review({ session }: { session: SessionInfo }) {
   const everything = v.open + v.waiting + v.deferred + v.settled;
   const nothingYet = everything + v.kept_out === 0;
   const finished = view === "open" && !category && !q && rows.length === 0;
+  /** No list to show: nothing to decide yet, or nothing left. */
+  const empty = nothingYet || (finished && !v.waiting && !v.deferred && !picked);
   const filtered = view !== "open" || !!category || !!q;
 
   return (
@@ -289,7 +292,22 @@ function Review({ session }: { session: SessionInfo }) {
         />
       </header>
 
-      {nothingYet || (finished && !v.waiting && !v.deferred && !picked) ? (
+      {!empty && canBuild && library.data && !library.data.active && (library.data.behind || library.data.failed) && (
+        <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-surface-sunken py-2 text-sm text-fg-muted md:px-5">
+          <p className="min-w-0 flex-1">
+            {library.data.failed
+              ? "The last update of the library didn't finish. What is here is as it was."
+              : library.data.older
+                ? "Every sentence is its own decision here. Updating groups them by question and keeps what you decided."
+                : "New past answers are not in here yet."}
+          </p>
+          <Link to="/past-answers/analysis" className={buttonClass("secondary", "sm")}>
+            Update answer library
+          </Link>
+        </div>
+      )}
+
+      {empty ? (
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 md:px-8 md:py-10">
           {!nothingYet && (
             <div className="flex flex-col items-center gap-2 text-center">

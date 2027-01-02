@@ -304,8 +304,10 @@ export const CATEGORY_PHRASES: Record<TopicCategory, string> = {
 export interface LibraryState {
   answers: number;
   questionnaires: number;
-  /** Something was imported, or left out, since the last time the library was built. */
+  /** Something was imported, or left out, since the last time the library was built, or that was done the earlier way. */
   behind: boolean;
+  /** Built before answers were grouped by question: every sentence is still a decision of its own. */
+  older: boolean;
   ai: {
     ready: boolean;
     model: string | null;

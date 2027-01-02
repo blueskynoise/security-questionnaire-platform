@@ -44,6 +44,13 @@ describe("what needs a person", () => {
     expect(all.find((n) => n.key === "answers")!.title).toBe("3 drafted answers to approve");
   });
 
+  it("leads to where the library is updated, and says why", () => {
+    const at = (x: Partial<LibraryState>) => needsOf(admin, { open: [], library: library({ answers: 10, ...x }) }).map((n) => [n.title, n.to]);
+    expect(at({})).toEqual([["10 past answers can become your answer library", "/review"]]);
+    expect(at({ last: {} as never, behind: true })).toEqual([["New past answers are not in the library yet", "/past-answers/analysis"]]);
+    expect(at({ last: {} as never, behind: true, older: true })).toEqual([["Your past answers can take fewer decisions", "/past-answers/analysis"]]);
+  });
+
   it("says when a questionnaire only has to be sent", () => {
     expect(needsOf(admin, { open: [qn("a", 3, 3), qn("b", 0, 0)] }).map((n) => [n.key, n.to])).toEqual([["export", "/questionnaires/a"]]);
   });

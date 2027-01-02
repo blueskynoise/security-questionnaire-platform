@@ -28,6 +28,9 @@ export interface Need {
   tone?: "danger" | "warning";
 }
 
+/** Where the library is built and updated, with what that would cost. */
+const LIBRARY_BUILD = "/past-answers/analysis";
+
 /** Everything that waits for this person, what holds other work up first. Nothing is listed that they
  *  can't act on, and each line leads to exactly that work. */
 export function needsOf(session: SessionInfo, { open, batches, library, summary }: { open: Questionnaire[]; batches?: Batch[]; library?: LibraryState; summary?: Summary }): Need[] {
@@ -59,14 +62,22 @@ export function needsOf(session: SessionInfo, { open, batches, library, summary 
   if (library && library.answers > 0 && can.runNormalization(session)) {
     needs.push(
       library.failed
-        ? { key: "library", icon: CircleAlert, title: "The answer library couldn't be built", why: "Your past answers are safe. See what went wrong and try again.", to: "/review", tone: "warning" }
+        ? { key: "library", icon: CircleAlert, title: "The answer library couldn't be built", why: "Your past answers are safe. See what went wrong and try again.", to: LIBRARY_BUILD, tone: "warning" }
         : !library.active &&
             (!library.last || library.behind) && {
               key: "library",
               icon: FileStack,
-              title: library.last ? "New past answers are not in the library yet" : `${plural(library.answers, "past answer")} can become your answer library`,
-              why: library.last ? "Update it to compare them with what you have." : "Answers that say the same thing are brought together, so you decide once per subject.",
-              to: "/review",
+              title: !library.last
+                ? `${plural(library.answers, "past answer")} can become your answer library`
+                : library.older
+                  ? "Your past answers can take fewer decisions"
+                  : "New past answers are not in the library yet",
+              why: !library.last
+                ? "Answers that say the same thing are brought together, so you decide once per subject."
+                : library.older
+                  ? "Update the library to decide once per question instead of once per sentence."
+                  : "Update it to compare them with what you have.",
+              to: library.last ? LIBRARY_BUILD : "/review",
             },
     );
   }

@@ -106,8 +106,10 @@ export function LibraryBuild({ session, onlyWhenNeeded }: { session: SessionInfo
       ? `Turn ${plural(s.answers, "past answer")} into an answer library`
       : unread
         ? `${plural(unread, "group")} of answers still to be compared`
-        : s.behind
-          ? "There are new past answers"
+        : s.older
+          ? "Fewer decisions from the same past answers"
+          : s.behind
+            ? "There are new past answers"
           : `${plural(s.answers, "past answer")}, ${open ? plural(open, "decision") : "nothing"} left for you`;
   const detail = s.failed
     ? (s.failed.error?.message ?? "Nothing was changed.")
@@ -117,8 +119,10 @@ export function LibraryBuild({ session, onlyWhenNeeded }: { session: SessionInfo
         ? s.ai.ready
           ? "Answers that say the same thing are merged and contradictions are put side by side, so you decide once per subject. Nothing is approved for you."
           : "Recurring answers are grouped by subject for you to review. Nothing is approved for you."
-        : s.behind
-          ? "Update the library to compare them with what you have. Decisions you already made are kept."
+        : s.older
+          ? "So far every sentence is a decision of its own. Updating brings together what was said about the same question. Decisions you already made are kept."
+          : s.behind
+            ? "Update the library to compare them with what you have. Decisions you already made are kept."
           : open
             ? whatIsLeft(s.decisions.by_category)
             : "The library is up to date with everything you have imported.";

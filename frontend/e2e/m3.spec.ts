@@ -324,6 +324,22 @@ test("several answers to one question are one decision, and none of them is pick
   await page.getByLabel("Kind of decision").selectOption({ index: 0 });
 });
 
+test("when past answers are not in the library yet, Review says so and leads to the update", async () => {
+  const library = /\/api\/history\/library$/;
+  await page.route(library, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...((await response.json()) as object), behind: true } });
+  });
+  await page.goto("/review");
+  const note = page.getByRole("note").filter({ hasText: "New past answers are not in here yet." });
+  await note.getByRole("link", { name: "Update answer library" }).click();
+  await expect(page.getByRole("button", { name: "Update answer library" })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" }); // one may be on its way
+  await page.goto("/review");
+  await expect(question()).toBeVisible();
+  await expect(note).toHaveCount(0);
+});
+
 test("an undo that is confirmed late leaves people where they went, and can show what it opened", async () => {
   const before = (await question().textContent())!;
   await page.keyboard.press("l");

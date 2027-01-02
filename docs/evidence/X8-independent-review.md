@@ -84,7 +84,22 @@ Trying the first and third of these in the browser showed more, all fixed:
 - A decision of which everything was restricted came back to *To decide* when one statement was lifted, with a
   restricted one still in it. It is divided.
 
-## 2. Walking through a new workspace
+## 2. Upgrading a workspace that is in use
+
+A copy of a workspace from before this work (4,959 past and current answers, 558 suggestions of which five were
+dealt with, 23 statements) was upgraded and opened.
+
+- The upgrade takes less than a second. Every count is the same before and after: suggestions by status,
+  statements, revisions, approvals, answers, restrictions, events and people.
+- **Found and fixed:** the 462 old suggestions came back as 462 decisions, one per sentence, and nothing said
+  that one update of the library would group them. *Update* was offered only after an import. The Overview,
+  Review and the analysis page now say so.
+- After that update, 8 s without AI, 187 decisions are left. The five dealt with and the 23 statements are
+  unchanged.
+- **Found on the way:** with decisions still open, Review did not offer the update after an import either,
+  although the Overview led there. It does now.
+
+## 3. Walking through a new workspace
 
 58 files of the SynthCo set, rules only, 1280×800, by a script that uses the page as a person would. Times
 are the product's own; reading and thinking come on top.
