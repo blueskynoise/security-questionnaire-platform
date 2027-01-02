@@ -1,8 +1,36 @@
 # 14 — AI-assisted answer generation (M5)
 
-Status: implemented for the M5 human acceptance checkpoint. No paid inference has been run by the
-project; the Anthropic adapter is exercised only with a fake client in tests. Real inference starts only
+Status: implemented; the test with the real provider is planned in
+`evaluation/post-deployment-acceptance.md`. No paid inference has been run by the project; the Anthropic adapter is exercised only with a fake client in tests. Real inference starts only
 when the operator configures a key, turns AI on for answering questionnaires and starts a run.
+
+## 0. Two separate uses of AI
+
+| | **Build the answer library** | **Answer questionnaires** |
+|---|---|---|
+| Purpose | Turn past answers into suggested statements, one decision per question | Draft an answer to one question of a live questionnaire |
+| Turned on in Settings → AI | On its own | On its own. Neither permission covers the other |
+| Started by | *Update answer library*, by a person | *Draft with AI*, by a person |
+| Workload and prompt | `normalization`, `library.arrange.v1` | `generation`, `generation.answer.v2` |
+| What is sent | Past questions and single sentences of past answers, in groups of related ones. Not sent: restricted or flagged answers, embedded instructions, imports AI was stopped from reading | One question, a stand-in for the customer's name, and up to 8 or 10 approved statements that may be used for this customer. Never past answers |
+| What comes back | Which sentences say the same, a wording for them, what disagrees, a suggestion who may see it | An answer with its citations, or why there is none |
+| What it can create | Open suggestions. Never a library statement | A draft. Never an approved answer |
+| Checked by rules afterwards | Every sentence is placed; the wording says no more than its sources; statements that differ materially are separated again | Every citation is one that was sent, still valid and approved; numbers and strong words have a source |
+| What happens without AI | Rules group the past answers by question. Wordings are not merged | Search in the library and in past answers; the person writes |
+| Code | `sqp/library/` | `sqp/generation/` |
+
+**These two are the only operations that send content to an external model.** *Test connection* also calls
+the provider. It asks whether the model exists, sends nothing from the workspace and uses no tokens.
+
+Everything else is done here, by rules or by people: reading files, suggesting customers, splitting answers into
+sentences, restriction marks, grouping and conflicts without AI, every check on a model's reply, search,
+retrieval for drafting (including the ranking by meaning, whose small model runs inside the image),
+validation, approvals, freshness, and export. The processing policy knows more kinds of work (interpretation,
+validation, translation for experts, embeddings). Nothing uses them, and AI settings never turn them on.
+
+**No budget has to be set.** With a key on the server, a purpose turned on and its confirmation, AI can be
+used. The deployment's ceiling (`SQP_AI_SPEND_CEILING_USD`) always applies and is shown. A workspace may set
+a lower limit, and a higher one is refused (§4).
 
 ## 1. What it does
 

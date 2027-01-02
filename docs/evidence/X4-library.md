@@ -57,6 +57,8 @@ numbers are in `x4/`; the two sets, and how to repeat this, in `eval/x4` and `ev
 
 ### The seven wrong merges
 
+*As found in the first version. What caused them, and the check added since, is in X9 §2.*
+
 - **Two hide a contradiction.** "We hold a SOC 2 Type II report." gathered sentences that it covers every
   product, two products, and one product only. "We have 24x7 security monitoring in place." gathered an
   in-house claim and an outside provider. Each merged statement is the weaker claim its sources share, so it
@@ -75,7 +77,7 @@ numbers are in `x4/`; the two sets, and how to repeat this, in `eval/x4` and `ev
 | Guarantee | How | Test |
 |---|---|---|
 | Nothing is approved | Results are open suggestions; no library statement is created | `test_building_approves_nothing` |
-| No claim is invented | Wording with a number, product, scope, strength or negation that **no** source has is replaced by a source's own. It does not catch wording only *some* sources support (§2) | `test_topics.py` |
+| No claim is invented | Wording with a number, product, scope, strength or negation that **no** source has is replaced by a source's own. Differences between the sources are kept apart or remarked on by a second check (X9 §2) | `test_topics.py` |
 | Nothing is dropped | A sentence the model leaves out or sets aside without reason stays as its own statement; counts reconcile | `test_topics.py`, `test_library.py` |
 | Nothing restricted or named leaves | Restricted answers and embedded instructions are never read; customers become stand-ins, and wording that names a stand-in is refused | `test_restricted_answers_and_customer_names_never_leave` |
 | Each past answer needs permission | The processing boundary checks every item of every request (D27, D30) | `test_an_import_ai_may_not_read_is_arranged_by_rules` |

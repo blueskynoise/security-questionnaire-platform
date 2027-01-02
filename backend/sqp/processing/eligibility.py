@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 
 
@@ -99,6 +100,9 @@ class PolicyState:
     standing: Mapping[str, frozenset[str]] = field(default_factory=dict)
     # Classes of approved statements the standing authorization of "knowledge" leaves out.
     knowledge_excluded: frozenset[str] = frozenset({"internal"})
+    # Since when each of them has been left out without a break. Allowing one statement is an exception
+    # to that only if it came later: an older permission must not outlive the decision to leave them out.
+    excluded_since: Mapping[str, datetime] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -118,6 +122,7 @@ class SourceAuth:
 class RecordAuth:
     authorized: bool
     content_digest: str
+    at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -264,6 +269,12 @@ def left_out(disclosure: str, excluded: frozenset[str]) -> Reason | None:
     return None
 
 
+def is_exception(disclosure: str, at: datetime | None, since: Mapping[str, datetime]) -> bool:
+    """Whether allowing one statement at that time was an exception to a policy that leaves its kind out."""
+    began = since.get(disclosure)
+    return began is None or (at is not None and at >= began)
+
+
 def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Reason]:
     if b.digest is None:
         return [Reason.RECORD_MISSING]
@@ -287,7 +298,11 @@ def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Rea
         gap = left_out(b.disclosure, p.knowledge_excluded) if standing else Reason.RECORD_UNAUTHORIZED
         if gap is None and (ra is None or ra.authorized):
             return out
-        if ra is None:
+        if ra is None or (
+            ra.authorized
+            and gap is Reason.EXCLUDED_BY_POLICY
+            and not is_exception(b.disclosure, ra.at, p.excluded_since)
+        ):
             out.append(gap or Reason.RECORD_UNAUTHORIZED)
         elif not ra.authorized:
             out.append(Reason.RECORD_UNAUTHORIZED)

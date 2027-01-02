@@ -36,8 +36,8 @@ from sqp.models import (
 )
 from sqp.processing import admin
 from sqp.processing.admin import AdminError, PolicyInput
-from sqp.processing.boundary import current_policy, digest
-from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, left_out
+from sqp.processing.boundary import current_policy, digest, excluded_since
+from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, is_exception, left_out
 
 
 @dataclass(frozen=True)
@@ -107,7 +107,7 @@ def describe(
     if on.get("answers"):
         nda = "except those for customers under NDA" if "nda" in excluded else "also those under NDA"
         out.append(
-            f"To draft answers, {who} may read: the question, the questionnaire's title, and every approved "
+            f"To draft answers, {who} may read: the question, which customer asks it, and every approved "
             f"statement that answers may use, {nda}, whether it was written here or from past answers. "
             "Saying that a statement may be shared with customers does not decide this. This setting does."
         )
@@ -273,16 +273,18 @@ def _latest_one(db: Session, model: Any, kind: str, subject_id: uuid.UUID) -> An
     )
 
 
-def _statement_rule(policy: ProcessingPolicy | None, rev: KnowledgeRevision, rec: Any) -> str:
+def _statement_rule(db: Session, policy: ProcessingPolicy | None, rev: KnowledgeRevision, rec: Any) -> str:
     """Why AI may, or may not, read a statement in force: the policy's answer for its kind, or a decision
     about this one. Stops and holds are looked at separately and always win."""
-    if rec is not None and rec.status == "authorized" and rec.content_digest == digest(rev.statement):
-        return "allowed_itself"
     covers = (
         policy is not None
         and policy.mode == Mode.AUTHORIZED_SOURCES.value
         and "generation" in (policy.standing or {}).get("knowledge", [])
     )
+    if rec is not None and rec.status == "authorized" and rec.content_digest == digest(rev.statement):
+        since = excluded_since(db, policy) if covers else {}
+        if is_exception(rev.disclosure, rec.created_at, since):
+            return "allowed_itself"
     if not covers:
         return "one_by_one"
     if left_out(rev.disclosure, frozenset(leaves_out(policy))) is None:
@@ -479,7 +481,7 @@ def allow(db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID, *, co
         )
         if rev is not None:
             rec = _latest_one(db, ProcessingRecordAuthorization, "knowledge_revision", rev.id)
-            rule = _statement_rule(current_policy(db), rev, rec)
+            rule = _statement_rule(db, current_policy(db), rev, rec)
             if rule in ("restricted", "undecided"):
                 raise AdminError(
                     409, "statement_never_sent", "A restricted or undecided statement is never sent to AI."
@@ -504,7 +506,7 @@ def access_one(db: Session, kind: str, subject_id: uuid.UUID) -> dict[str, Any]:
             if revision_id
             else None
         )
-        rule = _statement_rule(policy, rev, rec) if rev is not None else "not_approved"
+        rule = _statement_rule(db, policy, rev, rec) if rev is not None else "not_approved"
         stopped, reads = _revoked(rec), {"answers": rule in ("policy", "allowed_itself")}
     elif kind in ("import_batch", "questionnaire"):
         row = _latest_one(db, ProcessingSourceAuthorization, kind, subject_id)

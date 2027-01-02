@@ -21,7 +21,9 @@ Set a small budget in the provider's console first. It is the limit that counts.
    `worker` log no longer says *Waiting for the database to be migrated*.
 3. Write down the counts of approved statements, drafts, and decisions per state. Compare them at the end:
    nothing may have changed that you did not change.
-4. **Leave the earlier holds as they are.** AI processing is stopped for questionnaire **QN-0041** and for
+4. Run the query at the end of `docs/operations/railway.md` §2b. It lists statements accepted from a bare "No", which
+   the earlier release could turn into a yes. None is expected.
+5. **Leave the earlier holds as they are.** AI processing is stopped for questionnaire **QN-0041** and for
    statement **KN-0001** since the last evaluation. Stops survive the update and win over every new
    permission. Settings → AI → *What AI may read* must still list both as **Stopped**. They are used as a
    test of their own in section 6, and nothing else here depends on them: the files below use other

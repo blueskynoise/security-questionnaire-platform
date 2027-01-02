@@ -61,7 +61,7 @@ and future, is authorized for those workloads.
 | A questionnaire inside an import was authorized for fewer workloads | Wins for that questionnaire |
 | An answer is restricted, flagged or unclassified | Withheld as before (§2) |
 | The wording is not the approved one in force | Not covered |
-| The policy leaves out the statement's class (`knowledge_excluded`) | Not covered (`excluded_by_policy`). One statement can still be allowed on its own, for that wording only |
+| The policy leaves out the statement's class (`knowledge_excluded`) | Not covered (`excluded_by_policy`). One statement can still be allowed on its own, for that wording only, and only since the class has been left out: an older permission for a single statement does not outlive that choice |
 | A statement is restricted, or nobody decided who may see it | Never covered, and cannot be allowed on its own in AI settings |
 | The connection's configuration changed | The destination's authorization lapses as before, so nothing is sent |
 | `explicit_records` mode | Standing authorization is ignored |

@@ -87,3 +87,4 @@ Status words are those of `09-roadmap.md` (D19). Nothing here is Independently v
 | X6 | Tested | `evidence/X6-search.md` |
 | X7 | Tested | `evidence/X7-overview.md` |
 | Independent review of X1–X7, and a walk through a new workspace | 20 findings, and 11 in the changes made in answer, all changed and tested | `evidence/X8-independent-review.md` |
+| Final review before deployment: two more independent readers, the seven wrong merges, AI permission apart from disclosure, migration and rollback | See the evidence | `evidence/X9-final-review.md` |

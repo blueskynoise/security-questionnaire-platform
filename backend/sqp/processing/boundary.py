@@ -23,8 +23,9 @@ import json
 import re
 import uuid
 import weakref
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Literal
 
 from sqlalchemy import select, tuple_
@@ -537,7 +538,20 @@ def current_policy(db: Session) -> ProcessingPolicy | None:
     )
 
 
-def policy_state(row: ProcessingPolicy | None) -> PolicyState | None:
+def excluded_since(db: Session, row: ProcessingPolicy | None) -> dict[str, datetime]:
+    """Since when the policy in force, and every one before it without a break, left a kind out."""
+    left = set(row.knowledge_excluded) if row is not None else set()
+    out: dict[str, datetime] = {}
+    in_force = select(ProcessingPolicy).where(ProcessingPolicy.effective_at.is_not(None))
+    for p in db.scalars(in_force.order_by(ProcessingPolicy.version.desc())) if left else ():
+        left &= set(p.knowledge_excluded)
+        out |= {kind: p.effective_at for kind in left if p.effective_at is not None}
+    return out
+
+
+def policy_state(
+    row: ProcessingPolicy | None, since: Mapping[str, datetime] | None = None
+) -> PolicyState | None:
     if row is None:
         return None
     grants = {
@@ -552,6 +566,7 @@ def policy_state(row: ProcessingPolicy | None) -> PolicyState | None:
         destinations=grants,
         standing={k: frozenset(v) for k, v in (row.standing or {}).items()},
         knowledge_excluded=frozenset(row.knowledge_excluded),
+        excluded_since=since or {},
     )
 
 
@@ -594,7 +609,7 @@ def snapshot(
         for s, a in _latest(db, ProcessingSourceAuthorization, source_subjects).items()
     }
     record_auths = {
-        s: RecordAuth(a.status == "authorized", a.content_digest)
+        s: RecordAuth(a.status == "authorized", a.content_digest, a.created_at)
         for s, a in _latest(db, ProcessingRecordAuthorization, record_subjects).items()
     }
     policy_row = current_policy(db)
@@ -603,7 +618,7 @@ def snapshot(
         workload=workload.value,
         destination_id=destination_id,
         environment_ok=_environment_ok(db, settings),
-        policy=policy_state(policy_row),
+        policy=policy_state(policy_row, excluded_since(db, policy_row)),
         destination=DestinationState(str(dest.id), dest.status == "enabled", dest.config_digest)
         if dest
         else None,

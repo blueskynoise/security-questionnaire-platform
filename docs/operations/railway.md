@@ -96,7 +96,9 @@ is newer than this version. Left as it is.* From this release on, *Rollback* wor
 What to expect on the earlier release:
 
 - Drafting with AI pauses. That release does not know the workspace-wide permission and sends only what was
-  authorized record by record, so it sends less, never more. Holds and restrictions apply as before.
+  authorized record by record. Holds and restrictions apply as before. It doesn't know the choice to leave
+  statements under NDA out either: one that was authorized on its own before that choice can be sent again.
+  If that matters, choose **Turn off all AI** before going back.
 - Decisions show as single suggestions. Notes and questions to colleagues are not visible, but are kept.
 - A file that was left out of an import shows an unknown state, and its import doesn't show as finished.
 
@@ -108,6 +110,27 @@ abandoned without restoring a backup. Take a backup first. It removes topics wit
 and undo information, stored AI results, the workspace-wide AI permission and its exclusions. Files left out
 of an import return to the state they had. Approvals, statements, restrictions, holds, sources and the
 decision on each suggestion stay.
+
+**After the first deployment of the answer library release, check one thing.** The release before it turned a bare "No"
+into a suggestion that reads like a yes: "No" to *Is customer data encrypted at rest?* became "Customer data
+encrypted at rest". The new release doesn't, and replaces the open ones at the next *Update answer library*. It
+does not touch what somebody accepted. This query only reads, and lists library statements that rest on nothing
+but a bare "No". Each needs a person to look at it:
+
+```sql
+with bare as (
+  select s.proposal_id as id
+  from proposal_sources s join answer_versions a on a.id = s.answer_version_id
+  group by 1
+  having bool_and(btrim(coalesce(a.text, '')) ~* '^(no[.!]?)?$' and (lower(a.choice) = 'no' or btrim(a.text) ~* '^no'))
+)
+select distinct k.display_id, k.status, r.statement
+from knowledge_items k
+join knowledge_revisions r on r.id = coalesce(k.approved_revision_id, k.latest_revision_id)
+where exists (select 1 from proposals p join bare using (id) where p.knowledge_item_id = k.id)
+   or exists (select 1 from knowledge_sources s join bare on bare.id = s.source_id
+              where s.item_id = k.id and s.source_type = 'proposal');
+```
 
 Do not point a Railway service at a task branch. If a branch must be tried on Railway before merging,
 create a separate Railway environment for it rather than changing `production`.

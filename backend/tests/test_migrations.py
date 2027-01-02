@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import psycopg
@@ -100,7 +101,12 @@ def test_a_worker_waits_for_the_migration_and_not_for_an_older_release(dsn: str,
     monkeypatch.setattr(cli, "WAIT_FOR_MIGRATION_SECONDS", 0.0)
     assert cli.schema_state(url(dsn)) == (BEFORE, "behind")
     assert cli.wait_for_migration(url(dsn)) is False
+    monkeypatch.setattr(cli, "check_env", lambda: 0)
+    monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(database_url=url(dsn)))
+    monkeypatch.setattr(cli, "worker", lambda: 7)
+    assert cli.main(["worker"]) == 2
     assert cli.migrate(url(dsn)) is True
+    assert cli.main(["worker"]) == 7
     assert cli.schema_state(url(dsn)) == (HEAD, "current") and cli.wait_for_migration(url(dsn)) is True
     with psycopg.connect(dsn, autocommit=True) as conn:
         conn.execute("update alembic_version set version_num = '9999'")

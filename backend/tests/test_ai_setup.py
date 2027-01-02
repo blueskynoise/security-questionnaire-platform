@@ -250,6 +250,26 @@ def test_one_statement_can_be_an_exception_either_way(w: World, c: Any) -> None:
     assert "held" in reasons(w, G, "knowledge_revision", newer["approved_revision_id"])
 
 
+def test_an_older_permission_does_not_outlive_the_choice_to_leave_nda_out(w: World, c: Any) -> None:
+    """Workspaces set up before had every statement allowed one by one. Leaving NDA out covers those too."""
+    nda = approve(c, mk(c, "Penetration tests are run every year.", applicability="general", **NDA))
+    rev, body = nda["approved_revision_id"], {"kind": "knowledge_item", "id": nda["id"], "confirm": True}
+    with w.db() as db:
+        admin.authorize_record(db, w.actor, "knowledge_revision", uuid.UUID(rev), confirm=True)
+        db.commit()
+    setup(c, include_nda=False)
+    assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
+    assert c.get(f"/api/processing/access/knowledge_item/{nda['id']}").json()["rule"] == "nda"
+    # Allowed since, it is an exception. Other settings don't end it; leaving NDA out anew does.
+    assert c.post("/api/processing/access/allow", json=body).status_code == 200
+    assert reasons(w, G, "knowledge_revision", rev) == set()
+    setup(c, include_nda=False, library=True)
+    assert reasons(w, G, "knowledge_revision", rev) == set()
+    setup(c, include_nda=True, library=True)
+    setup(c, include_nda=False, library=True)
+    assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
+
+
 def test_a_restricted_statement_cannot_be_allowed(w: World, c: Any) -> None:
     grant(c, curation=True, processing=True, restricted=True)
     setup(c)

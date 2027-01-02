@@ -301,7 +301,7 @@ def worker() -> int:
         async with app.open_async():
             await app.run_worker_async(install_signal_handlers=True)
 
-    if check_env() != 0 or not wait_for_migration(get_settings().database_url):
+    if check_env() != 0:
         return 2
     # With semantic retrieval on: fail now if the model is unusable, and index before the first job.
     if embeddings() != 0:
@@ -379,6 +379,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "demo-seed":
         return demo_seed()
     if args.command == "worker":
+        if check_env() != 0 or not wait_for_migration(get_settings().database_url):
+            return 2
         return worker()
     if args.command == "embeddings":
         return check_env() or embeddings()
