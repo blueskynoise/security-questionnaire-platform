@@ -127,7 +127,7 @@ def category(g: Group, newest: date | None, latest: date | None) -> str:
         return "outdated"
     if any(d.details.get("check") for d in g.drafts):
         return "expert"
-    return "ready"
+    return "choice" if len(g.drafts) > 1 else "ready"
 
 
 def _score(g: Group, questionnaires: int) -> int:
@@ -311,6 +311,17 @@ def absorb(db: Session, found: dict[uuid.UUID, set[str]]) -> list[dict[str, Any]
 # --- Storing ----------------------------------------------------------------------------------------
 
 
+def lock(db: Session) -> None:
+    """Hold every live decision while an analysis replaces suggestions. Deciding locks a decision first and
+    its suggestions second; doing it the other way round here would let the two wait for each other."""
+    db.execute(
+        select(LibraryTopic.id)
+        .where(LibraryTopic.status != "superseded")
+        .order_by(LibraryTopic.id)
+        .with_for_update()
+    ).all()
+
+
 def store(
     db: Session,
     run_id: uuid.UUID,
@@ -319,9 +330,15 @@ def store(
     replaced: dict[uuid.UUID, set[str]],
 ) -> tuple[list[uuid.UUID], dict[str, int]]:
     """Write the topics and return the topic of each group. `replaced` maps topics that lost open
-    candidates to this analysis to the wordings they covered: a topic about mostly the same wordings keeps
-    its number, its note and whoever was asked."""
+    candidates to this analysis to the wordings they covered: the topic that now holds most of them keeps
+    its number, its note and whoever was asked, however much has been added to it."""
     sizes = [set().union(*(d.digests for d in g.drafts)) for g in groups]
+    asked = {
+        t.id: t
+        for t in db.scalars(
+            select(LibraryTopic).where(LibraryTopic.id.in_(replaced), LibraryTopic.status == "waiting")
+        )
+    }
     pairs = []
     holders: dict[str, list[uuid.UUID]] = defaultdict(list)
     for tid, old in replaced.items():
@@ -330,15 +347,22 @@ def store(
     for n, have in enumerate(sizes):
         near = Counter(t for k in have for t in holders.get(k, ()))
         for tid, both in near.items():
-            share = both / len(have | replaced[tid])
+            share = both / len(replaced[tid])
             if share >= 0.5:
-                pairs.append((-share, n, str(tid), tid))
+                pairs.append((tid not in asked, -share, -both / len(have), n, str(tid), tid))
     same: dict[int, uuid.UUID] = {}
     taken: set[uuid.UUID] = set()
-    for _, n, _, tid in sorted(pairs):
-        if n not in same and tid not in taken:
+    joins: dict[int, list[uuid.UUID]] = defaultdict(list)  # questions to someone that now share a decision
+    for *_, n, _, tid in sorted(pairs):
+        if tid in taken:
+            continue
+        if n not in same:
             same[n] = tid
-            taken.add(tid)
+        elif tid in asked:
+            joins[n].append(tid)
+        else:
+            continue
+        taken.add(tid)
     ids = [same.get(n) or uuid7() for n in range(len(groups))]
     fresh = iter(next_display_ids(db, "topic_display_seq", "T", len(groups) - len(same)))
     kept = {t.id: t for t in db.scalars(select(LibraryTopic).where(LibraryTopic.id.in_(taken)))}
@@ -351,6 +375,9 @@ def store(
             db.add(row)
         else:
             row.revision += 1
+        for tid in joins[n]:
+            row.note = "\n\n".join(x for x in (row.note, asked[tid].note) if x) or None
+            row.asked_id = row.asked_id or asked[tid].asked_id
         row.run_id = run_id
         row.key = stable_key(sizes[n])
         row.question, row.area, row.relation = g.question[:500], g.area, g.relation
@@ -360,7 +387,7 @@ def store(
         row.priority = {**m, "statements": len(g.drafts)}
         row.context = [str(c) for c in g.context]
     db.flush()
-    gone = set(replaced) - taken
+    gone = set(replaced) - set(same.values())
     dropped = 0
     if gone:
         busy = select(Proposal.topic_id).where(Proposal.status == "open", Proposal.topic_id.in_(gone))
@@ -401,11 +428,45 @@ def attach(db: Session, p: Proposal, question: str, beside: uuid.UUID | None = N
         db.flush()
     else:
         row.relation = "similar" if row.relation == "single" else row.relation
+        row.category = "choice" if row.category == "ready" else row.category
         row.priority = {**row.priority, "statements": int(row.priority.get("statements", 1)) + 1}
         row.revision += 1
         if row.status not in ACTIVE:
             row.status = "open"
     p.topic_id = row.id
+    db.flush()
+
+
+def rehouse(db: Session, proposal_id: uuid.UUID) -> None:
+    """After someone marked or cleared a suggestion: restricted wording stands alone, and its decision is
+    listed with the restricted ones. What is no longer restricted is an ordinary decision again."""
+    p = db.get(Proposal, proposal_id)
+    if p is None or p.topic_id is None or p.status not in ("open", "deferred"):
+        return
+    row = db.get(LibraryTopic, p.topic_id, with_for_update=True)
+    if row is None:
+        return
+    closed = bool(KEPT_OUT & set(p.flags))
+    others = list(
+        db.scalars(
+            select(Proposal).where(
+                Proposal.topic_id == row.id,
+                Proposal.id != p.id,
+                Proposal.status.notin_(("superseded", "merged")),
+            )
+        )
+    )
+    if closed and others:
+        attach(db, p, row.question)
+        row.priority = {**row.priority, "statements": len(others)}
+        if len(others) == 1:
+            row.relation = "single"
+            row.category = "ready" if row.category == "choice" else row.category
+    elif closed:
+        row.category = "kept_out"
+    elif row.category == "kept_out":
+        row.category = "ready"
+    row.revision += 1
     db.flush()
 
 

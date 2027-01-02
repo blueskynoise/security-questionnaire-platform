@@ -23,11 +23,19 @@ from collections.abc import Iterable
 from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import Select, select
+from sqlalchemy import ColumnElement, Select, false, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from sqp.models import AnswerRestriction, AnswerVersion, Proposal, ProposalSource, Question, Questionnaire
+from sqp.models import (
+    AnswerRestriction,
+    AnswerVersion,
+    LibraryTopic,
+    Proposal,
+    ProposalSource,
+    Question,
+    Questionnaire,
+)
 from sqp.models._types import utcnow
 from sqp.normalization import features
 from sqp.normalization.features import extract
@@ -61,6 +69,31 @@ def _effective(row: AnswerRestriction) -> bool:
 
 def can_see_restricted(ctx: Ctx) -> bool:
     return ctx.principal.restricted_access
+
+
+def decided_elsewhere(ctx: Ctx) -> ColumnElement[bool]:
+    """Decisions this person can't make: a past answer behind one of the statements is restricted, and using
+    the statement takes access to everything it rests on. They are listed with the restricted ones from the
+    start, rather than refused after the work of deciding is done."""
+    if can_see_restricted(ctx):
+        return false()
+    live = (Proposal.topic_id.is_not(None), Proposal.status.notin_(INACTIVE_STATUSES))
+    # No row: not classified yet, which counts as restricted.
+    closed = or_(AnswerRestriction.answer_version_id.is_(None), AnswerRestriction.restricted)
+    row = AnswerRestriction.answer_version_id
+    return or_(
+        LibraryTopic.id.in_(
+            select(Proposal.topic_id)
+            .join(ProposalSource, ProposalSource.proposal_id == Proposal.id)
+            .outerjoin(AnswerRestriction, row == ProposalSource.answer_version_id)
+            .where(*live, closed)
+        ),
+        LibraryTopic.id.in_(
+            select(Proposal.topic_id)
+            .outerjoin(AnswerRestriction, row == Proposal.wording_source_id)
+            .where(*live, Proposal.wording_source_id.is_not(None), closed)
+        ),
+    )
 
 
 # --- Classification ---------------------------------------------------------------------------------

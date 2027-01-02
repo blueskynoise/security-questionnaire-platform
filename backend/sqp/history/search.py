@@ -77,22 +77,23 @@ def _matching(terms: Terms, can_see: bool) -> Any:
 
 
 def _found(db: Session, query: str, can_see: bool, *, near: Near) -> tuple[Any, bool]:
-    """A selectable of (id, score) for `query`, and whether it holds only the closest matches.
+    """A selectable of (id, score, share) for `query`, and whether it holds only the closest matches.
+    `share` is how much of what was asked about an answer has, the rarer words counting for more.
 
     An answer that has everything asked about is a match. The closest ones share the
     rarer half of the words: they stand in when there is no match, or are asked for (`always`) when a whole
     question is looked up."""
     by_id = re.fullmatch(r"(?i)hist-\d+", query.strip())
     if by_id:
-        stmt = select(AnswerVersion.id.label("id"), literal(1.0).label("score")).where(
-            AnswerVersion.origin == "historical", AnswerVersion.display_id == query.strip().upper()
-        )
+        stmt = select(
+            AnswerVersion.id.label("id"), literal(1.0).label("score"), literal(1.0).label("share")
+        ).where(AnswerVersion.origin == "historical", AnswerVersion.display_id == query.strip().upper())
         return (stmt if can_see else stmt.where(AnswerVersion.id.in_(restriction.visible_answers()))), False
     terms = parse(query)
     hits = _matching(terms, can_see)
     wanted = 1 if terms.literal else len(terms.groups)
     every = (
-        select(hits.c.id.label("id"), literal(1.0).label("score"))
+        select(hits.c.id.label("id"), literal(1.0).label("score"), literal(1.0).label("share"))
         .group_by(hits.c.id)
         .having(func.count(func.distinct(hits.c.g)) == wanted)
     )
@@ -110,6 +111,9 @@ def _found(db: Session, query: str, can_see: bool, *, near: Near) -> tuple[Any, 
         or 1
     )
     weight = {g: round(math.log(1 + population / n), 4) for g, n in held.items()}
+    # A word that no past answer has is the rarest there is. It never hides a match: that would lose more
+    # right answers to reworded questions than wrong ones. It only tells "asked before" from "the nearest".
+    unheard = math.log(1 + population) * (wanted - len(held))
     shared = (
         select(hits.c.id, hits.c.g, func.bool_or(hits.c.asked).label("asked"))
         .group_by(hits.c.id, hits.c.g)
@@ -121,7 +125,11 @@ def _found(db: Session, query: str, can_see: bool, *, near: Near) -> tuple[Any, 
     length = func.length(Question.text) + func.length(AnswerVersion.text)
     score = func.sum(rare * case((shared.c.asked, 1.0), else_=0.5)) / (1.0 + func.max(length) / 300.0)
     return (
-        select(shared.c.id.label("id"), score.label("score"))
+        select(
+            shared.c.id.label("id"),
+            score.label("score"),
+            (func.sum(rare) / (sum(weight.values()) + unheard)).label("share"),
+        )
         .join(AnswerVersion, AnswerVersion.id == shared.c.id)
         .join(Question, Question.id == AnswerVersion.question_id)
         .group_by(shared.c.id)
@@ -133,7 +141,7 @@ def _found(db: Session, query: str, can_see: bool, *, near: Near) -> tuple[Any, 
 def _searched(
     ctx: Ctx, q: str, *, coverage: str | None, questionnaire: str | None, near: Near
 ) -> tuple[Any, bool]:
-    """The ids a search is about, as a subquery of (id, score): words, filters and restrictions applied."""
+    """The ids a search is about, as a subquery of (id, score, share), after filters and restrictions."""
     db = ctx.db
     can_see = restriction.can_see_restricted(ctx)
     query = q.strip()[:1000]
@@ -141,9 +149,9 @@ def _searched(
     if query and (parse(query) or query.upper().startswith("HIST-")):
         found, closest = _found(db, query, can_see, near=near)
         ids = found.subquery("found")
-        stmt = select(AnswerVersion.id, ids.c.score).join(ids, ids.c.id == AnswerVersion.id)
+        stmt = select(AnswerVersion.id, ids.c.score, ids.c.share).join(ids, ids.c.id == AnswerVersion.id)
     else:
-        stmt = select(AnswerVersion.id, literal(0.0).label("score")).where(
+        stmt = select(AnswerVersion.id, literal(0.0).label("score"), literal(1.0).label("share")).where(
             AnswerVersion.origin == "historical"
         )
         if not can_see:
@@ -326,6 +334,7 @@ def search_grouped(
         select(
             _SAME_WORDS.label("key"),
             func.max(ids.c.score).label("score"),
+            func.max(ids.c.share).label("share"),
             func.count().label("times"),
             func.count(func.distinct(func.coalesce(Questionnaire.family_id, Questionnaire.id))).label("qns"),
             func.count(func.distinct(Questionnaire.customer_name)).label("customers"),
@@ -400,6 +409,8 @@ def search_grouped(
         "answers": int(answers),
         "items": items,
         "closest": near,
+        # Whether the best of them has at least half of what was asked about.
+        "asked_before": bool(rows) and float(rows[0].share) >= 0.5,
         "duration_ms": watch.ms(),
         "unverified": True,
     }

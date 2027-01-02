@@ -27,7 +27,7 @@ from sqp.normalization import engine
 from sqp.normalization.cluster import leader_cluster
 from sqp.normalization.engine import classify
 from sqp.normalization.features import MODALITY_RANK, Features, extract
-from sqp.normalization.text import content_stems, nfkc, numberize
+from sqp.normalization.text import as_sentence, canonical, content_stems, nfkc, numberize
 
 Vectors = NDArray[np.float32]
 
@@ -52,8 +52,10 @@ AREAS = (
     "other",
 )
 # How the statements of one topic relate. "similar" exists only without a model: the rules found different
-# wordings and no difference in meaning, which is weaker than knowing they mean the same.
-RELATIONS = ("single", "similar", "conflict", "strength", "time", "scope")
+# wordings and no difference in meaning, which is weaker than knowing they mean the same. So does
+# "question": different things said in answer to one question, which may or may not all be true.
+RELATIONS = ("single", "similar", "question", "conflict", "strength", "time", "scope")
+MODEL_RELATIONS = ("single", "conflict", "strength", "time", "scope")
 TIMES = ("current", "planned", "past", "dated")
 SHARE = ("anyone", "nda", "internal", "unsure")
 SET_ASIDE = ("one_customer", "internal_detail", "no_content", "unclear")
@@ -61,6 +63,7 @@ SET_ASIDE = ("one_customer", "internal_detail", "no_content", "unclear")
 BLOCK_SIZE = 40
 BLOCK_ROOM = 50  # a block may grow to this when later imports add wordings to it
 MAX_TEXT = 600
+MAX_TOGETHER = 8  # statements put into one decision only because they answer the same question
 
 
 @dataclass(frozen=True)
@@ -389,17 +392,30 @@ def _relation(ws: Sequence[Wording], statements: Sequence[Statement]) -> str:
 
 
 def by_rules(ws: Sequence[Wording], ids: Sequence[int] | None = None, similarity: float = 0.5) -> list[Topic]:
-    """Arrange wordings by shared subject words. Every wording stays a statement of its own: without a
-    model, nothing here claims that two wordings mean the same."""
+    """Arrange wordings by shared subject words, then by the question they answer: whoever decides one
+    answer to a question should see the others, which may say the opposite in other words. Every wording
+    stays a statement of its own: without a model, nothing here claims that two wordings mean the same."""
     chosen = sorted(
         range(len(ws)) if ids is None else ids, key=lambda i: (-ws[i].weight, ws[i].text, ws[i].key)
     )
     groups = leader_cluster([(ws[i].key, ws[i].features.subject) for i in chosen], similarity)
-    topics = []
+    topics: list[Topic] = []
+    asked: dict[str, list[Topic]] = defaultdict(list)
     for g in groups:
         members = [chosen[k] for k in g]
-        statements = [Statement(ws[i].text, [i], time=_time(ws[i].features)) for i in members]
-        topics.append(Topic(_usual_question(ws, members), "other", _relation(ws, statements), statements))
+        statements = [Statement(as_sentence(ws[i].text), [i], time=_time(ws[i].features)) for i in members]
+        t = Topic(_usual_question(ws, members), "other", _relation(ws, statements), statements)
+        same = asked[canonical(t.question)] if t.question else []
+        home = next((x for x in same if len(x.statements) + len(statements) <= MAX_TOGETHER), None)
+        if home is None:
+            topics.append(t)
+            same.append(t)
+        else:
+            # Within a subject the wordings were compared. Across subjects nothing is known except that they
+            # answer the same question, so whoever decides is told that they may not all be true.
+            found = {home.relation, t.relation}
+            home.relation = next((r for r in ("conflict", "strength", "time") if r in found), "question")
+            home.statements += statements
     return topics
 
 
@@ -513,6 +529,10 @@ def _best_source(ws: Sequence[Wording], members: Sequence[int]) -> str:
     return ws[max(pool, key=lambda i: (ws[i].weight, -len(ws[i].text), ws[i].text))].text
 
 
+def _rows(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
 def _string(value: Any, limit: int) -> str:
     return " ".join(value.split())[:limit] if isinstance(value, str) else ""
 
@@ -541,10 +561,10 @@ def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Jud
         if not isinstance(t, Mapping):
             continue
         made: list[Statement] = []
-        for s in t.get("statements") or []:
+        for s in _rows(t.get("statements")):
             if not isinstance(s, Mapping) or not isinstance(s.get("from"), list):
                 continue
-            ids = list(dict.fromkeys(numbers[n] for n in s["from"] if isinstance(n, int) and n in numbers))
+            ids = list(dict.fromkeys(numbers[n] for n in s["from"] if type(n) is int and n in numbers))
             if len(ids) != len(s["from"]):
                 j.corrections["unknown_item"] += 1
             if ids:
@@ -553,10 +573,10 @@ def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Jud
         if not made:
             continue
         used.update(i for s in made for i in s.members)
-        relation = _option(t.get("relation"), RELATIONS, "single")
+        relation = _option(t.get("relation"), MODEL_RELATIONS, "single")
         if len(made) == 1:
             relation = "single"
-        elif relation in ("single", "similar"):
+        elif relation == "single":
             relation = _relation(ws, made)
             relation = "strength" if relation == "similar" else relation
         members = [i for s in made for i in s.members]
@@ -570,10 +590,10 @@ def check(output: Any, ws: Sequence[Wording], numbers: Mapping[int, int]) -> Jud
                 _note(t.get("decide"), 300) if len(made) > 1 or any(s.check for s in made) else "",
             )
         )
-    for x in output.get("set_aside") or []:
+    for x in _rows(output.get("set_aside")):
         if isinstance(x, Mapping) and isinstance(x.get("items"), list):
             for n in x["items"]:
-                i = numbers.get(n) if isinstance(n, int) else None
+                i = numbers.get(n) if type(n) is int else None
                 if i is not None and i not in used:
                     j.set_aside[i] = _option(x.get("reason"), SET_ASIDE, "unclear")
     missed = [i for i in numbers.values() if i not in used and i not in j.set_aside]

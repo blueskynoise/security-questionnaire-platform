@@ -270,6 +270,8 @@ export interface PastGroups {
   items: PastGroup[];
   /** Nothing had every word, so these share the rarer half of them. */
   closest: boolean;
+  /** Whether the best of them was given to something like this question, or is only the nearest there is. */
+  asked_before: boolean;
 }
 
 export interface Coverage {
@@ -284,15 +286,16 @@ export interface Coverage {
   note?: string;
 }
 
-export type TopicCategory = "ready" | "conflict" | "outdated" | "scope" | "expert" | "kept_out";
+export type TopicCategory = "ready" | "choice" | "conflict" | "outdated" | "scope" | "expert" | "kept_out";
 
-export const CATEGORY_ORDER: TopicCategory[] = ["conflict", "expert", "outdated", "scope", "ready"];
+export const CATEGORY_ORDER: TopicCategory[] = ["conflict", "expert", "outdated", "scope", "choice", "ready"];
 /** After a count: "3 with conflicting answers". */
 export const CATEGORY_PHRASES: Record<TopicCategory, string> = {
   conflict: "with conflicting answers",
   expert: "needing expert input",
   outdated: "possibly outdated",
   scope: "differing in scope",
+  choice: "with several answers",
   ready: "ready to confirm",
   kept_out: "restricted",
 };

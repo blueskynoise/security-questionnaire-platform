@@ -15,6 +15,7 @@ dependencies = [
   "procrastinate>=3.12,<4",
   "pyyaml>=6",
   "anthropic>=2.18.0",
+  "httpx2>=2",  # the transport of the line above: its errors reach us while a reply is arriving
   "numpy>=2.0",
   "onnxruntime>=1.20",
   "tokenizers>=1.0,<2",
@@ -105,7 +106,7 @@ type = "forbidden"
 source_modules = ["sqp.normalization"]
 forbidden_modules = [
   "sqp.db", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs", "sqp.questionnaires", "sqp.formats",
-  "sqp.analytics", "sqp.core", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+  "sqp.analytics", "sqp.core", "sqlalchemy", "psycopg", "httpx", "httpx2", "procrastinate",
 ]
 
 # D27 (docs/12 §5.5): one path to any AI provider. Only the gateway (and wiring, to register adapters)
@@ -129,7 +130,7 @@ type = "forbidden"
 source_modules = ["sqp.generation", "sqp.library"]
 forbidden_modules = [
   "sqp.ai.providers.anthropic", "sqp.ai.providers.deterministic", "sqp.ai.providers.recording", "anthropic",
-  "httpx",
+  "httpx", "httpx2",
 ]
 allow_indirect_imports = true
 
@@ -141,7 +142,7 @@ source_modules = [
   "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.generation",
   "sqp.library", "sqp.search", "sqp.cli", "sqp.app", "sqp.__main__", "sqp.ai.gateway", "sqp.ai.budget", "sqp.wiring",
 ]
-forbidden_modules = ["httpx", "anthropic"]
+forbidden_modules = ["httpx", "httpx2", "anthropic"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -149,7 +150,7 @@ name = "Processing eligibility is pure: no database, network or clock"
 type = "forbidden"
 source_modules = ["sqp.processing.eligibility", "sqp.processing.identifiers"]
 forbidden_modules = [
-  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "httpx2", "procrastinate",
 ]
 
 [[tool.importlinter.contracts]]
@@ -157,7 +158,7 @@ name = "Knowledge eligibility is pure: no database, network or clock"
 type = "forbidden"
 source_modules = ["sqp.knowledge.eligibility"]
 forbidden_modules = [
-  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "procrastinate",
+  "sqp.db", "sqp.models", "sqp.api", "sqp.jobs", "sqp.ai", "sqlalchemy", "psycopg", "httpx", "httpx2", "procrastinate",
 ]
 
 [[tool.importlinter.contracts]]

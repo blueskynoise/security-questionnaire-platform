@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqp.normalization.topics import AREAS, SET_ASIDE, SHARE, TIMES
+from sqp.normalization.topics import AREAS, MODEL_RELATIONS, SET_ASIDE, SHARE, TIMES
 from sqp.processing.boundary import Prompt
 from sqp.processing.eligibility import Workload
 
@@ -40,7 +40,7 @@ SCHEMA = _object(
                     check=_TEXT,
                 ),
             },
-            relation={"type": "string", "enum": ["single", "conflict", "strength", "time", "scope"]},
+            relation={"type": "string", "enum": list(MODEL_RELATIONS)},
             decide=_TEXT,
         ),
     },

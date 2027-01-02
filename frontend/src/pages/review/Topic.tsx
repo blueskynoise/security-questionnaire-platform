@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Copy, CornerUpLeft, Lock, MoreHorizontal, Scissors } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
+import { RestrictedNotice } from "../../components/GrantGate";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button, IconButton } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Feedback";
@@ -11,13 +12,13 @@ import { api, type Scope, type SessionInfo } from "../../lib/api";
 import { formatMonth, formatRelative, plural } from "../../lib/format";
 import { historyApi, type TopicCategory } from "../../lib/history";
 import { STATUS_LABELS as ITEM_STATUS } from "../../lib/knowledge";
-import { CATEGORY_LABELS, clash, planOf, questionFor, undecided, type Choice, type Draft, type TopicDetail } from "../../lib/review";
+import { CATEGORY_LABELS, clash, planOf, questionFor, RESTRICTING, undecided, type Choice, type Draft, type TopicDetail } from "../../lib/review";
 import { can } from "../../lib/session";
 import { AskDialog, RestrictDialog, SplitDialog } from "./Dialogs";
 import { StatementCard, StatementForm } from "./Statement";
 import { useDecision } from "./useDecision";
 
-export const CATEGORY_TONE: Record<TopicCategory, Tone> = { conflict: "danger", expert: "info", outdated: "warning", scope: "info", ready: "success", kept_out: "neutral" };
+export const CATEGORY_TONE: Record<TopicCategory, Tone> = { conflict: "danger", expert: "info", outdated: "warning", scope: "info", choice: "info", ready: "success", kept_out: "neutral" };
 
 /** What the page's keyboard can do to the decision on screen. */
 export interface TopicKeys {
@@ -109,6 +110,7 @@ export function Topic({
   });
 
   const decidedBy = t.decided_by && t.decided_at ? `${t.decided_by}, ${formatRelative(t.decided_at)}` : null;
+  const added = (t.outcome.items?.length ?? 0) + (t.outcome.hidden ?? 0);
   const second = (t.outcome.items ?? []).filter((i) => i.needs_second_person);
 
   return (
@@ -135,21 +137,17 @@ export function Topic({
             </Alert>
           )}
           {settled && (
-            <Alert tone="success" title={t.outcome.items?.length ? `${plural(t.outcome.items.length, "statement")} added to the library` : "Nothing was added to the library"}>
+            <Alert tone="success" title={added ? `${plural(added, "statement")} added to the library` : "Nothing was added to the library"}>
               {decidedBy && <p className="text-fg-muted">{decidedBy}</p>}
               {second.length > 0 && <p className="mt-1">Someone else has to confirm that {second.length === 1 ? second[0]!.display_id : "these"} may be shared.</p>}
             </Alert>
           )}
-          {t.statements.some((s) => s.hidden) && (
-            <Alert tone="warning" title="Part of this is restricted">
-              Someone with restricted access has to decide it.
-            </Alert>
-          )}
+          {t.closed && !settled && <RestrictedNotice session={session}>Some of the past answers behind it are restricted.</RestrictedNotice>}
 
           <section aria-label="What past answers say">
             {t.statements.length > 1 && !settled && open.length > 0 && (
               <p className="mb-2 text-sm text-fg-muted">
-                {t.relation === "scope" ? "All of these can be true, each for something different." : t.relation === "similar" ? "These overlap. Keep the ones worth maintaining." : "Past answers disagree. Pick what is true today."}
+                {t.relation === "scope" ? "All of these can be true, each for something different." : t.relation === "similar" ? "These overlap. Keep the ones worth maintaining." : t.relation === "question" ? "All of these answered this question, and they may not all be true. Pick the ones that are." : "Past answers disagree. Pick what is true today."}
               </p>
             )}
             <ol className="flex flex-col gap-3">
@@ -168,8 +166,8 @@ export function Topic({
                     menu={[
                       !!s.text && { label: "Copy the wording", icon: <Copy size={14} />, onSelect: () => void navigator.clipboard?.writeText(s.text!) },
                       mayDecide && s.sources > 1 && s.status === "open" && { label: "Split off some of its past answers…", icon: <Scissors size={14} />, onSelect: () => setSplitting(s.id) },
-                      can.markRestricted(session) && t.category !== "kept_out" && { label: "Mark as restricted…", icon: <Lock size={14} />, separated: true, onSelect: () => setRestricting({ id: s.id, on: true }) },
-                      can.clearRestricted(session) && t.category === "kept_out" && { label: "Not restricted after all…", icon: <Lock size={14} />, separated: true, onSelect: () => setRestricting({ id: s.id, on: false }) },
+                      can.markRestricted(session) && !s.flags.some((f) => RESTRICTING.has(f)) && { label: "Mark as restricted…", icon: <Lock size={14} />, separated: true, onSelect: () => setRestricting({ id: s.id, on: true }) },
+                      can.clearRestricted(session) && s.flags.some((f) => RESTRICTING.has(f)) && { label: "Not restricted after all…", icon: <Lock size={14} />, separated: true, onSelect: () => setRestricting({ id: s.id, on: false }) },
                       { label: s.display_id, disabled: true, separated: true },
                     ]}
                     form={
@@ -246,7 +244,7 @@ export function Topic({
           )}
           {settled ? (
             <div className="flex items-center gap-3">
-              <p className="min-w-0 flex-1 text-xs text-fg-muted">{t.outcome.items?.length ? "Undoing takes what was added out of the library again." : "Undoing makes this an open decision again."}</p>
+              <p className="min-w-0 flex-1 text-xs text-fg-muted">{added ? "Undoing takes what was added out of the library again." : "Undoing makes this an open decision again."}</p>
               {t.can.decide && (
                 <Button icon={<CornerUpLeft size={14} aria-hidden="true" />} loading={busy === "reopen"} disabled={!!busy} onClick={onReopen}>
                   Undo this decision

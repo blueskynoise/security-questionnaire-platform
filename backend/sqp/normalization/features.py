@@ -255,8 +255,10 @@ _PARTY = [
     ),
 ]
 
+# An intention, not the document: every questionnaire has a response plan, a recovery plan, a pricing plan.
 _PLANNED = _rx(
-    r"\b(?:plan(?:s|ned|ning)?|will be|roadmap|by (?:q[1-4]|the end of|end of)|intend\w*|migrating|in progress|"
+    r"(?<!\ba )(?<!\bthe )(?<!\bour )(?<!\bplan )\b(?:plan(?:s|ning)? (?:to|on)|(?:is|are|were) planning)\b|"
+    r"\b(?:planned|will be|roadmap|by (?:q[1-4]|the end of|end of)|intend\w*|migrating|in progress|"
     r"upcoming|expected to (?:be|complete)|next (?:year|quarter)|working towards?|pilot\w*)\b"
 )
 _TIME_SPECIFIC = _rx(

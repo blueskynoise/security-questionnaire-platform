@@ -66,8 +66,10 @@ Viewed at 390, 1024, 1100, 1280 and 1440 px, light and dark (`x7/shots/`).
 | Measure | Value | From |
 |---|---|---|
 | Steps to a first import | 2 (drop, *Import*); 5.7 s for 46 files | X3 |
-| Decisions per 1,000 past answers | 37 with AI, 80 with rules only, 133 in the reported run | X4 |
+| Decisions per 1,000 past answers | 37 with AI, 56 with rules only, 133 in the reported run | X4, X8 |
 | Actions per decision that is ready to confirm | 3, or 4 when the audience isn't known | X5 |
+| Actions from a new workspace to the first usable statement | 11, in 16 s of the product's own time | X8 |
+| Actions per question the library has answered before | 2 | X8 |
 | Keys to accept a good draft | 1 | X1 |
 | Merged statements that mix claims, held out | 4 of 169 and 3 of 79 | X4 |
 | Contradictions side by side, held out | 51 of 56 and 25 of 27 | X4 |

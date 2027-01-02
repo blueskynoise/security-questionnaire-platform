@@ -177,7 +177,7 @@ function Body({ session, go, run, onLogout }: { session: SessionInfo; go: (to: s
   const edit = knowledgeCan.edit(session.person?.roles ?? []);
   const actions = ([
     can.manageQuestionnaires(session) && { label: "New questionnaire", words: "import upload start customer", icon: Plus, run: () => go("/questionnaires?import=1") },
-    can.importHistory(session) && { label: "Import past answers", words: "upload history bulk", icon: Upload, run: () => go("/imports") },
+    can.reachImports(session) && { label: "Import past answers", words: "upload history bulk", icon: Upload, run: () => go("/imports") },
     can.readHistory(session) && { label: "Review decisions", words: "queue suggested statements approve", icon: ListChecks, run: () => go("/review"), samePage: true },
     edit && { label: "Write a statement", words: "new add knowledge library", icon: FilePlus2, run: () => go("/library?new=1") },
   ] as (Entry | false)[]).filter((x) => !!x);

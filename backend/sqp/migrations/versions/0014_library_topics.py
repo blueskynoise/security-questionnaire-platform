@@ -53,7 +53,7 @@ def upgrade() -> None:
             name=op.f("ck_library_topics_status"),
         ),
         sa.CheckConstraint(
-            "category in ('ready', 'conflict', 'outdated', 'scope', 'expert', 'kept_out')",
+            "category in ('ready', 'choice', 'conflict', 'outdated', 'scope', 'expert', 'kept_out')",
             name=op.f("ck_library_topics_category"),
         ),
         sa.CheckConstraint("origin in ('rules', 'ai')", name=op.f("ck_library_topics_origin")),

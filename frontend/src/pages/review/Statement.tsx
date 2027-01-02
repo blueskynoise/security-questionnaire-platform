@@ -187,6 +187,13 @@ const SHARE: Record<Disclosure, string> = {
   restricted: "Keep it restricted",
 };
 
+/** Confirming that something is accurate says of what, so that nobody confirms it for more than they meant. */
+function where(b: RevisionBody, scopes: Scope[]): string {
+  const names = b.applicability === "scoped" ? scopes.filter((x) => b.scope_ids.includes(x.id)).map((x) => x.name) : b.applicability === "customer_specific" ? b.customer_refs : [];
+  if (names.length) return ` for ${names.length > 3 ? `these ${names.length}` : names.join(", ")}`;
+  return b.applicability === "general" ? ", for everything" : "";
+}
+
 /** What one statement will say, where it holds and who may see it, and the two separate confirmations. */
 export function StatementForm({
   s,
@@ -249,6 +256,7 @@ export function StatementForm({
           {s.scope && b.applicability !== "scoped" && (
             <p className="text-xs text-fg-muted">Past answers say this only of {s.scope}.</p>
           )}
+          {b.applicability === "unknown" && !!s.asked_about?.length && <p className="text-xs text-fg-muted">Customers asked this about {s.asked_about.join(" and ")}. Does it hold for everything?</p>}
           {b.applicability === "scoped" && <ScopePicker value={b.scope_ids} onChange={(scope_ids) => set({ scope_ids })} scopes={scopes} suggested={s.scope ?? null} canCreate={canCreateScopes} />}
           {b.applicability === "customer_specific" && (
             <Input
@@ -316,7 +324,7 @@ export function StatementForm({
       )}
       {canApprove && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-3">
-          <Checkbox label="Accurate today" checked={c.accurate} onChange={(e) => onChange({ ...c, accurate: e.target.checked })} />
+          <Checkbox label={`Accurate today${where(b, scopes)}`} checked={c.accurate} onChange={(e) => onChange({ ...c, accurate: e.target.checked })} />
           <Checkbox label={SHARE[b.disclosure]} checked={c.shareable} onChange={(e) => onChange({ ...c, shareable: e.target.checked })} />
           {gap && <span className="text-xs text-warning">{gap}</span>}
         </div>

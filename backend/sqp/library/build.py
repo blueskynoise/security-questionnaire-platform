@@ -6,6 +6,7 @@ decisions for a person, and running it again asks only about what is new."""
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 import uuid
@@ -26,13 +27,13 @@ from sqp.history import topics as decisions
 from sqp.history.ingest import history_ctx, refresh_families
 from sqp.history.jobs import system_ctx
 from sqp.knowledge import semantic
+from sqp.library import review
 from sqp.library.prompts import ARRANGE
 from sqp.library.reading import Reader
 from sqp.models import (
     AnswerRestriction,
     AnswerVersion,
     LibraryResult,
-    LibraryTopic,
     NormalizationRun,
     Proposal,
     Questionnaire,
@@ -86,15 +87,10 @@ def state(ctx: Ctx, settings: Settings) -> dict[str, Any]:
         .order_by(NormalizationRun.created_at.desc())
     ).first()
     active = normalize.active_run(db)
+    if active is not None and normalize.stalled(active):
+        active = None  # its worker is gone; building again ends it
     latest = db.scalars(select(NormalizationRun).order_by(NormalizationRun.created_at.desc())).first()
-    counts = {
-        (s, c): n
-        for s, c, n in db.execute(
-            select(LibraryTopic.status, LibraryTopic.category, func.count())
-            .where(LibraryTopic.status != "superseded")
-            .group_by(LibraryTopic.status, LibraryTopic.category)
-        )
-    }
+    counts = review.tally(ctx)
     todo = sum(n for (s, c), n in counts.items() if s == "open" and c != "kept_out")
     # Suggestions from before decisions were grouped into topics: the next analysis arranges them.
     loose = db.scalar(
@@ -174,7 +170,9 @@ def cancel(ctx: Ctx, run_id: uuid.UUID) -> dict[str, Any]:
     run = ctx.db.get(NormalizationRun, run_id, with_for_update=True)
     if run is None:
         raise not_found("Analysis")
-    if run.status in ("queued", "running"):
+    if run.status == "queued":  # nothing has begun, so nothing has to be wound down
+        normalize.end_cancelled(ctx, run)
+    elif run.status == "running":
         run.status = "cancelling"
         ctx.event("normalization.run_cancel_requested", "normalization_run", run.id)
     return normalize.run_out(run)
@@ -312,8 +310,7 @@ def _cancelled(
         run = db.get(NormalizationRun, run_id, with_for_update=True)
         if run is None or run.status not in normalize.ACTIVE_RUNS:
             return run.status if run else "missing"
-        run.status, run.finished_at = "cancelled", utcnow()
-        system_ctx(db, settings, owner).event("normalization.run_cancelled", "normalization_run", run.id)
+        normalize.end_cancelled(system_ctx(db, settings, owner), run)
         db.commit()
         return run.status
 
@@ -361,19 +358,23 @@ def run_build_job(
     settings: Settings | None = None,
     gateway: AIGateway | None = None,
 ) -> str:
-    from sqp.history.jobs import _factory, _sqlstate
+    from sqp.history.jobs import _factory, _sqlstate, again
 
     make = factory or _factory()
     cfg = settings or get_settings()
     rid = uuid.UUID(run_id)
-    try:
-        return execute(rid, make, cfg, gateway or gateway_for(make, cfg))
-    except Exception as exc:
-        # Type and SQLSTATE only: exception text can quote answers.
-        error_type = type(exc).__name__
-        logger.error(
-            "building the library failed: %s %s", error_type, _sqlstate(exc), extra={"run_id": run_id}
-        )
+    for attempt in itertools.count(1):
+        try:
+            return execute(rid, make, cfg, gateway or gateway_for(make, cfg))
+        except Exception as exc:
+            # Type and SQLSTATE only: exception text can quote answers.
+            error_type = type(exc).__name__
+            if again(exc, attempt, "building the library", run_id):  # nothing read is sent a second time
+                continue
+            logger.error(
+                "building the library failed: %s %s", error_type, _sqlstate(exc), extra={"run_id": run_id}
+            )
+            break
     with make() as db:
         run = db.get(NormalizationRun, rid)
         normalize.mark_run_failed(system_ctx(db, cfg, run.requested_by if run else None), rid, error_type)

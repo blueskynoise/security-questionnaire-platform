@@ -15,17 +15,17 @@ from __future__ import annotations
 import re
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Any, Literal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from sqp.core.authz import Action, can
 from sqp.core.search_terms import parse
-from sqp.history import normalize, restriction
+from sqp.history import normalize, restriction, topics
 from sqp.history.ingest import history_ctx
 from sqp.history.restriction import RESTRICTED_FLAGS
 from sqp.knowledge import read, service
@@ -46,9 +46,26 @@ from sqp.questionnaires.common import Ctx, ServiceError, conflict, not_found
 VIEWS = ("open", "waiting", "deferred", "settled", "kept_out")
 # A rules-only analysis knows no product limits, and a model's are only suggestions: these words name
 # everything, so they are not a limit.
-_EVERYTHING = re.compile(r"^(all|any|every|general|company[- ]wide|global|n/?a|none)\b", re.I)
+_EVERYTHING = frozenset(
+    re.findall(r"\w+", "all any every entire everything everyone general global none na company organization")
+)
+# "All customers" is everything; "all EU customers" is not.
+_PLAIN = frozenset(
+    re.findall(
+        r"\w+",
+        "a across and for in of on our the to we wide and customer customers data employee employees "
+        "environment environments location locations office offices people plan plans platform platforms "
+        "product products region regions service services staff system systems team teams tenant tenants "
+        "user users",
+    )
+)
 # The engine counts related wordings in its notes; here they stand beside the statement instead.
 _SHOWN_BESIDE = re.compile(r"^\d+ related groups? in history: ")
+_READS_AS = {
+    "sensitive": "a technical detail such as a version or a host name",
+    "customer_commitment": "a promise to one customer",
+    "possible_gap": "a known gap",
+}
 _SHARE = {"anyone": "external", "nda": "nda", "internal": "internal"}
 EXAMPLES = 6  # past answers shown per wording before "show all"
 
@@ -115,11 +132,26 @@ def _hidden(ctx: Ctx, p: Proposal) -> bool:
     return bool(RESTRICTED_FLAGS & set(p.flags)) and not restriction.can_see_restricted(ctx)
 
 
-def _in_view(view: str) -> Any:
+def _decided_elsewhere(ctx: Ctx, t: LibraryTopic) -> bool:
+    return bool(
+        ctx.db.scalar(
+            select(func.count())
+            .select_from(LibraryTopic)
+            .where(LibraryTopic.id == t.id, restriction.decided_elsewhere(ctx))
+        )
+    )
+
+
+def _place(ctx: Ctx) -> Any:
+    """The kind of decision, as far as this person is concerned."""
+    return case((restriction.decided_elsewhere(ctx), "kept_out"), else_=LibraryTopic.category)
+
+
+def _in_view(ctx: Ctx, view: str) -> Any:
     if view == "kept_out":
-        return (LibraryTopic.status == "open") & (LibraryTopic.category == "kept_out")
+        return (LibraryTopic.status == "open") & (_place(ctx) == "kept_out")
     if view == "open":
-        return (LibraryTopic.status == "open") & (LibraryTopic.category != "kept_out")
+        return (LibraryTopic.status == "open") & (_place(ctx) != "kept_out")
     return LibraryTopic.status == view
 
 
@@ -164,7 +196,7 @@ def listing(
     if view not in VIEWS:
         raise ServiceError(422, "bad_view", "Unknown view.")
     db = ctx.db
-    where = [_in_view(view)]
+    where = [_in_view(ctx, view)]
     if category:
         where.append(LibraryTopic.category == category)
     if q and q.strip():
@@ -182,19 +214,24 @@ def listing(
         "total": total,
         "offset": offset,
         "items": [_row(ctx, t, members[t.id], people) for t in rows],
-        "counts": counts(db),
+        "counts": counts(ctx),
     }
 
 
-def counts(db: Session) -> dict[str, Any]:
-    rows = db.execute(
-        select(LibraryTopic.status, LibraryTopic.category, func.count())
-        .where(LibraryTopic.status != "superseded")
-        .group_by(LibraryTopic.status, LibraryTopic.category)
-    ).all()
+def tally(ctx: Ctx) -> dict[tuple[str, str], int]:
+    """How many decisions there are by status and kind, the kind as this person meets it."""
+    placed = select(LibraryTopic.status, _place(ctx).label("kind")).where(LibraryTopic.status != "superseded")
+    each = placed.subquery()
+    rows = ctx.db.execute(
+        select(each.c.status, each.c.kind, func.count()).group_by(each.c.status, each.c.kind)
+    )
+    return {(status, kind): n for status, kind, n in rows}
+
+
+def counts(ctx: Ctx) -> dict[str, Any]:
     views: Counter[str] = Counter()
     cats: Counter[str] = Counter()
-    for status, cat, n in rows:
+    for (status, cat), n in tally(ctx).items():
         if status == "open" and cat == "kept_out":
             views["kept_out"] += n
         else:
@@ -254,11 +291,13 @@ def detail(ctx: Ctx, topic_id: uuid.UUID) -> dict[str, Any]:
     t = _topic(db, topic_id)
     members = _members(db, [t.id])[t.id]
     hidden = {p.id for p in members if _hidden(ctx, p)}
+    closed = bool(hidden) or _decided_elsewhere(ctx, t)
     shown = [p for p in members if p.id not in hidden]
     people = _names(db, [t.asked_id, t.decided_by])
     out = _row(ctx, t, members, people)
     out["asked_id"] = str(t.asked_id) if t.asked_id else None
     out["decide"] = None if hidden else (t.decide or None)
+    out["closed"] = closed
     sources: dict[uuid.UUID, list[ProposalSource]] = defaultdict(list)
     for s in db.scalars(select(ProposalSource).where(ProposalSource.proposal_id.in_([p.id for p in shown]))):
         sources[s.proposal_id].append(s)
@@ -297,6 +336,7 @@ def detail(ctx: Ctx, topic_id: uuid.UUID) -> dict[str, Any]:
                     "check": p.details.get("check") or None,
                     "scope": _limit(p),
                     "scope_ids": [str(e.id) for e in _matching(_limit(p), entities)],
+                    "asked_about": [] if _limit(p) else _asked_about(sources[p.id], hist, entities),
                     "disclosure": _SHARE.get(str(p.details.get("share"))),
                     "wordings": _wordings(sources[p.id], hist, private),
                     "newest": p.priority.get("newest"),
@@ -311,7 +351,7 @@ def detail(ctx: Ctx, topic_id: uuid.UUID) -> dict[str, Any]:
     ]
     out["earlier"] = _earlier(ctx, t)
     out["library"] = _library(ctx, shown, items) if t.status != "settled" else []
-    out["outcome"] = t.outcome
+    out["outcome"] = _outcome(ctx, t)
     _, approvals = service.policies(db)
     out["policy"] = {
         "separate_approvers": approvals.separate_approvers,
@@ -319,7 +359,7 @@ def detail(ctx: Ctx, topic_id: uuid.UUID) -> dict[str, Any]:
     }
     me = ctx.principal
     out["can"] = {
-        "decide": can(me, Action.CANDIDATE_REVIEW) and not hidden,
+        "decide": can(me, Action.CANDIDATE_REVIEW) and not closed,
         "add": can(me, Action.KNOWLEDGE_EDIT),
         "approve": can(me, Action.KNOWLEDGE_APPROVE),
         "manage_scopes": can(me, Action.SCOPES_MANAGE),
@@ -327,9 +367,17 @@ def detail(ctx: Ctx, topic_id: uuid.UUID) -> dict[str, Any]:
     return out
 
 
+def _outcome(ctx: Ctx, t: LibraryTopic) -> dict[str, Any]:
+    """What was added, as far as this person can see it in the library."""
+    made = t.outcome.get("items", [])
+    shown = [x for x in made if service._visible_item(ctx, uuid.UUID(x["id"]))]
+    return {**t.outcome, "items": shown, "hidden": len(made) - len(shown)} if made else t.outcome
+
+
 def _limit(p: Proposal) -> str | None:
     scope = str(p.details.get("scope") or "").strip()
-    return None if not scope or _EVERYTHING.match(scope) else scope
+    words = set(re.findall(r"[^\W_]+", re.sub(r"(?i)\bn/a\b", "na", scope).lower()))
+    return None if not words or (words & _EVERYTHING and words <= _EVERYTHING | _PLAIN) else scope
 
 
 def _matching(scope: str | None, entities: Sequence[ScopeEntity]) -> list[ScopeEntity]:
@@ -337,6 +385,15 @@ def _matching(scope: str | None, entities: Sequence[ScopeEntity]) -> list[ScopeE
     if not scope:
         return []
     return [e for e in entities if re.search(rf"(?<!\w){re.escape(e.name)}(?!\w)", scope, re.I)]
+
+
+def _asked_about(
+    sources: Sequence[ProposalSource], hist: dict[uuid.UUID, dict[str, Any]], entities: Sequence[ScopeEntity]
+) -> list[str]:
+    """Products the questions named. "Yes, it is encrypted" to a question about one product says nothing
+    about the others, so where it applies stays open until a person says so."""
+    asked = {str(hist.get(s.answer_version_id, {}).get("question") or "") for s in sources}
+    return sorted({e.name for q in asked for e in _matching(q, entities)})
 
 
 def _wordings(
@@ -419,8 +476,9 @@ def _library(
 ) -> list[dict[str, Any]]:
     """Statements already in the library that say the same or may disagree. Word matching only."""
     found: dict[str, dict[str, Any]] = {}
+    held = read.held(ctx) if members else []
     for p in members[:6]:
-        for x in read.related(ctx, p.edited_statement or p.proposed_statement, limit=4)["items"]:
+        for x in read.related(ctx, p.edited_statement or p.proposed_statement, among=held, limit=4)["items"]:
             if x["label"] == "related" or uuid.UUID(x["id"]) in own:
                 continue
             if x["id"] not in found or found[x["id"]]["score"] < x["score"]:
@@ -442,7 +500,7 @@ def _check_revision(t: LibraryTopic, revision: int) -> None:
 
 def _open(ctx: Ctx, t: LibraryTopic) -> list[Proposal]:
     members = [p for p in _members(ctx.db, [t.id])[t.id] if p.status in ("open", "deferred")]
-    if any(_hidden(ctx, p) for p in members):
+    if any(_hidden(ctx, p) for p in members) or _decided_elsewhere(ctx, t):
         raise ServiceError(
             403, "restricted_content", "Part of this is restricted. Ask someone with restricted access."
         )
@@ -453,6 +511,12 @@ def settle(
     ctx: Ctx, topic_id: uuid.UUID, revision: int, choices: Sequence[Choice], both_hold: bool = False
 ) -> dict[str, Any]:
     """Record the decision on every open statement of a topic, in one step."""
+    return detail(ctx, _settle(ctx, topic_id, revision, choices, both_hold).id)
+
+
+def _settle(
+    ctx: Ctx, topic_id: uuid.UUID, revision: int, choices: Sequence[Choice], both_hold: bool = False
+) -> LibraryTopic:
     ctx = history_ctx(ctx)
     db = ctx.db
     t = _topic(db, topic_id, lock=True)
@@ -500,7 +564,8 @@ def settle(
             )
     made = [_add(ctx, members[c.id], c) for c in used]
     kinds = {"scope": "scope_difference", "single": "overlap"}
-    for a, b in combinations(made, 2):
+    # Answers to one question need have nothing in common, so nothing is recorded about those.
+    for a, b in combinations(made, 2) if t.relation != "question" else ():
         separate = not _overlap(a.input, b.input)
         kind = "scope_difference" if separate else kinds.get(t.relation, "overlap")
         service.decide_relation(ctx, a.item.id, b.item.id, kind, f"Decided together in {t.display_id}")
@@ -523,13 +588,27 @@ def settle(
     t.revision += 1
     _event(ctx, "library.topic_settled", t, {"used": len(made), "of": len(choices), "both_hold": both_hold})
     db.flush()
-    return detail(ctx, t.id)
+    return t
 
 
 def _accept(ctx: Ctx, p: Proposal, c: Choice) -> None:
     assert c.input is not None
     text = c.input.statement.strip()
     edited = text != p.proposed_statement.strip()
+    if edited and not restriction.can_see_restricted(ctx):
+        added = restriction.text_flags(text, None) - set(p.flags)
+        if added:
+            # It would be hidden from whoever wrote it, and could not be undone by them.
+            what = (
+                " and ".join(sorted(_READS_AS[f] for f in added if f in _READS_AS)) or "a restricted answer"
+            )
+            raise ServiceError(
+                422,
+                "restricted_wording",
+                f"The new wording reads like {what}, which is restricted. Leave that out, or ask someone "
+                "with restricted access to add it.",
+                {"statements": [str(p.id)]},
+            )
     normalize.decide(
         ctx,
         p.id,
@@ -609,6 +688,10 @@ def ask(
 
 
 def defer(ctx: Ctx, topic_id: uuid.UUID, revision: int, note: str | None = None) -> dict[str, Any]:
+    return detail(ctx, _defer(ctx, topic_id, revision, note).id)
+
+
+def _defer(ctx: Ctx, topic_id: uuid.UUID, revision: int, note: str | None = None) -> LibraryTopic:
     ctx = history_ctx(ctx)
     t = _topic(ctx.db, topic_id, lock=True)
     _check_revision(t, revision)
@@ -623,7 +706,7 @@ def defer(ctx: Ctx, topic_id: uuid.UUID, revision: int, note: str | None = None)
     t.revision += 1
     _event(ctx, "library.topic_deferred", t, {})
     ctx.db.flush()
-    return detail(ctx, t.id)
+    return t
 
 
 def _reopen_deferred(ctx: Ctx, t: LibraryTopic) -> None:
@@ -636,6 +719,10 @@ def _reopen_deferred(ctx: Ctx, t: LibraryTopic) -> None:
 def reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> dict[str, Any]:
     """Undo a decision. Statements it added are archived (their history stays); one that was changed or
     approved by someone since keeps the decision, because undoing it would undo their work too."""
+    return detail(ctx, _reopen(ctx, topic_id, revision).id)
+
+
+def _reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> LibraryTopic:
     ctx = history_ctx(ctx)
     db = ctx.db
     t = _topic(db, topic_id, lock=True)
@@ -647,14 +734,22 @@ def reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> dict[str, Any]:
         raise ServiceError(
             403, "restricted_content", "Part of this is restricted. Ask someone with restricted access."
         )
-    made = {uuid.UUID(x["id"]): x for x in t.outcome.get("items", [])}
-    for item_id, x in made.items():
+    made = {uuid.UUID(x["id"]): str(x["revision_id"]) for x in t.outcome.get("items", [])}
+    # Drafts written from these suggestions later, outside the review, belong to the decision as well.
+    later = [p.knowledge_item_id for p in members if p.knowledge_item_id and p.knowledge_item_id not in made]
+    for item_id, rev_id in db.execute(
+        select(KnowledgeRevision.item_id, KnowledgeRevision.id).where(
+            KnowledgeRevision.item_id.in_(later), KnowledgeRevision.rev == 1
+        )
+    ):
+        made[item_id] = str(rev_id)
+    for item_id, written in made.items():
         item = db.get(KnowledgeItem, item_id, with_for_update=True)
         if item is None or item.status == "archived":
             continue
         if not can(ctx.principal, Action.KNOWLEDGE_RETIRE):
             raise ServiceError(403, "forbidden", "Your role can't take statements out of the library.")
-        if str(item.latest_revision_id) != x["revision_id"] or _approved_by_others(ctx, item):
+        if str(item.latest_revision_id) != written or _approved_by_others(ctx, item):
             raise conflict(
                 "changed_since",
                 f"{item.display_id} was changed or approved by someone since. Edit or archive it in the "
@@ -673,7 +768,7 @@ def reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> dict[str, Any]:
     t.revision += 1
     _event(ctx, "library.topic_reopened", t, {"was": before, "archived": len(made)})
     db.flush()
-    return detail(ctx, t.id)
+    return t
 
 
 def _approved_by_others(ctx: Ctx, item: KnowledgeItem) -> bool:
@@ -683,33 +778,49 @@ def _approved_by_others(ctx: Ctx, item: KnowledgeItem) -> bool:
     return any(who != str(ctx.principal.person_id) for people in given.values() for who in people)
 
 
-def bulk(ctx: Ctx, ids: Sequence[uuid.UUID], action: Literal["defer", "history", "reopen"]) -> dict[str, Any]:
+def bulk(
+    ctx: Ctx, picked: Mapping[uuid.UUID, int], action: Literal["defer", "history", "reopen"]
+) -> dict[str, Any]:
     """Only what adds nothing to the library and can be undone. Statements are added one decision at a
-    time, by someone who has seen them."""
-    done: list[str] = []
+    time, by someone who has seen them. `picked` maps each decision to the revision the person saw: one that
+    somebody else has dealt with since is left as it is."""
+    done: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
-    for i in dict.fromkeys(ids):
+    for i, seen in picked.items():
         t = ctx.db.get(LibraryTopic, i, with_for_update=True)
         if t is None or t.status == "superseded":
             skipped.append({"id": str(i), "reason": "not_found"})
             continue
         try:
             with ctx.db.begin_nested():
+                _check_revision(t, seen)
                 if action == "defer":
-                    defer(ctx, i, t.revision)
+                    _defer(ctx, i, seen)
                 elif action == "reopen":
-                    reopen(ctx, i, t.revision)
+                    _reopen(ctx, i, seen)
                 else:
                     if t.relation in ("conflict", "strength"):
                         raise conflict(
                             "needs_decision", "These statements disagree, so decide them one by one."
                         )
-                    settle(ctx, i, t.revision, [Choice(p.id, "history", p.revision) for p in _open(ctx, t)])
+                    _settle(ctx, i, seen, [Choice(p.id, "history", p.revision) for p in _open(ctx, t)])
         except ServiceError as e:
             skipped.append({"id": str(i), "display_id": t.display_id, "reason": e.code, "message": e.message})
             continue
-        done.append(str(i))
+        done.append({"id": str(i), "revision": t.revision})
     return {"done": done, "skipped": skipped}
+
+
+def mark_restricted(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
+    out = restriction.mark_candidate(ctx, proposal_id, reason)
+    topics.rehouse(ctx.db, proposal_id)
+    return out
+
+
+def clear_restriction(ctx: Ctx, proposal_id: uuid.UUID, reason: str) -> dict[str, Any]:
+    out = restriction.clear_candidate(ctx, proposal_id, reason)
+    topics.rehouse(ctx.db, proposal_id)
+    return out
 
 
 def _event(ctx: Ctx, type_: str, t: LibraryTopic, payload: dict[str, Any]) -> None:
@@ -723,4 +834,16 @@ def _event(ctx: Ctx, type_: str, t: LibraryTopic, payload: dict[str, Any]) -> No
     )
 
 
-__all__ = ["Choice", "ask", "bulk", "counts", "defer", "detail", "listing", "reopen", "settle"]
+__all__ = [
+    "Choice",
+    "ask",
+    "bulk",
+    "clear_restriction",
+    "counts",
+    "defer",
+    "detail",
+    "listing",
+    "mark_restricted",
+    "reopen",
+    "settle",
+]

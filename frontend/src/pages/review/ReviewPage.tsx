@@ -16,7 +16,7 @@ import { formatNumber, plural } from "../../lib/format";
 import { HISTORY_KEY, LIBRARY_KEY, historyApi, type TopicCategory } from "../../lib/history";
 import { isTyping } from "../../lib/keys";
 import { KNOWLEDGE_KEY } from "../../lib/knowledge";
-import { REVIEW_KEY, reviewApi, settleBody, VIEW_LABELS, type Draft, type TopicDetail, type TopicPage, type View } from "../../lib/review";
+import { REVIEW_KEY, reviewApi, settleBody, VIEW_LABELS, type BulkResult, type Draft, type Seen, type TopicDetail, type TopicPage, type View } from "../../lib/review";
 import { can } from "../../lib/session";
 import { usePageTitle } from "../../lib/title";
 import { Queue } from "./Queue";
@@ -41,8 +41,6 @@ const SHORTCUTS: [string[], string][] = [
   [["/"], "Search"],
 ];
 
-type Done = { id: string; revision: number; what: string };
-
 export function ReviewPage({ session }: { session: SessionInfo }) {
   const [params] = useSearchParams();
   const moved = MOVED[params.get("tab") ?? ""];
@@ -64,7 +62,8 @@ function Review({ session }: { session: SessionInfo }) {
   const picked = params.get("topic");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [help, setHelp] = useState(false);
-  const [last, setLast] = useState<Done | null>(null);
+  // What `u` takes back: the last decision, or the last group of them.
+  const [last, setLast] = useState<Seen[] | null>(null);
   const anchor = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -149,7 +148,9 @@ function Review({ session }: { session: SessionInfo }) {
       qc.setQueryData([...REVIEW_KEY, "one", t.id], t);
       void qc.invalidateQueries({ queryKey: HISTORY_KEY });
       void qc.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
-      go({ view: t.category === "kept_out" ? "kept_out" : null, kind: null, topic: t.id });
+      const view = t.category === "kept_out" ? "kept_out" : null;
+      // Undo in the message works from any page, and leads back to the decision.
+      if (!go({ view, kind: null, topic: t.id })) navigate(`/review?${new URLSearchParams({ ...(view && { view }), topic: t.id })}`);
       toast("Undone. It is open again.", "info");
     },
     onError: (e) => toast(e.message, "danger"),
@@ -158,9 +159,9 @@ function Review({ session }: { session: SessionInfo }) {
     mutationFn: ({ t, run }: { t: TopicDetail; name: string; run: () => Promise<TopicDetail>; what: (t: TopicDetail) => string }) => run().then((r) => ({ was: t, now: r })),
     onSuccess: ({ now }, v) => {
       qc.setQueryData([...REVIEW_KEY, "one", now.id], now);
-      const d = { id: now.id, revision: now.revision, what: v.what(now) };
-      setLast(d);
-      toast(d.what, "success", { label: "Undo", onClick: () => undo.mutate(d) });
+      const d = { id: now.id, revision: now.revision };
+      setLast([d]);
+      toast(v.what(now), "success", { label: "Undo", onClick: () => undo.mutate(d) });
       leave([now.id]);
       document.querySelector("[data-review-body]")?.scrollTo?.(0, 0);
       listRef.current?.focus({ preventScroll: true });
@@ -179,17 +180,20 @@ function Review({ session }: { session: SessionInfo }) {
     t && act.mutate({ t, name: "ask", run: () => reviewApi.ask(t.id, t.revision, person, note), what: (n) => (n.asked ? `Waiting for ${n.asked}.` : "Moved to Waiting.") });
 
   const bulk = useMutation({
-    mutationFn: ({ ids, action }: { ids: string[]; action: "defer" | "history" | "reopen" }) => reviewApi.bulk(ids, action),
+    mutationFn: ({ topics, action }: { topics: Seen[]; action: "defer" | "history" | "reopen" }) => reviewApi.bulk(topics, action),
     onSuccess: (r, v) => {
       const n = plural(r.done.length, "decision");
-      const why = r.skipped.length ? ` ${r.skipped.length} left: ${r.skipped.some((s) => s.reason === "needs_decision") ? "their statements disagree, so decide them one by one." : r.skipped[0]!.message}` : "";
+      const because = (s: BulkResult["skipped"][number]) =>
+        s.reason === "needs_decision" ? "the statements disagree, so decide one by one." : s.reason === "stale_topic" ? "changed by someone since you opened the list." : (s.message ?? "no longer there.");
+      const why = r.skipped.length ? ` ${r.skipped.length} left as ${r.skipped.length === 1 ? "it was" : "they were"}: ${because(r.skipped[0]!)}` : "";
+      setLast(v.action !== "reopen" && r.done.length ? r.done : null);
       const text = { defer: `${n} moved to Later.`, history: `${n}: nothing added, kept in past answers.`, reopen: `${n} open again.` }[v.action];
-      toast(text + why, r.done.length ? "success" : "info", v.action !== "reopen" && r.done.length ? { label: "Undo", onClick: () => bulk.mutate({ ids: r.done, action: "reopen" }) } : undefined);
-      leave(r.done);
+      toast(text + why, r.done.length ? "success" : "info", v.action !== "reopen" && r.done.length ? { label: "Undo", onClick: () => bulk.mutate({ topics: r.done, action: "reopen" }) } : undefined);
+      leave(r.done.map((d) => d.id));
     },
     onError: (e) => toast(e.message, "danger"),
   });
-  const chosen = rows.filter((r) => selected.has(r.id)).map((r) => r.id);
+  const chosen = rows.filter((r) => selected.has(r.id));
 
   const toggle = (id: string, range?: boolean) => {
     const from = rows.findIndex((r) => r.id === anchor.current);
@@ -229,7 +233,7 @@ function Review({ session }: { session: SessionInfo }) {
       else if (k === "?") run(() => setHelp(true));
       else if (!reviewer) return;
       else if (k === "x" && pos.current) run(() => toggle(pos.current!));
-      else if (k === "u" && last && !busy) run(() => undo.mutate(last));
+      else if (k === "u" && last && !busy) run(() => (last.length === 1 ? undo.mutate(last[0]!) : bulk.mutate({ topics: last, action: "reopen" })));
       else if (!shown) return;
       else if (/^[1-9]$/.test(k)) run(() => keys.current?.pick(Number(k)));
       else if (k === "a") run(() => keys.current?.toggle("accurate"));
@@ -314,10 +318,10 @@ function Review({ session }: { session: SessionInfo }) {
                 onClear={() => setSelected(new Set())}
                 bulkPrimary={
                   view === "deferred" || view === "waiting"
-                    ? { label: "Back to To decide", run: () => bulk.mutate({ ids: chosen, action: "reopen" }), busy: bulk.isPending }
-                    : { label: "Decide later", run: () => bulk.mutate({ ids: chosen, action: "defer" }), busy: bulk.isPending }
+                    ? { label: "Back to To decide", run: () => bulk.mutate({ topics: chosen, action: "reopen" }), busy: bulk.isPending }
+                    : { label: "Decide later", run: () => bulk.mutate({ topics: chosen, action: "defer" }), busy: bulk.isPending }
                 }
-                bulk={[{ label: "Use none of these", hint: "stay in past answers", onSelect: () => bulk.mutate({ ids: chosen, action: "history" }) }]}
+                bulk={[{ label: "Use none of these", hint: "stay in past answers", onSelect: () => bulk.mutate({ topics: chosen, action: "history" }) }]}
                 more={!!list.hasNextPage && !list.isFetchingNextPage}
                 onMore={() => void list.fetchNextPage()}
                 loading={list.isFetchingNextPage || list.isPlaceholderData}

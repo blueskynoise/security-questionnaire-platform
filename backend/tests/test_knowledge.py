@@ -449,6 +449,31 @@ def test_ac01_historical_candidates_never_become_approved_knowledge_automaticall
     assert "statement" not in str(events[-1].payload) or "MFA" not in str(events[-1].payload)
 
 
+def test_what_answered_this_question_before_comes_first(curator_admin: Any, db: Session) -> None:
+    from sqlalchemy import update
+
+    from sqp.models import AnswerRestriction
+
+    c = curator_admin
+    _ingest_history(c)
+    cand = _accepted_candidate(c)
+    d = c.post("/api/knowledge/from-candidate", json={"proposal_id": cand["id"]}).json()
+    assert revise(c, d, applicability="general", disclosure="external").status_code == 200
+    d = approve(c, d)
+    close = external(c, "We enforce MFA: do you need it for customers? We do enforce it.")
+    qn, _ = live_qn(c)
+    # Capitals, spacing and final punctuation aside, this is the question those customers asked.
+    found = retrieve(c, qn, "do you  enforce MFA?")["eligible"]
+    assert [(s["item_id"], s["asked_before"]) for s in found] == [(d["id"], True), (close["id"], False)]
+    found = retrieve(c, qn, "Do you enforce it for customers?")["eligible"]
+    assert found[0]["item_id"] == close["id"] and not any(s["asked_before"] for s in found)
+    # A restricted answer has no say in it, for anyone: the order would tell that it exists.
+    db.execute(update(AnswerRestriction).values(manual="restricted", restricted=True))
+    db.commit()
+    found = retrieve(c, qn, "Do you enforce MFA?")["eligible"]
+    assert not any(s["asked_before"] for s in found)
+
+
 def test_suggestions_accepted_earlier_are_counted_and_added_as_drafts_once(
     curator_admin: Any, app: Any, db: Session
 ) -> None:
@@ -489,6 +514,36 @@ def test_an_accepted_suggestion_with_a_restricted_source_is_not_revealed(
     curator = client_for(app, c, "c9@example.test", ["compliance"], curation=True)
     assert curator.get("/api/knowledge/summary").json()["accepted_unadded"] == 0
     assert curator.post("/api/knowledge/from-accepted").json() == {"created": 0}
+
+
+def test_an_accepted_suggestion_reworded_with_something_restricted_is_not_revealed(
+    curator_admin: Any, app: Any, db: Session
+) -> None:
+    from sqp.models import Proposal
+
+    c = curator_admin
+    _ingest_history(c)
+    cand = _accepted_candidate(c)
+    # Its sources are open to every curator; what the reviewer wrote instead is not.
+    p = db.get(Proposal, uuid.UUID(cand["id"]))
+    assert p is not None
+    p.status, p.edited_statement, p.flags = (
+        "edited_accepted",
+        "Gateway gw-7.internal is unpatched.",
+        ["sensitive"],
+    )
+    db.commit()
+    curator = client_for(app, c, "c9@example.test", ["compliance"], curation=True)
+    assert curator.get("/api/knowledge/summary").json()["accepted_unadded"] == 0
+    assert curator.post("/api/knowledge/from-accepted").json() == {"created": 0}
+    r = curator.post("/api/knowledge/from-candidate", json={"proposal_id": cand["id"]})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "restricted_sources"
+    grant(c, curation=True, restricted=True)
+    assert c.post("/api/knowledge/from-accepted").json() == {"created": 1}
+    (item,) = c.get("/api/knowledge").json()["items"]
+    assert item["disclosure"] == "restricted"
+    viewer = client_for(app, c, "v9@example.test", ["viewer"])
+    assert "unpatched" not in viewer.get("/api/knowledge").text
 
 
 # --------------------------------------------------------------------- AC 2: case answers stay out

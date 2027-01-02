@@ -206,6 +206,8 @@ export interface RetrievalResult {
     limitations: string | null;
     disclosure: Disclosure;
     applicability: Applicability;
+    /** It rests on answers to this same question. */
+    asked_before: boolean;
   }[];
   ineligible: {
     item_id: string;

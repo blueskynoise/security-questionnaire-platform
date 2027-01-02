@@ -179,8 +179,7 @@ class Reader:
             return None
         self.used.add(key)
         items, output = known
-        by_key = {ws[i].key: i for i in ids}
-        numbers = {n: by_key[k] for n, k in enumerate(items, 1) if k in by_key}
+        numbers = _numbers(items, ids, ws)
         j = topics.check(output, ws, numbers)
         if j is None:
             return None
@@ -188,6 +187,16 @@ class Reader:
         if unread:
             j.topics += topics.by_rules(ws, unread)
         return j
+
+    def _usable(
+        self, output: Any, keys: list[str | None], ids: list[int], ws: Sequence[topics.Wording]
+    ) -> bool:
+        """Only what can be read back is kept: a reply that breaks the reading would break it every time."""
+        try:
+            return topics.check(output, ws, _numbers(keys, ids, ws)) is not None
+        except Exception as exc:  # a shape nobody thought of
+            logger.warning("a reply about past answers could not be read: %s", type(exc).__name__)
+            return False
 
     def _read(self, key: str, ids: list[int], ws: Sequence[topics.Wording]) -> None:
         if self.stopped or self._cancelled():
@@ -247,13 +256,14 @@ class Reader:
             run_id=self._run_id,
             cancelled=self._cancelled,
         )
-        usable = isinstance(reply.output, Mapping) and isinstance(reply.output.get("topics"), list)
+        output = _without_nul(reply.output)
+        usable = self._usable(output, keys, ids, ws)
         with self._lock:
             self.stats["requests"] += 1
             self.stats["input_tokens"] += reply.input_tokens or 0
             self.stats["output_tokens"] += reply.output_tokens or 0
             if usable:
-                self._known[key] = (keys, reply.output)
+                self._known[key] = (keys, output)
         if not usable:  # not stored, so the next analysis asks again
             self.stats["groups_unusable"] += 1
             return
@@ -267,7 +277,7 @@ class Reader:
                     prompt_digest=ARRANGE.digest,
                     model=self._model,
                     items=keys,
-                    output=reply.output,
+                    output=output,
                     run_id=self._run_id,
                 )
                 .on_conflict_do_nothing()
@@ -275,7 +285,22 @@ class Reader:
             db.commit()
 
 
+def _without_nul(x: Any) -> Any:
+    """The database can't hold this character, and no sentence needs it."""
+    if isinstance(x, str):
+        return x.replace("\x00", "")
+    if isinstance(x, Mapping):
+        return {_without_nul(k): _without_nul(v) for k, v in x.items()}
+    return [_without_nul(v) for v in x] if isinstance(x, list) else x
+
+
 def _group_key(group: Sequence[topics.Wording]) -> str:
     """Identifies a group by what it says, not by how often or by whom it was used."""
     body: Mapping[str, Any] = {"wordings": sorted((w.key, w.question) for w in group)}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def _numbers(items: Sequence[str | None], ids: list[int], ws: Sequence[topics.Wording]) -> dict[int, int]:
+    """Which wording each item number of a request stood for."""
+    by_key = {ws[i].key: i for i in ids}
+    return {n: by_key[k] for n, k in enumerate(items, 1) if k in by_key}

@@ -183,7 +183,15 @@ function SetupSection({ s }: { s: Setup }) {
           {PURPOSES.map((p) => (
             <div key={p.key} className="flex flex-col gap-3 p-5">
               <Checkbox checked={v[p.key]} onChange={(e) => setV((x) => ({ ...x, [p.key]: e.target.checked }))} label={p.label} description={p.description} disabled={!s.can.manage} />
-              {s.purposes[p.key] && v[p.key] && <PurposeState problems={s.readiness[p.key].problems.filter((x) => !sharedCodes.has(x.code))} waiting={shared.length > 0} canFix={s.can.manage} />}
+              {s.purposes[p.key] && v[p.key] && !s.one_by_one[p.key] && <PurposeState problems={s.readiness[p.key].problems.filter((x) => !sharedCodes.has(x.code))} waiting={shared.length > 0} canFix={s.can.manage} />}
+              {s.purposes[p.key] && v[p.key] && s.one_by_one[p.key] && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6 text-sm text-warning">
+                  <span className="min-w-0 flex-1 basis-64">AI reads only what was allowed one by one here. It finds nothing that was added since.</span>
+                  <Button size="sm" onClick={() => save.mutate(false)} loading={save.isPending && !confirm} disabled={dirty || !s.can.manage} title={dirty ? "Save or discard your changes first" : undefined}>
+                    Include what is added later
+                  </Button>
+                </div>
+              )}
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-2 p-5">

@@ -558,6 +558,7 @@ def get_setup(
     settings = request.app.state.settings
     policy = current_policy(db)
     dest = setup.primary_destination(db, policy)
+    purposes = setup.purposes_on(policy, dest)
     usage = budget.summary(db, settings)
     last = None
     if dest is not None:
@@ -586,7 +587,8 @@ def get_setup(
         }
         if dest
         else None,
-        "purposes": setup.purposes_on(policy, dest),
+        "purposes": purposes,
+        "one_by_one": setup.one_by_one(policy, purposes),
         "readiness": {
             "answers": assess(db, settings, Workload.GENERATION),
             "library": assess(db, settings, Workload.NORMALIZATION),

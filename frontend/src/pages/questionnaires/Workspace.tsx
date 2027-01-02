@@ -45,6 +45,7 @@ import { AddQuestionsDialog } from "./AddQuestions";
 import { AnswerEditor } from "./AnswerEditor";
 import { DetailsPanel } from "./DetailsPanel";
 import { EditDetailsDialog } from "./EditDetails";
+import { pastText } from "../history/HistorySearch";
 import { ExportDialog } from "./ExportDialog";
 import { AiResult, GenerationBar, useGeneration } from "./GenerationPanel";
 import { Citations, KnowledgePanel, PersistenceChoice } from "./KnowledgePanel";
@@ -191,9 +192,24 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   /** A past answer as the beginning of this one: the person's own draft, unapproved and without a citation. */
   const startFrom = (x: Question, h: PastGroup) => {
     const before = draftOf(x.id)?.text ?? x.current?.text ?? "";
-    const said = h.answer?.trim() || h.choice || "";
-    edit(x, { text: before.trim() ? `${before.trimEnd()}\n${said}` : said });
-    toast("Added to your draft. Check that it is still true.", "info", { label: "Undo", onClick: () => edit(x, { text: before }) });
+    // The yes or no goes where this question wants it, and stays in the text when it has no place for one:
+    // "Partial" is half of what was said.
+    const options = x.slots.includes("choice") ? (x.constraints.choice?.allowed_values ?? []) : [];
+    const option = h.choice && options.find((o) => o.toLowerCase() === h.choice!.trim().toLowerCase());
+    const said = (option && h.answer?.trim()) || pastText(h);
+    const written = before.trim() ? `${before.trimEnd()}\n${said}` : said;
+    const unpicked = !(draftOf(x.id)?.choice ?? x.current?.choice ?? "").trim();
+    edit(x, { text: written, ...(option && unpicked ? { choice: option } : {}) });
+    toast("Added to your draft. Check that it is still true.", "info", {
+      label: "Undo",
+      onClick: () => {
+        // Saved by now, perhaps, and perhaps written on since: then it is the person's own text.
+        const now = fresh(x);
+        if (isResolved(now)) return toast("This question has been decided since, so nothing was taken out.", "info");
+        if ((draftOf(x.id)?.text ?? now.current?.text ?? "") !== written) return toast("You have changed the answer since, so nothing was taken out.", "info");
+        edit(now, { text: before, ...(option && unpicked ? { choice: null } : {}) });
+      },
+    });
   };
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["questionnaire", questionnaireId] });
@@ -220,6 +236,8 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   const resolvedNow = (x: Question, text: string) => {
     putQuestion(x);
     invalidate();
+    // The reply can come after someone has gone on by themselves: they stay where they are.
+    if (posRef.current !== x.id) return setLast({ id: x.id, text, exhausted: false });
     const next = nextUnresolved(visible, x.id);
     setLast({ id: x.id, text, exhausted: !next });
     if (next) select(next.id);

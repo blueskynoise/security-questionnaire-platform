@@ -31,7 +31,13 @@ export function PastPanel({ q, canUse, onUse }: { q: Question; canUse: boolean; 
       {r.isLoading && <LoadingBlock label="Looking through past answers" rows={3} />}
       {r.error && <ErrorState title="Couldn't search past answers" error={r.error} onRetry={() => r.refetch()} />}
       {r.data && (
-        <p className="text-xs text-fg-muted">{r.data.items.length ? "What was said before. Check that it is still true." : typed ? "Nothing matches." : "Nothing like this was asked before."}</p>
+        <p className="text-xs text-fg-muted">{r.data.items.length
+            ? typed || r.data.asked_before
+              ? "What was said before. Check that it is still true."
+              : "Nobody asked quite this before. The nearest answers:"
+            : typed
+              ? "Nothing matches."
+              : "Nothing like this was asked before."}</p>
       )}
       <ul className="flex flex-col divide-y divide-border">
         {r.data?.items.map((h) => {

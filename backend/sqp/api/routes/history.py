@@ -122,8 +122,13 @@ class TopicIn(_In):
     revision: int
 
 
+class PickedIn(_In):
+    id: uuid.UUID
+    revision: int
+
+
 class TopicBulkIn(_In):
-    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    topics: list[PickedIn] = Field(min_length=1, max_length=200)
     action: Literal["defer", "history", "reopen"]
 
 
@@ -387,7 +392,7 @@ def build_library(
 def topics(
     request: Request,
     view: Literal["open", "waiting", "deferred", "settled", "kept_out"] = "open",
-    category: Literal["ready", "conflict", "scope", "outdated", "expert", "kept_out"] | None = None,
+    category: Literal["ready", "choice", "conflict", "scope", "outdated", "expert", "kept_out"] | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -404,7 +409,9 @@ def decide_topics(
     principal: Principal = require(Action.CANDIDATE_REVIEW),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    return _done(db, review.bulk(_ctx(request, db, principal), body.ids, body.action))
+    return _done(
+        db, review.bulk(_ctx(request, db, principal), {t.id: t.revision for t in body.topics}, body.action)
+    )
 
 
 @router.get("/topics/{topic_id}")
@@ -663,7 +670,7 @@ def mark_candidate_restricted(
     principal: Principal = require(Action.RESTRICTION_MARK),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.mark_candidate(_ctx(request, db, principal), proposal_id, body.reason)
+    out = review.mark_restricted(_ctx(request, db, principal), proposal_id, body.reason)
     return _done(db, out)
 
 
@@ -675,5 +682,5 @@ def clear_candidate_restriction(
     principal: Principal = require(Action.RESTRICTION_CLEAR),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.clear_candidate(_ctx(request, db, principal), proposal_id, body.reason)
+    out = review.clear_restriction(_ctx(request, db, principal), proposal_id, body.reason)
     return _done(db, out)

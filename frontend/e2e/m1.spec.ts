@@ -61,6 +61,8 @@ test("setup wizard collects only workspace name and administrator", async () => 
   // A new workspace says how to start instead of showing empty lists.
   const start = page.getByRole("region", { name: "Ways to start" });
   await expect(start.getByRole("link", { name: /New questionnaire/ })).toBeVisible();
+  // Reading past answers takes a permission nobody has on the first day. The way in is shown all the same.
+  await expect(start.getByRole("link", { name: /Import past answers/ })).toBeVisible();
 });
 
 test("fresh workspace overview is empty, with the readiness notice", async () => {

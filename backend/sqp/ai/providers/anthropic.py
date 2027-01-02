@@ -14,15 +14,20 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
 import anthropic
+import httpx2
 
 from sqp.ai.providers.base import OutboundRequest, ProviderError, ProviderResult
 from sqp.processing import credentials
 
 _EFFORTS = {"low", "medium", "high"}
+# A reply arrives as it is written, so the configured timeout is how long the provider may be silent. A long
+# reply takes longer than that, and may, as long as it keeps coming at no less than this speed.
+SLOWEST_TOKENS_PER_SECOND = 20
 
 
 def items_message(request: OutboundRequest) -> str:
@@ -99,16 +104,28 @@ class AnthropicProvider:
             output_config["format"] = {"type": "json_schema", "schema": json.loads(request.schema)}
         client: Any = self._factory(key, self._timeout)
         del key
+        latest = time.monotonic() + self._timeout + request.max_output_tokens / SLOWEST_TOKENS_PER_SECOND
         try:
-            response = client.messages.create(
+            with client.messages.stream(
                 model=request.permit.model,
                 max_tokens=request.max_output_tokens,
                 system=request.system,
                 messages=[{"role": "user", "content": items_message(request)}],
                 **({"output_config": output_config} if output_config else {}),
-            )
+            ) as stream:
+                begun = False
+                for event in stream:
+                    begun = begun or getattr(event, "type", "") == "message_start"
+                    if time.monotonic() > latest:
+                        raise ProviderError("timeout", retryable=True, billed=None)
+                response = stream.get_final_message() if begun else None
+                request_id = getattr(stream, "request_id", None)
         except anthropic.APIError as exc:
             raise _translated(exc) from None
+        except httpx2.TimeoutException:  # once a reply has begun, the SDK passes these on as they are
+            raise ProviderError("timeout", retryable=True, billed=None) from None
+        except httpx2.HTTPError:
+            raise ProviderError("connection_error", retryable=True, billed=None) from None
         usage = getattr(response, "usage", None)
         tin = getattr(usage, "input_tokens", None)
         tout = getattr(usage, "output_tokens", None)
@@ -117,7 +134,8 @@ class AnthropicProvider:
             tin = int(tin) + int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
             tin += int(getattr(usage, "cache_read_input_tokens", 0) or 0)
         stop = getattr(response, "stop_reason", None)
-        request_id = getattr(response, "_request_id", None)
+        if stop is None:  # the connection closed before the reply was complete
+            raise ProviderError("connection_error", retryable=True, billed=None)
         if stop == "refusal":
             raise ProviderError("refused", retryable=False, billed=True, input_tokens=tin, output_tokens=tout)
         if stop == "max_tokens":

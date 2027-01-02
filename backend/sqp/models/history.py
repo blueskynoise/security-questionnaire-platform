@@ -65,7 +65,7 @@ CONFLICT_KINDS = (
     "scope_variant",
 )
 TOPIC_STATUSES = ("open", "waiting", "deferred", "settled", "superseded")
-TOPIC_CATEGORIES = ("ready", "conflict", "outdated", "scope", "expert", "kept_out")
+TOPIC_CATEGORIES = ("ready", "choice", "conflict", "outdated", "scope", "expert", "kept_out")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:

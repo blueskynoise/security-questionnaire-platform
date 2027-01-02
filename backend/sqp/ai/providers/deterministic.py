@@ -84,7 +84,13 @@ def _arranged(request: OutboundRequest) -> dict[str, Any]:
                 merged.append([i])
             else:
                 same.append(i)
-        relation = "single" if len(merged) == 1 else t.relation if t.relation != "similar" else "strength"
+        relation = (
+            "single"
+            if len(merged) == 1
+            else t.relation
+            if t.relation in topics.MODEL_RELATIONS
+            else "strength"
+        )
         out.append(
             {
                 "question": t.question,

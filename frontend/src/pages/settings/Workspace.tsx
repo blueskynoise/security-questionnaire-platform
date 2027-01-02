@@ -111,8 +111,8 @@ export function WorkspaceSettingsPage({ session }: { session: SessionInfo }) {
               onChange={(e) => setSmeReview(e.target.checked)}
             />
             <Checkbox
-              label="Require different people for accuracy and disclosure approval"
-              description="When off, one authorized person may grant both. Each is still recorded separately."
+              label="Require two people: one for accuracy, one for sharing"
+              description="When off, one person who may approve can confirm both. Each is still recorded separately."
               checked={separate}
               onChange={(e) => setSeparate(e.target.checked)}
             />

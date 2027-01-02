@@ -67,6 +67,7 @@ export function KnowledgePanel({
                 {s.display_id}
               </Link>
               <DisclosureBadge level={s.disclosure} />
+              {s.asked_before && <span>Answered this before</span>}
             </div>
             <p className="whitespace-pre-wrap text-fg">{s.statement}</p>
             {s.limitations && <p className="mt-1 text-xs text-fg-muted">Limits: {s.limitations}</p>}

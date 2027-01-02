@@ -198,6 +198,7 @@ def generate_question(
                 principal,
                 qn.id,
                 query=interpret(q),
+                asked=q.text,
                 limit=MAX_STATEMENTS_SEMANTIC if ranker else MAX_STATEMENTS,
                 include_ineligible=True,
                 ranker=ranker,

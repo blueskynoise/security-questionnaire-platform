@@ -141,6 +141,7 @@ Freshness is **derived**, never stored as a flag:
   - They return `EligibleStatement` values, which only that module can construct (issuer token).
   - An import-linter contract forbids `sqp.questionnaires`, `sqp.ai` and `sqp.processing` from importing the corpus browser.
   - Only the approved revision of an approved item is ever a candidate.
+  - Ranking only orders. What rests on answers to this same question, word for word, comes first; then meaning or shared words (D5). Restricted answers don't count for this, whoever asks, so the order reveals none.
   - An item whose latest or approved revision is restricted is not offered to a reader without restricted access (review finding 8).
 - **Insert.** Inserting re-checks eligibility immediately before use. It appends the statement to the draft and records a citation (`answer_citations`) on the new answer version.
 - **Citations.**

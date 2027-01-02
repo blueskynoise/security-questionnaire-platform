@@ -133,6 +133,27 @@ def test_near_identical_text_with_different_meaning_stays_apart() -> None:
         assert len({c.cluster for c in res.claims}) == 2, (a, b)
 
 
+def test_a_plan_is_an_intention_only_when_someone_plans_to_do_something() -> None:
+    def timing(text: str) -> str:
+        return extract(text).timing
+
+    for text in (
+        "We plan to enforce MFA for all users.",
+        "The team plans on moving to passkeys.",
+        "Support for passkeys is planned.",
+        "We are planning a second data center.",
+    ):
+        assert timing(text) == "planned", text
+    for text in (
+        "We maintain a documented incident response plan.",
+        "Customers on the Enterprise plan can bring their own keys.",
+        "We have a plan to respond to security incidents.",
+        "Our disaster recovery plan is tested every year.",
+        "Capacity planning is reviewed by the operations team.",
+    ):
+        assert timing(text) == "current", text
+
+
 def test_value_differences_are_conflicts() -> None:
     res = run(
         _records(["Penetration tests are performed annually.", "Penetration tests are performed quarterly."])
@@ -305,3 +326,17 @@ def test_no_fragment_of_an_embedded_instruction_survives_clause_splitting() -> N
     res = run(recs)
     assert [c.text for c in res.claims] == ["Data is encrypted at rest."]
     assert res.excluded == {"2": "embedded_instructions"}
+
+
+def test_half_a_sentence_is_proposed_as_a_sentence() -> None:
+    from sqp.normalization.text import as_sentence
+
+    assert as_sentence("passwords are changed when they leak.") == "Passwords are changed when they leak."
+    assert as_sentence("because we only offer SaaS.") == "We only offer SaaS."
+    for kept in (
+        "mTLS is used between services.",
+        "s3 buckets are private.",
+        "iOS apps exist.",
+        "As of May, yes.",
+    ):
+        assert as_sentence(kept) == kept

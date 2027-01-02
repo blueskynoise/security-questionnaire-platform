@@ -27,6 +27,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from sqp.core.workspace_settings import WorkspaceSettings
+from sqp.history.restriction import RESTRICTED_FLAGS
 from sqp.knowledge.eligibility import (
     ApprovalPolicy,
     FreshnessPolicy,
@@ -643,7 +644,9 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
     )
     if p.wording_source_id is not None:
         answers.append(p.wording_source_id)
-    restricted = _restricted_sources(ctx.db, answers)
+    # The suggestion's own wording can be restricted although its sources are not: a reviewer rewrote it, or
+    # marked it. The draft says what the suggestion says, so it is no more open than that.
+    restricted = bool(_restricted_sources(ctx.db, answers)) or bool(RESTRICTED_FLAGS & set(p.flags))
     if restricted and not ctx.principal.restricted_access:
         raise ServiceError(
             403, "restricted_sources", "Some sources are restricted. Ask someone with restricted access."
@@ -659,7 +662,7 @@ def create_from_proposal(ctx: Ctx, proposal_id: uuid.UUID, inp: RevisionInput | 
 
 def accepted_without_item(ctx: Ctx) -> list[uuid.UUID]:
     """Suggestions accepted before review led straight to a statement, which nobody has written down yet.
-    Those with restricted sources are named only to people who may read them."""
+    Those with restricted wording or sources are counted only for people who may read them."""
     if not ctx.principal.curation_access:
         return []
     stmt = select(Proposal.id).where(
@@ -669,6 +672,7 @@ def accepted_without_item(ctx: Ctx) -> list[uuid.UUID]:
         open_ = select(AnswerRestriction.answer_version_id).where(AnswerRestriction.restricted.is_(False))
         closed = select(ProposalSource.proposal_id).where(ProposalSource.answer_version_id.notin_(open_))
         stmt = stmt.where(
+            ~Proposal.flags.overlap(list(RESTRICTED_FLAGS)),
             Proposal.id.notin_(closed),
             or_(Proposal.wording_source_id.is_(None), Proposal.wording_source_id.in_(open_)),
         )

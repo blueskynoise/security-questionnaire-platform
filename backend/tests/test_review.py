@@ -12,11 +12,14 @@ from typing import Any
 import pytest
 from sqlalchemy import func, select
 
+from sqp.library.review import _limit
 from sqp.models import Event, KnowledgeApproval, KnowledgeItem, KnowledgeRelation, LibraryTopic, Proposal
 from tests.conftest import create_curator, login_ready, new_client
+from tests.m3_helpers import add_file, confirm_waiting, csv_bytes, drain, new_batch, report
 from tests.test_knowledge import set_settings
 from tests.test_library import (
     COMMIT,
+    MFA,
     PARAPHRASES,
     PEN_QUARTER,
     PEN_YEAR,
@@ -65,6 +68,12 @@ class Review:
 
     def post(self, t: dict[str, Any], what: str, **body: Any) -> Any:
         return self.c.post(f"/api/history/topics/{t['id']}/{what}", json={"revision": t["revision"], **body})
+
+    def bulk(self, seen: list[dict[str, Any]], action: str) -> dict[str, Any]:
+        topics = [{"id": x["id"], "revision": x["revision"]} for x in seen]
+        r = self.c.post("/api/history/topics/bulk", json={"topics": topics, "action": action})
+        assert r.status_code == 200, r.text
+        return r.json()  # type: ignore[no-any-return]
 
     def item(self, item_id: str) -> dict[str, Any]:
         return self.c.get(f"/api/knowledge/{item_id}").json()  # type: ignore[no-any-return]
@@ -250,6 +259,43 @@ def test_known_products_are_suggested_as_limits(three: Library) -> None:
 # --- Waiting, later, and changing one's mind ------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("said", "limit"),
+    [
+        ("All Falcon customers", "All Falcon customers"),
+        ("All EU regions", "All EU regions"),
+        ("any Product B tenant", "any Product B tenant"),
+        ("Every customer on the Enterprise plan", "Every customer on the Enterprise plan"),
+        ("customers", "customers"),
+        ("All customers", None),
+        ("all of our products and services", None),
+        ("Company-wide", None),
+        ("n/a", None),
+        ("", None),
+    ],
+)
+def test_only_a_limit_on_nothing_counts_as_everything(said: str, limit: str | None) -> None:
+    assert _limit(Proposal(details={"scope": said})) == limit
+
+
+def test_an_answer_about_one_product_is_not_taken_for_all_of_them(lib: Library) -> None:
+    lib.setup_ai()
+    r = lib.c.post("/api/scopes", json={"kind": "product", "name": "Falcon"})
+    assert r.status_code == 201, r.text
+    for n in ("2024-a", "2025-b", "2025-c"):
+        batch = new_batch(lib.c)
+        rows = [("Is customer data in Falcon encrypted at rest?", "", REST), (f"Who signs in, {n}?", "", MFA)]
+        add_file(lib.c, batch, csv_bytes(rows), f"{n}.csv")
+        drain(lib.c)
+        confirm_waiting(lib.c, report(lib.c, batch))
+        drain(lib.c)
+    lib.build()
+    rv = Review(lib)
+    [s] = rv.about(REST)["statements"]
+    assert s["scope"] is None and s["asked_about"] == ["Falcon"]
+    assert rv.about(MFA)["statements"][0]["asked_about"] == []
+
+
 def test_asking_someone_parks_the_decision(rv: Review) -> None:
     t = rv.about(PEN_QUARTER)
     assert error(rv.post(t, "ask")) == (422, "ask_whom")
@@ -311,6 +357,22 @@ def test_undo_refuses_to_discard_later_work(rv: Review) -> None:
     assert rv.item(item["id"])["status"] == "draft"
 
 
+def test_undo_covers_a_draft_written_outside_the_review(rv: Review) -> None:
+    t = rv.about(REST)
+    s = t["statements"][0]
+    r = rv.c.post(
+        f"/api/history/candidates/{s['id']}/decision", json={"action": "accept", "revision": s["revision"]}
+    )
+    assert r.status_code == 200, r.text
+    assert rv.c.post("/api/knowledge/from-accepted").json() == {"created": 1}
+    [draft] = rv.c.get("/api/knowledge").json()["items"]
+    again = rv.post(rv.open(t["id"]), "reopen")
+    assert again.status_code == 200, again.text
+    assert rv.item(draft["id"])["status"] == "archived"
+    t = again.json()
+    assert rv.settle(t, rv.choice(t["statements"][0], accurate=True)).status_code == 200
+
+
 def test_an_old_page_cannot_overwrite_a_decision(rv: Review) -> None:
     t = rv.about(REST)
     assert rv.post(t, "defer").status_code == 200
@@ -318,14 +380,29 @@ def test_an_old_page_cannot_overwrite_a_decision(rv: Review) -> None:
 
 
 def test_bulk_never_adds_and_skips_disagreement(rv: Review) -> None:
-    ids = [x["id"] for x in rv.rows()["items"]]
-    out = rv.c.post("/api/history/topics/bulk", json={"ids": ids, "action": "history"}).json()
+    seen = rv.rows()["items"]
+    out = rv.bulk(seen, "history")
     assert len(out["done"]) == 2 and [x["reason"] for x in out["skipped"]] == ["needs_decision"]
-    assert rv.c.post("/api/history/topics/bulk", json={"ids": ids, "action": "use"}).status_code == 422
+    body = {"topics": [{"id": x["id"], "revision": x["revision"]} for x in seen], "action": "use"}
+    assert rv.c.post("/api/history/topics/bulk", json=body).status_code == 422
     with rv.lib.app.state.sessionmaker() as db:
         assert db.scalar(select(func.count()).select_from(KnowledgeItem)) == 0
-    out = rv.c.post("/api/history/topics/bulk", json={"ids": out["done"], "action": "reopen"}).json()
+    out = rv.bulk(out["done"], "reopen")
     assert len(out["done"]) == 2 and rv.rows()["total"] == 3
+
+
+def test_a_group_action_leaves_alone_what_a_colleague_dealt_with_since(rv: Review) -> None:
+    seen = [x for x in rv.rows()["items"] if x["category"] != "conflict"]
+    asked = rv.post(rv.open(seen[0]["id"]), "ask", note="Waiting for the platform team").json()
+    out = rv.bulk(seen, "history")
+    assert [x["id"] for x in out["done"]] == [seen[1]["id"]]
+    assert [x["reason"] for x in out["skipped"]] == ["stale_topic"]
+    assert rv.open(asked["id"])["status"] == "waiting"
+    # Undoing the group takes back the group, not what somebody decided after it.
+    again = rv.post(rv.open(seen[1]["id"]), "reopen").json()
+    t = rv.settle(again, rv.choice(again["statements"][0], accurate=True)).json()
+    assert [x["reason"] for x in rv.bulk(out["done"], "reopen")["skipped"]] == ["stale_topic"]
+    assert rv.open(t["id"])["status"] == "settled"
 
 
 # --- Who may do what ------------------------------------------------------------------------------------
@@ -348,6 +425,67 @@ def test_restricted_wording_stays_hidden_and_undecided(lib: Library) -> None:
     s = t["statements"][0]
     r = other.settle(t, {"id": s["id"], "revision": s["revision"], "action": "history"})
     assert error(r) == (403, "restricted_content")
+
+
+def test_a_decision_resting_on_restricted_answers_is_set_apart_before_any_work_is_done(lib: Library) -> None:
+    # Without AI: with it, restricted answers are never read. The same ordinary sentence, once in an answer
+    # that also holds a customer commitment.
+    lib.add("2024-a", f"{REST} {COMMIT}")
+    for n, more in (("2025-b", MFA), ("2025-c", PEN_YEAR), ("2025-d", PEN_QUARTER)):
+        lib.add(n, REST, more)
+    lib.build()
+    rv, other = Review(lib), Review(lib, signed_in(lib, "reader@example.test", "compliance"))
+    t = rv.about(REST)
+    assert t["category"] == "ready" and t["can"]["decide"] and not t["closed"]
+    assert t["id"] in [x["id"] for x in rv.rows()["items"]]
+
+    assert t["id"] not in [x["id"] for x in other.rows()["items"]]
+    assert t["id"] in [x["id"] for x in other.rows(view="kept_out")["items"]]
+    for who in (rv, other):
+        page, left = who.rows(), who.c.get("/api/history/library").json()["decisions"]
+        assert page["total"] == page["counts"]["views"]["open"] == left["open"]
+        assert sum(page["counts"]["categories"].values()) == left["open"] == sum(left["by_category"].values())
+        assert who.rows(view="kept_out")["total"] == page["counts"]["views"]["kept_out"] == left["kept_out"]
+    seen = other.open(t["id"])
+    assert seen["closed"] and not seen["can"]["decide"] and "four hours" not in str(seen)
+    assert error(other.settle(seen, other.choice(seen["statements"][0]))) == (403, "restricted_content")
+    assert rv.settle(t, rv.choice(t["statements"][0], accurate=True, shareable=True)).status_code == 200
+
+
+def test_nobody_locks_themselves_out_with_their_own_wording(rv: Review) -> None:
+    other = Review(rv.lib, signed_in(rv.lib, "reader@example.test", "compliance"))
+    t = other.about(REST)
+    wording = "Customer data is encrypted at rest on gateway v3.2.1, which is unpatched."
+    r = other.settle(t, other.choice(t["statements"][0], statement=wording))
+    assert error(r) == (422, "restricted_wording") and "version or a host name" in r.text
+    assert other.open(t["id"])["status"] == "open" and not other.c.get("/api/knowledge").json()["items"]
+    # Someone with that access can write it, and the draft is as restricted as the wording.
+    done = rv.settle(t, rv.choice(t["statements"][0], statement=wording, disclosure="unknown")).json()
+    assert rv.item(done["outcome"]["items"][0]["id"])["revisions"][0]["disclosure"] == "restricted"
+    seen = other.open(t["id"])
+    assert seen["outcome"]["items"] == [] and seen["outcome"]["hidden"] == 1
+    assert done["outcome"]["items"][0]["display_id"] not in str(seen)
+
+
+def test_a_restriction_set_by_hand_moves_the_decision_and_can_be_taken_back(rv: Review) -> None:
+    def mark(s: dict[str, Any], on: bool) -> None:
+        url = f"/api/history/candidates/{s['id']}/restriction"
+        r = rv.c.request("POST" if on else "DELETE", url, json={"reason": "Synthetic"})
+        assert r.status_code == 200, r.text
+
+    t = rv.about(REST)
+    mark(t["statements"][0], True)
+    assert rv.open(t["id"])["category"] == "kept_out"
+    assert t["id"] in [x["id"] for x in rv.rows(view="kept_out")["items"]]
+    mark(t["statements"][0], False)
+    assert rv.open(t["id"])["category"] == "ready" and t["id"] in [x["id"] for x in rv.rows()["items"]]
+    # One of several: it leaves the others, which anyone may still decide.
+    both = rv.about(PEN_YEAR)
+    year = next(s for s in both["statements"] if s["text"] == PEN_YEAR)
+    mark(year, True)
+    left, moved = rv.open(both["id"]), rv.about(PEN_YEAR)
+    assert [s["text"] for s in left["statements"]] == [PEN_QUARTER] and left["relation"] == "single"
+    assert moved["id"] != both["id"] and moved["category"] == "kept_out"
 
 
 def test_roles_limit_each_judgement(rv: Review) -> None:

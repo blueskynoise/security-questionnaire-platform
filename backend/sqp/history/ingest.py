@@ -155,7 +155,7 @@ def rename_batch(ctx: Ctx, batch_id: uuid.UUID, label: str) -> dict[str, Any]:
     if not new:
         raise ServiceError(422, "name_required", "Give this import a name.")
     if new != b.label:
-        ctx.event("history.batch_renamed", "import_batch", b.id, payload={"from": b.label, "to": new})
+        ctx.event("history.batch_renamed", "import_batch", b.id, payload={"renamed": True})
         b.label, b.updated_at = new, utcnow()
     return batch_out(b, _file_states(ctx.db, b.id))
 
@@ -748,7 +748,8 @@ def exclude_files(ctx: Ctx, ids: list[uuid.UUID], reason: str, note: str | None)
             "document",
             doc.id,
             correlation_id=doc.batch_id,
-            payload={"reason": reason, "note": note, "from": doc.exclusion["from"]},
+            # The note can name a customer; it stays on the file, where it can be changed.
+            payload={"reason": reason, "noted": note is not None, "from": doc.exclusion["from"]},
         )
     _settle_batches(ctx, docs)
     return {"files": [document_out(d) for d in docs]}

@@ -237,7 +237,7 @@ function GettingStarted({ session }: { session: SessionInfo }) {
   return (
     <section aria-label="Ways to start">
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {can.importHistory(session) && <Path icon={FileStack} primary title="Import past answers" text="Upload the questionnaires you have already answered. They become a library you answer the next one from." to="/imports" />}
+        {can.reachImports(session) && <Path icon={FileStack} primary title="Import past answers" text="Upload the questionnaires you have already answered. They become a library you answer the next one from." to="/imports" />}
         {can.manageQuestionnaires(session) && <Path icon={ClipboardList} title="New questionnaire" text="Upload a customer's file or paste its questions. Answer, approve, and export it in the same layout." to="/questionnaires?import=1" />}
         {can.managePeople(session) && <Path icon={Users} title="Invite your team" text="Add the people who answer, approve or know the details. You can also do everything yourself." to="/settings/people" />}
       </ul>
@@ -279,7 +279,7 @@ export function OverviewPage({ session }: { session: SessionInfo }) {
           !first &&
           !loading && (
             <>
-              {can.importHistory(session) && (
+              {can.reachImports(session) && (
                 <Link to="/imports" className={buttonClass("secondary")}>
                   <Upload size={15} aria-hidden="true" /> Import past answers
                 </Link>
@@ -318,7 +318,15 @@ export function OverviewPage({ session }: { session: SessionInfo }) {
               and answer the next one from them.
             </p>
           )}
-          {!first && !needs.length && !open.length && (
+          {!first && !history && can.reachImports(session) && (
+            <p className="text-sm text-fg-muted">
+              Imports, past answers and the decisions about them aren't shown here, because you don't have access to them.{" "}
+              <Link to="/past-answers" className="text-accent underline-offset-2 hover:underline">
+                Get access
+              </Link>
+            </p>
+          )}
+          {!first && !needs.length && !open.length && history && (
             <p className="flex items-center gap-2 text-sm text-fg-muted">
               <Search size={15} aria-hidden="true" /> Everything you have ever answered is searchable: press Ctrl K.
             </p>

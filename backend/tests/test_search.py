@@ -90,6 +90,17 @@ def test_a_whole_question_finds_the_closest_answers(three: Library) -> None:
     assert {x["answer"] for x in near["items"]} == {PEN_YEAR, PEN_QUARTER}
 
 
+def test_the_nearest_answers_are_not_passed_off_as_answers_to_this(three: Library) -> None:
+    def asked(q: str) -> tuple[bool, bool]:
+        r = get(three.c, "/api/history/search/grouped", q=q, closest=True)
+        return bool(r["items"]), r["asked_before"]
+
+    assert asked("Is customer data encrypted at rest?") == (True, True)
+    # One word in common, and three that no past answer ever had.
+    assert asked("Do you encrypt quantum escrow satellites?") == (True, False)
+    assert asked("Do you sponsor a football club?") == (False, False)
+
+
 def test_a_past_answer_says_which_decision_it_is_part_of(three: Library) -> None:
     three.build(Model(**PARAPHRASES, scope=""))
     for x in get(three.c, "/api/history/search/grouped", q="penetration test")["items"]:

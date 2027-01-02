@@ -6,14 +6,15 @@ per request, and nothing else. Quality with the real API, and its cost, are not 
 
 ## 1. What changed for the operator
 
-Demonstration workspace: 40 questionnaires, 3,668 past answers.
+Demonstration workspace: 40 questionnaires, 3,668 past answers. The figure for rules only was taken again
+later (X8), on the 3,762 answers of the product owner's run.
 
 | | Before (M3 engine) | Rules only, now | With AI |
 |---|---|---|---|
 | Steps after an import | Find *Runs and coverage*, run normalization, return to the queue | One button on the import | One button on the import |
-| Things to decide | 501 in the product owner's run of 3,762 answers | 293 | **136** |
-| What one decision is | One wording | One subject, its wordings listed | One question, its claims side by side, duplicates merged |
-| Restricted wordings | Mixed into the queue | 56, kept apart | 56, kept apart |
+| Things to decide | 501 in the product owner's run of 3,762 answers | 209 | **136** |
+| What one decision is | One wording | One question, what was answered listed | One question, its claims side by side, duplicates merged |
+| Restricted wordings | Mixed into the queue | 57, kept apart | 56, kept apart |
 | Rerun with nothing new | Repeats the analysis | The same decisions, none repeated | Nothing is sent again |
 
 The build took 25 requests and 11 seconds of the product's own time; a model's answering time comes on
@@ -32,16 +33,21 @@ code as committed gives the same numbers.
 |---|---|---|
 | Different wordings | 466 | 269 |
 | Requests | 21 | 8 |
-| Decisions: rules → AI | 266 → **133** | 128 → **50** |
-| Contradictions shown side by side | 51 of 56 (rules: 7) | 25 of 27 (rules: 15) |
-| Stronger and weaker claims side by side | 35 of 52 (rules: 13) | 13 of 13 (rules: 8) |
-| Changes over time side by side | 7 of 12 (rules: 0) | 21 of 21 (rules: 9) |
-| True of different products, side by side | 22 of 61 (rules: 3) | 8 of 15 (rules: **11**) |
-| Claims found whole in one decision | 175 of 207 (rules: 75) | 83 of 97 (rules: 24) |
+| Decisions: rules → AI | 193 → **133** | 93 → **50** |
+| Contradictions shown side by side | 51 of 56 (rules: 19) | 25 of 27 (rules: 22) |
+| Stronger and weaker claims side by side | 35 of 52 (rules: 25) | 13 of 13 (rules: 11) |
+| Changes over time side by side | 7 of 12 (rules: 4) | 21 of 21 (rules: 15) |
+| True of different products, side by side | 22 of 61 (rules: 16) | 8 of 15 (rules: **11**) |
+| Claims found whole in one decision | 175 of 207 (rules: 119) | 83 of 97 (rules: 30) |
 | Merged statements | 169 | 79 |
 | … that mix different claims | **4** (2.4%) | **3** (3.8%) |
 
-No figures are given for the development set: its last full run was made with an earlier grouping of
+The rules were improved once after the AI run, on the development set only: different answers to the same
+question became one decision (X8). Before that they needed 266 and 128 decisions and put 7 of 56 and 15 of 27
+contradictions side by side. Rules merge no wordings, and can't tell which answers to a question disagree, so
+the page says that they may not all be true.
+
+No AI figures are given for the development set: its last full run was made with an earlier grouping of
 wordings into requests.
 
 **The scorer was corrected once after the first held-out score.** It counted a sentence that states two

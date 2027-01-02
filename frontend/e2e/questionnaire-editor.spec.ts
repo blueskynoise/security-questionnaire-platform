@@ -211,3 +211,63 @@ test("the layout is remembered", async () => {
   await page.keyboard.press("]");
   await expect(page.getByRole("group", { name: "Panel" })).toBeVisible();
 });
+
+// --- Answers that arrive late ------------------------------------------------------------------------
+
+/** Holds the server's reply to one kind of request back until it is let go. */
+async function hold(url: RegExp) {
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let done = () => {};
+  const finished = new Promise<void>((r) => (done = r));
+  await page.route(
+    url,
+    async (route) => {
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+      done();
+    },
+    { times: 1 },
+  );
+  return async () => {
+    release();
+    await finished;
+    await page.waitForLoadState("networkidle");
+  };
+}
+
+test("an approval that is confirmed late doesn't move someone who has gone on, nor take their typing", async () => {
+  const headers = { "X-SQP-Client": "web", "X-CSRF-Token": decodeURIComponent((await page.context().cookies()).find((c) => c.name === "sqp_csrf")?.value ?? "") };
+  const made = (await (await page.request.post("/api/questionnaires", { headers, data: { title: "Slow review (synthetic)", customer_name: "Fictional Insurer" } })).json()) as { id: string };
+  await page.request.post(`/api/questionnaires/${made.id}/questions/bulk`, { headers, data: { questions: ["First?", "Second?", "Third?", "Fourth?"].map((text) => ({ text })) } });
+  await page.goto(`/questionnaires/${made.id}`);
+  await expect(heading()).toHaveText("First?");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Yes.");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const arrives = await hold(/\/approve$/);
+  await page.keyboard.press("Control+Enter");
+  await list().getByRole("option").filter({ hasText: "Third?" }).click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("It is no");
+  await arrives();
+  // Each of these letters is also a shortcut: on another question they would have marked it.
+  await page.keyboard.type("t shared.");
+  await expect(heading()).toHaveText("Third?");
+  await expect(answer()).toHaveValue("It is not shared.");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const all = (await (await page.request.get(`/api/questionnaires/${made.id}/questions`)).json()) as { text: string; status: string }[];
+  expect(all.map((q) => q.status)).toEqual(["approved", "open", "drafted", "open"]);
+});
+
+test("an approval that is confirmed after leaving doesn't pull anyone back", async () => {
+  await page.keyboard.press("Escape");
+  const arrives = await hold(/\/approve$/);
+  await page.keyboard.press("Control+Enter");
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Answer library" }).click();
+  await expect(page).toHaveURL(/\/library/);
+  await arrives();
+  await expect(page).toHaveURL(/\/library/);
+  await expect(page.getByRole("heading", { level: 1, name: "Answer library" })).toBeVisible();
+});

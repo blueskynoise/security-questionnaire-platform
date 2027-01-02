@@ -770,6 +770,7 @@ def test_original_identifiers_only_when_the_policy_allows(w: World) -> None:
 SQP = Path(__file__).resolve().parents[1] / "sqp"
 NETWORK_MODULES = (
     "httpx",
+    "httpx2",
     "requests",
     "urllib.request",
     "http.client",

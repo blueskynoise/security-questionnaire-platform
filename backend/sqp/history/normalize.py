@@ -33,6 +33,7 @@ from sqp.models import (
     Cluster,
     ClusterConflict,
     ClusterMember,
+    LibraryTopic,
     NormalizationRun,
     Proposal,
     ProposalSource,
@@ -42,7 +43,7 @@ from sqp.models import (
 from sqp.models._types import utcnow
 from sqp.normalization import engine
 from sqp.normalization.engine import Config, Record
-from sqp.normalization.text import digest, split_claims
+from sqp.normalization.text import as_sentence, digest, split_claims
 from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, next_display_ids, not_found
 
 ENGINE_VERSION = "deterministic-1"
@@ -108,7 +109,12 @@ def active_run(db: Session) -> NormalizationRun | None:
     ).first()
 
 
-def _stalled(run: NormalizationRun) -> bool:
+def end_cancelled(ctx: Ctx, run: NormalizationRun) -> None:
+    run.status, run.finished_at = "cancelled", utcnow()
+    ctx.event("normalization.run_cancelled", "normalization_run", run.id)
+
+
+def stalled(run: NormalizationRun) -> bool:
     """An active analysis without any progress for this long lost its worker (crash or redeploy)."""
     marks = [run.created_at, run.started_at]
     if run.progress and run.progress.get("at"):
@@ -129,7 +135,7 @@ def start_run(
     db = ctx.db
     db.execute(text("select pg_advisory_xact_lock(hashtext('sqp.normalization_run'))"))
     busy = active_run(db)
-    if busy is not None and _stalled(busy):
+    if busy is not None and stalled(busy):
         mark_run_failed(ctx, busy.id, "worker_interrupted")
         db.flush()
         busy = None
@@ -242,6 +248,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
     db = ctx.db
     run = db.get(NormalizationRun, run_id, with_for_update=True)
     if run is None or run.status not in ("queued", "running"):
+        if run is not None and run.status == "cancelling" and run.mode == "deterministic":
+            end_cancelled(ctx, run)  # stopped before it began
         return run.status if run else "missing"
     watch = Stopwatch()
     run.status, run.started_at = "running", utcnow()
@@ -341,6 +349,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) ->
             select(Proposal.key).where(Proposal.display_id.in_(split_from), Proposal.run_id.is_not(None))
         )
     )
+    topics.lock(db)
     superseded_rows = db.execute(
         update(Proposal)
         .where(
@@ -503,7 +512,7 @@ def _engine_drafts(result: engine.Result, *, only_restricted: bool) -> list[topi
                 topics.Draft(
                     key=p.key,
                     route=p.route,
-                    statement=p.wording,
+                    statement=as_sentence(p.wording),
                     wording=next(m for m in members if m.id == p.wording_claim),
                     claims=members,
                     cluster=c.id,
@@ -524,7 +533,7 @@ def _engine_drafts(result: engine.Result, *, only_restricted: bool) -> list[topi
             topics.Draft(
                 key="A" + c.key,
                 route="attention",
-                statement=members[0].text,
+                statement=as_sentence(members[0].text),
                 wording=members[0],
                 claims=members,
                 cluster=c.id,
@@ -946,6 +955,9 @@ def decide(
     db = ctx.db
     if action not in DECISIONS:
         raise ServiceError(422, "bad_action", "Unknown decision.")
+    beside = db.scalar(select(Proposal.topic_id).where(Proposal.id == pid))
+    if beside is not None:  # a decision before its suggestions, everywhere: otherwise two people can deadlock
+        db.get(LibraryTopic, beside, with_for_update=True)
     p = _proposal(db, pid, lock=True)
     _check_revision(p, revision)
     if p.status in INACTIVE_STATUSES:
@@ -1136,7 +1148,7 @@ def split(
     new = _new_from_sources(
         ctx,
         moving,
-        statement=(statement or "").strip() or moving[0].claim_text,
+        statement=(statement or "").strip() or as_sentence(moving[0].claim_text),
         route=p.route,
         reason=f"Split from {p.display_id}",
         derived_from=[p.display_id],
@@ -1300,7 +1312,7 @@ def promote(
     new = _new_from_sources(
         ctx,
         [src],
-        statement=claims[idx - 1],
+        statement=as_sentence(claims[idx - 1]),
         route="explicit",
         reason=f"{category.replace('_', ' ')}: {reason.strip()[:1000]}",
         derived_from=[av.display_id or str(av.id)],

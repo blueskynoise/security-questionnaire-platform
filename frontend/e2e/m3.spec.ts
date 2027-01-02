@@ -93,9 +93,6 @@ test("past answers are closed until an administrator opens them explicitly", asy
   await page.getByRole("table").getByRole("button", { name: ADMIN.name }).click();
   await expect(page.getByLabel(/^Past answers and the decisions/)).toBeChecked();
   await expect(page.getByLabel(/^Restricted content/)).not.toBeChecked();
-  await page.getByLabel(/^Restricted content/).check();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText(`${ADMIN.name} updated.`)).toBeVisible();
 });
 
 test("files are described before anything is stored", async () => {
@@ -191,9 +188,27 @@ const movedFrom = async (before: string) => {
   await page.waitForLoadState("networkidle");
 };
 
-test("a decision shows its evidence first, and is made, undone and made again from the keyboard", async () => {
+test("decisions resting on restricted answers are set apart, with the way to open them", async () => {
   await page.getByRole("link", { name: /^Review \d+ decisions$/ }).click();
   await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
+  const count = async (name: RegExp) => Number(((await page.getByRole("button", { name }).textContent()) ?? "").replace(/\D/g, ""));
+  const before = { open: await count(/^To decide/), restricted: await count(/^Restricted/) };
+  await page.getByRole("button", { name: /^Restricted/ }).click();
+  const notice = page.getByRole("note").filter({ hasText: "This takes access to restricted content" });
+  await expect(notice).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Save|Add to library)$/ })).toHaveCount(0);
+  await bothThemes(page, "review-restricted", false);
+  await notice.getByRole("button", { name: "Give me access" }).click();
+  await expect(page.getByText("This takes access to restricted content")).toHaveCount(0);
+  await expect(async () => {
+    const now = { open: await count(/^To decide/), restricted: await count(/^Restricted/) };
+    expect(now.open).toBeGreaterThan(before.open);
+    expect(now.open + now.restricted).toBe(before.open + before.restricted);
+  }).toPass();
+  await page.getByRole("button", { name: /^To decide/ }).click();
+});
+
+test("a decision shows its evidence first, and is made, undone and made again from the keyboard", async () => {
   await page.getByLabel("Kind of decision").selectOption("ready");
   await expect(decisions().getByRole("option").first()).toContainText("Ready to confirm");
   await expect(question()).toBeVisible();
@@ -257,6 +272,23 @@ test("statements that disagree can't both be added for the same thing", async ()
   await movedFrom(before);
 });
 
+test("several answers to one question are one decision, and none of them is picked for the person", async () => {
+  await page.getByLabel("Kind of decision").selectOption("choice");
+  await expect(decisions().getByRole("option").first()).toContainText("Several answers");
+  await expect(page.locator("article").getByText(/they may not all be true\. Pick the ones that are\./)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const before = (await question().textContent())!;
+  await page.keyboard.press("Control+Enter");
+  await expect(question()).toHaveText(before);
+  await bothThemes(page, "review-choice", false);
+  // More than one of them can be true, so picking two is fine.
+  await page.keyboard.press("1");
+  await page.keyboard.press("2");
+  await expect(page.getByText(/Both would apply to the same thing/)).toHaveCount(0);
+  await expect(page.getByLabel(/^Accurate today/)).toHaveCount(2);
+  await page.getByLabel("Kind of decision").selectOption({ index: 0 });
+});
+
 test("a decision can wait, for later or for someone", async () => {
   let before = (await question().textContent())!;
   await page.keyboard.press("l");
@@ -289,6 +321,11 @@ test("several decisions are set aside at once, never approved at once; every one
   await bar.getByRole("button", { name: "Decide later" }).click();
   await expect(page.getByText("2 decisions moved to Later.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Later 3" })).toBeVisible();
+  // `u` takes back the group, not a decision made before it.
+  await decisions().focus();
+  await page.keyboard.press("u");
+  await expect(page.getByRole("button", { name: "Later 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Waiting 1$/ })).toBeVisible();
 
   const total = Number(((await page.getByRole("button", { name: /^To decide/ }).textContent()) ?? "").replace(/\D/g, ""));
   expect(total).toBeGreaterThan(200);
@@ -371,8 +408,31 @@ test("while answering, what was said before is one tab away and becomes a draft,
   await expect(panel.getByText("What was said before. Check that it is still true.")).toBeVisible();
   await bothThemes(page, "editor-past-answers", false);
   await panel.getByRole("button", { name: "Start from this" }).first().click();
-  await expect(page.getByRole("textbox", { name: "Answer" })).toHaveValue(/backup/i);
+  const box = page.getByRole("textbox", { name: "Answer" });
+  await expect(box).toHaveValue(/backup/i);
   await expect(page.getByText("All changes saved")).toBeVisible();
+  // Undo takes it out again although it has been saved meanwhile, but never what was written since.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(box).toHaveValue("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await panel.getByRole("button", { name: "Start from this" }).first().click();
+  await expect(box).toHaveValue(/backup/i);
+  await box.press("End");
+  await box.pressSequentially(" Checked today.");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("You have changed the answer since, so nothing was taken out.")).toBeVisible();
+  await expect(box).toHaveValue(/backup.* Checked today\.$/is);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  // Nor does it reach into an approved answer.
+  await box.fill("");
+  await panel.getByRole("button", { name: "Start from this" }).first().click();
+  const undo = page.getByRole("status").filter({ hasText: "Added to your draft" }).last().getByRole("button", { name: "Undo" });
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText(/approved\. Every question is resolved\./)).toBeVisible();
+  await undo.click();
+  await expect(page.getByText("This question has been decided since, so nothing was taken out.")).toBeVisible();
+  await page.getByRole("button", { name: "Reopen", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Approve/ })).toBeVisible();
   const q = ((await (await page.request.get(`/api/questionnaires/${qn.id}/questions`)).json()) as { status: string; current: { text: string; citations?: unknown[] } }[])[0]!;
   expect(q.status).toBe("drafted");
   // Back in the palette, this is where to continue.

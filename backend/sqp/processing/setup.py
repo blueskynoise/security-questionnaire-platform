@@ -75,6 +75,17 @@ def purposes_on(policy: ProcessingPolicy | None, dest: AIDestination | None) -> 
     return {k: valid and p.workload in grant.get("workloads", []) for k, p in PURPOSES.items()}
 
 
+def one_by_one(policy: ProcessingPolicy | None, on: dict[str, bool]) -> dict[str, bool]:
+    """Purposes that are on but read only what somebody allowed item by item, which is how every workspace
+    was set up before a purpose covered what is added later. Left alone, they stop finding anything new."""
+    standing = (policy.standing or {}) if policy else {}
+    one = policy is not None and policy.mode != Mode.AUTHORIZED_SOURCES.value
+    return {
+        k: on.get(k, False) and (one or any(p.workload not in standing.get(kind, []) for kind in p.reads))
+        for k, p in PURPOSES.items()
+    }
+
+
 def describe(provider: str, model: str, on: dict[str, bool], limit_usd: float | None) -> list[str]:
     """What confirming will allow, in the words the person confirms."""
     who = (
@@ -152,7 +163,7 @@ def apply(
             status="enabled",
         )
     assert dest is not None
-    if not changed and on == was:
+    if not changed and on == was and not any(one_by_one(policy, on).values()):
         return policy
     if not any(on.values()) and not any(was.values()) and policy is None:
         return None  # a connection on its own authorizes nothing and needs no policy

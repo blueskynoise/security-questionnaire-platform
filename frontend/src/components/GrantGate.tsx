@@ -18,15 +18,45 @@ const GRANTS = {
   },
 } as const;
 
-/** Shown in place of a page that needs an explicit grant. An administrator could already grant it under
- *  People; offering it here saves the one-person team a dead end. */
-export function GrantGate({ grant, session }: { grant: keyof typeof GRANTS; session: SessionInfo }) {
+type Grant = keyof typeof GRANTS | "restricted_access";
+
+/** An administrator gives themselves a permission no role includes. The server records it. */
+function useGrant(grant: Grant, session: SessionInfo) {
   const qc = useQueryClient();
-  const g = GRANTS[grant];
-  const give = useMutation({
+  return useMutation({
     mutationFn: () => api(`/api/people/${session.person!.id}`, { method: "PATCH", body: { [grant]: true } }),
     onSuccess: () => qc.invalidateQueries(),
   });
+}
+
+/** Said where something can't be used because a past answer behind it is restricted, with the way out for
+ *  someone who may open it. */
+export function RestrictedNotice({ session, children }: { session: SessionInfo; children: string }) {
+  const give = useGrant("restricted_access", session);
+  const mine = hasRole(session, "admin") && !session.person?.restricted_access;
+  return (
+    <Alert
+      tone="warning"
+      title="This takes access to restricted content"
+      action={
+        mine && (
+          <Button size="sm" onClick={() => give.mutate()} loading={give.isPending}>
+            Give me access
+          </Button>
+        )
+      }
+    >
+      {children} {mine ? "As an administrator you can give yourself access. It is recorded in the audit log." : "Someone who has it can decide this."}
+      {give.error && <p className="mt-1 text-danger">{give.error.message}</p>}
+    </Alert>
+  );
+}
+
+/** Shown in place of a page that needs an explicit grant. An administrator could already grant it under
+ *  People; offering it here saves the one-person team a dead end. */
+export function GrantGate({ grant, session }: { grant: keyof typeof GRANTS; session: SessionInfo }) {
+  const g = GRANTS[grant];
+  const give = useGrant(grant, session);
   if (!hasRole(session, "admin")) return <PermissionDenied what={g.what} />;
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">

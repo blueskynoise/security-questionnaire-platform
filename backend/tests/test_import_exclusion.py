@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from sqp.models import Document, Event, Questionnaire
 from tests.m3_helpers import (
@@ -86,6 +87,7 @@ def test_a_file_without_questions_can_be_left_out_and_brought_back(c: Any, db: A
     assert kinds.count("history.document_excluded") == 1 and kinds.count("history.document_restored") == 1
     gone = next(e for e in trail if e.type == "history.document_excluded")
     assert gone.actor_id is not None and gone.payload["reason"] == "not_a_questionnaire"
+    assert "note" not in gone.payload  # it can name a customer, and the log can't be changed
 
 
 def test_only_files_that_gave_no_answers_can_be_left_out(c: Any) -> None:
@@ -167,11 +169,14 @@ def test_customers_can_be_named_after_import(c: Any, db: Any) -> None:
     assert _by_name(report(c, batch))["acme.csv"]["metadata"] == {}
 
 
-def test_rename(c: Any) -> None:
+def test_rename(c: Any, db: Session) -> None:
     batch = new_batch(c, "Untitled")
     r = c.patch(f"/api/history/batches/{batch}", json={"label": "  2024 questionnaires "})
     assert r.status_code == 200 and r.json()["label"] == "2024 questionnaires"
     assert c.patch(f"/api/history/batches/{batch}", json={"label": "   "}).status_code == 422
+    # People write customers' names here, and the log can't be changed later.
+    event = db.scalars(select(Event).where(Event.type == "history.batch_renamed")).one()
+    assert "2024" not in str(event.payload) and "Untitled" not in str(event.payload)
 
 
 def test_the_report_says_whether_the_analysis_covers_the_import(c: Any) -> None:

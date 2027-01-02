@@ -111,6 +111,23 @@ def test_purposes_stay_separate(w: World, c: Any) -> None:
     assert state(c)["purposes"] == {"answers": True, "library": False}
 
 
+def test_a_workspace_set_up_item_by_item_can_include_what_is_added_later(w: World, c: Any) -> None:
+    """Before one setup existed, every source was allowed on its own. After an upgrade both purposes show as
+    on, and nothing added since is covered."""
+    dest = w.destination(provider="deterministic", model="deterministic-v1", cred=None)
+    w.policy(Mode.AUTHORIZED_SOURCES, dest, workloads=["generation", "normalization"])
+    _, question = live(c)
+    st = state(c)
+    assert st["purposes"] == {"answers": True, "library": True} == st["one_by_one"]
+    assert reasons(w, G, "question", question)
+    # Saving the same settings is not a no-op: it asks for what is missing, and only then grants it.
+    refused = setup(c, library=True, status=409, confirm=False)
+    assert refused["error"]["code"] == "expansion_requires_confirmation"
+    setup(c, library=True)
+    assert state(c)["one_by_one"] == {"answers": False, "library": False}
+    assert reasons(w, G, "question", question) == set()
+
+
 def test_turning_everything_off_needs_no_confirmation_and_stops_requests(w: World, c: Any) -> None:
     _, question = live(c)
     setup(c)

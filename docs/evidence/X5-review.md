@@ -9,7 +9,7 @@ One decision is one subject: what past answers said about it, on one page, with 
 | | Before | Now |
 |---|---|---|
 | Reachable suggestions | The first 100 | All; the list loads as it scrolls, and a test walks to the last one |
-| What is on top | The newest or most frequent wording, by id | What matters most: conflicts, expert input, outdated, scope, ready; then how many questionnaires asked |
+| What is on top | The newest or most frequent wording, by id | What matters most: conflicts, expert input, outdated, scope, several answers, ready; then how many questionnaires asked |
 | Evidence and disagreement | Below the buttons | Above them. Each wording with its customers and dates, and the differing words marked |
 | From a suggestion to a usable statement | Three screens: accept it, draft it, approve it twice | One screen. Wording, *Accurate today* and *OK to share* are still three separate records |
 | Conflicting answers | A list of related items | Side by side, nothing chosen in advance. Two that disagree can't both be added for the same thing |
@@ -37,7 +37,7 @@ model suggested, and a sharing approval is refused until somebody says with whom
 | Conflicting statements can't both apply to the same thing unless a person says both are true | same |
 | Undo opens the decision again and refuses to discard later work | same |
 | An old page can't overwrite a newer decision | same |
-| Bulk never adds, and skips disagreement | same |
+| Bulk never adds, skips disagreement, and skips what somebody decided since | same |
 | Restricted wording stays hidden and undecided without access; the audit trail holds no wording | same |
 | The evidence is above the confirmations; neither is ticked; the whole queue from the keyboard | `e2e/m3.spec.ts` |
 | Order, categories, suggested choices | `review.test.ts` |

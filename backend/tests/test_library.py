@@ -7,18 +7,22 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from psycopg.errors import DeadlockDetected
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import OperationalError
 
 from sqp.ai.budget import UsageLedger
 from sqp.ai.gateway import AIGateway
 from sqp.ai.providers.base import OutboundRequest, ProviderError, ProviderResult
 from sqp.ai.providers.deterministic import DeterministicProvider
-from sqp.history import normalize
+from sqp.history import normalize, topics
 from sqp.library import build
 from sqp.library.prompts import PROMPTS
 from sqp.library.reading import verbatim
@@ -31,7 +35,8 @@ from sqp.models import (
     Proposal,
     ProposalSource,
 )
-from tests.conftest import create_login_person, grant, login_ready, new_client
+from sqp.models._types import utcnow
+from tests.conftest import create_curator, create_login_person, grant, login_ready, new_client
 from tests.m3_helpers import add_file, confirm_waiting, csv_bytes, drain, new_batch, report
 from tests.test_generation import settings as settings  # noqa: PLC0414 - fixture
 
@@ -406,13 +411,114 @@ def _crash(*a: Any, **k: Any) -> str:
 
 def test_stopping_a_build_stores_nothing_and_keeps_what_was_read(three: Library) -> None:
     lib = three
-    rid = lib.c.post("/api/history/library/build", json={}).json()["id"]
-    assert lib.c.post(f"/api/history/runs/{rid}/cancel").json()["status"] == "cancelling"
-    again = lib.c.post("/api/history/library/build", json={})
-    assert again.status_code == 409 and again.json()["error"]["code"] == "run_in_progress"
+
+    def stop(n: int) -> None:
+        rid = lib.run()["id"]
+        assert lib.c.post(f"/api/history/runs/{rid}/cancel").json()["status"] == "cancelling"
+        again = lib.c.post("/api/history/library/build", json={})
+        assert again.status_code == 409 and again.json()["error"]["code"] == "run_in_progress"
+
+    lib.build(Model(**PARAPHRASES, fail=stop))
+    assert lib.run()["status"] == "cancelled" and lib.topics() == []
+    after = Model(**PARAPHRASES)
+    assert lib.build(after)["status"] == "completed" and after.requests == []
+
+
+@pytest.mark.parametrize("with_ai", [True, False])
+def test_a_build_stopped_before_it_began_is_over_at_once(three: Library, with_ai: bool) -> None:
+    lib = three
+    rid = lib.c.post("/api/history/library/build", json={"with_ai": with_ai}).json()["id"]
+    assert lib.c.post(f"/api/history/runs/{rid}/cancel").json()["status"] == "cancelled"
+    assert lib.state["active"] is None
     drain(lib.c, gateway=lib.gateway(Model()))
     assert lib.run()["status"] == "cancelled" and lib.topics() == []
+    assert lib.build(Model(**PARAPHRASES), with_ai=with_ai)["status"] == "completed"
+
+
+def test_a_build_whose_worker_went_away_can_be_replaced(three: Library) -> None:
+    lib = three
+    lib.c.post("/api/history/library/build", json={})
+    with lib.app.state.sessionmaker() as db:
+        db.execute(
+            update(NormalizationRun).values(
+                status="cancelling",
+                created_at=utcnow() - timedelta(hours=1),
+                started_at=utcnow() - timedelta(hours=1),
+            )
+        )
+        db.commit()
+    assert lib.state["active"] is None  # so the page offers to build, which ends the other
     assert lib.build(Model(**PARAPHRASES))["status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"topics": [{"statements": 5}], "set_aside": 3},
+        {
+            "topics": [{"statements": [{"from": [True, "1", None, 1.0], "text": 4}]}],
+            "set_aside": [{"items": 1}],
+        },
+        {
+            "topics": [{"question": "a\x00b", "statements": [{"from": [1], "text": "x\x00y"}]}],
+            "set_aside": [],
+        },
+    ],
+)
+def test_a_malformed_reply_never_breaks_this_build_or_the_next(three: Library, raw: Any) -> None:
+    lib = three
+    assert lib.build(Model(raw=raw))["status"] == "completed"
+    assert {p.proposed_statement for p in lib.statements()} >= {REST}  # nothing got lost
+    assert lib.build(Model(**PARAPHRASES))["status"] == "completed"
+
+
+def test_deciding_while_the_library_updates_waits_instead_of_deadlocking(
+    three: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both lock a decision before its suggestions. The other order let each wait for the other, and the
+    database then ended the whole build."""
+    lib = three
+    lib.build(Model(**PARAPHRASES))
+    t = next(x for x in lib.topics() if x.category != "conflict")
+    replacing, results = threading.Event(), []
+    store = topics.store
+    create_curator(lib.c, "second@example.test", ["compliance"], "a fine long password 1")
+    c = new_client(lib.app)
+    login_ready(c, "second@example.test", "a fine long password 1")
+
+    def decide() -> None:
+        replacing.wait(10)
+        results.append(c.post(f"/api/history/topics/{t.id}/defer", json={"revision": t.revision}))
+
+    def slowly(*a: Any, **k: Any) -> Any:
+        replacing.set()
+        time.sleep(1.0)  # long enough for the decision to arrive in the middle
+        return store(*a, **k)
+
+    monkeypatch.setattr("sqp.history.topics.store", slowly)
+    other = threading.Thread(target=decide)
+    other.start()
+    run = lib.build(Model(**PARAPHRASES))
+    other.join(20)
+    assert run["status"] == "completed", run["error"]
+    # The decision came second: it is told that the library changed, and nothing is half done.
+    assert results[0].status_code == 409 and results[0].json()["error"]["code"] == "stale_topic"
+    assert next(x for x in lib.topics() if x.id == t.id).status == "open"
+
+
+def test_a_build_ended_by_the_database_is_done_again(three: Library, monkeypatch: pytest.MonkeyPatch) -> None:
+    lib, store, calls = three, topics.store, []
+
+    def once(*a: Any, **k: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            raise OperationalError("update", {}, DeadlockDetected())
+        return store(*a, **k)
+
+    monkeypatch.setattr("sqp.history.topics.store", once)
+    model = Model(**PARAPHRASES)
+    assert lib.build(model)["status"] == "completed" and len(calls) == 2
+    assert len({r.items[0].id for r in model.requests}) == len(model.requests)  # nothing was sent twice
 
 
 # --- Building again --------------------------------------------------------------------------------------
@@ -485,6 +591,52 @@ def test_a_topic_keeps_its_number_and_note_when_a_source_is_added(three: Library
     )
     assert same.revision == topic.revision + 1
     assert same.priority["questionnaires"] == topic.priority["questionnaires"] + 1
+
+
+@pytest.mark.parametrize("with_ai", [True, False])
+def test_what_someone_was_asked_stays_asked_however_much_is_added(lib: Library, with_ai: bool) -> None:
+    lib.setup_ai()
+    for n, more in (("2024-a", MFA), ("2025-b", PEN_YEAR), ("2025-c", PEN_QUARTER)):
+        lib.add(n, REST, more)
+    lib.build(with_ai=with_ai)
+    [p] = [p for p in lib.statements() if p.proposed_statement == REST]
+    with lib.app.state.sessionmaker() as db:
+        row = db.get(LibraryTopic, p.topic_id)
+        row.status, row.note = "waiting", "Asked Sam"
+        db.commit()
+    others = [
+        "Customer data at rest is encrypted with AES-256 on every volume.",
+        "We encrypt customer data at rest using AES-256 on all databases.",
+        "All customer data is encrypted at rest with the AES-256 standard.",
+    ]
+    for n, more in (
+        ("2026-d", MFA_2),
+        ("2026-e", "Offices have badge access."),
+        ("2026-f", "Logs are kept."),
+    ):
+        lib.add(n, *others, more)
+    lib.build(Model(merge=[{REST, *others}]), with_ai=with_ai)
+    [same] = lib.topics("waiting")
+    assert (same.id, same.note) == (p.topic_id, "Asked Sam")
+    assert REST in str([(s.proposed_statement, s.digests) for s in lib.statements(same)])
+
+
+def test_two_questions_to_people_that_turn_out_to_be_one_keep_both_notes(lib: Library) -> None:
+    lib.setup_ai()
+    for n, more in (("2024-a", PEN_YEAR), ("2025-b", PEN_QUARTER), ("2025-c", "Logs are kept.")):
+        lib.add(n, MFA, MFA_2, more)
+    lib.build(Model())  # everything apart: nothing was recognized as the same
+    asked = {p.topic_id: p for p in lib.statements() if p.proposed_statement in (MFA, MFA_2)}
+    assert len(asked) == 2
+    with lib.app.state.sessionmaker() as db:
+        for tid, note in zip(asked, ("Asked Sam", "Asked Kim"), strict=True):
+            row = db.get(LibraryTopic, tid)
+            row.status, row.note = "waiting", note
+        db.execute(delete(LibraryResult))  # as after a change of model: the same material is read again
+        db.commit()
+    lib.build(Model(**PARAPHRASES))
+    [one] = lib.topics("waiting")
+    assert one.id in asked and "Asked Sam" in one.note and "Asked Kim" in one.note
 
 
 def test_turning_ai_off_keeps_the_library_as_it_was_arranged(three: Library) -> None:

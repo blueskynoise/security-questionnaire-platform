@@ -138,9 +138,23 @@ def test_without_a_model_only_what_is_alike_is_put_together() -> None:
     ws = [
         w("Backups are kept for 35 days."),
         w("Backups are kept for 90 days."),
-        w("Offices have badge access."),
+        w("Offices have badge access.", "How are your offices protected?"),
     ]
     found = topics.by_rules(ws)
     sizes = sorted(len(t.statements) for t in found)
     assert sizes == [1, 2]
     assert next(t for t in found if len(t.statements) == 2).relation == "conflict"
+
+
+def test_without_a_model_different_answers_to_one_question_are_one_decision() -> None:
+    ws = [
+        w("All laptops use full-disk encryption."),
+        w("Nobody can sign in without a hardware key."),
+        w("we ask for a badge at the door."),
+    ]
+    [t] = topics.by_rules(ws)
+    # Nothing is known about how they relate, so none of them is called a conflict, and none is merged.
+    assert t.relation == "question" and [len(s.members) for s in t.statements] == [1, 1, 1]
+    assert "We ask for a badge at the door." in {s.text for s in t.statements}
+    many = topics.by_rules([w(f"{x} is reviewed by the {x} team.") for x in "ABCDEFGHIJKLMNOPQRST"])
+    assert all(len(t.statements) <= topics.MAX_TOGETHER or t.relation != "question" for t in many)

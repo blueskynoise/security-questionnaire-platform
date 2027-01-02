@@ -6,7 +6,7 @@ import type { TopicCategory } from "./history";
 import { emptyRevision, type Disclosure, type ItemStatus, type RelatedItem, type RevisionBody } from "./knowledge";
 
 export type View = "open" | "waiting" | "deferred" | "settled" | "kept_out";
-export type TopicRelation = "single" | "conflict" | "strength" | "time" | "scope" | "similar";
+export type TopicRelation = "single" | "conflict" | "strength" | "time" | "scope" | "similar" | "question";
 export type StatementStatus = "open" | "accepted" | "edited_accepted" | "rejected" | "history_only" | "deferred";
 
 export interface TopicRow {
@@ -77,6 +77,8 @@ export interface Statement {
   check?: string | null;
   scope?: string | null;
   scope_ids?: string[];
+  /** Products named in the questions behind it, when nobody said where it holds. */
+  asked_about?: string[];
   disclosure?: Disclosure | null;
   wordings?: Wording[];
   newest?: string | null;
@@ -92,8 +94,12 @@ export interface TopicDetail extends Omit<TopicRow, "statements"> {
   outcome: {
     items?: { id: string; display_id: string; candidate: string; accurate: boolean; shareable: boolean; needs_second_person: boolean }[];
     both_hold?: boolean;
+    /** Statements it added that this person may not see. */
+    hidden?: number;
   };
   policy: { separate_approvers: boolean; separate_for: string[] };
+  /** A past answer behind it is restricted and this person may not read it, so someone else decides. */
+  closed: boolean;
   can: { decide: boolean; add: boolean; approve: boolean; manage_scopes: boolean };
 }
 
@@ -104,8 +110,14 @@ export interface TopicPage {
   counts: { views: Record<View, number>; categories: Partial<Record<TopicCategory, number>> };
 }
 
+/** A decision as someone saw it. An action on it is refused if somebody has dealt with it since. */
+export interface Seen {
+  id: string;
+  revision: number;
+}
+
 export interface BulkResult {
-  done: string[];
+  done: Seen[];
   skipped: { id: string; display_id?: string; reason: string; message?: string }[];
 }
 
@@ -126,7 +138,7 @@ export const reviewApi = {
   ask: (id: string, revision: number, person_id: string | null, note: string | null) => post<TopicDetail>(`${id}/ask`, { revision, person_id, note }),
   defer: (id: string, revision: number) => post<TopicDetail>(`${id}/defer`, { revision }),
   reopen: (id: string, revision: number) => post<TopicDetail>(`${id}/reopen`, { revision }),
-  bulk: (ids: string[], action: "defer" | "history" | "reopen") => post<BulkResult>("bulk", { ids, action }),
+  bulk: (topics: Seen[], action: "defer" | "history" | "reopen") => post<BulkResult>("bulk", { topics: topics.map(({ id, revision }) => ({ id, revision })), action }),
 };
 
 export const CATEGORY_LABELS: Record<TopicCategory, string> = {
@@ -134,6 +146,7 @@ export const CATEGORY_LABELS: Record<TopicCategory, string> = {
   expert: "Needs expert input",
   outdated: "Possibly outdated",
   scope: "Different scope",
+  choice: "Several answers",
   ready: "Ready to confirm",
   kept_out: "Restricted",
 };
@@ -188,7 +201,8 @@ export function startBody(s: Statement): RevisionBody {
   return {
     ...body,
     // A limit nobody has named in the workspace yet stays open: "everything" would overstate it.
-    applicability: s.scope ? (scopes.length ? "scoped" : "unknown") : "general",
+    // So does a statement that only ever answered questions about one product.
+    applicability: s.scope ? (scopes.length ? "scoped" : "unknown") : s.asked_about?.length ? "unknown" : "general",
     scope_ids: s.scope ? scopes : [],
     disclosure,
     nda_authorization: disclosure === "nda" ? "any_customer_with_nda" : "unknown",

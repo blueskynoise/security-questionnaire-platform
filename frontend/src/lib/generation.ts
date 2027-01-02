@@ -98,13 +98,13 @@ export const CATEGORY: Record<Category, { label: string; short: string; tone: To
   drafted: { label: "AI draft", short: "AI draft", tone: "accent", next: "Check it against the statements it cites, then approve." },
   suggested: { label: "AI suggestion", short: "Suggestion", tone: "info", next: "Your answer was not changed. Use the suggestion or dismiss it." },
   no_match: { label: "No matching statement", short: "No match", tone: "neutral", next: "Nothing approved covers this yet. Answer it yourself; on approval you can keep the answer for reuse." },
-  locked: { label: "The match can't be used here", short: "Match locked", tone: "warning", next: "See what is missing under Knowledge, fix the statement or this questionnaire's details, then try again." },
-  ai_not_permitted: { label: "AI may not read a matching statement", short: "AI not permitted", tone: "warning", next: "You can still insert it yourself from Knowledge, or ask an administrator to allow it for AI." },
+  locked: { label: "The match can't be used here", short: "Match locked", tone: "warning", next: "See what is missing under Library, fix the statement or this questionnaire's details, then try again." },
+  ai_not_permitted: { label: "AI may not read a matching statement", short: "AI not permitted", tone: "warning", next: "You can still insert it yourself from Library, or ask an administrator to allow it for AI." },
   insufficient_evidence: { label: "The statements don't answer this", short: "Not covered", tone: "warning", next: "Insert a close statement and adapt it, or answer it yourself." },
   conflicting: { label: "Approved statements disagree", short: "Conflict", tone: "danger", next: "Decide which one applies before answering, and correct the other." },
   needs_scope: { label: "The question is unclear", short: "Needs clarifying", tone: "warning", next: "It can mean different things. Ask the customer, or answer for the reading you choose and say so." },
   false_premise: { label: "The question assumes something untrue", short: "Check the premise", tone: "warning", next: "Answer by correcting the assumption." },
-  changed: { label: "Knowledge changed while drafting", short: "Try again", tone: "warning", next: "A statement stopped being usable before the draft was saved. Draft it again." },
+  changed: { label: "The library changed while drafting", short: "Try again", tone: "warning", next: "A statement stopped being usable before the draft was saved. Draft it again." },
   validation_failed: { label: "Draft discarded by the checks", short: "Draft discarded", tone: "warning", next: "The AI's answer wasn't properly supported, so it was not kept. Try again or answer it yourself." },
   provider_error: { label: "The AI service failed", short: "AI error", tone: "danger", next: "Nothing was saved. Try again." },
   refused: { label: "The AI declined to answer", short: "AI declined", tone: "warning", next: "Answer it yourself." },
@@ -323,6 +323,8 @@ export interface Setup {
     last_success_at: string | null;
   } | null;
   purposes: Record<Purpose, boolean>;
+  /** On, but covering only what was allowed item by item: nothing added since is read. */
+  one_by_one: Record<Purpose, boolean>;
   readiness: Record<Purpose, Readiness>;
   usage: Usage;
   pending: { version: number; created_by: string | null; mine: boolean } | null;

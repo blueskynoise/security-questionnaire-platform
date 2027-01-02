@@ -572,14 +572,33 @@ def _anthropic_env(w: World, c: Any, monkeypatch: Any, client: Any, **ai: Any) -
     return env
 
 
+class FakeStream:
+    request_id = "req_test"
+
+    def __init__(self, message: Any) -> None:
+        self.message = message
+
+    def __enter__(self) -> FakeStream:
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        return None
+
+    def __iter__(self) -> Any:
+        return iter([SimpleNamespace(type="message_start")])
+
+    def get_final_message(self) -> Any:
+        return self.message
+
+
 class FakeMessages:
     def __init__(self, behaviour: Any) -> None:
         self.calls: list[dict[str, Any]] = []
         self.behaviour = behaviour
 
-    def create(self, **kw: Any) -> Any:
+    def stream(self, **kw: Any) -> Any:
         self.calls.append(kw)
-        return self.behaviour(kw)
+        return FakeStream(self.behaviour(kw))
 
 
 def fake_client(behaviour: Any) -> Any:
@@ -596,7 +615,6 @@ def ok_response(kw: dict[str, Any]) -> Any:
         usage=SimpleNamespace(
             input_tokens=900, output_tokens=120, cache_creation_input_tokens=0, cache_read_input_tokens=0
         ),
-        _request_id="req_test",
     )
 
 
@@ -702,6 +720,98 @@ def test_provider_errors_are_mapped_without_leaking(monkeypatch: Any) -> None:
             _fake_request(_GATEWAY_TOKEN)
         )
     assert got.value.code == "credential_missing"
+
+
+def _sse(*events: dict[str, Any]) -> bytes:
+    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
+
+
+def test_a_reply_is_read_as_it_arrives_through_the_real_client(monkeypatch: Any) -> None:
+    """The SDK itself, over a transport that answers like the API does. Nothing leaves the process."""
+    import anthropic
+    import httpx2 as httpx  # what this SDK is built on
+
+    from sqp.ai.providers import anthropic as adapter
+    from sqp.ai.providers.base import _GATEWAY_TOKEN
+
+    monkeypatch.setenv("SQP_AI_KEY_TEST", SECRET)
+    start = {
+        "type": "message_start",
+        "message": {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-sonnet-5-5",
+            "content": [],
+            "stop_reason": None,
+            "stop_sequence": None,
+            "usage": {"input_tokens": 40, "output_tokens": 1},
+        },
+    }
+    block = {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}
+
+    def text(t: str) -> dict[str, Any]:
+        return {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}}
+
+    def end(reason: str) -> tuple[dict[str, Any], ...]:
+        return (
+            {"type": "content_block_stop", "index": 0},
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": reason, "stop_sequence": None},
+                "usage": {"output_tokens": 77},
+            },
+            {"type": "message_stop"},
+        )
+
+    sent: list[dict[str, Any]] = []
+
+    def provider(body: Any) -> AnthropicProvider:
+        def handler(request: httpx.Request) -> httpx.Response:
+            sent.append(json.loads(request.content))
+            return httpx.Response(
+                200, headers={"content-type": "text/event-stream", "request-id": "req_9"}, content=body
+            )
+
+        return AnthropicProvider(
+            5,
+            client_factory=lambda key, t: anthropic.Anthropic(
+                api_key=key, max_retries=0, http_client=httpx.Client(transport=httpx.MockTransport(handler))
+            ),
+        )
+
+    ping = {"type": "ping"}
+    whole = _sse(start, ping, block, text('{"a": '), ping, text("1}"), *end("end_turn"))
+    got = provider(whole).complete(_fake_request(_GATEWAY_TOKEN))
+    assert got.output == {"a": 1} or got.output == '{"a": 1}'
+    assert (got.input_tokens, got.output_tokens, got.provider_request_id) == (40, 77, "req_9")
+    assert sent[0]["stream"] is True and sent[0]["max_tokens"] == 500
+
+    def fails(body: Any) -> tuple[str, bool, bool | None]:
+        with pytest.raises(ProviderError) as e:
+            provider(body).complete(_fake_request(_GATEWAY_TOKEN))
+        return e.value.code, e.value.retryable, e.value.billed
+
+    assert fails(_sse(start, block, text("{"), *end("max_tokens"))) == ("output_truncated", False, True)
+    assert fails(_sse(start, block, text("{"), *end("schema_enforcement_failed")))[0] == "invalid_output"
+    # A connection that closes half way, silently or with an error: what it cost is not known.
+    assert fails(_sse(start, block, text("{"))) == ("connection_error", True, None)
+    assert fails(b"") == ("connection_error", True, None)
+
+    class Breaks(httpx.SyncByteStream):
+        def __init__(self, exc: Exception) -> None:
+            self.exc = exc
+
+        def __iter__(self) -> Any:
+            yield _sse(start, block)
+            raise self.exc
+
+    assert fails(Breaks(httpx.ReadTimeout("slow"))) == ("timeout", True, None)
+    assert fails(Breaks(httpx.RemoteProtocolError("gone"))) == ("connection_error", True, None)
+    # One that keeps trickling is given up once it is slower than any useful reply.
+    monkeypatch.setattr(adapter, "SLOWEST_TOKENS_PER_SECOND", float("inf"))
+    monkeypatch.setattr(adapter.time, "monotonic", iter([0.0, 1.0, 99.0]).__next__)
+    assert fails(whole) == ("timeout", True, None)
 
 
 def _fake_request(token: Any) -> OutboundRequest:

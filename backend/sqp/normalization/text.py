@@ -55,6 +55,19 @@ def strip_lead(text: str) -> str:
     return _LEAD.sub("", text.strip()).strip()
 
 
+_OPENER = re.compile(r"^(?:because|since|as|and|but|so)\s+(?=\S)", re.IGNORECASE)
+
+
+def as_sentence(text: str) -> str:
+    """A clause on its own, as a sentence: the second half of a longer one starts in lower case or with the
+    word that joined them. Names written in lower case on purpose (mTLS, s3) are left alone."""
+    t = text.strip()
+    if t[:1].islower():
+        t = _OPENER.sub("", t)
+    first = re.match(r"[a-z]+(?![\w./-]*[A-Z0-9._/])", t)
+    return t[0].upper() + t[1:] if first else t
+
+
 def is_boilerplate(text: str) -> bool:
     t = canonical(text)
     return not t or bool(_BOILERPLATE.match(t))

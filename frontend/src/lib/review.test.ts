@@ -43,6 +43,7 @@ const topic = (relation: TopicDetail["relation"], ...statements: Statement[]): T
   library: [],
   outcome: {},
   policy: { separate_approvers: false, separate_for: [] },
+  closed: false,
   can: { decide: true, add: true, approve: true, manage_scopes: true },
 });
 
@@ -53,6 +54,14 @@ describe("where a decision starts", () => {
   it("picks a lone statement but confirms nothing", () => {
     const d = startDraft(topic("single", A));
     expect(d.choices.a).toMatchObject({ use: true, accurate: false, shareable: false });
+  });
+  it("leaves open where an answer about one product applies", () => {
+    expect(startDraft(topic("single", A)).choices.a!.body.applicability).toBe("general");
+    const asked = startDraft(topic("single", statement("a", "Yes, it is encrypted.", { asked_about: ["Falcon"] })));
+    expect(asked.choices.a!.body).toMatchObject({ applicability: "unknown", scope_ids: [] });
+  });
+  it("picks nothing when different things answered one question", () => {
+    expect(Object.values(startDraft(topic("question", A, B)).choices).map((c) => c.use)).toEqual([false, false]);
   });
   it("picks nothing when past answers disagree, however often one was said", () => {
     const d = startDraft(topic("conflict", statement("a", "35 days.", { questionnaires: 40 }), B));

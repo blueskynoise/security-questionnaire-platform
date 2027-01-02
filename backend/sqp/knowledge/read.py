@@ -11,6 +11,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from functools import lru_cache
 from typing import Any
 
 import yaml
@@ -485,11 +486,11 @@ def _source_out(ctx: Ctx, s: KnowledgeSource, restricted: set[uuid.UUID]) -> dic
     if s.source_type == "knowledge_item":
         other = db.get(KnowledgeItem, s.source_id)
         if other is None:
-            return {**base, "visible": True, "label": "Knowledge item (removed)"}
+            return {**base, "visible": True, "label": "Statement (removed)"}
         try:
             service._load(ctx, other.id)
         except ServiceError:
-            return {**base, "visible": False, "label": "Knowledge item (not visible to you)"}
+            return {**base, "visible": False, "label": "Statement (not visible to you)"}
         return {
             **base,
             "visible": True,
@@ -735,29 +736,50 @@ def _overlap(a: frozenset[str], b: frozenset[str]) -> float:
     return len(a & b) / len(a | b)
 
 
-def related(ctx: Ctx, statement: str, *, exclude: uuid.UUID | None = None, limit: int = 8) -> dict[str, Any]:
+Held = tuple[KnowledgeItem, KnowledgeRevision]
+
+
+def held(ctx: Ctx) -> list[Held]:
+    """Every live statement this reader can see, as it reads now."""
+    latest = aliased(KnowledgeRevision)
+    return list(
+        ctx.db.execute(
+            select(KnowledgeItem, latest)
+            .join(latest, latest.id == KnowledgeItem.latest_revision_id)
+            .where(_visibility_filter(ctx), KnowledgeItem.status.in_(["draft", "approved", "suspended"]))
+            .limit(5000)
+        )
+        .tuples()
+        .all()
+    )
+
+
+# The words of a statement never change, and a comparison reads all of them: kept for the next one.
+_words = lru_cache(maxsize=10_000)(token_set)
+
+
+def related(
+    ctx: Ctx,
+    statement: str,
+    *,
+    exclude: uuid.UUID | None = None,
+    among: Sequence[Held] | None = None,
+    limit: int = 8,
+) -> dict[str, Any]:
     """Existing items that look related to `statement`, labelled by a deterministic heuristic.
 
     These are *suggestions*: "possible duplicate", "potential conflict" (same subject, different polarity
     or values) and "related". None is authoritative and none merges anything. A person confirms a
     contradiction, overlap or scope difference with `decide_relation`."""
-    db = ctx.db
     words = token_set(statement)
     if not words:
         return {"items": [], "heuristic": True}
     feats = extract(statement)
-    latest = aliased(KnowledgeRevision)
-    stmt = (
-        select(KnowledgeItem, latest)
-        .join(latest, latest.id == KnowledgeItem.latest_revision_id)
-        .where(_visibility_filter(ctx), KnowledgeItem.status.in_(["draft", "approved", "suspended"]))
-        .limit(5000)
-    )
-    if exclude is not None:
-        stmt = stmt.where(KnowledgeItem.id != exclude)
     scored = []
-    for item, rev in db.execute(stmt).all():
-        score = _overlap(words, token_set(rev.statement))
+    for item, rev in held(ctx) if among is None else among:
+        if item.id == exclude:
+            continue
+        score = _overlap(words, _words(rev.statement))
         if score < 0.2:
             continue
         other = extract(rev.statement)
