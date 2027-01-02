@@ -698,10 +698,11 @@ def extract(
 
     drop = set(_CUE_WORDS)
     drop.update(stem(t) for t in scope_tokens)
+    scope_stems = {stem(w) for w in _SCOPE_NOUNS}
     subject = frozenset(
         s
         for s in content_stems(raw)
-        if s not in drop and s not in {stem(w) for w in _SCOPE_NOUNS} and not s.isdigit() and s not in values
+        if s not in drop and s not in scope_stems and not s.isdigit() and s not in values
     )
     return Features(
         polarity=polarity,

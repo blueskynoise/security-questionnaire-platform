@@ -44,10 +44,6 @@ async function bothThemes(p: Page, label: string, fullPage = true) {
   });
 }
 
-async function settled(p: Page) {
-  await expect(p.getByText(/^Processing \d+ files?…$/)).toHaveCount(0, { timeout: 180_000 });
-}
-
 test.beforeAll(async ({ browser }) => {
   corpus = mkdtempSync(path.join(tmpdir(), "synthco-q50-"));
   execFileSync("python3", [path.join(ROOT, "eval/synthco/generator.py"), "--profile", "q50", "--seed", "1", "--out", corpus]);
@@ -79,61 +75,88 @@ test("sign in (or set up a fresh workspace)", async () => {
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
 
-test("historical material is closed until an administrator grants curation explicitly", async () => {
+test("past answers are closed until an administrator opens them explicitly", async () => {
   const nav = page.getByRole("navigation", { name: "Primary" });
-  if (await nav.getByRole("link", { name: "Imports" }).count()) return; // re-run against a granted workspace
-  await page.goto("/imports");
-  await expect(page.getByText("You don't have access")).toBeVisible();
+  await nav.getByRole("link", { name: "Imports" }).click();
+  const gate = page.getByRole("heading", { name: "You don't have access to past answers yet" });
+  await expect(gate.or(page.getByText("Drop past questionnaires anywhere"))).toBeVisible();
+  if (!(await gate.isVisible())) return; // re-run against a granted workspace
+  await bothThemes(page, "imports-closed");
+  await page.getByRole("button", { name: "Give me access" }).click();
+  await expect(page.getByText("Drop past questionnaires anywhere")).toBeVisible();
+  // Restricted wording stays closed: it is a second, separate permission.
   await page.goto("/settings/people");
   await page.getByRole("table").getByRole("button", { name: ADMIN.name }).click();
-  await page.getByLabel(/^Historical curation/).check();
+  await expect(page.getByLabel(/^Historical curation/)).toBeChecked();
+  await expect(page.getByLabel(/^Restricted content/)).not.toBeChecked();
   await page.getByLabel(/^Restricted content/).check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText(`${ADMIN.name} updated.`)).toBeVisible();
-  await page.goto("/");
-  await expect(nav.getByRole("link", { name: "Imports" })).toBeVisible();
 });
 
-test("historical imports start empty", async () => {
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Imports" }).click();
-  await expect(page.getByRole("heading", { name: "Historical imports", exact: true })).toBeVisible();
-  await expect(page.getByText("No historical imports yet")).toBeVisible();
+test("files are described before anything is stored", async () => {
+  await page.goto("/imports");
   await bothThemes(page, "imports-empty");
-});
-
-test("upload 50 questionnaires and every other file kind; each file is accounted for", async () => {
-  await page.getByLabel("Name of this import").fill("2024–2026 questionnaires (synthetic)");
-  await page.getByRole("button", { name: "Start an import" }).click();
-  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]+$/);
   const files = readdirSync(path.join(corpus, "files")).map((f) => path.join(corpus, "files", f));
-  await page.getByLabel("Choose files to import").setInputFiles(files);
-  await expect(page.getByText(`Uploaded ${files.length} of ${files.length}`)).toBeVisible({ timeout: 120_000 });
-  // The files the worker hasn't started yet show up on the next refresh, so wait for the result, not just a quiet page.
-  await expect(page.getByRole("link", { name: "Confirm structure" }).first()).toBeVisible({ timeout: 120_000 });
-  await settled(page);
-  await bothThemes(page, "batch-waiting-for-structure");
+  await page.getByLabel("Files to import").setInputFiles(files);
+  await expect(page.getByRole("heading", { name: /^\d+ files ready to import$/ })).toBeVisible();
+  await expect(page.getByText(/can't be read yet \(.*PDF.*\)/)).toBeVisible();
+  await page.getByText(/^\d+ files? inside/).first().click(); // what a ZIP holds, read here in the browser
+  await bothThemes(page, "imports-chosen");
+  const before = await (await page.request.get("/api/history/batches")).json();
+  expect(before).toEqual([]);
+  // The suggested name can be kept; here it is changed.
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(/^Past questionnaires, /);
+  await page.getByLabel("Name", { exact: true }).fill("2024–2026 questionnaires (synthetic)");
+  await page.getByRole("button", { name: /^Import \d+ files$/ }).click();
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]+$/);
 });
 
-test("recognizable layouts import without a confirmation; only the pricing sheet waits", async () => {
-  const batchUrl = page.url();
-  // Every questionnaire layout is recognized with confidence: the only file asking for a structure is the
-  // pricing sheet, which has no question column.
-  const waiting = page.locator("tbody tr", { has: page.getByRole("link", { name: "Confirm structure" }) });
-  await expect(waiting).toHaveCount(1);
-  await expect(waiting).toContainText("pricing_sheet.csv");
-  await expect(page.getByText("Columns recognized automatically").first()).toBeVisible();
-  await waiting.getByRole("link", { name: "Confirm structure" }).click();
-  await expect(page.getByRole("heading", { name: /^Confirm the structure of/ })).toBeVisible();
-  await bothThemes(page, "history-confirm-structure");
-  await page.goto(batchUrl);
-  await settled(page);
-  // The pricing sheet has no questions: it stays unresolved and the batch says so.
-  const note = page.getByRole("note").filter({ hasText: "Ingestion is not complete yet" });
-  await expect(note).toContainText("1 file is still queued, processing or waiting for a structure confirmation");
-  await expect(page.locator("tbody tr", { hasText: "pricing_sheet.csv" })).toContainText("Needs structure");
-  await expect(page.locator("tbody tr", { hasText: "copy_of_" })).toContainText("Duplicate file");
-  await expect(page.locator("tbody tr", { hasText: "legacy_questionnaire.pdf" })).toContainText("Unsupported");
-  await bothThemes(page, "batch-reconciled");
+test("recognizable layouts import without help; only the pricing sheet needs a person", async () => {
+  await expect(page.getByText(/^[\d,]+ past answers from \d+ questionnaires$/)).toBeVisible({ timeout: 120_000 });
+  const needs = page.getByRole("region", { name: "1 file needs you" });
+  await expect(needs).toContainText("pricing_sheet.csv");
+  await expect(needs).toContainText("No column looks like questions");
+  await page.getByText(/^\d+ files without answers$/).click();
+  const without = page.locator("details", { hasText: "files without answers" });
+  await expect(without.locator("li", { hasText: "copy_of_" })).toContainText("The same file as");
+  await expect(without.locator("li", { hasText: "legacy_questionnaire.pdf" })).toContainText("Can't be read");
+  await page.getByText("Import details", { exact: true }).click();
+  await expect(page.getByText("Every file and every row is in exactly one place, and the totals agree.")).toBeVisible();
+  await bothThemes(page, "import-done");
+});
+
+test("customers are taken from the file names only when a person agrees", async () => {
+  const first = page.getByLabel(/^Customer of /).first();
+  await expect(first).toHaveValue("");
+  await page.getByRole("button", { name: "Use these names" }).click();
+  await expect(page.getByText(/^Customers set for \d+ questionnaires\.$/)).toBeVisible();
+  await expect(first).not.toHaveValue("");
+});
+
+test("a file that isn't a questionnaire is left out with a reason, and can come back", async () => {
+  await page.getByRole("link", { name: "Choose columns" }).click();
+  await expect(page.getByRole("heading", { name: "Choose columns for pricing_sheet.csv" })).toBeVisible();
+  await bothThemes(page, "import-choose-columns");
+  await page.getByRole("button", { name: "Back to the import" }).click();
+  const leave = async () => {
+    await page.getByRole("region", { name: "1 file needs you" }).getByRole("button", { name: "Leave out" }).click();
+    await page.getByRole("dialog").getByLabel("Note (optional)").fill("Prices, not questions");
+    await page.getByRole("dialog").getByRole("button", { name: "Leave out" }).click();
+    await expect(page.getByRole("region", { name: "1 file needs you" })).toHaveCount(0);
+  };
+  await leave();
+  const row = page.locator("details", { hasText: "files without answers" }).locator("li", { hasText: "pricing_sheet.csv" });
+  if (!(await row.isVisible())) await page.getByText(/^\d+ files without answers$/).click();
+  await expect(row).toContainText("It isn't a questionnaire: Prices, not questions");
+  await row.getByRole("button", { name: "Bring back" }).click();
+  await expect(page.getByRole("region", { name: "1 file needs you" })).toBeVisible({ timeout: 30_000 });
+  await leave();
+  await page.getByRole("link", { name: "Imports", exact: true }).first().click();
+  const listed = page.getByRole("link", { name: /2024–2026 questionnaires/ });
+  await expect(listed).toContainText(/answers from \d+ questionnaires/);
+  await expect(listed).not.toContainText(/needs? you/);
+  await bothThemes(page, "imports-list");
 });
 
 test("history never appears in live work", async () => {

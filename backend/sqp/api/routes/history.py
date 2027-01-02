@@ -36,6 +36,28 @@ class BatchIn(_In):
     defaults: BatchDefaults = Field(default_factory=BatchDefaults)
 
 
+class BatchPatch(_In):
+    label: str = Field(min_length=1, max_length=300)
+
+
+class FilesIn(_In):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
+
+
+class ExcludeIn(FilesIn):
+    reason: Literal["not_a_questionnaire", "not_needed", "covered_elsewhere", "unreadable", "other"]
+    note: str | None = Field(default=None, max_length=500)
+
+
+class FileCustomer(_In):
+    id: uuid.UUID
+    customer_name: str | None = Field(max_length=300)
+
+
+class CustomersIn(_In):
+    files: list[FileCustomer] = Field(min_length=1, max_length=1000)
+
+
 class RunIn(_In):
     mode: Literal["exact", "scope_aware"] | None = None
     similarity: float | None = Field(default=None, ge=0.3, le=1.0)
@@ -147,6 +169,49 @@ def reconciliation(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return ingest.reconciliation(_ctx(request, db, principal), batch_id)
+
+
+@router.patch("/batches/{batch_id}")
+def rename_batch(
+    batch_id: uuid.UUID,
+    body: BatchPatch,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, ingest.rename_batch(_ctx(request, db, principal), batch_id, body.label))
+
+
+@router.post("/files/exclude")
+def exclude_files(
+    body: ExcludeIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    """Leave files out of their import with a reason. The originals are kept; restoring reads them again."""
+    return _done(db, ingest.exclude_files(_ctx(request, db, principal), body.ids, body.reason, body.note))
+
+
+@router.post("/files/restore")
+def restore_files(
+    body: FilesIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, ingest.restore_files(_ctx(request, db, principal), body.ids))
+
+
+@router.post("/files/customers")
+def set_customers(
+    body: CustomersIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    names = {f.id: f.customer_name for f in body.files}
+    return _done(db, ingest.set_customers(_ctx(request, db, principal), names))
 
 
 @router.get("/files/{document_id}")

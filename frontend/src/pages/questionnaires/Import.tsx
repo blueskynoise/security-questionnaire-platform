@@ -430,7 +430,7 @@ export function ConfirmStructure({
           </ul>
         </Alert>
       )}
-      {result.state === "new_template" && (
+      {result.state === "new_template" && !history && (
         <Alert tone="info" title="New template">
           This layout hasn't been seen before. Check how each column is used. Answers are written only into columns you authorize.
         </Alert>

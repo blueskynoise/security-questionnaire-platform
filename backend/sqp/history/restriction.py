@@ -79,6 +79,7 @@ def classify_answers(db: Session, answer_ids: Iterable[uuid.UUID] | None = None)
             AnswerVersion.choice,
             AnswerVersion.text,
             Questionnaire.customer_name,
+            AnswerRestriction.answer_version_id,
             AnswerRestriction.classifier_version,
             AnswerRestriction.content_digest,
         )
@@ -93,13 +94,35 @@ def classify_answers(db: Session, answer_ids: Iterable[uuid.UUID] | None = None)
             return 0
         stmt = stmt.where(AnswerVersion.id.in_(ids))
     done = 0
-    for av_id, choice, text, customer, ver, dig in db.execute(stmt).all():
+    fresh: list[dict[str, Any]] = []
+    for av_id, choice, text, customer, known, ver, dig in db.execute(stmt).all():
         d = content_digest(choice, text, customer)
         if ver == version and dig == d:
             continue
         found = text_flags(text, customer)
-        add_flags(db, {av_id: found}, version=version, digest=d)
         done += 1
+        if known is None:
+            fresh.append(
+                {
+                    "answer_version_id": av_id,
+                    "flags": sorted(found),
+                    "cleared_flags": [],
+                    "restricted": bool(found),
+                    "classifier_version": version,
+                    "content_digest": d,
+                    "updated_at": utcnow(),
+                }
+            )
+        else:
+            add_flags(db, {av_id: found}, version=version, digest=d)
+    # First classifications are written together. A row someone created meanwhile (a manual mark) wins; it
+    # carries no classifier version, so the next run classifies it.
+    for i in range(0, len(fresh), 1000):
+        db.execute(
+            pg_insert(AnswerRestriction)
+            .values(fresh[i : i + 1000])
+            .on_conflict_do_nothing(index_elements=["answer_version_id"])
+        )
     return done
 
 

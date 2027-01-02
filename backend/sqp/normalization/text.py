@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from functools import lru_cache
 
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", " ": " "})
 _WS = re.compile(r"\s+")
@@ -230,6 +231,7 @@ STOPWORDS = _STOP = frozenset(
 _SUFFIXES = ("ations", "ation", "ions", "ion", "ings", "ing", "ers", "er", "ed", "es", "s", "ly")
 
 
+@lru_cache(maxsize=65_536)
 def stem(word: str) -> str:
     if len(word) <= 4 or any(c.isdigit() for c in word):
         return word

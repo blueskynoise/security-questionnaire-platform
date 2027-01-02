@@ -30,7 +30,8 @@ export const NAV: NavItem[] = [
   { label: "Questionnaires", to: "/questionnaires", icon: ClipboardList, visible: staff },
   { label: "Review queue", to: "/review", icon: ListChecks, visible: can.readHistory },
   { label: "Corpus", to: "/corpus", icon: FileStack, visible: staff },
-  { label: "Imports", to: "/imports", icon: Upload, visible: can.readHistory },
+  // An administrator without the grant still finds the page, which offers it.
+  { label: "Imports", to: "/imports", icon: Upload, visible: (s) => can.readHistory(s) || hasRole(s, "admin") },
   { label: "SME requests", to: "/sme-requests", icon: MessagesSquare, planned: true, visible: staff },
   { label: "My requests", to: "/my-requests", icon: Inbox, planned: true, visible: (s) => hasRole(s, "sme") && !staff(s) },
   { label: "Insights", to: "/insights", icon: BarChart3, planned: true, visible: staff },

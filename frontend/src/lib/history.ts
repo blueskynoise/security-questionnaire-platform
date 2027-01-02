@@ -10,7 +10,11 @@ export type IngestState =
   | "expanded"
   | "unsupported"
   | "failed"
-  | "rejected";
+  | "rejected"
+  | "excluded";
+
+export type ExclusionReason = "not_a_questionnaire" | "not_needed" | "covered_elsewhere" | "unreadable" | "other";
+export type WaitingFor = "encoding" | "no_question_column" | "changed_layout" | "unsure";
 
 export interface MetaValue {
   value: string;
@@ -27,6 +31,11 @@ export interface Batch {
   created_at: string;
   updated_at: string;
   file_states: Partial<Record<IngestState, number>>;
+  /** Files a person has to decide about: which columns to read, try again, or leave out. */
+  attention: number;
+  /** In the list only. */
+  questionnaires?: number;
+  answers?: number;
 }
 
 export interface HistoryFile {
@@ -44,6 +53,10 @@ export interface HistoryFile {
   template_fingerprint: string | null;
   /** "automatic": read with a confident detected structure, without an operator confirmation. */
   structure_source?: "automatic" | null;
+  waiting_for: WaitingFor | null;
+  exclusion: { reason: ExclusionReason; note: string | null; at: string; from: IngestState } | null;
+  /** The first copy of a duplicate; `import` is set when that is in another import. */
+  original: { id: string; name: string | null; state: IngestState; import: { id: string; label: string } | null } | null;
   archive: {
     entries: number;
     skipped: { name: string; reason: string }[];
@@ -89,6 +102,7 @@ export interface Reconciliation {
   };
   check_failures: Record<string, string[]>;
   ingestion_complete: boolean;
+  analysis: { covered: boolean; running: boolean };
   files: HistoryFile[];
 }
 
@@ -235,24 +249,17 @@ export interface Coverage {
 
 export const HISTORY_KEY = ["history"] as const;
 
-export const STATE_LABELS: Record<
-  IngestState,
-  { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }
-> = {
-  queued: { label: "Queued", tone: "neutral" },
-  processing: { label: "Processing", tone: "info" },
-  extracted: { label: "Imported", tone: "success" },
-  awaiting_mapping: { label: "Needs structure", tone: "warning" },
-  duplicate: { label: "Duplicate file", tone: "neutral" },
-  expanded: { label: "Archive expanded", tone: "neutral" },
-  unsupported: { label: "Unsupported", tone: "warning" },
-  failed: { label: "Failed", tone: "danger" },
-  rejected: { label: "Rejected", tone: "danger" },
+export const EXCLUSION_REASONS: Record<ExclusionReason, string> = {
+  not_a_questionnaire: "It isn't a questionnaire",
+  not_needed: "We don't need its answers",
+  covered_elsewhere: "Its answers are in another file",
+  unreadable: "It can't be read",
+  other: "Another reason",
 };
 
 export const META_SOURCE: Record<string, string> = {
   operator: "entered at upload",
-  batch_default: "batch default",
+  batch_default: "set for the import",
   file_name: "read from the file name",
 };
 
@@ -313,35 +320,6 @@ export const EXCLUSION_LABELS: Record<string, string> = {
   no_claim: "No statement found",
 };
 
-/** Upload one file as the raw request body (no multipart), as the live import does. */
-export async function uploadHistoryFile(
-  batchId: string,
-  file: File,
-): Promise<HistoryFile> {
-  const headers: Record<string, string> = {
-    "X-SQP-Client": "web",
-    "Content-Type": "application/octet-stream",
-  };
-  const csrf = document.cookie
-    .split("; ")
-    .find((c) => c.startsWith("sqp_csrf="))
-    ?.slice("sqp_csrf=".length);
-  if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf);
-  const res = await fetch(
-    `/api/history/batches/${batchId}/files?filename=${encodeURIComponent(file.name)}`,
-    {
-      method: "POST",
-      headers,
-      credentials: "same-origin",
-      body: file,
-    },
-  );
-  const data = await res.json().catch(() => null);
-  if (!res.ok)
-    throw new Error(data?.error?.message ?? `Upload failed (${res.status})`);
-  return data as HistoryFile;
-}
-
 export const historyApi = {
   batches: () => api<Batch[]>("/api/history/batches"),
   batch: (id: string) => api<Reconciliation>(`/api/history/batches/${id}`),
@@ -349,6 +327,12 @@ export const historyApi = {
     label: string;
     defaults: Record<string, string | null>;
   }) => api<Batch>("/api/history/batches", { method: "POST", body }),
+  rename: (id: string, label: string) => api<Batch>(`/api/history/batches/${id}`, { method: "PATCH", body: { label } }),
+  setCustomers: (files: { id: string; customer_name: string | null }[]) =>
+    api<{ files: HistoryFile[] }>("/api/history/files/customers", { method: "POST", body: { files } }),
+  exclude: (body: { ids: string[]; reason: ExclusionReason; note: string | null }) =>
+    api<{ files: HistoryFile[] }>("/api/history/files/exclude", { method: "POST", body }),
+  restore: (ids: string[]) => api<{ files: HistoryFile[] }>("/api/history/files/restore", { method: "POST", body: { ids } }),
   retry: (id: string) =>
     api<HistoryFile>(`/api/history/files/${id}/retry`, { method: "POST" }),
   runs: () => api<Run[]>("/api/history/runs"),
