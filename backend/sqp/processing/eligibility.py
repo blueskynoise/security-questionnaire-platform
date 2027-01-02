@@ -88,6 +88,9 @@ class PolicyState:
     sensitivity: Sensitivity = Sensitivity.WITHHOLD_FLAGGED
     identifiers: Identifiers = Identifiers.PSEUDONYMIZE
     destinations: Mapping[str, DestinationGrant] = field(default_factory=dict)
+    # Kind -> workloads authorized for every record of the kind ("knowledge", "questionnaire",
+    # "import_batch"), in authorized_sources mode only. Revocations and holds win over it.
+    standing: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -125,6 +128,9 @@ class BaseRecord:
     batch_id: str | None
     flags: frozenset[str] | None = frozenset()
     manual_restricted: bool = False
+    # Knowledge statements only: an approver decided this text may be shared outside the organization, and
+    # it is the wording in force. Only such statements are covered by a standing authorization.
+    shareable: bool = False
 
 
 @dataclass(frozen=True)
@@ -208,21 +214,28 @@ def _request_reasons(s: Snapshot) -> list[Reason]:
 
 def _source_reasons(b: BaseRecord, s: Snapshot, p: PolicyState) -> list[Reason]:
     """Authorization of one base source under `authorized_sources`: questionnaire or batch level."""
-    auths = [
-        a
-        for a in (
-            s.source_auths.get(("questionnaire", b.questionnaire_id)) if b.questionnaire_id else None,
-            s.source_auths.get(("import_batch", b.batch_id)) if b.batch_id else None,
-        )
-        if a is not None
-    ]
-    if any(not a.authorized for a in auths):
+    levels = {
+        "questionnaire": s.source_auths.get(("questionnaire", b.questionnaire_id))
+        if b.questionnaire_id
+        else None,
+        "import_batch": s.source_auths.get(("import_batch", b.batch_id)) if b.batch_id else None,
+    }
+    if any(a is not None and not a.authorized for a in levels.values()):
         return [Reason.SOURCE_REVOKED]  # a revocation at either level wins
-    if not auths:
+    allowed = {
+        kind: a.workloads is None or s.workload in a.workloads for kind, a in levels.items() if a is not None
+    }
+    # A standing authorization works at the level a source belongs to: the import for past answers, the
+    # questionnaire for live ones. It adds workloads at that level; a narrower authorization of one
+    # questionnaire inside an import still bounds it.
+    own = "import_batch" if b.batch_id else "questionnaire"
+    if s.workload in p.standing.get(own, frozenset()):
+        allowed[own] = True
+    if not allowed:
         return [Reason.SOURCE_UNAUTHORIZED]
     # Every level present bounds the workloads: a narrower questionnaire authorization restricts a broader
     # batch authorization, and never the reverse.
-    if not all(a.workloads is None or s.workload in a.workloads for a in auths):
+    if not all(allowed.values()):
         return [Reason.SOURCE_WORKLOAD]
     out: list[Reason] = []
     if p.sensitivity is Sensitivity.WITHHOLD_FLAGGED and b.kind == "answer_version":
@@ -246,7 +259,15 @@ def _base_reasons(b: BaseRecord, s: Snapshot, p: PolicyState | None) -> list[Rea
     ra = s.record_auths.get((b.kind, b.id))
     if b.kind == "knowledge_revision":
         # A curated statement has no import batch: it is authorized individually, at its current text, in
-        # every active mode. Its sources are separate bases and must be eligible too.
+        # every active mode, or by a standing authorization of shareable statements. Its sources are
+        # separate bases and must be eligible too.
+        standing = (
+            p.mode is Mode.AUTHORIZED_SOURCES
+            and b.shareable
+            and s.workload in p.standing.get("knowledge", frozenset())
+        )
+        if standing and (ra is None or ra.authorized):
+            return out
         if ra is None or not ra.authorized:
             out.append(Reason.RECORD_UNAUTHORIZED)
         elif ra.content_digest != b.digest:

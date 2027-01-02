@@ -41,8 +41,8 @@ Your actions, in order:
    refused permanently once a workspace exists, and it *always* needs a token, whatever the visitor's
    address.
 5. **Add your Anthropic key** (shared `ANTHROPIC_API_KEY`) only when you are ready to test real
-   inference, and redeploy both services. Then follow the acceptance guide to authorize the provider and
-   set a spending limit. Until then, no request can be sent.
+   inference, and redeploy both services. Then turn AI on in Settings → AI and use *Test connection*.
+   Until then, no request can be sent.
 6. **Back up** before and after your session (§6).
 
 ## 2a. Deployment pipeline
@@ -77,7 +77,7 @@ create a separate Railway environment for it rather than changing `production`.
 | `SQP_BLOB_BACKEND` | web, worker | `postgres` | no |
 | `SQP_COOKIE_SECURE` | web | `true` (the default; Railway serves HTTPS) | no |
 | `SQP_FORWARDED_ALLOW_IPS` | web | leave unset (see §5) | no |
-| `SQP_AI_SPEND_CEILING_USD` | web, worker | e.g. `10`: a hard monthly cap no workspace setting can exceed (default 25) | no |
+| `SQP_AI_SPEND_CEILING_USD` | web, worker | e.g. `10`: the monthly limit on estimated AI spending. Workspaces can set a lower one, not a higher one; `0` turns paid AI off (default 25) | no |
 | `ANTHROPIC_API_KEY` | shared (referenced by web, worker) | your key, added only when you start real-inference testing | **yes** |
 | `SQP_SEMANTIC_RETRIEVAL` | web, worker (set on both or neither) | `true` to rank knowledge by meaning with the local model built into the image (14 §1.1). Unset = word overlap. Adds about 200 MB of memory per service | no |
 | `SQP_ALLOW_SCENARIO_RESET` | worker (or wherever you run the reset) | `true` only while you want to be able to erase and reseed | no |
@@ -139,7 +139,7 @@ python -m sqp scenario seed-c
 ## 8. Costs you control
 
 - Railway: the three services plus Postgres storage; see Railway's pricing for your plan.
-- Anthropic: nothing until you set a key, authorize the provider and set a monthly limit above $0.
+- Anthropic: nothing until you set a key and turn AI on in Settings → AI. Set your budget in the provider's console.
   Estimates are in the acceptance guide §5.
-- To stop all AI spending immediately, use Settings → AI processing → **Suspend all AI processing**,
-  set the monthly limit to 0, or remove `ANTHROPIC_API_KEY` and redeploy.
+- To stop all AI spending immediately, use Settings → AI → **Turn off all AI**, set
+  `SQP_AI_SPEND_CEILING_USD=0`, or remove `ANTHROPIC_API_KEY` and redeploy.

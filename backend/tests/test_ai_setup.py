@@ -1,0 +1,353 @@
+"""One AI setup (D30): a connection, purposes, standing permission, one readiness list, access by name."""
+
+from __future__ import annotations
+
+import uuid
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from sqp.ai.providers.anthropic import AnthropicProvider
+from sqp.ai.providers.base import ProviderError
+from sqp.models import AIDestination, Event, ProcessingPolicy
+from sqp.processing import admin
+from sqp.processing.boundary import Ref, filter_eligible
+from sqp.processing.eligibility import Mode, Workload
+from tests.conftest import create_login_person, grant, login_ready, new_client
+from tests.test_generation import ENCRYPTED
+from tests.test_generation import settings as settings  # noqa: PLC0414 - fixture
+from tests.test_knowledge import approve, external, mk, revise
+from tests.test_processing_boundary import World
+from tests.test_processing_boundary import w as w  # noqa: PLC0414 - fixture
+
+G, N = Workload.GENERATION, Workload.NORMALIZATION
+TEST = {"provider": "deterministic", "model": "deterministic-v1", "credential_ref": None}
+
+
+def setup(c: Any, *, status: int = 200, **kw: Any) -> dict[str, Any]:
+    body = {**TEST, "answers": True, "library": False, "confirm": True, **kw}
+    r = c.put("/api/processing/setup", json=body)
+    assert r.status_code == status, r.text
+    return r.json()  # type: ignore[no-any-return]
+
+
+def state(c: Any) -> dict[str, Any]:
+    r = c.get("/api/processing/setup")
+    assert r.status_code == 200, r.text
+    return r.json()  # type: ignore[no-any-return]
+
+
+def reasons(w: World, workload: Workload, kind: str, sid: Any) -> set[str]:
+    with w.db() as db:
+        dest = db.scalar(select(AIDestination.id))
+        found = filter_eligible(
+            db,
+            w.app.state.settings,
+            workload=workload,
+            destination_id=dest,
+            items=[Ref(kind, uuid.UUID(str(sid)))],
+        )
+        return {r.value for r in found[0][1].reasons}
+
+
+def live(c: Any, title: str = "Synthetic vendor review") -> tuple[str, str]:
+    qn = c.post("/api/questionnaires", json={"title": title}).json()["id"]
+    q = c.post(f"/api/questionnaires/{qn}/questions", json={"text": "Is customer data encrypted at rest?"})
+    assert q.status_code == 201, q.text
+    return qn, c.get(f"/api/questionnaires/{qn}/questions").json()[0]["id"]
+
+
+@pytest.fixture
+def c(admin_client: Any) -> Any:
+    grant(admin_client, curation=True, processing=True)
+    return admin_client
+
+
+# --- turning it on ---------------------------------------------------------------------------------------
+
+
+def test_one_confirmed_step_makes_drafting_ready(w: World, c: Any, db: Session) -> None:
+    external(c, ENCRYPTED)
+    _, question = live(c)
+    before = state(c)
+    assert before["connection"] is None and before["purposes"] == {"answers": False, "library": False}
+    assert [p["code"] for p in before["readiness"]["answers"]["problems"]] == ["no_connection"]
+
+    refused = setup(c, status=409, confirm=False)
+    assert refused["error"]["code"] == "expansion_requires_confirmation"
+    summary = " ".join(refused["error"]["details"]["summary"])
+    assert "approved statements marked OK to share" in summary and "add later too" in summary
+    assert db.scalar(select(AIDestination)) is None, "an unconfirmed setup changes nothing at all"
+
+    setup(c)
+    after = state(c)
+    assert after["purposes"] == {"answers": True, "library": False}
+    assert after["readiness"]["answers"] == {**after["readiness"]["answers"], "ready": True, "problems": []}
+    assert reasons(w, G, "question", question) == set()
+    # Everything added later is covered without another approval.
+    _, later = live(c, "A later questionnaire")
+    assert reasons(w, G, "question", later) == set()
+    policy = db.scalar(select(ProcessingPolicy).order_by(ProcessingPolicy.version.desc()))
+    assert policy is not None and policy.standing == {
+        "knowledge": ["generation"],
+        "questionnaire": ["generation"],
+        "import_batch": ["generation"],
+    }
+    assert "standing:knowledge:+generation" in policy.changes["expansions"]
+
+
+def test_purposes_stay_separate(w: World, c: Any) -> None:
+    s = w.source()
+    setup(c, answers=False, library=True)
+    assert reasons(w, N, "question", s["q"]) == set()
+    assert reasons(w, G, "question", s["q"])  # building the library never authorizes drafting
+    _, question = live(c)
+    assert "source_unauthorized" in reasons(w, N, "question", question)
+    setup(c, answers=True, library=False)
+    assert reasons(w, N, "question", s["q"])
+    assert state(c)["purposes"] == {"answers": True, "library": False}
+
+
+def test_turning_everything_off_needs_no_confirmation_and_stops_requests(w: World, c: Any) -> None:
+    _, question = live(c)
+    setup(c)
+    setup(c, answers=False, confirm=False)
+    st = state(c)
+    assert st["purposes"] == {"answers": False, "library": False}
+    assert [p["code"] for p in st["readiness"]["answers"]["problems"]][0] == "processing_disabled"
+    assert "processing_disabled" in reasons(w, G, "question", question)
+
+
+def test_changing_the_model_asks_again(w: World, c: Any) -> None:
+    setup(c)
+    body = {"provider": "anthropic", "model": "claude-sonnet-5-5", "credential_ref": "env:ANTHROPIC_API_KEY"}
+    refused = setup(c, status=409, confirm=False, **body)
+    assert any("claude-sonnet-5-5 at Anthropic" in line for line in refused["error"]["details"]["summary"])
+    assert state(c)["connection"]["provider"] == "deterministic", "the old connection is untouched"
+    setup(c, **body)
+    assert state(c)["connection"]["model"] == "claude-sonnet-5-5"
+    assert [p["code"] for p in state(c)["readiness"]["answers"]["problems"]] == [
+        "credential_missing",
+        "no_statements",
+    ]
+
+
+def test_only_an_administrator_changes_the_connection(w: World, c: Any, app: Any) -> None:
+    setup(c)
+    person = create_login_person(c, "lead@example.test", ["compliance"])
+    grant(c, person, curation=True, processing=True)
+    other = new_client(app)
+    login_ready(other, "lead@example.test", "a fine long password 1")
+    assert other.get("/api/processing/setup").json()["can"] == {
+        "manage": True,
+        "connection": False,
+        "limits": False,
+    }
+    r = other.put(
+        "/api/processing/setup",
+        json={"provider": "anthropic", "model": "claude-haiku-5-5", "answers": True, "library": False},
+    )
+    assert r.status_code == 403 and r.json()["error"]["code"] == "connection_admin_only"
+
+
+# --- standing permission never outranks a narrower decision ----------------------------------------------
+
+
+def test_standing_permission_covers_only_shareable_wording_in_force(w: World, c: Any) -> None:
+    setup(c)
+    shared = external(c, ENCRYPTED)
+    internal = approve(
+        c, mk(c, "Keys are kept in a hardware module.", applicability="general", disclosure="internal")
+    )
+    assert reasons(w, G, "knowledge_revision", shared["approved_revision_id"]) == set()
+    assert "record_unauthorized" in reasons(w, G, "knowledge_revision", internal["approved_revision_id"])
+    draft = mk(c, "Backups are encrypted.", applicability="general", disclosure="external")
+    assert reasons(w, G, "knowledge_revision", draft["latest_revision_id"])
+    # New wording is not covered until it is approved.
+    r = revise(c, shared, statement="Customer data is encrypted at rest with AES-256-GCM.")
+    assert r.status_code in (200, 201), r.text
+    newest = c.get(f"/api/knowledge/{shared['id']}").json()["latest_revision_id"]
+    assert newest != shared["approved_revision_id"]
+    assert reasons(w, G, "knowledge_revision", newest)
+
+
+def test_revocations_holds_and_narrower_authorizations_win(w: World, c: Any) -> None:
+    item = external(c, ENCRYPTED)
+    s = w.source()
+    setup(c, answers=True, library=True)
+    assert reasons(w, N, "question", s["q"]) == set()
+
+    w.authorize_source("questionnaire", s["qn"], ["generation"])  # narrower at the questionnaire level
+    assert reasons(w, N, "question", s["q"]) == {"source_workload"}
+    w.authorize_source("questionnaire", s["qn"])
+    assert reasons(w, N, "question", s["q"]) == set()
+
+    w.revoke_source("import_batch", s["batch"])
+    assert reasons(w, N, "question", s["q"]) == {"source_revoked"}
+    w.authorize_source("import_batch", s["batch"])
+    w.hold("question", s["q"])
+    assert "held" in reasons(w, N, "question", s["q"])
+
+    w.hold("knowledge_item", uuid.UUID(item["id"]))
+    assert "held" in reasons(w, G, "knowledge_revision", item["approved_revision_id"])
+
+
+def test_flagged_answers_stay_withheld_under_standing_permission(w: World, c: Any) -> None:
+    batch = w.batch()
+    q = w.question(w.questionnaire(batch))
+    flagged = w.answer(q, "Yes, under our agreement with the other customer.", flags=["possible_gap"])
+    setup(c, answers=False, library=True)
+    assert reasons(w, N, "answer_version", flagged)
+
+
+def test_standing_permission_is_ignored_when_records_are_approved_one_by_one(w: World, c: Any) -> None:
+    _, question = live(c)
+    dest = w.destination(provider="deterministic", model="deterministic-v1", cred=None)
+    w.policy(
+        Mode.EXPLICIT_RECORDS, dest, workloads=["generation"], standing={"questionnaire": ["generation"]}
+    )
+    assert reasons(w, G, "question", question)
+
+
+# --- what stands in the way ------------------------------------------------------------------------------
+
+
+def test_everything_missing_is_listed_at_once(w: World, c: Any, monkeypatch: Any) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with w.db() as db:
+        d = admin.save_destination(
+            db,
+            w.actor,
+            destination_id=None,
+            name="Anthropic",
+            provider="anthropic",
+            model="claude-sonnet-5-5",
+            region=None,
+            retention_terms=None,
+            credential_ref="env:ANTHROPIC_API_KEY",
+            status="enabled",
+        )
+        db.commit()
+        dest = str(d.id)
+    qn, _ = live(c)
+    r = c.get(f"/api/generation/status/{qn}").json()["readiness"]
+    assert r["ready"] is False and r["destination_id"] == dest
+    assert [p["code"] for p in r["problems"]] == [
+        "credential_missing",
+        "processing_disabled",
+        "no_statements",
+    ]
+    assert all(p["message"] and p["fix"]["kind"] for p in r["problems"])
+    assert "ANTHROPIC_API_KEY" in r["problems"][0]["message"]
+
+
+def test_a_stopped_questionnaire_says_so_before_anything_is_tried(w: World, c: Any) -> None:
+    external(c, ENCRYPTED)
+    qn, _ = live(c)
+    setup(c)
+    stop = c.post(
+        "/api/processing/access/stop", json={"kind": "questionnaire", "id": qn, "reason": "Contract terms"}
+    )
+    assert stop.status_code == 200, stop.text
+    problems = c.get(f"/api/generation/status/{qn}").json()["readiness"]["problems"]
+    assert [p["code"] for p in problems] == ["questionnaire_stopped"]
+    assert problems[0]["fix"] == {"kind": "allow", "subject_kind": "questionnaire", "subject_id": qn}
+    allow = {"kind": "questionnaire", "id": qn}
+    assert c.post("/api/processing/access/allow", json=allow).status_code == 409  # confirms first
+    assert c.post("/api/processing/access/allow", json={**allow, "confirm": True}).status_code == 200
+    assert c.get(f"/api/generation/status/{qn}").json()["readiness"]["ready"] is True
+
+
+def test_access_is_listed_by_name_and_restricted_text_is_hidden(w: World, c: Any) -> None:
+    w.source()
+    qn, _ = live(c, "Northwind review")
+    item = external(c, ENCRYPTED)
+    setup(c, answers=True, library=True)
+    a = c.get("/api/processing/access").json()
+    assert a["imports"][0]["title"] == "Synthetic batch"
+    assert a["imports"][0]["reads"] == {"answers": True, "library": True}
+    assert [(q["title"], q["state"]) for q in a["questionnaires"]] == [("Northwind review", "allowed")]
+    assert a["statements"] == {"approved": 1, "usable": 1, "stopped": []}
+
+    c.post(
+        "/api/processing/access/stop", json={"kind": "knowledge_item", "id": item["id"], "reason": "Legal"}
+    )
+    a = c.get("/api/processing/access").json()
+    assert a["statements"]["usable"] == 0
+    stopped = a["statements"]["stopped"][0]
+    assert (stopped["title"], stopped["reason"], stopped["state"]) == (ENCRYPTED, "Legal", "stopped")
+    assert stopped["changed_by"]
+    one = c.get(f"/api/processing/access/knowledge_item/{item['id']}").json()
+    assert one["state"] == "stopped" and one["can_allow"] is True and one["ai_on"] is True
+    assert qn  # named, never shown as an id in the interface
+
+
+# --- limits ----------------------------------------------------------------------------------------------
+
+
+def test_no_limit_needs_setting_and_a_higher_one_is_refused(w: World, c: Any) -> None:
+    ceiling = w.app.state.settings.ai_spend_ceiling_usd
+    usage = state(c)["usage"]
+    assert usage["workspace_limit_usd"] is None and usage["monthly_limit_usd"] == ceiling
+    r = c.patch("/api/settings", json={"settings": {"ai": {"monthly_limit_usd": ceiling + 10}}})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "above_deployment_limit"
+    assert f"${ceiling:,.2f}" in r.json()["error"]["message"]
+    assert state(c)["usage"]["monthly_limit_usd"] == ceiling
+    assert (
+        c.patch("/api/settings", json={"settings": {"ai": {"monthly_limit_usd": ceiling / 2}}}).status_code
+        == 200
+    )
+    assert state(c)["usage"]["monthly_limit_usd"] == ceiling / 2
+    assert c.patch("/api/settings", json={"settings": {"ai": {"monthly_limit_usd": None}}}).status_code == 200
+    assert state(c)["usage"]["monthly_limit_usd"] == ceiling
+
+
+# --- testing the connection ------------------------------------------------------------------------------
+
+
+def test_the_connection_test_sends_nothing_from_the_workspace(w: World, c: Any, db: Session) -> None:
+    setup(c)
+    r = c.post("/api/processing/setup/test")
+    assert r.status_code == 200 and r.json()["ok"] is True, r.text
+    assert state(c)["connection"]["last_check"]["ok"] is True
+    e = db.scalar(select(Event).where(Event.type == "processing.connection_tested"))
+    assert e is not None and set(e.payload) == {"provider", "model", "config_digest", "code"}
+
+
+def test_the_provider_check_reports_codes_only(monkeypatch: Any) -> None:
+    import anthropic
+    import httpx
+
+    asked: list[str] = []
+    request = httpx.Request("GET", "https://api.anthropic.com/v1/models/x")
+
+    def client(error: Exception | None) -> Any:
+        def retrieve(model: str) -> None:
+            asked.append(model)
+            if error:
+                raise error
+
+        return SimpleNamespace(models=SimpleNamespace(retrieve=retrieve))
+
+    def check(error: Exception | None) -> str | None:
+        try:
+            AnthropicProvider(30, client_factory=lambda key, timeout: client(error)).check(
+                "claude-sonnet-5-5", "env:SQP_AI_KEY_TEST"
+            )
+        except ProviderError as exc:
+            return exc.code
+        return None
+
+    monkeypatch.delenv("SQP_AI_KEY_TEST", raising=False)
+    assert check(None) == "credential_missing" and asked == []
+    monkeypatch.setenv("SQP_AI_KEY_TEST", "sk-synthetic")
+    assert check(None) is None and asked == ["claude-sonnet-5-5"]
+    denied = anthropic.PermissionDeniedError(
+        "secret detail", response=httpx.Response(403, request=request), body=None
+    )
+    missing = anthropic.NotFoundError("x", response=httpx.Response(404, request=request), body=None)
+    assert check(denied) == "permission_denied"
+    assert check(missing) == "model_not_found"

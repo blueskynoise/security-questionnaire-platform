@@ -76,6 +76,7 @@ class UsageSummary:
     daily_limit_micros: int | None
     max_requests_per_day: int
     ceiling_micros: int
+    workspace_limit_micros: int | None = None  # as set by an administrator, before the ceiling applies
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -89,6 +90,9 @@ class UsageSummary:
             "daily_limit_usd": None if self.daily_limit_micros is None else _usd(self.daily_limit_micros),
             "max_requests_per_day": self.max_requests_per_day,
             "deployment_ceiling_usd": _usd(self.ceiling_micros),
+            "workspace_limit_usd": None
+            if self.workspace_limit_micros is None
+            else _usd(self.workspace_limit_micros),
             "basis": (
                 "Estimated from provider-reported token usage at list prices; attempts whose usage was "
                 "not reported count at their reserved maximum. The provider's billing is authoritative."
@@ -125,7 +129,12 @@ def summary(db: Session, settings: Settings, now: datetime | None = None) -> Usa
         unknown_attempts=int(row[1]),
         reported_input_tokens=int(row[2]),
         reported_output_tokens=int(row[3]),
-        monthly_limit_micros=min(int(cfg.monthly_limit_usd * 1_000_000), ceiling),
+        monthly_limit_micros=ceiling
+        if cfg.monthly_limit_usd is None
+        else min(int(cfg.monthly_limit_usd * 1_000_000), ceiling),
+        workspace_limit_micros=None
+        if cfg.monthly_limit_usd is None
+        else int(cfg.monthly_limit_usd * 1_000_000),
         daily_limit_micros=None
         if cfg.daily_limit_usd is None
         else min(int(cfg.daily_limit_usd * 1_000_000), ceiling),

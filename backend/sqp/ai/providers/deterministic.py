@@ -60,6 +60,9 @@ def _words(text: str) -> set[str]:
 
 
 class DeterministicProvider:
+    def check(self, model: str, credential_ref: str | None) -> None:
+        return None
+
     def complete(self, request: OutboundRequest) -> ProviderResult:
         question = next((i.text for i in request.items if i.kind == "question"), "")
         qw = _words(question)

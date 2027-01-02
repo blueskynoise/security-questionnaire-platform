@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Plus, Sparkles, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Problems } from "../../components/AiReadiness";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Alert, ErrorState, Spinner } from "../../components/ui/Feedback";
@@ -73,7 +74,7 @@ export function useGeneration(questionnaireId: string, enabled: boolean) {
     [results.data, pending],
   );
   const s = status.data;
-  return { status, run, active, byQuestion, pending, results, start, ready: !!s?.can_generate && !active && s.destinations.some((d) => d.ready) };
+  return { status, run, active, byQuestion, pending, results, start, ready: !!s?.can_generate && !active && s.readiness.ready };
 }
 
 export type Gen = ReturnType<typeof useGeneration>;
@@ -139,20 +140,11 @@ export function GenerationBar({
       </Button>
       <Dialog open={dialog !== null} onOpenChange={(o) => !o && onDialog(null)} title="Draft answers with AI">
         <div className="flex flex-col gap-4 text-sm">
-          {ready.length === 0 ? (
-            <Alert tone="warning" title="AI drafting is not available">
-              <ul className="list-disc pl-4">
-                {s.destinations.length === 0 && <li>No AI provider is configured.</li>}
-                {s.destinations.flatMap((d) => d.blocking.map((b) => <li key={d.id + b.code}>{b.message}</li>))}
-              </ul>
-              <p className="mt-1">
-                An administrator can set this up in{" "}
-                <Link to="/settings/ai" className="font-medium underline">
-                  Settings → AI
-                </Link>
-                . You can keep answering manually.
-              </p>
-            </Alert>
+          {!s.readiness.ready ? (
+            <>
+              <p className="text-fg">{s.readiness.problems.length === 1 ? "One thing is" : `${s.readiness.problems.length} things are`} needed before AI can draft here. You can keep answering by hand.</p>
+              <Problems problems={s.readiness.problems} canFix={s.can_fix} />
+            </>
           ) : (
             <>
               <fieldset className="flex flex-col gap-2">

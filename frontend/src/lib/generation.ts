@@ -3,9 +3,24 @@
 // the UI only shows its decisions. No credential value ever reaches the browser: only "configured".
 import { api, newIdempotencyKey } from "./api";
 
-export interface Blocking {
+/** Something that stands in the way, and who or what resolves it (sqp/ai/readiness.py). */
+export interface Problem {
   code: string;
   message: string;
+  fix: {
+    kind: "ai_settings" | "server" | "limits" | "allow" | "library" | "import" | "wait";
+    subject_kind?: AccessKind;
+    subject_id?: string;
+  };
+}
+export type Blocking = Problem;
+
+export interface Readiness {
+  ready: boolean;
+  destination_id: string | null;
+  provider: string | null;
+  model: string | null;
+  problems: Problem[];
 }
 
 export interface GenDestination {
@@ -38,6 +53,9 @@ export const ACTIVE_RUN: RunStatus[] = ["queued", "running", "cancelling"];
 
 export interface GenStatus {
   can_generate: boolean;
+  /** The person can change AI settings and permissions, so fixes are offered as actions. */
+  can_fix: boolean;
+  readiness: Readiness;
   destinations: GenDestination[];
   default_destination_id: string | null;
   latest_run: Run | null;
@@ -211,11 +229,13 @@ export interface Usage {
   daily_limit_usd: number | null;
   max_requests_per_day: number;
   deployment_ceiling_usd: number;
+  /** As set in AI settings; null when only the deployment's limit applies. */
+  workspace_limit_usd: number | null;
   basis: string;
 }
 
 export interface AISettings {
-  monthly_limit_usd: number;
+  monthly_limit_usd: number | null;
   daily_limit_usd: number | null;
   max_requests_per_day: number;
   max_output_tokens: number;
@@ -287,12 +307,61 @@ export interface UsageRow {
   duration_ms: number | null;
 }
 
-export interface Hold {
-  subject_kind: string;
-  subject_id: string;
-  active: boolean;
+// --- One setup, and access by name -----------------------------------------------------------------------
+
+export type Purpose = "answers" | "library";
+export const PROVIDER_LABEL: Record<string, string> = { anthropic: "Anthropic", deterministic: "Built-in test provider (no AI)" };
+
+export interface Setup {
+  connection: {
+    id: string;
+    provider: string;
+    model: string;
+    credential_ref: string | null;
+    key_configured: boolean;
+    last_check: { ok: boolean; code: string | null; message: string; at: string } | null;
+    last_success_at: string | null;
+  } | null;
+  purposes: Record<Purpose, boolean>;
+  readiness: Record<Purpose, Readiness>;
+  usage: Usage;
+  pending: { version: number; created_by: string | null; mine: boolean } | null;
+  can: { manage: boolean; connection: boolean; limits: boolean };
+  options: { providers: string[]; models: Record<string, string[]>; prices: Record<string, { input_per_mtok: number; output_per_mtok: number }> };
+}
+
+export type AccessKind = "import_batch" | "questionnaire" | "knowledge_item" | "question" | "answer_version" | "proposal" | "cluster";
+
+export interface AccessEntry {
+  kind: AccessKind;
+  id: string;
+  title: string;
+  detail: string;
+  state: "allowed" | "stopped" | "not_included";
+  reads: Partial<Record<Purpose, boolean>>;
   reason: string | null;
-  created_at: string;
+  changed_at: string | null;
+  changed_by: string | null;
+}
+
+export interface Access {
+  imports: AccessEntry[];
+  questionnaires: AccessEntry[];
+  questionnaires_total: number;
+  statements: { approved: number; /** Null while AI is off, or when there are too many to count. */ usable: number | null; stopped: AccessEntry[] };
+  other_holds: AccessEntry[];
+}
+
+export interface ActivityRow {
+  run_id: string | null;
+  workload: string;
+  at: string;
+  requests: number;
+  not_completed: number;
+  estimated_usd: number;
+  model: string;
+  questionnaire_id: string | null;
+  title: string | null;
 }
 
 export const WORKLOADS = ["generation", "interpretation", "validation", "normalization", "embeddings", "sme_translation"] as const;
@@ -300,11 +369,20 @@ export const WORKLOADS = ["generation", "interpretation", "validation", "normali
 export const AI_KEY = ["ai-admin"] as const;
 
 export const aiAdminApi = {
+  setup: () => api<Setup>("/api/processing/setup"),
+  saveSetup: (body: { provider: string; model: string; credential_ref: string | null; answers: boolean; library: boolean; confirm: boolean }) =>
+    api<{ status: string; version: number | null }>("/api/processing/setup", { method: "PUT", body }),
+  testConnection: () => api<{ ok: boolean; message: string }>("/api/processing/setup/test", { method: "POST" }),
+  access: () => api<Access>("/api/processing/access"),
+  accessOf: (kind: AccessKind, id: string) => api<AccessEntry & { ai_on: boolean; can_allow: boolean; can_stop: boolean }>(`/api/processing/access/${kind}/${id}`),
+  stop: (kind: AccessKind, id: string, reason: string | null) => api<unknown>("/api/processing/access/stop", { method: "POST", body: { kind, id, reason } }),
+  /** The person has just confirmed, by pressing a button that says what it allows. */
+  allow: (kind: AccessKind, id: string) => api<unknown>("/api/processing/access/allow", { method: "POST", body: { kind, id, confirm: true } }),
+  activity: () => api<ActivityRow[]>("/api/processing/activity?limit=10"),
   status: () => api<AIStatus>("/api/processing/ai-status"),
   policy: () => api<PolicyResponse>("/api/processing/policy"),
   decisions: () => api<Decision[]>("/api/processing/decisions?limit=100"),
   usage: () => api<UsageRow[]>("/api/processing/usage?limit=100"),
-  holds: () => api<Hold[]>("/api/processing/holds"),
   saveDestination: (
     id: string | null,
     body: { name: string; provider: string; model: string; credential_ref: string | null; status: "enabled" | "disabled"; region?: string | null; retention_terms?: string | null },
@@ -321,16 +399,6 @@ export const aiAdminApi = {
   approvePolicy: (v: number) => api<Policy>(`/api/processing/policy/${v}/approve`, { method: "POST" }),
   rejectPolicy: (v: number) => api<Policy>(`/api/processing/policy/${v}/reject`, { method: "POST" }),
   suspend: (note: string | null) => api<Policy>("/api/processing/suspend", { method: "POST", body: { note } }),
-  bulkSources: (subject_kind: "import_batch" | "questionnaire", workloads: string[] | null, confirm: boolean) =>
-    api<{ authorized: number; already: number }>("/api/processing/sources/bulk", { method: "POST", body: { subject_kind, workloads, confirm } }),
-  bulkKnowledge: (confirm: boolean) =>
-    api<{ authorized: number; already: number; items: number; not_externally_disclosable?: number }>("/api/processing/records/bulk-knowledge", { method: "POST", body: { confirm } }),
-  sourceRevoke: (subject_kind: "import_batch" | "questionnaire", subject_id: string, reason: string | null) =>
-    api<unknown>("/api/processing/sources/revoke", { method: "POST", body: { subject_kind, subject_id, reason } }),
-  hold: (subject_kind: string, subject_id: string, reason: string | null) =>
-    api<unknown>("/api/processing/holds", { method: "POST", body: { subject_kind, subject_id, reason } }),
-  release: (subject_kind: string, subject_id: string, confirm: boolean) =>
-    api<unknown>("/api/processing/holds/release", { method: "POST", body: { subject_kind, subject_id, reason: null, confirm } }),
   saveSettings: (ai: Partial<AISettings>) => api<unknown>("/api/settings", { method: "PATCH", body: { settings: { ai } } }),
 };
 

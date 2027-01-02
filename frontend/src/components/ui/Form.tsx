@@ -105,7 +105,7 @@ export function Checkbox({
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 h-4 w-4 accent-[var(--sqp-accent)]"
+        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--sqp-accent)]"
         aria-describedby={description ? `${id}-d` : undefined}
         {...rest}
       />

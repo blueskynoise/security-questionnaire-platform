@@ -750,7 +750,7 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
                 {tab === "knowledge" ? (
                   <KnowledgePanel questionnaireId={questionnaireId} q={q} canInsert={canEdit} inserting={insert.isPending} onInsert={(revisionId) => insert.mutate({ x: q, revisionId })} />
                 ) : (
-                  <DetailsPanel q={q} qn={qn.data} canRestore={canEdit} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />
+                  <DetailsPanel q={q} qn={qn.data} showAccess={can.manageAi(session)} canRestore={canEdit} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />
                 )}
               </div>
             </aside>

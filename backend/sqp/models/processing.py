@@ -31,6 +31,7 @@ from sqp.models._types import OptTimestamp, Timestamp, UUIDPk
 
 MODES = ("disabled", "explicit_records", "authorized_sources")
 POLICY_STATUSES = ("active", "pending", "rejected", "stale")
+STANDING_KINDS = ("knowledge", "questionnaire", "import_batch")
 SOURCE_KINDS = ("import_batch", "questionnaire")
 RECORD_KINDS = ("question", "answer_version", "questionnaire", "knowledge_revision")
 HOLD_KINDS = (
@@ -94,6 +95,9 @@ class ProcessingPolicy(Base):
     dual_approval: Mapped[bool] = mapped_column(Boolean, default=False)
     # {destination_id: {"workloads": [...], "config_digest": "..."}}
     destinations: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # {"knowledge" | "questionnaire" | "import_batch": [workloads]}: a standing authorization for every
+    # record of that kind, present and future. Individual revocations and holds always win over it.
+    standing: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     change: Mapped[str] = mapped_column(String(20))
     # {"expansions": [...], "restrictions": [...]}: human-readable codes, no content.
     changes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)

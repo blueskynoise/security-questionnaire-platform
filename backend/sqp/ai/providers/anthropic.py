@@ -33,6 +33,31 @@ def items_message(request: OutboundRequest) -> str:
     )
 
 
+def _translated(exc: anthropic.APIError) -> ProviderError:
+    """Our error for an SDK error. Codes only: provider messages may echo request details."""
+    if isinstance(exc, anthropic.AuthenticationError):
+        return ProviderError("auth_failed", retryable=False, billed=False)
+    if isinstance(exc, anthropic.PermissionDeniedError):
+        return ProviderError("permission_denied", retryable=False, billed=False)
+    if isinstance(exc, anthropic.NotFoundError):
+        return ProviderError("model_not_found", retryable=False, billed=False)
+    if isinstance(exc, anthropic.RateLimitError):
+        return ProviderError("rate_limited", retryable=True, billed=False)
+    if isinstance(exc, anthropic.BadRequestError):
+        return ProviderError("bad_request", retryable=False, billed=False)
+    if isinstance(exc, anthropic.APITimeoutError):
+        return ProviderError("timeout", retryable=True, billed=None)
+    if isinstance(exc, anthropic.APIConnectionError):
+        return ProviderError("connection_error", retryable=True, billed=None)
+    if isinstance(exc, anthropic.APIStatusError):
+        status = int(getattr(exc, "status_code", 0) or 0)
+        retry = status >= 500
+        return ProviderError(f"provider_status_{status}", retryable=retry, billed=None if retry else False)
+    # Any other SDK error (e.g. a malformed response body): usage unknown, so the reservation stays
+    # counted. Raised `from None`, which keeps SDK details, which may echo request content, out of logs.
+    return ProviderError("provider_error", retryable=False, billed=None)
+
+
 class AnthropicProvider:
     def __init__(
         self,
@@ -43,6 +68,17 @@ class AnthropicProvider:
         self._factory = client_factory or (
             lambda key, timeout: anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0)
         )
+
+    def check(self, model: str, credential_ref: str | None) -> None:
+        key = credentials.resolve(credential_ref)
+        if key is None:
+            raise ProviderError("credential_missing", retryable=False, billed=False)
+        client: Any = self._factory(key, min(self._timeout, 20.0))
+        del key
+        try:
+            client.models.retrieve(model)
+        except anthropic.APIError as exc:
+            raise _translated(exc) from None
 
     def complete(self, request: OutboundRequest) -> ProviderResult:
         key = credentials.resolve(request.permit.credential_ref)
@@ -63,28 +99,8 @@ class AnthropicProvider:
                 messages=[{"role": "user", "content": items_message(request)}],
                 **({"output_config": output_config} if output_config else {}),
             )
-        except anthropic.AuthenticationError:
-            raise ProviderError("auth_failed", retryable=False, billed=False) from None
-        except anthropic.PermissionDeniedError:
-            raise ProviderError("permission_denied", retryable=False, billed=False) from None
-        except anthropic.NotFoundError:
-            raise ProviderError("model_not_found", retryable=False, billed=False) from None
-        except anthropic.RateLimitError:
-            raise ProviderError("rate_limited", retryable=True, billed=False) from None
-        except anthropic.BadRequestError:
-            raise ProviderError("bad_request", retryable=False, billed=False) from None
-        except anthropic.APITimeoutError:
-            raise ProviderError("timeout", retryable=True, billed=None) from None
-        except anthropic.APIConnectionError:
-            raise ProviderError("connection_error", retryable=True, billed=None) from None
-        except anthropic.APIStatusError as exc:
-            code = f"provider_status_{int(getattr(exc, 'status_code', 0) or 0)}"
-            retry = int(getattr(exc, "status_code", 0) or 0) >= 500
-            raise ProviderError(code, retryable=retry, billed=None if retry else False) from None
-        except anthropic.APIError:
-            # Any other SDK error (e.g. a malformed response body): usage unknown, so the reservation
-            # stays counted. `from None` keeps SDK details, which may echo request content, out of logs.
-            raise ProviderError("provider_error", retryable=False, billed=None) from None
+        except anthropic.APIError as exc:
+            raise _translated(exc) from None
         usage = getattr(response, "usage", None)
         tin = getattr(usage, "input_tokens", None)
         tout = getattr(usage, "output_tokens", None)
@@ -99,6 +115,10 @@ class AnthropicProvider:
         if stop == "max_tokens":
             raise ProviderError(
                 "output_truncated", retryable=False, billed=True, input_tokens=tin, output_tokens=tout
+            )
+        if stop == "schema_enforcement_failed":  # the output did not follow the schema; a new try can
+            raise ProviderError(
+                "invalid_output", retryable=True, billed=True, input_tokens=tin, output_tokens=tout
             )
         text = "".join(
             getattr(b, "text", "")

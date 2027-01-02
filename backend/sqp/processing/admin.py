@@ -39,9 +39,9 @@ from sqp.models import (
     Questionnaire,
 )
 from sqp.models._types import utcnow
-from sqp.models.processing import HOLD_KINDS, RECORD_KINDS
+from sqp.models.processing import HOLD_KINDS, RECORD_KINDS, STANDING_KINDS
 from sqp.processing import credentials
-from sqp.processing.boundary import current_policy, record_digest
+from sqp.processing.boundary import EXTERNALLY_DISCLOSABLE, current_policy, record_digest
 from sqp.processing.eligibility import Identifiers, Mode, Sensitivity, Workload
 
 
@@ -60,6 +60,8 @@ class PolicyInput:
     # {destination_id: [workloads]}. The configuration digest is pinned by the server, never supplied.
     destinations: dict[str, list[str]] | None = None
     note: str | None = None
+    # {kind: [workloads]}. None keeps what the policy in force says.
+    standing: dict[str, list[str]] | None = None
 
 
 def config_digest(
@@ -120,6 +122,7 @@ def _values(row: ProcessingPolicy | None) -> dict[str, Any]:
             "identifiers": Identifiers.PSEUDONYMIZE,
             "dual_approval": False,
             "destinations": {},
+            "standing": {},
         }
     return {
         "mode": Mode(row.mode),
@@ -127,6 +130,7 @@ def _values(row: ProcessingPolicy | None) -> dict[str, Any]:
         "identifiers": Identifiers(row.identifiers),
         "dual_approval": row.dual_approval,
         "destinations": row.destinations or {},
+        "standing": row.standing or {},
     }
 
 
@@ -164,7 +168,25 @@ def classify(old: dict[str, Any], new: dict[str, Any]) -> tuple[list[str], list[
             and od[dest].get("config_digest") != nd[dest].get("config_digest")
         ):
             exp.append(f"destination:{dest}:configuration_reauthorized")
+    for kind in STANDING_KINDS:
+        before, after = set(old["standing"].get(kind, [])), set(new["standing"].get(kind, []))
+        exp.extend(f"standing:{kind}:+{w}" for w in sorted(after - before))
+        res.extend(f"standing:{kind}:-{w}" for w in sorted(before - after))
     return exp, res
+
+
+def _resolve_standing(requested: dict[str, list[str]]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for kind, workloads in requested.items():
+        if kind not in STANDING_KINDS:
+            raise AdminError(422, "standing_kind", "Unknown kind of data.")
+        try:
+            wl = sorted({Workload(w).value for w in workloads})
+        except ValueError as exc:
+            raise AdminError(422, "workload_unknown", "Unknown workload.") from exc
+        if wl:
+            out[kind] = wl
+    return out
 
 
 def _next_version(db: Session) -> int:
@@ -225,6 +247,7 @@ def propose_policy(
         "identifiers": body.identifiers,
         "dual_approval": body.dual_approval,
         "destinations": _resolve_destinations(db, body.destinations or {}),
+        "standing": old["standing"] if body.standing is None else _resolve_standing(body.standing),
     }
     exp, res = classify(old, new)
     if exp and not confirm_expansion:
@@ -248,6 +271,7 @@ def propose_policy(
         identifiers=new["identifiers"].value,
         dual_approval=new["dual_approval"],
         destinations=new["destinations"],
+        standing=new["standing"],
         change=change,
         changes={"expansions": exp, "restrictions": res},
         note=body.note,
@@ -341,6 +365,7 @@ def suspend(db: Session, actor: uuid.UUID, note: str | None) -> ProcessingPolicy
         identifiers=old["identifiers"].value,
         dual_approval=old["dual_approval"],
         destinations=old["destinations"],
+        standing=old["standing"],
         change="restriction" if res else ("initial" if current is None else "unchanged"),
         changes={"expansions": exp, "restrictions": res, "suspension": True},
         note=note,
@@ -630,10 +655,6 @@ def knowledge_lineage_revisions(db: Session, item: KnowledgeItem, seen: set[uuid
             out.append(folded.latest_revision_id)
             out.extend(r for r in knowledge_lineage_revisions(db, folded, seen)[1:])
     return [r for r in out if r is not None]
-
-
-# Only statements an approver marked as disclosable outside the organization are bulk-authorized.
-EXTERNALLY_DISCLOSABLE = ("external", "nda")
 
 
 def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool) -> dict[str, int]:

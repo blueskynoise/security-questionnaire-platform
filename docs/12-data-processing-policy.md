@@ -48,6 +48,31 @@ In every mode except `disabled`, the destination must also be authorized for the
 
 Either way, a flag only ever **subtracts**. In `explicit_records` mode, a person authorized the record knowingly, so flags do not withhold it.
 
+### 2.1 Standing authorization (D30)
+
+Authorizing every import, questionnaire and statement one by one made routine work depend on remembering
+to authorize the newest one. In `authorized_sources` mode a policy version can therefore carry
+`standing: {"knowledge" | "questionnaire" | "import_batch": [workloads]}`: every record of that kind, present
+and future, is authorized for those workloads.
+
+| Decision | Against a standing authorization |
+|---|---|
+| A source was revoked, or a record, source or statement is on hold | Wins. Nothing is sent, nor anything derived from it |
+| A questionnaire inside an import was authorized for fewer workloads | Wins for that questionnaire |
+| An answer is restricted, flagged or unclassified | Withheld as before (§2) |
+| A statement is internal, restricted or undecided, or the wording is not the approved one in force | Not covered. It still needs its own record authorization |
+| The connection's configuration changed | The destination's authorization lapses as before, so nothing is sent |
+| `explicit_records` mode | Standing authorization is ignored |
+
+It works at the level a source belongs to: the import for past answers, the questionnaire for live ones.
+It is part of the policy version, so it is classified as an expansion (`standing:<kind>:+<workload>`),
+confirmed deliberately, subject to dual approval, audited, and ends at once when processing is suspended.
+Purposes stay separate: permission to build the library never lets past questions be used for drafting.
+
+**What was given up.** An approver's *OK to share* now also lets an approved statement reach the AI
+provider, where it previously needed a separate step for each approved wording. That is stated in the
+confirmation. Organizations that want the separate step choose *One by one* in Advanced.
+
 ## 3. What every model input must satisfy (decision 2)
 
 Every piece of information in a model request must be eligible: original questions, original answers, historical source excerpts, contextual metadata, derived statements, group members and anchor comparisons.
@@ -224,6 +249,11 @@ Database-level immutability is aimed at **ordinary application mutation**. It do
 | **Reverse** any of these: release a hold, re-authorize a source or record, lift a suspension (a new policy version) | `processing.manage`: `admin` or `compliance` **and** the processing grant, with deliberate confirmation (and a second approver when dual approval is on) | everyone else |
 
 Emergency restriction is therefore easier than expansion but still administrative. Every restriction records an audit event naming the actor, and a processing manager can reverse a mistaken or abusive one. The authorization-matrix test (`backend/tests/test_authz_matrix.py`) asserts these role sets for every route.
+
+**By name (D30).** Settings → AI lists imports, questionnaires and stopped statements by title, each with
+*Stop* or *Allow*. `POST /api/processing/access/stop` revokes a source or places a hold on a statement;
+`/access/allow` releases the hold and authorizes again, with the same confirmation as any expansion. Nobody
+looks up or types an identifier. The same control sits beside a questionnaire.
 
 **Optional dual approval.** `dual_approval = true` in the policy turns it on:
 - expansions become `pending` until a different person with the grant approves;

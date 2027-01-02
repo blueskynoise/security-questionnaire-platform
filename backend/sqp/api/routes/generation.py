@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sqp.ai import budget
-from sqp.ai.readiness import readiness
+from sqp.ai.readiness import assess, readiness
 from sqp.api.deps import get_db, require
 from sqp.config import Settings
 from sqp.core.authz import Action, Principal, can
@@ -88,6 +88,8 @@ def status(
     usage = budget.summary(db, settings)
     return {
         "can_generate": can(principal, Action.AI_GENERATE),
+        "can_fix": can(principal, Action.PROCESSING_MANAGE),
+        "readiness": assess(db, settings, Workload.GENERATION, questionnaire_id),
         "destinations": dests,
         "default_destination_id": next((d["id"] for d in dests if d["ready"]), None),
         "latest_run": runs.run_out(active) if active else None,

@@ -23,6 +23,19 @@ def set_gateway_factory(factory: GatewayFactory) -> None:
     _gateway_factory = factory
 
 
+def check_connection(
+    provider: str,
+    model: str,
+    credential_ref: str | None,
+    factory: sessionmaker[Session],
+    settings: Settings,
+) -> str | None:
+    """Test an AI connection through the gateway. None when it works, else a short error code."""
+    if _gateway_factory is None:
+        raise RuntimeError("no AI gateway is registered in this process (sqp.wiring.register_adapters)")
+    return _gateway_factory(factory, settings).check(provider, model, credential_ref)
+
+
 @lru_cache(maxsize=1)
 def _factory() -> sessionmaker[Session]:
     return make_sessionmaker(make_engine(get_settings().database_url))

@@ -30,13 +30,14 @@ class ApprovalSettings(BaseModel):
 
 
 class AISettings(BaseModel):
-    """Spending and usage limits for real AI providers (M5). Defaults allow no spending: an administrator
-    sets a limit before any paid request can be made. The deployment's ceiling
-    (`SQP_AI_SPEND_CEILING_USD`) caps whatever is configured here."""
+    """Usage limits for real AI providers. Nobody has to set any: with no workspace limit, the
+    deployment's ceiling (`SQP_AI_SPEND_CEILING_USD`) is the limit. A workspace limit can only be lower
+    than the ceiling; a higher one is refused rather than quietly capped. What makes a paid request
+    possible is turning AI on, which an administrator confirms (D30)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    monthly_limit_usd: float = Field(0.0, ge=0, le=10_000)
+    monthly_limit_usd: float | None = Field(None, ge=0, le=10_000)
     daily_limit_usd: float | None = Field(None, ge=0, le=10_000)
     max_requests_per_day: int = Field(300, ge=0, le=100_000)
     max_output_tokens: int = Field(2000, ge=256, le=16_000)

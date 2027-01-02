@@ -16,6 +16,7 @@ Callers describe *what* to send as content items, never as free text alone:
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import hmac
 import json
@@ -75,6 +76,8 @@ from sqp.processing.eligibility import (
 METADATA_FIELDS = ("title", "customer_name", "customer_ref")
 # Lexicon flags that restrict; "manual" is a deliberate human mark and is handled as an access restriction.
 _SENSITIVITY_FLAGS = RESTRICTED_FLAGS - {"manual"}
+# Disclosure decisions that let a statement leave the organization (customer and NDA rules still apply).
+EXTERNALLY_DISCLOSABLE = ("external", "nda")
 
 
 @dataclass(frozen=True)
@@ -440,6 +443,10 @@ class _Loader:
         bases: list[BaseRecord] = []
         holds: list[Subject] = []
         self._knowledge_lineage(rev, bases, holds, set())
+        item = self.db.get(KnowledgeItem, rev.item_id)
+        if item is None or item.status != "approved" or item.approved_revision_id != rev.id:
+            # Only the wording in force is covered by a standing authorization.
+            bases[0] = dataclasses.replace(bases[0], shareable=False)
         own = bases[0]
         return ItemState("knowledge_revision", rid, own.digest, tuple(bases), tuple(holds)), rev.statement
 
@@ -463,6 +470,7 @@ class _Loader:
                 (("knowledge_revision", rid), item_subject),
                 None,
                 None,
+                shareable=rev.disclosure in EXTERNALLY_DISCLOSABLE,
             )
         )
         holds.append(item_subject)
@@ -536,6 +544,7 @@ def policy_state(row: ProcessingPolicy | None) -> PolicyState | None:
         sensitivity=Sensitivity(row.sensitivity),
         identifiers=Identifiers(row.identifiers),
         destinations=grants,
+        standing={k: frozenset(v) for k, v in (row.standing or {}).items()},
     )
 
 

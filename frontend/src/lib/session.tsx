@@ -32,6 +32,7 @@ export const can = {
   markRestricted: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver") && !!s?.person?.curation_access,
   clearRestricted: (s?: SessionInfo) =>
     hasRole(s, "admin", "compliance") && !!s?.person?.curation_access && !!s?.person?.restricted_access,
+  manageAi: (s?: SessionInfo) => hasRole(s, "admin", "compliance") && !!s?.person?.processing_access,
   readPeople: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver"),
   managePeople: (s?: SessionInfo) => hasRole(s, "admin"),
   readScopes: (s?: SessionInfo) => hasRole(s, "admin", "compliance", "approver", "viewer"),

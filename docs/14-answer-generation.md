@@ -2,7 +2,7 @@
 
 Status: implemented for the M5 human acceptance checkpoint. No paid inference has been run by the
 project; the Anthropic adapter is exercised only with a fake client in tests. Real inference starts only
-when the operator configures a key, authorizes the provider, sets a spending limit and starts a run.
+when the operator configures a key, turns AI on for answering questionnaires and starts a run.
 
 ## 1. What it does
 
@@ -113,8 +113,10 @@ as missing knowledge. The other flags never block saving a draft; they are shown
 
 ## 4. Cost and usage safeguards
 
-- The workspace monthly limit defaults to **$0**, so no paid request is possible until an administrator
-  sets one. The deployment ceiling `SQP_AI_SPEND_CEILING_USD` (default $25) caps any configured limit.
+- No limit has to be set (D30). The deployment ceiling `SQP_AI_SPEND_CEILING_USD` (default $25 a month) is
+  the limit; `0` turns paid AI off. A workspace limit is optional and can only be lower: a higher one is
+  refused (`above_deployment_limit`) and names the effective limit. A limit of $0 stored by an earlier
+  version still stops requests, and is shown with a button that removes it.
   Optional daily limit, requests-per-day limit (300), max output tokens (2,000), effort (`low`), and max
   questions per run (200).
 - Before each request the gateway takes a Postgres advisory lock, checks the limits and **reserves** the
@@ -127,8 +129,8 @@ as missing knowledge. The other flags never block saving a draft; they are shown
   recorded as zero. A request the provider rejected before processing (4xx) is recorded as not billed.
 - Retries are bounded (`SQP_AI_MAX_ATTEMPTS`, default 2, timeout 90 s); the SDK's own retries are
   disabled so every attempt is reserved and recorded.
-- List prices used for estimates (USD per million tokens): Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku
-  5.5 $0.10 / $0.50. Estimates are labelled as such; the provider's billing is authoritative.
+- List prices used for estimates (USD per million tokens): Opus 5.6 and 5.5 $4 / $20, Sonnet 5.6 and 5.5
+  $2 / $10, Haiku 5.5 $0.10 / $0.50. Estimates are labelled as such; the provider's billing is authoritative.
 
 ## 5. Credentials
 
@@ -139,22 +141,23 @@ included in diagnostic responses. Changing a destination's model or credential r
 configuration digest, which lapses its authorization until a new policy version authorizes it again. A
 configured credential therefore never means an authorized provider.
 
-## 6. Admin interface (Settings → AI processing)
+## 6. AI settings (Settings → AI)
 
-Requires the admin or compliance role **and** the processing grant. It covers:
+Requires the admin or compliance role **and** the processing grant. An administrator without the grant can
+give it to themselves there; the change is audited. Changing the connection needs the admin role.
 
-- policy mode and versions, with approve and reject for dual approval, history, and explicit confirmation
-  of every expansion;
-- suspend all processing (immediate);
-- providers and models, with credential configured or not, authorization state and plain blocking
-  reasons;
-- bulk authorization of live questionnaires, historical batches and approved knowledge (only statements
-  whose disclosure is external or NDA; internal, restricted and undecided statements are left out and
-  counted);
-- holds (place and release);
-- spending and usage limits with month and day estimates, unknown-usage counts and stale reservations;
-- recent authorization decisions with denial reasons;
-- the provider request ledger.
+| Part | What it does |
+|---|---|
+| Connection | Provider, model, whether the server has a key, and *Test connection*: one call to the provider's model endpoint, which sends nothing from the workspace and uses no tokens |
+| What AI helps with | *Answer questionnaires* and *Build the answer library*. One save, one confirmation that says in plain words what may be read (12 §2.1) |
+| What AI may read | Imports, questionnaires and stopped statements by name, with *Stop* and *Allow* |
+| Usage | This month's estimate against the effective limit, requests today, recent runs by questionnaire |
+| Advanced | Optional lower limits, data handling (general or one-by-one permission, identifiers, sensitive answers, second person), further connections, and the full record of permission changes, decisions and requests |
+
+**Readiness.** `sqp/ai/readiness.py` answers "what stands in the way?" as one list: connection, key,
+permission, limits, this questionnaire, and whether any approved statement may be used. Each problem names
+its fix. AI settings and the drafting dialog show the same list before anything is tried. It is advice:
+`boundary.authorize` still decides every request.
 
 ## 7. Instrumentation
 

@@ -7,6 +7,17 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+/** "3 hours ago", "yesterday"; a plain date once that is clearer. */
+export function formatRelative(iso: string, now = new Date()): string {
+  const seconds = (now.getTime() - new Date(iso).getTime()) / 1000;
+  if (seconds < 45) return "just now";
+  if (seconds < 3600) return relative.format(-Math.round(seconds / 60), "minute");
+  if (seconds < 86_400) return relative.format(-Math.round(seconds / 3600), "hour");
+  if (seconds < 7 * 86_400) return relative.format(-Math.round(seconds / 86_400), "day");
+  return formatDate(iso);
+}
+
 const number = new Intl.NumberFormat();
 /** 2405 → 2,405 (in the reader's own format). */
 export const formatNumber = (n: number): string => number.format(n);

@@ -17,7 +17,7 @@ import { QuestionnairesPage } from "./pages/questionnaires/List";
 import { WorkspacePage } from "./pages/questionnaires/Workspace";
 import { SetupPage } from "./pages/Setup";
 import { AccountPage } from "./pages/settings/Account";
-import { AIProcessingPage } from "./pages/settings/AIProcessing";
+import { AISettingsPage } from "./pages/settings/AISettings";
 import { AuditPage } from "./pages/settings/Audit";
 import { PeoplePage } from "./pages/settings/People";
 import { ScopesPage } from "./pages/settings/Scopes";
@@ -86,7 +86,7 @@ export function App() {
           <Route path="branding" element={<Suspense fallback={<LoadingBlock label="Loading branding" />}><BrandingSettingsPage session={session} /></Suspense>} />
           <Route path="people" element={<PeoplePage session={session} />} />
           <Route path="scopes" element={<ScopesPage session={session} />} />
-          <Route path="ai" element={<AIProcessingPage session={session} />} />
+          <Route path="ai" element={<AISettingsPage session={session} />} />
           <Route path="audit" element={<AuditPage session={session} />} />
           <Route path="account" element={<AccountPage session={session} />} />
           <Route path="components" element={<Suspense fallback={<LoadingBlock label="Loading component gallery" />}><GalleryPage /></Suspense>} />

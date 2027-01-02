@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
+import { AiAccessLine } from "../../components/AiReadiness";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { ErrorState, LoadingBlock } from "../../components/ui/Feedback";
@@ -57,7 +58,7 @@ function Versions({ question, onRestore, canRestore }: { question: Question; onR
 }
 
 /** Version history, and how the question maps to the customer's file when there is one. */
-export function DetailsPanel({ q, qn, canRestore, onRestore }: { q: Question; qn: Questionnaire; canRestore: boolean; onRestore: (v: AnswerVersion) => void }) {
+export function DetailsPanel({ q, qn, showAccess, canRestore, onRestore }: { q: Question; qn: Questionnaire; showAccess: boolean; canRestore: boolean; onRestore: (v: AnswerVersion) => void }) {
   const fromFile = qn.has_template && q.ordinal < FOLLOW_UP_ORDINAL;
   const facts: [string, React.ReactNode][] = [
     ["Question", [q.display_id, q.vendor_question_id && `customer's ${q.vendor_question_id}`].filter(Boolean).join(" · ")],
@@ -91,6 +92,7 @@ export function DetailsPanel({ q, qn, canRestore, onRestore }: { q: Question; qn
           </div>
         ))}
       </dl>
+      {showAccess && <AiAccessLine kind="questionnaire" id={qn.id} title={qn.title} />}
     </section>
   );
 }

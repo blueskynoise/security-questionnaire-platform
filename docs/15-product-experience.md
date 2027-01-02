@@ -74,4 +74,5 @@ Status words are those of `09-roadmap.md` (D19). Nothing here is Independently v
 | Milestone | Status | Evidence |
 |---|---|---|
 | X1 | Tested | `evidence/X1-drafting-and-editor.md` |
-| X2–X7 | Planned | |
+| X2 | Tested | `evidence/X2-ai-setup.md` |
+| X3–X7 | Planned | |

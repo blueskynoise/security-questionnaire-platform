@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query, Request
 from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from sqp.api.deps import get_db, require
 from sqp.api.errors import ApiError, not_found
 from sqp.api.schemas import EventOut
+from sqp.config import Settings
 from sqp.core.authz import Action, Principal
 from sqp.core.events import record_event
 from sqp.core.workspace_settings import WorkspaceSettings
@@ -43,6 +44,21 @@ def _changed_paths(before: dict[str, Any], after: dict[str, Any], prefix: str = 
     return paths
 
 
+def _check_ai_limits(settings: Settings, before: dict[str, Any], after: dict[str, Any]) -> None:
+    """A limit the deployment would not honour is refused, never accepted and then silently capped."""
+    ceiling = settings.ai_spend_ceiling_usd
+    for key, name in (("monthly_limit_usd", "monthly"), ("daily_limit_usd", "daily")):
+        value = after[key]
+        if value is not None and value > ceiling and value != before[key]:
+            raise ApiError(
+                422,
+                "above_deployment_limit",
+                f"This deployment allows at most ${ceiling:,.2f} a month, so a {name} limit of ${value:,.2f} "
+                "would have no effect. Enter a lower amount, or leave it empty. To allow more, raise "
+                "SQP_AI_SPEND_CEILING_USD in the hosting platform.",
+            )
+
+
 @router.get("/settings")
 def get_workspace_settings(
     principal: Principal = require(Action.SETTINGS_READ), db: Session = Depends(get_db)
@@ -56,6 +72,7 @@ def get_workspace_settings(
 
 @router.patch("/settings")
 def patch_workspace_settings(
+    request: Request,
     patch: dict[str, Any] = Body(...),
     principal: Principal = require(Action.SETTINGS_MANAGE),
     db: Session = Depends(get_db),
@@ -78,6 +95,7 @@ def patch_workspace_settings(
             "The settings are not valid.",
             [{"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()],
         ) from exc
+    _check_ai_limits(request.app.state.settings, before["ai"], merged.ai.model_dump())
     unknown = set(patch) - {"settings"}
     if unknown:
         raise ApiError(422, "validation_error", f"Unknown fields: {sorted(unknown)}")

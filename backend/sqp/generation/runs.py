@@ -121,7 +121,9 @@ def start(
     blocking = readiness(ctx.db, settings, dest, Workload.GENERATION)
     if blocking:
         raise conflict(
-            "ai_not_ready", "AI drafting is not set up for this destination.", {"blocking": blocking}
+            "ai_not_ready",
+            "AI drafting isn't ready here: " + " ".join(b["message"] for b in blocking),
+            {"blocking": blocking},
         )
     ctx.db.execute(select(Questionnaire.id).where(Questionnaire.id == qn.id).with_for_update())
     for stale in ctx.db.scalars(
