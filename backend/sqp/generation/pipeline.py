@@ -358,7 +358,7 @@ def generate_question(
         return Outcome(
             "insufficient",
             "knowledge_no_longer_eligible",
-            "The knowledge this draft relied on stopped being eligible before it could be saved.",
+            "A statement this draft relied on could no longer be used by the time it was saved.",
             flags,
             extra={**common, **usage, "model_status": checked.status},
         )

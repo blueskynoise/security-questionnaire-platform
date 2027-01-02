@@ -20,7 +20,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { Badge } from "../../components/ui/Badge";
 import { Button, IconButton } from "../../components/ui/Button";
 import { EmptyState, ErrorState, KeyboardHint, LoadingBlock, PermissionDenied, Spinner } from "../../components/ui/Feedback";
@@ -28,6 +28,7 @@ import { Menu } from "../../components/ui/Menu";
 import { Dialog } from "../../components/ui/Overlay";
 import { ProgressBar } from "../../components/ui/Page";
 import { useToast } from "../../components/ui/Toast";
+import { useAddress } from "../../lib/address";
 import { api, ApiError, type SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { isTyping } from "../../lib/keys";
@@ -88,7 +89,7 @@ export function WorkspacePage({ session }: { session: SessionInfo }) {
 }
 
 function Workspace({ questionnaireId, session }: { questionnaireId: string; session: SessionInfo }) {
-  const [params, setParams] = useSearchParams();
+  const [params, put] = useAddress();
   const qc = useQueryClient();
   const toast = useToast();
   const listRef = useRef<HTMLDivElement>(null);
@@ -150,33 +151,17 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
       posRef.current = id;
       setPicked({ id, key });
       if (prev && prev !== id) void flush(prev).catch(() => null);
-      setParams(
-        (p) => {
-          const n = new URLSearchParams(p);
-          n.set("q", id);
-          return n;
-        },
-        { replace: true },
-      );
+      put({ q: id });
     },
-    [flush, setParams, key],
+    [flush, put, key],
   );
   const setView = useCallback(
     (v: Partial<View>) => {
       if (v.search !== undefined) setSearch(v.search);
       if (v.filter === undefined && v.section === undefined) return;
-      setParams(
-        (p) => {
-          const n = new URLSearchParams(p);
-          if (v.filter !== undefined) n.set("filter", v.filter);
-          if (v.section === null) n.delete("section");
-          else if (v.section !== undefined) n.set("section", v.section);
-          return n;
-        },
-        { replace: true },
-      );
+      put({ ...(v.filter !== undefined && { filter: v.filter }), ...(v.section !== undefined && { section: v.section }) });
     },
-    [setParams],
+    [put],
   );
   // The view changed (or loaded): what it shows is now the selection, and hidden questions are unticked.
   useEffect(() => {
@@ -621,6 +606,10 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
                       <span className="ml-auto" aria-live="polite">
                         <SaveStatus draft={draft} />
                       </span>
+                      <span className="-my-1 -mr-1.5 flex">
+                        <IconButton label="Previous question (k)" icon={<ChevronUp size={16} aria-hidden="true" />} disabled={index <= 0} onClick={() => select(visible[index - 1]?.id)} />
+                        <IconButton label="Next question (j)" icon={<ChevronDown size={16} aria-hidden="true" />} disabled={index >= visible.length - 1} onClick={() => select(visible[index + 1]?.id)} />
+                      </span>
                     </div>
                     <h2 className="-mt-1 text-base leading-relaxed font-semibold whitespace-pre-wrap text-fg">{q.text}</h2>
                     {q.guidance && <p className="rounded-md bg-surface-sunken p-3 text-sm whitespace-pre-wrap text-fg-muted">{q.guidance}</p>}
@@ -681,7 +670,7 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
                         Pick a response to approve.
                       </p>
                     )}
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {approveAllowed && open && !resolved && (
                         <Button
                           variant="primary"
@@ -728,9 +717,7 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
                             Draft
                           </Button>
                         )}
-                        <IconButton label="Copy the answer (c)" icon={<Copy size={14} aria-hidden="true" />} onClick={() => copy(q)} />
-                        <IconButton label="Previous question (k)" icon={<ChevronUp size={16} aria-hidden="true" />} disabled={index <= 0} onClick={() => select(visible[index - 1]?.id)} />
-                        <IconButton label="Next question (j)" icon={<ChevronDown size={16} aria-hidden="true" />} disabled={index >= visible.length - 1} onClick={() => select(visible[index + 1]?.id)} />
+                        {answered && <IconButton label="Copy the answer (c)" icon={<Copy size={14} aria-hidden="true" />} onClick={() => copy(q)} />}
                       </span>
                     </div>
                   </div>
@@ -759,7 +746,15 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
               </div>
               <div key={q.id} className="min-h-0 flex-1 overflow-auto px-4 pt-1 pb-5">
                 {tab === "knowledge" ? (
-                  <KnowledgePanel questionnaireId={questionnaireId} q={q} canInsert={canEdit} inserting={insert.isPending} onInsert={(revisionId) => insert.mutate({ x: q, revisionId })} />
+                  <KnowledgePanel
+                    questionnaireId={questionnaireId}
+                    q={q}
+                    customer={qn.data.customer_name}
+                    canInsert={canEdit}
+                    canAllow={canEdit && knowledgeCan.approve(roles)}
+                    inserting={insert.isPending}
+                    onInsert={(revisionId) => insert.mutate({ x: q, revisionId })}
+                  />
                 ) : tab === "past" ? (
                   <PastPanel q={q} canUse={canEdit && (q.slots.includes("text") || q.slots.length === 0)} onUse={(h) => startFrom(q, h)} />
                 ) : (

@@ -52,7 +52,8 @@ export function standing(s: Pick<ItemSummary, "status" | "readiness" | "freshnes
   if (s.freshness.stale) return { label: "Review overdue", tone: "warning" };
   if (s.disclosure === "internal") return { label: "Internal only", tone: "warning" };
   if (s.disclosure === "restricted") return { label: "Restricted", tone: "danger" };
-  if (!s.readiness.ready) return { label: "Not ready", tone: "warning" };
+  if (s.readiness.blockers.includes("contradiction_unresolved")) return { label: "Contradicted", tone: "danger" };
+  if (!s.readiness.ready) return { label: "Can't be used yet", tone: "warning" };
   return s.disclosure === "nda" ? { label: "Approved, under NDA", tone: "info" } : { label: "Approved", tone: "success" };
 }
 

@@ -41,28 +41,33 @@ class Reason(StrEnum):
     STALE = "stale"
 
 
+# What permission for one questionnaire settles. Nothing else that blocks a statement can be waved through.
+GRANTABLE = frozenset(
+    {Reason.NDA_CUSTOMER_NOT_AUTHORIZED, Reason.NDA_GRANT_REQUIRED, Reason.RESTRICTION_GRANT_REQUIRED}
+)
+
 # Plain-language labels for the interface (badges show text, never color alone).
 LABELS: dict[Reason, str] = {
     Reason.NOT_APPROVED: "Not approved",
-    Reason.NOT_CURRENT_REVISION: "Not the approved revision",
-    Reason.ACCURACY_UNAPPROVED: "Accuracy not approved",
-    Reason.DISCLOSURE_UNAPPROVED: "Disclosure not approved",
-    Reason.SEPARATION_REQUIRED: "Second approver required",
-    Reason.DISCLOSURE_UNKNOWN: "Disclosure unknown",
+    Reason.NOT_CURRENT_REVISION: "Not the approved version",
+    Reason.ACCURACY_UNAPPROVED: "Not confirmed as accurate",
+    Reason.DISCLOSURE_UNAPPROVED: "Not confirmed as OK to share",
+    Reason.SEPARATION_REQUIRED: "Needs a second approver",
+    Reason.DISCLOSURE_UNKNOWN: "Sharing not decided",
     Reason.NOT_EXTERNAL: "Internal only",
-    Reason.NDA_REQUIRED: "NDA required",
-    Reason.NDA_AUTHORIZATION_UNKNOWN: "NDA authorization unknown",
-    Reason.NDA_CUSTOMER_NOT_AUTHORIZED: "Customer not authorized under NDA",
-    Reason.NDA_GRANT_REQUIRED: "Needs a grant for this questionnaire",
-    Reason.RESTRICTION_GRANT_REQUIRED: "Restricted: needs a grant",
-    Reason.APPLICABILITY_UNKNOWN: "Applicability unknown",
+    Reason.NDA_REQUIRED: "Needs an NDA",
+    Reason.NDA_AUTHORIZATION_UNKNOWN: "NDA customers not decided",
+    Reason.NDA_CUSTOMER_NOT_AUTHORIZED: "Not for this customer's NDA",
+    Reason.NDA_GRANT_REQUIRED: "Needs permission for this questionnaire",
+    Reason.RESTRICTION_GRANT_REQUIRED: "Conditions apply: needs permission",
+    Reason.APPLICABILITY_UNKNOWN: "Where it applies is not decided",
     Reason.CUSTOMER_UNKNOWN: "Customer unknown",
     Reason.CUSTOMER_MISMATCH: "Other customer only",
-    Reason.QUESTIONNAIRE_SCOPE_UNKNOWN: "Questionnaire scope unknown",
+    Reason.QUESTIONNAIRE_SCOPE_UNKNOWN: "Products of this questionnaire not known",
     Reason.SCOPE_MISMATCH: "Different scope",
-    Reason.NEEDS_REVERIFICATION: "Needs reverification",
+    Reason.NEEDS_REVERIFICATION: "Flagged, needs checking",
     Reason.CONTRADICTION_UNRESOLVED: "Unresolved contradiction",
-    Reason.STALE: "Stale",
+    Reason.STALE: "Review overdue",
 }
 
 

@@ -7,6 +7,8 @@ This document describes the governed knowledge corpus as implemented in M4. Wher
 - `read.py`: the corpus browser, which answering may not import;
 - `citations.py`: citations and the derived disposition.
 
+On screen the corpus is the **Answer library**, an item is a **statement** and a revision a **version**; `15-product-experience.md` §3 has all the words.
+
 All examples and tests use synthetic data. The production corpus starts empty (AC 16).
 
 ## 1. What a knowledge item is

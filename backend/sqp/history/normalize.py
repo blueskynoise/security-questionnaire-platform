@@ -791,7 +791,7 @@ def queue(
 def _proposal(db: Session, pid: uuid.UUID, *, lock: bool = False) -> Proposal:
     p = db.get(Proposal, pid, with_for_update=lock)
     if p is None:
-        raise not_found("Candidate")
+        raise not_found("Suggestion")
     return p
 
 
@@ -928,7 +928,7 @@ def _related(ctx: Ctx, cluster: Cluster, *, this_redacted: bool = False) -> list
 def _check_revision(p: Proposal, revision: int | None) -> None:
     if revision is not None and revision != p.revision:
         raise conflict(
-            "stale_candidate", "Someone changed this candidate. Reload it.", {"revision": p.revision}
+            "stale_candidate", "Someone changed this suggestion. Reload it.", {"revision": p.revision}
         )
 
 
@@ -949,7 +949,7 @@ def decide(
     p = _proposal(db, pid, lock=True)
     _check_revision(p, revision)
     if p.status in INACTIVE_STATUSES:
-        raise conflict("superseded", "A newer run or a merge replaced this candidate.")
+        raise conflict("superseded", "A newer analysis or a merge replaced this suggestion.")
     if _redact(ctx, list(p.flags)):
         # Nobody decides on wording they cannot read (and edit_accept would let them probe it).
         raise ServiceError(
@@ -957,9 +957,9 @@ def decide(
         )
     if action == "reopen":
         if p.status == "open":
-            raise conflict("already_open", "This candidate is already open.")
+            raise conflict("already_open", "This suggestion is already open.")
     elif p.status != "open":
-        raise conflict("already_decided", "This candidate was already decided. Reopen it first.")
+        raise conflict("already_decided", "This suggestion was already decided. Reopen it first.")
     if action == "edit_accept":
         s = (statement or "").strip()
         if not s:
@@ -974,7 +974,7 @@ def decide(
         # Reviewer-written text is classified like any other wording (review M3.1-R6).
         p.flags = sorted(set(p.flags) | set(_text_restricted(s, None)))
     if action in ("accept", "edit_accept") and p.route == "attention" and not (reason or "").strip():
-        raise ServiceError(422, "reason_required", "Say why this flagged item should become a candidate.")
+        raise ServiceError(422, "reason_required", "Say why this flagged answer should be suggested.")
     previous = p.status
     p.status = DECISIONS[action]
     p.decision_reason = (reason or "").strip()[:2000] or None
@@ -1012,7 +1012,7 @@ def bulk_decide(ctx: Ctx, ids: list[uuid.UUID], action: str, reason: str | None 
             "each candidate.",
         )
     if len(ids) > 200:
-        raise ServiceError(422, "too_many", "Decide at most 200 candidates at a time.")
+        raise ServiceError(422, "too_many", "Decide at most 200 suggestions at a time.")
     done, skipped = [], []
     for pid in ids:
         p = ctx.db.get(Proposal, pid)
@@ -1117,7 +1117,7 @@ def split(
     p = _proposal(db, pid, lock=True)
     _check_revision(p, revision)
     if p.status != "open":
-        raise conflict("already_decided", "Only an open candidate can be split.")
+        raise conflict("already_decided", "Only an open suggestion can be split.")
     if _redact(ctx, list(p.flags)):
         raise ServiceError(
             403, "restricted_content", "Restructuring restricted content needs restricted access."
@@ -1174,14 +1174,14 @@ def merge(
     ctx = history_ctx(ctx)
     db = ctx.db
     if len(set(ids)) < 2:
-        raise ServiceError(422, "bad_merge", "Choose at least two candidates.")
+        raise ServiceError(422, "bad_merge", "Choose at least two suggestions.")
     if not statement.strip():
-        raise ServiceError(422, "statement_required", "Write the statement the merged candidate makes.")
+        raise ServiceError(422, "statement_required", "Write what the merged statement says.")
     props = [_proposal(db, i, lock=True) for i in sorted(set(ids))]
     if any(p.status != "open" for p in props):
-        raise conflict("already_decided", "Only open candidates can be merged.")
+        raise conflict("already_decided", "Only open suggestions can be merged.")
     if any(p.route == "attention" for p in props):
-        raise conflict("attention_item", "Decide flagged items individually; they can't be merged.")
+        raise conflict("attention_item", "Decide flagged answers one by one. They can't be merged.")
     if any(_redact(ctx, list(p.flags)) for p in props):
         raise ServiceError(
             403, "restricted_content", "Restructuring restricted content needs restricted access."
@@ -1198,7 +1198,7 @@ def merge(
     if differences and not acknowledge_differences:
         raise conflict(
             "merge_differences",
-            "These candidates differ in what they assert. Review the differences, then confirm the merge "
+            "These statements say different things. Look at the differences, then confirm the merge "
             "or keep them apart.",
             {"differences": differences},
         )
@@ -1250,9 +1250,9 @@ def promote(
     ctx = history_ctx(ctx)
     db = ctx.db
     if category not in EXPLICIT_CATEGORIES:
-        raise ServiceError(422, "bad_category", "Choose why this should be a candidate.")
+        raise ServiceError(422, "bad_category", "Choose why this should be reviewed.")
     if not reason.strip():
-        raise ServiceError(422, "reason_required", "Say why this should be a candidate.")
+        raise ServiceError(422, "reason_required", "Say why this should be reviewed.")
     av = db.get(AnswerVersion, answer_version_id)
     if av is None or av.origin != "historical":
         raise not_found("Historical answer")
@@ -1293,9 +1293,7 @@ def promote(
         )
     ).first()
     if existing:
-        raise conflict(
-            "already_a_candidate", f"This statement is already part of open candidate {existing[0]}."
-        )
+        raise conflict("already_a_candidate", f"This is already waiting for review ({existing[0]}).")
     src = ProposalSource(
         answer_version_id=av.id, sentence_index=idx, claim_text=claims[idx - 1], representative=True
     )

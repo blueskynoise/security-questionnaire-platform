@@ -1,7 +1,8 @@
 import { useCallback } from "react";
-import { NavLink, useSearchParams } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { GrantGate } from "../../components/GrantGate";
 import { PageHeader } from "../../components/ui/Page";
+import { useAddress } from "../../lib/address";
 import type { SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { can } from "../../lib/session";
@@ -34,21 +35,12 @@ export function PastAnswersTabs() {
 }
 
 export function PastAnswersPage({ session, place }: { session: SessionInfo; place: "search" | "analysis" }) {
-  const [params, setParams] = useSearchParams();
+  const [params, change] = useAddress();
   usePageTitle(place === "search" ? "Past answers" : "Analysis history");
   const put = useCallback(
-    (key: string, value: string | null) =>
-      setParams(
-        (p) => {
-          const n = new URLSearchParams(p);
-          if (value) n.set(key, value);
-          else n.delete(key);
-          if (key !== "said") n.delete("said"); // another search has other results
-          return n;
-        },
-        { replace: true },
-      ),
-    [setParams],
+    // Another search has other results, so the opened one closes.
+    (key: string, value: string | null) => change(key === "said" ? { said: value } : { [key]: value, said: null }),
+    [change],
   );
   if (!can.readHistory(session)) return <GrantGate grant="curation_access" session={session} />;
   return (

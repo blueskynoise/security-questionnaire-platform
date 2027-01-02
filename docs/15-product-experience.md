@@ -55,7 +55,13 @@ Internal names stay in code, events and the documents that describe them.
 | **Create draft statement** | draft knowledge from a candidate | |
 | **Accurate** / **OK to share** | technical accuracy / disclosure approval | Two separate decisions, always |
 | **AI may read this** | processing authorization | Processing authorization, D27, permit |
-| **Hold** | processing hold | |
+| **Hold** | processing hold | On hold, for a suspended statement |
+| **Version**, **in use** | revision, in force | Revision |
+| **Sources** | provenance | Provenance |
+| **Still true** | reconfirmation | Reconfirm |
+| **Possibly wrong** | reverification flag | |
+| **Who may see it** (anyone, under NDA, internal only, restricted) | disclosure class | Disclosure |
+| **Expert** | SME | SME |
 
 Copy rules: say what happened and what to do next in one or two short sentences; name the thing, not its
 id; put a technical reason behind *Details*; never "No knowledge" when something was found.
@@ -77,4 +83,6 @@ Status words are those of `09-roadmap.md` (D19). Nothing here is Independently v
 | X2 | Tested | `evidence/X2-ai-setup.md` |
 | X3 | Tested | `evidence/X3-imports.md` |
 | X4 | Tested | `evidence/X4-library.md` |
-| X5–X7 | Planned | |
+| X5 | Tested | `evidence/X5-review.md` |
+| X6 | Tested | `evidence/X6-search.md` |
+| X7 | Tested | `evidence/X7-overview.md` |

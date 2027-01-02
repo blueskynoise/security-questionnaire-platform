@@ -337,7 +337,7 @@ const DECIDED: Record<string, string> = { accepted: "Used", edited_accepted: "Us
 function Remarks({ s }: { s: Statement }) {
   // Conflicts are shown by what stands beside this statement. "Every" or "never" matters only if it is still
   // in the wording: a source's sweeping words may not have made it into the suggestion.
-  const flags = s.flags.filter((f) => FLAG_LABELS[f] && !["contradiction", "value_conflict", "overstatement"].includes(f) && (f !== "universal_claim" || SWEEPING.test(s.text ?? "")));
+  const flags = s.flags.filter((f) => FLAG_LABELS[f] && !["contradiction", "value_conflict", "overstatement"].includes(f) && (f !== "universal_claim" || (SWEEPING.test(s.text ?? "") && !s.notes?.some((n) => n.includes("no exceptions")))));
   return (
     <>
       {s.check && (

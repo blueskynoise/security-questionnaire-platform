@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session, aliased
 
 from sqp.core.authz import Action, Principal, can
 from sqp.knowledge import service
-from sqp.knowledge.eligibility import Eligibility, Reason, can_view, evaluate
+from sqp.knowledge.eligibility import GRANTABLE, Eligibility, Reason, can_view, evaluate
 from sqp.knowledge.semantic import Ranker
 from sqp.models import KnowledgeItem, KnowledgeRevision, Questionnaire
 from sqp.models._types import utcnow
@@ -85,6 +85,7 @@ class Candidate:
     eligibility: Eligibility
     disclosure: str = ""
     score: float = 0.0
+    sharing_conditions: str | None = None  # what to check before allowing it for one questionnaire
 
 
 @dataclass(frozen=True)
@@ -267,7 +268,9 @@ def for_questionnaire(
     eligible = [_issue(i, r, qn, now, score(r)) for i, r in all_eligible[:limit]]
     ineligible = (
         [
-            Candidate(i.id, i.display_id, r.id, r.statement, e, r.disclosure, score(r))
+            Candidate(
+                i.id, i.display_id, r.id, r.statement, e, r.disclosure, score(r), r.disclosure_restrictions
+            )
             for i, r, e in all_ineligible[:limit]
         ]
         if include_ineligible
@@ -341,6 +344,8 @@ def describe(result: Retrieval) -> dict[str, Any]:
                 "statement": c.statement,
                 "reasons": [r.value for r in c.eligibility.reasons],
                 "labels": c.eligibility.labels,
+                "sharing_conditions": c.sharing_conditions,
+                "allowable": bool(c.eligibility.reasons) and set(c.eligibility.reasons) <= GRANTABLE,
             }
             for c in result.ineligible
         ],

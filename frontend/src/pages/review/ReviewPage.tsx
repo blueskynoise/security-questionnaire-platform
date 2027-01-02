@@ -10,6 +10,7 @@ import { Menu } from "../../components/ui/Menu";
 import { Dialog } from "../../components/ui/Overlay";
 import { ProgressBar } from "../../components/ui/Page";
 import { useToast } from "../../components/ui/Toast";
+import { useAddress } from "../../lib/address";
 import { ApiError, type SessionInfo } from "../../lib/api";
 import { formatNumber, plural } from "../../lib/format";
 import { HISTORY_KEY, LIBRARY_KEY, historyApi, type TopicCategory } from "../../lib/history";
@@ -54,7 +55,7 @@ function Review({ session }: { session: SessionInfo }) {
   const qc = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params, go] = useAddress();
   const asked = params.get("view") as View | null;
   const view: View = asked && VIEWS.includes(asked) ? asked : "open";
   const category = params.get("kind") as TopicCategory | null;
@@ -70,20 +71,6 @@ function Review({ session }: { session: SessionInfo }) {
   const keys = useRef<TopicKeys | null>(null);
   const reviewer = can.reviewCandidates(session);
   usePageTitle("Review");
-
-  const go = useCallback(
-    (patch: Record<string, string | null>) =>
-      setParams(
-        (p) => {
-          const n = new URLSearchParams(p);
-          for (const [k, v] of Object.entries(patch)) if (v) n.set(k, v);
-          else n.delete(k);
-          return n;
-        },
-        { replace: true },
-      ),
-    [setParams],
-  );
 
   const listKey = [...REVIEW_KEY, "list", view, category, q] as const;
   const list = useInfiniteQuery({

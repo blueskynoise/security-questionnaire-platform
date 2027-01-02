@@ -15,7 +15,7 @@ export interface ProvenanceItem {
 const ORIGIN_LABEL: Record<ProvenanceItem["origin"], string> = {
   live: "Live questionnaire",
   historical_import: "Historical import",
-  sme: "SME input",
+  sme: "Expert input",
   manual: "Entered manually",
 };
 

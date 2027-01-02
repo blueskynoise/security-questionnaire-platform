@@ -23,7 +23,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (message: string, tone: ToastTone = "success", action?: ToastAction) => {
       const id = Date.now() + Math.random();
-      setItems((xs) => [...xs.slice(-3), { id, tone, message, action }]);
+      // The latest result replaces the one before; an error stays until it is dismissed.
+      setItems((xs) => [...xs.filter((x) => x.tone === "danger").slice(-3), { id, tone, message, action }]);
       if (tone !== "danger") setTimeout(() => dismiss(id), action ? 9000 : 5000);
     },
     [dismiss],
@@ -34,7 +35,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div aria-live="polite" role="region" aria-label="Notifications" className="fixed right-4 bottom-20 z-50 flex w-80 flex-col gap-2">
+      {/* On the left: the right-hand bottom corner is where decisions are made. */}
+      <div aria-live="polite" role="region" aria-label="Notifications" className="fixed bottom-4 left-4 z-50 flex w-80 flex-col gap-2 max-md:right-4 max-md:bottom-20 max-md:w-auto">
         {items.map((t) => {
           const Icon = icons[t.tone];
           return (

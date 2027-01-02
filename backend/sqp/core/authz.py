@@ -22,6 +22,7 @@ class Role(StrEnum):
 class Action(StrEnum):
     ME_READ = "me.read"
     PASSWORD_CHANGE = "auth.password_change"  # noqa: S105 (action name, not a secret)
+    SEARCH = "search"
     PEOPLE_READ = "people.read"
     PEOPLE_MANAGE = "people.manage"
     SCOPES_READ = "scopes.read"
@@ -62,6 +63,8 @@ STAFF = frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER, Role.VIEWER})
 POLICY: dict[Action, frozenset[Role]] = {
     Action.ME_READ: ANY_AUTHENTICATED,
     Action.PASSWORD_CHANGE: ANY_AUTHENTICATED,
+    # Every section of a search checks its own right as well.
+    Action.SEARCH: ANY_AUTHENTICATED,
     Action.PEOPLE_READ: frozenset({Role.ADMIN, Role.COMPLIANCE, Role.APPROVER}),
     Action.PEOPLE_MANAGE: frozenset({Role.ADMIN}),
     Action.SCOPES_READ: STAFF,

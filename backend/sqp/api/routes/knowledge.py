@@ -155,6 +155,7 @@ def list_items(
     pending_revision: bool = False,
     awaiting_approval: bool = False,
     flagged: bool = False,
+    contradicting: bool = False,
     sort: Literal["updated", "id", "stale", "relevance"] = "updated",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -173,6 +174,7 @@ def list_items(
         pending_revision=pending_revision,
         awaiting_approval=awaiting_approval,
         flagged=flagged,
+        contradicting=contradicting,
         sort=sort,
         limit=limit,
         offset=offset,
@@ -290,6 +292,17 @@ def from_candidate(
         _ctx(request, db, principal), body.proposal_id, body.revision.to_input() if body.revision else None
     )
     return _created(request, db, principal, item.id)
+
+
+@router.post("/from-accepted", status_code=201)
+def from_accepted(
+    request: Request,
+    principal: Principal = require(Action.KNOWLEDGE_EDIT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    created = service.create_from_accepted(_ctx(request, db, principal))
+    db.commit()
+    return JSONResponse({"created": created}, status_code=201)
 
 
 @router.post("/from-history", status_code=201)

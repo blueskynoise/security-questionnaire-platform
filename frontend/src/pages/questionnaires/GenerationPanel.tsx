@@ -361,7 +361,7 @@ export function AiResult({
           {ret.discovery_complete === false && (
             <>
               <dt>Search</dt>
-              <dd className="text-warning">Stopped at its safety limit; some knowledge may not have been considered.</dd>
+              <dd className="text-warning">It stopped at its safety limit, so some statements may not have been considered.</dd>
             </>
           )}
           <dt>Tokens</dt>

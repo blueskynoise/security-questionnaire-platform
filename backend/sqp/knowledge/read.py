@@ -189,6 +189,7 @@ def list_items(
     pending_revision: bool = False,
     awaiting_approval: bool = False,  # a draft, or a change to an approved statement
     flagged: bool = False,  # somebody asked for it to be checked again
+    contradicting: bool = False,  # approved, and kept out of answers by another approved statement
     sort: str = "updated",
     limit: int = 50,
     offset: int = 0,
@@ -246,6 +247,8 @@ def list_items(
                 select(ReverificationFlag.item_id).where(ReverificationFlag.resolved_at.is_(None))
             )
         )
+    if contradicting:
+        stmt = stmt.where(KnowledgeItem.id.in_(service.contradicting_items(db)))
     if freshness:
         due = _due_expr(fresh)
         if freshness == "never_verified":
@@ -402,6 +405,15 @@ def summary(ctx: Ctx) -> dict[str, Any]:
         "pending_revisions": int(pending or 0),
         "maintained_unowned": int(unowned_maintained or 0),
         "flagged": int(flagged or 0),
+        "contradicting": int(
+            db.scalar(
+                select(func.count()).select_from(
+                    base.where(KnowledgeItem.id.in_(service.contradicting_items(db))).subquery()
+                )
+            )
+            or 0
+        ),
+        "accepted_unadded": len(service.accepted_without_item(ctx)),
         "freshness": {
             "on_demand_days": fresh.on_demand_days,
             "maintained_days": fresh.maintained_days,
@@ -531,11 +543,20 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
     open_flags = sum(1 for f in flags if f.resolved_at is None)
     approved = next((r for r in revs if r.id == item.approved_revision_id), None)
     latest = next((r for r in revs if r.id == item.latest_revision_id), None)
+    links = list(
+        db.scalars(
+            select(KnowledgeRelation).where(
+                KnowledgeRelation.active.is_(True),
+                or_(KnowledgeRelation.item_a_id == item.id, KnowledgeRelation.item_b_id == item.id),
+            )
+        )
+    )
     people = _people(
         db,
         [
             item.owner_id,
             item.created_by,
+            *[x.decided_by for x in links],
             *[r.author_id for r in revs],
             *[a.approver_id for a in approvals],
             *[f.opened_by for f in flags],
@@ -543,15 +564,15 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
         ],
     )
     relations = []
-    for rel in db.scalars(
-        select(KnowledgeRelation).where(
-            KnowledgeRelation.active.is_(True),
-            or_(KnowledgeRelation.item_a_id == item.id, KnowledgeRelation.item_b_id == item.id),
-        )
-    ):
+    for rel in links:
         other_id = rel.item_b_id if rel.item_a_id == item.id else rel.item_a_id
         other = db.get(KnowledgeItem, other_id)
         visible = service._visible_item(ctx, other_id)
+        says = (
+            db.get(KnowledgeRevision, other.approved_revision_id or other.latest_revision_id)
+            if other and visible
+            else None
+        )
         relations.append(
             {
                 "id": str(rel.id),
@@ -561,6 +582,7 @@ def item_detail(ctx: Ctx, item_id: uuid.UUID) -> dict[str, Any]:
                     "id": str(other_id) if visible else None,
                     "display_id": other.display_id if other and visible else None,
                     "status": other.status if other and visible else None,
+                    "statement": says.statement if says else None,
                     "visible": visible,
                 },
                 "decided_by": people.get(rel.decided_by) if rel.decided_by else None,

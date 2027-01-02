@@ -117,6 +117,8 @@ def test_a_decision_shows_the_evidence_for_each_side(rv: Review) -> None:
     assert t["decide"] == "Which of these is right?" and t["can"]["decide"]
     year, quarter = sorted(t["statements"], key=lambda s: -s["questionnaires"])
     assert (year["text"], year["questionnaires"], quarter["questionnaires"]) == (PEN_YEAR, 2, 1)
+    # What disagrees stands beside it. The engine's tally of related wordings is not repeated.
+    assert not [n for x in t["statements"] for n in x["notes"] if "in history" in n]
     [w] = quarter["wordings"]
     assert w["text"] == PEN_QUARTER and w["sources"] == 1
     assert w["examples"][0]["question"] == "How often are penetration tests performed?"

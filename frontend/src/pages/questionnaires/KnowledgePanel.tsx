@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, BookOpen, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -6,13 +6,16 @@ import { DisclosureBadge } from "../../components/domain/Badges";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { ErrorState, LoadingBlock } from "../../components/ui/Feedback";
-import { Input, Select } from "../../components/ui/Form";
+import { Field, Input, Select, Textarea } from "../../components/ui/Form";
+import { Dialog } from "../../components/ui/Overlay";
+import { useToast } from "../../components/ui/Toast";
 import {
   KNOWLEDGE_KEY,
   knowledgeApi,
   PERSISTENCE_LABELS,
   type Citation,
   type Persistence,
+  type RetrievalResult,
 } from "../../lib/knowledge";
 import type { Question } from "../../lib/questionnaires";
 
@@ -22,13 +25,18 @@ import type { Question } from "../../lib/questionnaires";
 export function KnowledgePanel({
   questionnaireId,
   q,
+  customer,
   canInsert,
+  canAllow,
   inserting,
   onInsert,
 }: {
   questionnaireId: string;
   q: Question;
+  customer: string | null;
   canInsert: boolean;
+  /** May permit a statement that is shared case by case to be used here. */
+  canAllow: boolean;
   inserting: boolean;
   onInsert: (revisionId: string) => void;
 }) {
@@ -39,12 +47,13 @@ export function KnowledgePanel({
     queryFn: () => knowledgeApi.forQuestionnaire(questionnaireId, text),
   });
   const [showIneligible, setShowIneligible] = useState(false);
+  const [allowing, setAllowing] = useState<Blocked | null>(null);
   const cited = new Set((q.citations ?? []).map((c) => c.revision_id));
   return (
-    <section aria-label="Knowledge for this question" className="flex flex-col gap-2">
-      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search approved statements" aria-label="Search knowledge" />
-      {r.isLoading && <LoadingBlock label="Finding knowledge" rows={3} />}
-      {r.error && <ErrorState title="Couldn't load knowledge" error={r.error} onRetry={() => r.refetch()} />}
+    <section aria-label="Statements for this question" className="flex flex-col gap-2">
+      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search approved statements" aria-label="Search approved statements" />
+      {r.isLoading && <LoadingBlock label="Looking in the library" rows={3} />}
+      {r.error && <ErrorState title="Couldn't search the library" error={r.error} onRetry={() => r.refetch()} />}
       {r.data && r.data.eligible.length === 0 && (
         <p className="text-sm text-fg-muted">
           {r.data.ineligible.length ? "Nothing that matches may be used for this questionnaire." : "Nothing approved matches."} Answer it yourself; when you approve, you can keep the answer for reuse.
@@ -89,20 +98,74 @@ export function KnowledgePanel({
                     <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
                     {s.labels.join("; ")}
                   </span>
+                  {s.allowable && canAllow && (
+                    <Button size="sm" className="mt-2" onClick={() => setAllowing(s)}>
+                      Allow here…
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </div>
       )}
+      {allowing && <AllowDialog questionnaireId={questionnaireId} customer={customer} statement={allowing} onClose={() => setAllowing(null)} />}
     </section>
   );
 }
 
+type Blocked = RetrievalResult["ineligible"][number];
+
+/** Permission for a statement that is shared case by case, for this questionnaire only. */
+function AllowDialog({ questionnaireId, customer, statement, onClose }: { questionnaireId: string; customer: string | null; statement: Blocked; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [reason, setReason] = useState("");
+  const allow = useMutation({
+    mutationFn: () => knowledgeApi.grant(statement.revision_id, questionnaireId, reason.trim() || undefined),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY] });
+      toast("It can be used in this questionnaire now");
+      onClose();
+    },
+  });
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={customer ? `Share this with ${customer}?` : "Share this with this customer?"}
+      description="For this questionnaire only. Your decision is recorded."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" loading={allow.isPending} onClick={() => allow.mutate()}>
+            Allow for this questionnaire
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4 text-sm">
+        <blockquote className="rounded-md border border-border bg-surface-sunken p-3 whitespace-pre-wrap text-fg">{statement.statement}</blockquote>
+        {statement.sharing_conditions && (
+          <p className="text-fg">
+            <span className="font-medium">Check first:</span> {statement.sharing_conditions}
+          </p>
+        )}
+        <Field label="Why it is fine (optional)">
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={2000} />
+        </Field>
+        {allow.error && <ErrorState title="Not allowed yet" error={allow.error} saved="nothing" />}
+      </div>
+    </Dialog>
+  );
+}
+
 const DISPOSITION_LABELS: Record<string, string> = {
-  answered_from_knowledge: "From knowledge",
-  answered_by_composition: "Composed from knowledge",
-  answered_manually: "Manual",
+  answered_from_knowledge: "From the library",
+  answered_by_composition: "Combined from the library",
+  answered_manually: "Written here",
   not_applicable: "Not applicable",
   restricted: "Restricted",
 };
@@ -122,7 +185,7 @@ export function Citations({ citations, disposition }: { citations: Citation[]; d
               {c.display_id}
             </Link>{" "}
             <span className="text-fg">{c.statement}</span>
-            {!c.current && <span className="ml-1 text-warning">· no longer the approved revision: approval will be refused</span>}
+            {!c.current && <span className="ml-1 text-warning">· changed since. Insert the current version before approving.</span>}
           </li>
         ))}
       </ul>
@@ -166,11 +229,11 @@ export function PersistenceChoice({
         <Select value={target ?? ""} onChange={(e) => {
             const picked = related.data?.items.find((i) => i.id === e.target.value);
             onTarget(picked?.id ?? null, picked?.latest_revision_id ?? null);
-          }} className="h-7 w-72 text-xs" aria-label="Item to update">
-          <option value="">{related.isLoading ? "Finding similar items…" : "Pick the item to update"}</option>
+          }} className="h-7 w-72 text-xs" aria-label="Statement to update">
+          <option value="">{related.isLoading ? "Looking for similar statements…" : "Choose the statement to update"}</option>
           {related.data?.items.map((i) => (
             <option key={i.id} value={i.id}>
-              {i.display_id}: {i.statement.slice(0, 70)}
+              {i.statement.slice(0, 80)}
             </option>
           ))}
         </Select>

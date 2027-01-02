@@ -32,13 +32,13 @@ Status: **Planning**.
 A persistent left sidebar, which can collapse to icons. Groups:
 
 ```
-WORK          Overview · Questionnaires · Review queue · SME requests
-KNOWLEDGE     Corpus · Imports
+WORK          Overview · Questionnaires · Review · SME requests
+KNOWLEDGE     Answer library · Past answers (with imports)
 INSIGHTS      Health · Analytics · Recommendations          (one area, three tabs initially — see 00 S13)
 SYSTEM        Integrations · Settings
 ```
 
-- **As built, the sidebar lists only areas that exist**, without group headings, which would outnumber the links. Planned areas can be found in the command palette, marked "Not built yet". Headings return when there are enough areas to need them.
+- **As built, the sidebar lists only areas that exist**, without group headings, which would outnumber the links. Planned areas are not shown anywhere, the command palette included. Headings return when there are enough areas to need them.
 - **There is no top bar.** The sidebar holds the logo, search with the command palette (`⌘K`/`Ctrl+K`), Settings at the bottom, and the account menu, which includes the light and dark mode choice. Pages get the full height. Below 768 px the sidebar becomes a drawer.
 - **Demo deployments** show a non-dismissible banner, "SYNTHETIC DEMONSTRATION DATA — not a real organization", in a dedicated color that production never uses.
 - **SME role users** see only "My requests" and a minimal profile.
@@ -47,13 +47,14 @@ SYSTEM        Integrations · Settings
 
 | Area | Purpose | Key elements |
 |---|---|---|
-| Overview | "What needs me today?" | Open questionnaires by due date and progress; my assigned questions; review queue count; SME requests awaiting me (interpretations to review); top three open recommendations. Each item links to where the work is done |
+| Overview | "What needs me, and where was I?" | As built (X7): the question this person last worked on, or the most urgent questionnaire; *Needs you*, only work this person may do, each line linking to exactly that work; open questionnaires as overdue, coming up and no due date. Nothing is counted that can't be acted on. Later: assigned questions, SME requests, recommendations |
 | Questionnaires (list) | Find and triage | Table: title, customer, due date, progress bar (approved/total), dispositions mix, owner. Filters: status, due window, scope. Bulk: archive, export |
 | **Questionnaire workspace** | The high-frequency surface | See §5 |
-| Review queue | Approve knowledge changes | Tabs: Proposals (recurrence, explicit and live-demand routes, each labeled), Draft revisions, Reverification, **Attention** (a bounded list of rare risk-flagged statements; dismiss or promote; not counted as backlog). Side-by-side: proposed statement, cluster members with dates and customers, flags, conflicting clusters. Actions: accept, edit and accept, reject, defer, set metadata inline. Keyboard driven |
+| Review | Decide what past answers become | As built (X5): one decision per subject, most important first. The question, each statement with its past answers and dates, and what disagrees come before the controls. Use, keep in past answers or reject each statement; *Accurate today* and *OK to share* stay separate; later, ask someone, undo. Keyboard driven; never approved in bulk |
 | SME requests | Native collaboration | Table of requests with status, owner (or **Unassigned**), age (elapsed), linked question count. Actions: add questions to a request, merge related requests, route (person picker with inline creation). Detail: linked questions, message thread with verbatim SME text, interpretation versions with diff, compliance review controls, reroute |
 | SME inbox (SME role) | Low cognitive load | One card per request: a short question in plain language, a reply box ("A sentence or two is fine"), and for confirmations, the proposed customer-facing wording with buttons **Accurate** / **Needs correction** / **Not sure** / **Not me — ask…** |
-| Corpus | Browse and maintain knowledge | Table: ID, statement, status, maintenance, eligibility, owner, last verified, uses (90 days), scope. Facets. Item page: current revision, revision history with diff, approvals, sources, usage list, reverification flags |
+| Answer library | Browse and maintain statements | As built (X7): the statement first, then whether it can be used. Views are the work to do, with its amount: waiting for approval, possibly wrong, review overdue. Statement page: the two confirmations, details, versions, sources, related, where it is used, flags |
+| Past answers | Research what was said | As built (X6): one search over every past answer, equal wordings once with how often and when; filters; suggest a rare one for review; restrict. Imports are its second tab |
 | Imports | Historical and live intake | Batch list. Batch detail: file table (parsed, duplicate, failed, unsupported format, with reason); "Recognized template X (v3)" or "Template changed — revalidate" with a header diff; reconciliation bar by record kind that must sum to total; **Confirm structure** editor (dialect preview, header row selector, column role pickers with confidence, write-authorized toggles, constraint configuration, combine rule preview); records filterable by kind and status |
 | Export | Return the completed template | A dialog from the workspace with three choices: original template, working export ("incomplete" badge; the filename carries a WORKING-INCOMPLETE suffix) or completed export; validation results grouped by check (11 §5.4), each linking to the question to fix; formula-like value resolutions; a field-level preview of exactly which cells change ("replaces existing value" highlighted); a compatibility label ("Structure preserved" or "Verified reimport…"); download. Optional "Record reimport outcome" afterwards |
 | Insights · Health | Corpus maintenance view | Freshness, demand-weighted freshness, unassigned ownership among demanded items, open contradictions, unused knowledge, reverification backlog. Every tile drills down to the list |
@@ -66,7 +67,7 @@ SYSTEM        Integrations · Settings
 
 ```
 ┌ Questionnaires / title   ▓▓▓░ 12 of 48 resolved · due Fri      [Draft with AI] [Export] [⋯] ┐
-├──────── questions ───────┬──────────────── answer ─────────────────┬────── Knowledge | Details ─┤
+├──────── questions ───────┬──────────────── answer ─────────────────┬────── Library|Past|Details ─┤
 │ search · section · filter│ AC-2 · Drafted · Access 3 of 9  ✓ saved │ approved statements for    │
 │ ACCESS               3/9 │ How often is access reviewed?           │ this question, each with   │
 │ ☐ AC-2 Drafted  AI draft │ [answer]                                │ its limits and [Insert]    │
@@ -111,7 +112,7 @@ SYSTEM        Integrations · Settings
 
 ## 6. Empty, first-run and error states
 
-- **Fresh production workspace.** The Overview shows three starting paths: "Import historical questionnaires", "Start a questionnaire", "Invite your team". There are no example data or placeholder charts.
+- **Fresh production workspace.** The Overview shows three starting paths: "Import past answers", "New questionnaire", "Invite your team". There are no example data or placeholder charts.
 - **Insights with insufficient data:** "No completed live questionnaires yet. Metrics appear after the first questionnaire is completed." Values are never shown as 0 when they are unavailable.
 - **AI not configured.** The Generate button is replaced by "AI drafting is off · Configure" (shown to administrators only). All manual flows work.
 - **Errors:** say what failed, whether the user's work was saved (autosave status is always visible in the editor), and the next step. An import failure is shown per file with the parser's reason.

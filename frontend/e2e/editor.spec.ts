@@ -172,11 +172,18 @@ for (const [width, height] of [
     await expect(approve).toBeInViewport({ ratio: 1 });
     await expect(bar).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Next question (j)" })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("region", { name: "Knowledge for this question" })).toBeInViewport();
+    await expect(page.getByRole("region", { name: "Statements for this question" })).toBeInViewport();
     await expect(list()).toBeInViewport();
     // One row: nothing wrapped onto a second line.
-    const [a, b, c] = await Promise.all([approve, bar, page.getByRole("button", { name: "Next question (j)" })].map((x) => x.boundingBox()));
+    const [a, b, c] = await Promise.all([approve, bar, page.getByRole("button", { name: "Restricted", exact: true }).last()].map((x) => x.boundingBox()));
     for (const x of [b, c]) expect(Math.abs(a!.y + a!.height / 2 - (x!.y + x!.height / 2))).toBeLessThan(4);
+    // No control of the answer slides under the panel beside it.
+    const outside = await page.getByRole("region", { name: "Answer" }).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const box = [...el.querySelectorAll("button")].map((b) => ({ name: b.ariaLabel || b.textContent, ...b.getBoundingClientRect().toJSON() }));
+      return box.filter((b) => b.width && (b.right > r.right + 1 || b.left < r.left - 1)).map((b) => b.name);
+    });
+    expect(outside).toEqual([]);
     const scrolls = await page.evaluate(() => document.querySelector("main")!.scrollHeight - document.querySelector("main")!.clientHeight);
     expect(scrolls, "the page itself does not scroll").toBeLessThanOrEqual(1);
     // The sidebar gives way on a laptop-sized window only.

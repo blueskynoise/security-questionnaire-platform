@@ -12,7 +12,7 @@ import { FOLLOW_UP_ORDINAL } from "./AnswerEditor";
 const ORIGIN_LABEL: Record<string, string> = {
   manual: "Written here",
   prefilled: "From the file",
-  knowledge_insert: "From knowledge",
+  knowledge_insert: "From the library",
   ai_draft: "AI draft",
   ai_draft_edited: "AI draft, edited",
 };

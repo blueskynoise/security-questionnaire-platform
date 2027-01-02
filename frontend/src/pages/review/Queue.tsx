@@ -96,7 +96,7 @@ export function Queue({
             <Input ref={searchRef} type="search" aria-label="Search decisions" placeholder="Search" value={search} onChange={(e) => onSearch(e.target.value)} className="h-8 pl-8" />
           </div>
           {view === "open" && counts && Object.keys(counts.categories).length > 1 && (
-            <div className="w-32 shrink-0">
+            <div className="w-40 shrink-0">
               <Select aria-label="Kind of decision" className="h-8 text-xs" value={category ?? ""} onChange={(e) => onCategory((e.target.value || null) as TopicCategory | null)}>
                 <option value="">All kinds</option>
                 {CATEGORY_ORDER.filter((c) => counts.categories[c] || c === category).map((c) => (

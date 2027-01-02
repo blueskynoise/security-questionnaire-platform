@@ -59,7 +59,7 @@ export function EditDetailsDialog({ questionnaire: q, onClose, onSaved }: { ques
         <Field label="Due date">
           <Input type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
         </Field>
-        <Field label="NDA with this customer" hint="Knowledge approved for customers under NDA is offered only when this is Yes.">
+        <Field label="NDA with this customer" hint="Statements for customers under NDA are offered only when this is Yes.">
           <Select value={form.nda} onChange={(e) => setForm({ ...form, nda: e.target.value })}>
             <option value="unknown">Not known</option>
             <option value="yes">Yes, an NDA is in place</option>

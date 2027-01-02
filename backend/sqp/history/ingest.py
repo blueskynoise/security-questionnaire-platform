@@ -163,7 +163,7 @@ def rename_batch(ctx: Ctx, batch_id: uuid.UUID, label: str) -> dict[str, Any]:
 def _batch(db: Session, batch_id: uuid.UUID, *, lock: bool = False) -> ImportBatch:
     b = db.get(ImportBatch, batch_id, with_for_update=lock)
     if b is None or b.kind != "historical":
-        raise not_found("Import batch")
+        raise not_found("Import")
     return b
 
 

@@ -20,8 +20,8 @@ def everything(
     request: Request,
     q: Annotated[str, Query(max_length=300)],
     limit: Annotated[int, Query(ge=1, le=20)] = 5,
-    # Anyone signed in may search. Each section checks its own right, and is left out without it.
-    principal: Principal = require(Action.ME_READ),
+    # Anyone may search. Each section checks its own right, and is left out without it.
+    principal: Principal = require(Action.SEARCH),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return search.everything(_ctx(request, db, principal), q, limit)

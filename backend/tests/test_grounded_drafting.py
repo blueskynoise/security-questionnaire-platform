@@ -276,7 +276,7 @@ def test_categories_cover_every_stored_outcome() -> None:
         (
             "insufficient",
             "insufficient",
-            {"closer_ineligible": 1, "closer_ineligible_reasons": ["Stale"]},
+            {"closer_ineligible": 1, "closer_ineligible_reasons": ["Review overdue"]},
             "locked",
         ),
         ("insufficient", "insufficient", {"withheld": 1}, "ai_not_permitted"),

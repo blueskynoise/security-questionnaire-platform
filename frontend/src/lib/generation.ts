@@ -364,8 +364,6 @@ export interface ActivityRow {
   title: string | null;
 }
 
-export const WORKLOADS = ["generation", "interpretation", "validation", "normalization", "embeddings", "sme_translation"] as const;
-
 export const AI_KEY = ["ai-admin"] as const;
 
 export const aiAdminApi = {

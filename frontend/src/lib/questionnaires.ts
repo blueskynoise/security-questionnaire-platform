@@ -160,15 +160,6 @@ export interface PreviewResult {
   mapping_errors?: string[];
 }
 
-export interface ImportListItem {
-  id: string;
-  filename: string | null;
-  parse_status: string;
-  created_at: string | null;
-  questionnaire_id?: string | null;
-  [k: string]: unknown;
-}
-
 export type QuestionStatus = "open" | "drafted" | "approved" | "not_applicable" | "restricted";
 
 export interface Questionnaire {

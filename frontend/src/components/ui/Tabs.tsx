@@ -32,7 +32,7 @@ export function Tabs({
   };
   return (
     <div>
-      <div role="tablist" aria-label={label} className="flex gap-1 border-b border-border">
+      <div role="tablist" aria-label={label} className="flex flex-wrap gap-x-1 border-b border-border">
         {items.map((t, i) => {
           const selected = t.id === value;
           return (

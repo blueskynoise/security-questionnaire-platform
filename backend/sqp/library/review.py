@@ -47,6 +47,8 @@ VIEWS = ("open", "waiting", "deferred", "settled", "kept_out")
 # A rules-only analysis knows no product limits, and a model's are only suggestions: these words name
 # everything, so they are not a limit.
 _EVERYTHING = re.compile(r"^(all|any|every|general|company[- ]wide|global|n/?a|none)\b", re.I)
+# The engine counts related wordings in its notes; here they stand beside the statement instead.
+_SHOWN_BESIDE = re.compile(r"^\d+ related groups? in history: ")
 _SHARE = {"anyone": "external", "nda": "nda", "internal": "internal"}
 EXAMPLES = 6  # past answers shown per wording before "show all"
 
@@ -288,7 +290,7 @@ def detail(ctx: Ctx, topic_id: uuid.UUID) -> dict[str, Any]:
                 else {
                     "text": p.edited_statement or p.proposed_statement,
                     "suggested": p.proposed_statement,
-                    "notes": p.notes,
+                    "notes": [n for n in p.notes or [] if not _SHOWN_BESIDE.match(n)],
                     "reason": p.decision_reason,
                     "reworded": bool(p.details.get("reworded")),
                     "time": p.details.get("time"),

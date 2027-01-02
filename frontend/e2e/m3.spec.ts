@@ -91,7 +91,7 @@ test("past answers are closed until an administrator opens them explicitly", asy
   // Restricted wording stays closed: it is a second, separate permission.
   await page.goto("/settings/people");
   await page.getByRole("table").getByRole("button", { name: ADMIN.name }).click();
-  await expect(page.getByLabel(/^Historical curation/)).toBeChecked();
+  await expect(page.getByLabel(/^Past answers and the decisions/)).toBeChecked();
   await expect(page.getByLabel(/^Restricted content/)).not.toBeChecked();
   await page.getByLabel(/^Restricted content/).check();
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -381,4 +381,19 @@ test("while answering, what was said before is one tab away and becomes a draft,
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("option", { name: /New review \(synthetic\)/ })).toBeVisible();
   await page.keyboard.press("Escape");
+});
+
+test("the Overview says what needs a person, where to go on and what comes up", async () => {
+  await page.goto("/");
+  const needs = page.getByRole("region", { name: "Needs you" });
+  await expect(needs.getByRole("link").first()).toBeVisible();
+  // The review opened in the previous test, at the question it was left at.
+  const resume = page.getByRole("region", { name: "Continue where you left off" });
+  await expect(resume).toContainText("New review (synthetic)");
+  await bothThemes(page, "overview-mature");
+  await needs.getByRole("link", { name: /drafted answer/ }).click();
+  await expect(page).toHaveURL(/\/questionnaires\/.*filter=drafted/);
+  await page.goto("/");
+  await resume.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/questionnaires\/.*q=/);
 });

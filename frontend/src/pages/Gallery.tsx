@@ -136,9 +136,9 @@ export function GalleryPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <EligibilityBadge eligible />
-          <EligibilityBadge eligible={false} reason="Stale" />
-          <EligibilityBadge eligible={false} reason="NDA required" />
-          <EligibilityBadge eligible={false} reason="Disclosure unknown" />
+          <EligibilityBadge eligible={false} reason="Review overdue" />
+          <EligibilityBadge eligible={false} reason="Needs an NDA" />
+          <EligibilityBadge eligible={false} reason="Sharing not decided" />
           {["external", "nda", "internal", "restricted", "unknown"].map((d) => <DisclosureBadge key={d} level={d} />)}
           <FreshnessBadge state="current" />
           <FreshnessBadge state="stale" />

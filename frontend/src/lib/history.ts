@@ -232,12 +232,6 @@ export interface CandidateDetail extends Candidate {
   related: Related[];
 }
 
-export interface Queue {
-  total: number;
-  items: Candidate[];
-  open_counts: { proposals: number; attention: number };
-}
-
 export interface SearchHit {
   answer_version_id: string;
   hist_id: string;
@@ -365,24 +359,6 @@ export const RELATION_LABELS: Record<string, string> = {
   outdated: "Different time",
 };
 
-export const ROUTE_LABELS: Record<string, string> = {
-  recurrence: "Recurring",
-  explicit: "Selected by a reviewer",
-  live_demand: "Asked in live work",
-  attention: "Needs attention",
-};
-
-export const STATUS_LABELS: Record<CandidateStatus, string> = {
-  open: "Open",
-  accepted: "Accepted as candidate",
-  edited_accepted: "Accepted after correction",
-  rejected: "Rejected",
-  deferred: "Deferred",
-  history_only: "Kept as history",
-  superseded: "Superseded",
-  merged: "Merged into another candidate",
-};
-
 export const COVERAGE_LABELS: Record<string, string> = {
   accepted_as_stated: "Accepted as stated",
   accepted_after_correction: "Accepted after correction",
@@ -422,33 +398,8 @@ export const historyApi = {
   build: (withAi?: boolean) => api<Run>("/api/history/library/build", { method: "POST", body: { with_ai: withAi ?? null } }),
   cancelRun: (id: string) => api<Run>(`/api/history/runs/${id}/cancel`, { method: "POST" }),
   coverage: () => api<Coverage>("/api/history/coverage"),
-  queue: (p: { lane: string; status: string; sort: string; offset?: number }) =>
-    api<Queue>(
-      `/api/history/candidates?lane=${p.lane}&status=${p.status}&sort=${p.sort}&limit=100&offset=${p.offset ?? 0}`,
-    ),
   candidate: (id: string) =>
     api<CandidateDetail>(`/api/history/candidates/${id}`),
-  decide: (
-    id: string,
-    body: {
-      action: string;
-      revision: number;
-      statement?: string;
-      reason?: string;
-    },
-  ) =>
-    api<Candidate>(`/api/history/candidates/${id}/decision`, {
-      method: "POST",
-      body,
-    }),
-  bulk: (body: { ids: string[]; action: string; reason?: string }) =>
-    api<{
-      decided: string[];
-      skipped: { display_id?: string; reason: string }[];
-    }>("/api/history/candidates/bulk-decision", {
-      method: "POST",
-      body,
-    }),
   split: (
     id: string,
     body: { sources: string[]; revision: number; statement?: string },
@@ -457,12 +408,6 @@ export const historyApi = {
       `/api/history/candidates/${id}/split`,
       { method: "POST", body },
     ),
-  merge: (body: {
-    ids: string[];
-    statement: string;
-    acknowledge_differences: boolean;
-  }) =>
-    api<Candidate>("/api/history/candidates/merge", { method: "POST", body }),
   promote: (body: {
     answer_version_id: string;
     category: string;
