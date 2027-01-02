@@ -24,6 +24,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from sqp.core.authz import Action, can
+from sqp.core.search_terms import parse
 from sqp.history import normalize, restriction
 from sqp.history.ingest import history_ctx
 from sqp.history.restriction import RESTRICTED_FLAGS
@@ -120,6 +121,35 @@ def _in_view(view: str) -> Any:
     return LibraryTopic.status == view
 
 
+def _about(ctx: Ctx, q: str) -> list[Any]:
+    """Decisions whose question and statements together have everything asked about.
+
+    Someone who may not see restricted wording finds nothing through it, nor through a question that only
+    restricted statements answer."""
+    if re.fullmatch(r"(?i)t-\d+", q.strip()):
+        return [LibraryTopic.display_id == q.strip().upper()]
+    terms = parse(q)
+    can_see = restriction.can_see_restricted(ctx)
+    plain = ~Proposal.flags.overlap(list(RESTRICTED_FLAGS))
+    live = (Proposal.topic_id.is_not(None), Proposal.status.notin_(normalize.INACTIVE_STATUSES))
+    out: list[Any] = []
+    if not can_see:
+        out.append(LibraryTopic.id.in_(select(Proposal.topic_id).where(*live, plain)))
+    for tsq in (
+        [func.websearch_to_tsquery("english", terms.literal)]
+        if terms.literal
+        else [func.to_tsquery("english", g) for g in terms.groups]
+    ):
+        wording = func.coalesce(Proposal.edited_statement, Proposal.proposed_statement)
+        said = select(Proposal.topic_id).where(*live, func.to_tsvector("english", wording).op("@@")(tsq))
+        if not can_see:
+            said = said.where(plain)
+        out.append(
+            or_(func.to_tsvector("english", LibraryTopic.question).op("@@")(tsq), LibraryTopic.id.in_(said))
+        )
+    return out
+
+
 def listing(
     ctx: Ctx,
     view: str = "open",
@@ -135,18 +165,8 @@ def listing(
     where = [_in_view(view)]
     if category:
         where.append(LibraryTopic.category == category)
-    words = [w for w in (q or "").split() if w][:8]
-    for w in words:
-        like = "%" + re.sub(r"([\\%_])", r"\\\1", w) + "%"
-        said = select(Proposal.topic_id).where(
-            Proposal.topic_id.is_not(None),
-            or_(Proposal.proposed_statement.ilike(like), Proposal.edited_statement.ilike(like)),
-        )
-        if not restriction.can_see_restricted(ctx):
-            said = said.where(~Proposal.flags.overlap(list(RESTRICTED_FLAGS)))
-        where.append(
-            or_(LibraryTopic.question.ilike(like), LibraryTopic.display_id == w, LibraryTopic.id.in_(said))
-        )
+    if q and q.strip():
+        where += _about(ctx, q)
     order = (
         (LibraryTopic.decided_at.desc().nulls_last(), LibraryTopic.display_id)
         if view == "settled"

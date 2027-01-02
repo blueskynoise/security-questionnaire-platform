@@ -22,7 +22,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, insert, or_, select, text, union, update
+from sqlalchemy import func, insert, or_, select, text, update
 from sqlalchemy.orm import Session
 
 from sqp.history.ingest import history_ctx, refresh_families
@@ -1322,132 +1322,6 @@ def promote(
         payload={"category": category, "hist_id": av.display_id},
     )
     return proposal_summary(ctx, new)
-
-
-# --- History search --------------------------------------------------------------------------------
-
-
-def search_history(
-    ctx: Ctx,
-    q: str,
-    *,
-    limit: int = 50,
-    offset: int = 0,
-    customer: str | None = None,
-    coverage: str | None = None,
-) -> dict[str, Any]:
-    """Full-text search over historical questions and answers. The long tail stays findable here."""
-    db = ctx.db
-    watch = Stopwatch()
-    query = q.strip()[:300]
-    stmt = (
-        select(
-            AnswerVersion.id,
-            AnswerVersion.display_id,
-            AnswerVersion.choice,
-            AnswerVersion.text,
-            Question.text,
-            Questionnaire.display_id,
-            Questionnaire.title,
-            Questionnaire.customer_name,
-            Questionnaire.received_at,
-        )
-        .join(Question, Question.id == AnswerVersion.question_id)
-        .join(Questionnaire, Questionnaire.id == Question.questionnaire_id)
-        .where(AnswerVersion.origin == "historical")
-    )
-    can_see = _restricted_viewer(ctx)
-    if not can_see:
-        # The searchable population excludes restricted and unclassified answers *before* matching,
-        # counting and paging, so totals, pages and ids reveal nothing about restricted wording.
-        stmt = stmt.where(AnswerVersion.id.in_(restriction.visible_answers()))
-    if query:
-        # Written to match the GIN index expressions in migration 0005 exactly, as two index lookups
-        # joined by a union (an OR across tables would scan every historical answer).
-        tsq = "websearch_to_tsquery('english', :q)"
-        by_answer = select(AnswerVersion.id).where(
-            AnswerVersion.origin == "historical",
-            text(
-                "to_tsvector('english', coalesce(answer_versions.choice, '') || ' ' || answer_versions.text)"
-                f" @@ {tsq}"
-            ).bindparams(q=query),
-        )
-        by_question = (
-            select(AnswerVersion.id)
-            .join(Question, Question.id == AnswerVersion.question_id)
-            .where(
-                AnswerVersion.origin == "historical",
-                text(f"to_tsvector('english', questions.text) @@ {tsq}").bindparams(q=query),
-            )
-        )
-        by_id = select(AnswerVersion.id).where(AnswerVersion.display_id == query.upper())
-        matches = union(by_answer, by_question, by_id).subquery()
-        stmt = stmt.where(AnswerVersion.id.in_(select(matches.c[0])))
-    if customer:
-        stmt = stmt.where(Questionnaire.customer_name.ilike(f"%{customer[:100]}%"))
-    latest = db.scalar(
-        select(NormalizationRun.id)
-        .where(NormalizationRun.status == "completed")
-        .order_by(NormalizationRun.finished_at.desc())
-    )
-    if coverage and latest:
-        in_run = (
-            select(ClusterMember.answer_version_id)
-            .join(Cluster, Cluster.id == ClusterMember.cluster_id)
-            .where(Cluster.run_id == latest)
-        )
-        if coverage == "history_only":
-            stmt = stmt.where(
-                AnswerVersion.id.in_(in_run.where(Cluster.proposed.is_(False), Cluster.attention.is_(False)))
-            )
-        elif coverage == "candidate":
-            stmt = stmt.where(
-                AnswerVersion.id.in_(
-                    select(ProposalSource.answer_version_id)
-                    .join(Proposal)
-                    .where(Proposal.status.notin_(INACTIVE_STATUSES))
-                )
-            )
-        elif coverage == "excluded":
-            stmt = stmt.where(AnswerVersion.id.notin_(in_run))
-    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = db.execute(
-        stmt.order_by(Questionnaire.received_at.desc().nulls_last(), AnswerVersion.display_id)
-        .limit(min(limit, 200))
-        .offset(offset)
-    ).all()
-    ids = [r[0] for r in rows]
-    cand: dict[uuid.UUID, list[dict[str, str]]] = defaultdict(list)
-    if ids:
-        for av_id, disp, status, pflags in db.execute(
-            select(ProposalSource.answer_version_id, Proposal.display_id, Proposal.status, Proposal.flags)
-            .join(Proposal, Proposal.id == ProposalSource.proposal_id)
-            .where(ProposalSource.answer_version_id.in_(ids), Proposal.status.notin_(INACTIVE_STATUSES))
-        ):
-            if not can_see and RESTRICTED_FLAGS & set(pflags):
-                continue  # a restricted candidate's existence is not shown to non-restricted viewers
-            cand[av_id].append({"display_id": disp, "status": status})
-    restricted_ids = restriction.restricted_answer_ids(db, ids) if can_see else set()
-    items = []
-    for av_id, hist, choice, atext, qtext, qn_disp, title, cust, received in rows:
-        items.append(
-            {
-                "answer_version_id": str(av_id),
-                "hist_id": hist,
-                "question": qtext,
-                "choice": choice,
-                "answer": atext,
-                # Only restricted viewers ever receive restricted rows; the marker tells them which.
-                "restricted": av_id in restricted_ids,
-                "redacted": False,
-                "questionnaire": qn_disp,
-                "questionnaire_title": title,
-                "customer": cust,
-                "date": received.date().isoformat() if received else None,
-                "candidates": cand.get(av_id, []),
-            }
-        )
-    return {"total": int(total or 0), "items": items, "duration_ms": watch.ms(), "unverified": True}
 
 
 # --- Coverage --------------------------------------------------------------------------------------

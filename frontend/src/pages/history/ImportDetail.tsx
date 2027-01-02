@@ -243,7 +243,7 @@ function Outcome({ r }: { r: Reconciliation }) {
         <p className="mt-0.5 text-sm text-fg-muted">{[...facts, "ready to search"].join(" · ")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to="/review?tab=history" className={buttonClass("secondary")}>
+        <Link to="/past-answers" className={buttonClass("secondary")}>
           <Search size={14} aria-hidden="true" /> Search them
         </Link>
       </div>

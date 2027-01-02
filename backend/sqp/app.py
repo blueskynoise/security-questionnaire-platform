@@ -28,6 +28,7 @@ from sqp.api.routes import (
     questionnaires,
     scenarios,
     scopes,
+    search,
     setup,
 )
 from sqp.auth.sessions import SessionService
@@ -131,6 +132,7 @@ def create_app(settings: Settings | None = None, *, check_env: bool = True) -> F
         processing,
         knowledge,
         generation,
+        search,
         scenarios,
     ):
         app.include_router(module.router)

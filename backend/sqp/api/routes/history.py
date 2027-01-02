@@ -18,6 +18,7 @@ from sqp.api.routes.questionnaires import ConfirmIn, PreviewIn, _ctx, _done
 from sqp.config import Settings
 from sqp.core.authz import Action, Principal
 from sqp.history import ingest, normalize, restriction
+from sqp.history import search as history_search
 from sqp.knowledge.service import RevisionInput
 from sqp.library import build, review
 from sqp.questionnaires import imports
@@ -160,6 +161,11 @@ class PromoteIn(_In):
 
 class RestrictionIn(_In):
     reason: str = Field(default="", max_length=1000)
+
+
+class AnswerRestrictionIn(RestrictionIn):
+    # Search shows equal wordings as one result, so acting on that result means every one of them.
+    same_wording: bool = False
 
 
 # ---------------------------------------------------------------- batches
@@ -570,13 +576,46 @@ def search(
     q: Annotated[str, Query(max_length=300)] = "",
     customer: Annotated[str | None, Query(max_length=100)] = None,
     coverage: Literal["history_only", "candidate", "excluded"] | None = None,
+    questionnaire: Annotated[str | None, Query(max_length=20)] = None,
+    same_as: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     principal: Principal = require(Action.HISTORY_READ),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    return normalize.search_history(
-        _ctx(request, db, principal), q, limit=limit, offset=offset, customer=customer, coverage=coverage
+    return history_search.search_history(
+        _ctx(request, db, principal),
+        q,
+        limit=limit,
+        offset=offset,
+        customer=customer,
+        coverage=coverage,
+        questionnaire=questionnaire,
+        same_as=same_as,
+    )
+
+
+@router.get("/search/grouped")
+def search_grouped(
+    request: Request,
+    q: Annotated[str, Query(max_length=1000)] = "",
+    coverage: Literal["history_only", "candidate", "excluded"] | None = None,
+    questionnaire: Annotated[str | None, Query(max_length=20)] = None,
+    closest: bool = False,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Past answers with equal wordings shown once. `closest` looks up a whole question."""
+    return history_search.search_grouped(
+        _ctx(request, db, principal),
+        q,
+        limit=limit,
+        offset=offset,
+        coverage=coverage,
+        questionnaire=questionnaire,
+        closest=closest,
     )
 
 
@@ -586,24 +625,33 @@ def search(
 @router.post("/answers/{answer_version_id}/restriction")
 def mark_answer_restricted(
     answer_version_id: uuid.UUID,
-    body: RestrictionIn,
+    body: AnswerRestrictionIn,
     request: Request,
     principal: Principal = require(Action.RESTRICTION_MARK),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.mark_answer(_ctx(request, db, principal), answer_version_id, body.reason)
+    ctx = _ctx(request, db, principal)
+    out = restriction.mark_answer(ctx, answer_version_id, body.reason)
+    if body.same_wording:
+        for other in history_search.same_wording(ctx, answer_version_id):
+            if other != answer_version_id:
+                restriction.mark_answer(ctx, other, body.reason)
     return _done(db, out)
 
 
 @router.delete("/answers/{answer_version_id}/restriction")
 def clear_answer_restriction(
     answer_version_id: uuid.UUID,
-    body: RestrictionIn,
+    body: AnswerRestrictionIn,
     request: Request,
     principal: Principal = require(Action.RESTRICTION_CLEAR),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    out = restriction.clear_answer(_ctx(request, db, principal), answer_version_id, body.reason)
+    ctx = _ctx(request, db, principal)
+    others = history_search.same_wording(ctx, answer_version_id) if body.same_wording else []
+    out = restriction.clear_answer(ctx, answer_version_id, body.reason)
+    for other in restriction.restricted_answer_ids(db, others) - {answer_version_id}:
+        restriction.clear_answer(ctx, other, body.reason)
     return _done(db, out)
 
 

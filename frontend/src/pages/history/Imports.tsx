@@ -3,6 +3,7 @@ import { FileArchive, FileText, FileX2, Upload, X } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GrantGate } from "../../components/GrantGate";
+import { PastAnswersTabs } from "./PastAnswers";
 import { Badge } from "../../components/ui/Badge";
 import { Button, IconButton } from "../../components/ui/Button";
 import { ErrorState, LoadingBlock } from "../../components/ui/Feedback";
@@ -236,7 +237,8 @@ export function HistoryImportsPage({ session }: { session: SessionInfo }) {
     <DropTarget onFiles={add} disabled={!allowed} className="mx-auto flex min-h-full max-w-5xl flex-col gap-6">
       {(over) => (
         <>
-          <PageHeader title="Imports" description="Bring in questionnaires you have already answered. Their answers become searchable at once, and the recurring ones can become your answer library." />
+          <PageHeader title="Past answers" description="Bring in questionnaires you have already answered. Their answers become searchable at once, and the recurring ones can become your answer library." />
+          <PastAnswersTabs />
           {allowed && staged.length === 0 && (
             <div className={cn("flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 text-center", list.length ? "py-8" : "py-16", over ? "border-accent bg-accent-subtle" : "border-border-strong bg-surface")}>
               <Upload size={22} aria-hidden="true" className="text-accent" />

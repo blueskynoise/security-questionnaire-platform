@@ -253,6 +253,31 @@ export interface SearchHit {
   candidates: { display_id: string; status: string }[];
 }
 
+/** The decision a past answer is part of, open or made. */
+export interface Decision {
+  topic_id: string;
+  display_id: string;
+  category: TopicCategory;
+  status: "open" | "waiting" | "deferred" | "settled";
+}
+
+/** One wording, and how often it was given. Counts describe the past, not what is true. */
+export interface PastGroup extends Omit<SearchHit, "candidates"> {
+  times: number;
+  questionnaires: number;
+  customers: number;
+  since: string | null;
+  decision: Decision | null;
+}
+
+export interface PastGroups {
+  total: number;
+  answers: number;
+  items: PastGroup[];
+  /** Nothing had every word, so these share the rarer half of them. */
+  closest: boolean;
+}
+
 export interface Coverage {
   run: Run | null;
   answers?: number;
@@ -273,7 +298,7 @@ export const CATEGORY_PHRASES: Record<TopicCategory, string> = {
   conflict: "with conflicting answers",
   expert: "needing expert input",
   outdated: "possibly outdated",
-  scope: "differing by product",
+  scope: "differing in scope",
   ready: "ready to confirm",
   kept_out: "restricted",
 };
@@ -321,11 +346,11 @@ export const META_SOURCE: Record<string, string> = {
 };
 
 export const FLAG_LABELS: Record<string, string> = {
-  universal_claim: "Universal wording",
-  customer_commitment: "Customer commitment",
-  time_specific: "Time-specific",
-  sensitive: "Possibly sensitive",
-  possible_gap: "Possible control gap",
+  universal_claim: "Sweeping wording",
+  customer_commitment: "Promise to one customer",
+  time_specific: "Tied to a date",
+  sensitive: "May be sensitive",
+  possible_gap: "May admit a gap",
   embedded_instructions: "Embedded instructions (not followed)",
   contradiction: "Contradicted",
   value_conflict: "Different values",
@@ -362,10 +387,10 @@ export const COVERAGE_LABELS: Record<string, string> = {
   accepted_as_stated: "Accepted as stated",
   accepted_after_correction: "Accepted after correction",
   awaiting_review: "Awaiting review",
-  deferred: "Deferred",
-  kept_as_history_or_rejected: "Kept as history or rejected",
-  needs_scope_or_contradiction_review: "Needs scope or contradiction review",
-  history_only_never_proposed: "History only (below threshold)",
+  deferred: "Set aside for later",
+  kept_as_history_or_rejected: "Decided: not used",
+  needs_scope_or_contradiction_review: "Scope or contradiction still open",
+  history_only_never_proposed: "Too rare to suggest; still searchable",
 };
 
 export const EXCLUSION_LABELS: Record<string, string> = {
@@ -447,15 +472,21 @@ export const historyApi = {
     api<Candidate>("/api/history/candidates/promote", { method: "POST", body }),
   // Restriction is stored state set by people with authority; a classifier never clears it.
   markAnswerRestricted: (id: string, reason: string) =>
-    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "POST", body: { reason } }),
+    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "POST", body: { reason, same_wording: true } }),
   clearAnswerRestriction: (id: string, reason: string) =>
-    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "DELETE", body: { reason } }),
+    api<unknown>(`/api/history/answers/${id}/restriction`, { method: "DELETE", body: { reason, same_wording: true } }),
   markCandidateRestricted: (id: string, reason: string) =>
     api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "POST", body: { reason } }),
   clearCandidateRestriction: (id: string, reason: string) =>
     api<unknown>(`/api/history/candidates/${id}/restriction`, { method: "DELETE", body: { reason } }),
-  search: (q: string, coverage: string, offset = 0) =>
-    api<{ total: number; items: SearchHit[]; duration_ms: number }>(
-      `/api/history/search?q=${encodeURIComponent(q)}${coverage ? `&coverage=${coverage}` : ""}&limit=50&offset=${offset}`,
-    ),
+  /** Past answers, equal wordings once. */
+  grouped: (p: { q?: string; rare?: boolean; questionnaire?: string | null; closest?: boolean; limit?: number; offset?: number }) => {
+    const s = new URLSearchParams({ q: (p.q ?? "").slice(0, 1000), limit: String(p.limit ?? 20), offset: String(p.offset ?? 0) });
+    if (p.rare) s.set("coverage", "history_only");
+    if (p.questionnaire) s.set("questionnaire", p.questionnaire);
+    if (p.closest) s.set("closest", "true");
+    return api<PastGroups>(`/api/history/search/grouped?${s}`);
+  },
+  /** Every time one wording was given. */
+  said: (answerVersionId: string) => api<{ total: number; items: SearchHit[] }>(`/api/history/search?same_as=${answerVersionId}&limit=50`),
 };

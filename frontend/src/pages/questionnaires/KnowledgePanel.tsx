@@ -54,7 +54,7 @@ export function KnowledgePanel({
         {r.data?.eligible.slice(0, 8).map((s) => (
           <li key={s.revision_id} className="rounded-md border border-border p-2 text-sm">
             <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
-              <Link className="text-accent hover:underline" to={`/corpus?item=${s.item_id}`}>
+              <Link className="text-accent hover:underline" to={`/library?item=${s.item_id}`}>
                 {s.display_id}
               </Link>
               <DisclosureBadge level={s.disclosure} />
@@ -118,7 +118,7 @@ export function Citations({ citations, disposition }: { citations: Citation[]; d
       <ul className="flex flex-col gap-1">
         {citations.map((c) => (
           <li key={c.revision_id} className="text-fg-muted">
-            <Link className="text-accent hover:underline" to={`/corpus?item=${c.item_id}`}>
+            <Link className="text-accent hover:underline" to={`/library?item=${c.item_id}`}>
               {c.display_id}
             </Link>{" "}
             <span className="text-fg">{c.statement}</span>

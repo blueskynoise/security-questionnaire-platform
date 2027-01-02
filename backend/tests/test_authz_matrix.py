@@ -100,6 +100,8 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("POST", "/api/history/candidates/merge"): Action.CANDIDATE_REVIEW,
     ("POST", "/api/history/candidates/promote"): Action.CANDIDATE_REVIEW,
     ("GET", "/api/history/search"): Action.HISTORY_READ,
+    ("GET", "/api/history/search/grouped"): Action.HISTORY_READ,
+    ("GET", "/api/search"): Action.ME_READ,
     ("POST", "/api/history/answers/{answer_version_id}/restriction"): Action.RESTRICTION_MARK,
     ("DELETE", "/api/history/answers/{answer_version_id}/restriction"): Action.RESTRICTION_CLEAR,
     ("POST", "/api/history/candidates/{proposal_id}/restriction"): Action.RESTRICTION_MARK,

@@ -96,7 +96,7 @@ test("sign in (or set up a fresh workspace)", async () => {
 });
 
 test("the corpus starts empty and says how knowledge is added", async () => {
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Corpus" }).click();
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Answer library" }).click();
   await expect(page.getByRole("heading", { name: "Knowledge corpus" })).toBeVisible();
   const summary = await call<{ by_status: Record<string, number> }>("GET", "/api/knowledge/summary");
   if (Object.values(summary.by_status).reduce((a, b) => a + b, 0) === 0) {
@@ -182,7 +182,7 @@ test("seed a realistic synthetic collection", async () => {
 });
 
 test("browse, search and filter the corpus from the keyboard", async () => {
-  await page.goto("/corpus");
+  await page.goto("/library");
   await expect(page.getByRole("list", { name: "Knowledge items" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Stale" })).toContainText("3");
   await bothThemes(page, "corpus-list");
@@ -272,7 +272,7 @@ test("compose an answer from eligible knowledge with a citation and keep it for 
   await page.getByRole("listbox", { name: "Questions" }).getByRole("option", { name: /Where is our data hosted/ }).click();
   await expect(panel.getByText("Fictional Bank's data is hosted in a dedicated EU tenant.")).toBeVisible();
   // The kept answer is a draft in the corpus, not approved knowledge.
-  await page.goto("/corpus");
+  await page.goto("/library");
   await page.getByLabel("Show").selectOption("needs_review");
   await expect(page.getByRole("list", { name: "Knowledge items" })).toContainText("Customer data is encrypted at rest with AES-256.");
 });

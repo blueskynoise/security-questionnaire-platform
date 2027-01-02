@@ -17,6 +17,7 @@ import yaml
 from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.orm import Session, aliased
 
+from sqp.core.search_terms import parse
 from sqp.knowledge import service
 from sqp.knowledge.eligibility import (
     LABELS,
@@ -64,8 +65,8 @@ QUESTIONNAIRE_DEPENDENT = frozenset(
 CONDITION_LABELS = {
     Reason.NDA_REQUIRED: "Needs an NDA in place",
     Reason.NDA_CUSTOMER_NOT_AUTHORIZED: "Listed customers only",
-    Reason.NDA_GRANT_REQUIRED: "Needs a grant per questionnaire",
-    Reason.RESTRICTION_GRANT_REQUIRED: "Needs a grant per questionnaire",
+    Reason.NDA_GRANT_REQUIRED: "Needs permission per questionnaire",
+    Reason.RESTRICTION_GRANT_REQUIRED: "Needs permission per questionnaire",
     Reason.CUSTOMER_UNKNOWN: "One customer only",
     Reason.CUSTOMER_MISMATCH: "One customer only",
     Reason.QUESTIONNAIRE_SCOPE_UNKNOWN: "Matching scope only",
@@ -186,9 +187,12 @@ def list_items(
     owner: str | None = None,  # person id, "me" or "none"
     topic: str | None = None,
     pending_revision: bool = False,
+    awaiting_approval: bool = False,  # a draft, or a change to an approved statement
+    flagged: bool = False,  # somebody asked for it to be checked again
     sort: str = "updated",
     limit: int = 50,
     offset: int = 0,
+    closest: bool = False,  # any of the words will do; the best matches come first
 ) -> dict[str, Any]:
     db = ctx.db
     fresh, _ = service.policies(db)
@@ -226,6 +230,22 @@ def list_items(
             KnowledgeItem.approved_revision_id.is_not(None),
             KnowledgeItem.latest_revision_id != KnowledgeItem.approved_revision_id,
         )
+    if awaiting_approval:
+        stmt = stmt.where(
+            or_(
+                KnowledgeItem.status == "draft",
+                and_(
+                    KnowledgeItem.approved_revision_id.is_not(None),
+                    KnowledgeItem.latest_revision_id != KnowledgeItem.approved_revision_id,
+                ),
+            )
+        )
+    if flagged:
+        stmt = stmt.where(
+            KnowledgeItem.id.in_(
+                select(ReverificationFlag.item_id).where(ReverificationFlag.resolved_at.is_(None))
+            )
+        )
     if freshness:
         due = _due_expr(fresh)
         if freshness == "never_verified":
@@ -244,8 +264,13 @@ def list_items(
         if text.upper().startswith("KN-"):
             stmt = stmt.where(KnowledgeItem.display_id == text.upper())
         else:
-            tsq = func.websearch_to_tsquery("english", text)
-            vec = func.to_tsvector("english", latest.statement)
+            terms = parse(text)
+            tsq = (
+                func.websearch_to_tsquery("english", terms.literal)
+                if terms.literal
+                else func.to_tsquery("english", terms.some if closest else terms.every)
+            )
+            vec = func.to_tsvector("english", latest.statement + " " + func.coalesce(KnowledgeItem.topic, ""))
             stmt = stmt.where(or_(vec.op("@@")(tsq), latest.statement.ilike(f"%{text[:200]}%")))
             rank = func.ts_rank(vec, tsq)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0

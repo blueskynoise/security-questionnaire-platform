@@ -8,11 +8,12 @@ import { fileURLToPath } from "node:url";
 
 // M3 journey at realistic volume: a generated synthetic corpus of 50 past questionnaires (about 4,700
 // answers, seven template layouts, copies, revisions, a duplicate file, a ZIP and unsupported, malformed
-// and hostile files) uploaded through the browser, recognizable layouts imported without confirmation, a normalization run, and
-// candidate review from the keyboard. axe runs in both themes on every screen.
+// and hostile files) uploaded through the browser, recognizable layouts imported without confirmation, the
+// answer library built from it, and its decisions made from the keyboard. axe runs in both themes on every screen.
 test.describe.configure({ mode: "serial" });
 test.skip(process.env.SQP_E2E_ENVIRONMENT === "demo", "production journey; demo runs demo.spec.ts");
 test.setTimeout(240_000);
+test.use({ actionTimeout: 15_000 });
 
 const ADMIN = { name: "E2E Admin", email: "admin@e2e.test", password: "e2e owner passphrase 1" };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -77,12 +78,15 @@ test("sign in (or set up a fresh workspace)", async () => {
 
 test("past answers are closed until an administrator opens them explicitly", async () => {
   const nav = page.getByRole("navigation", { name: "Primary" });
-  await nav.getByRole("link", { name: "Imports" }).click();
   const gate = page.getByRole("heading", { name: "You don't have access to past answers yet" });
-  await expect(gate.or(page.getByText("Drop past questionnaires anywhere"))).toBeVisible();
+  const search = page.getByLabel("Search past questions and answers");
+  await nav.getByRole("link", { name: "Past answers" }).click();
+  await expect(gate.or(search)).toBeVisible();
   if (!(await gate.isVisible())) return; // re-run against a granted workspace
   await bothThemes(page, "imports-closed");
   await page.getByRole("button", { name: "Give me access" }).click();
+  await expect(search).toBeVisible();
+  await page.getByRole("link", { name: "Import past answers" }).click();
   await expect(page.getByText("Drop past questionnaires anywhere")).toBeVisible();
   // Restricted wording stays closed: it is a second, separate permission.
   await page.goto("/settings/people");
@@ -169,82 +173,212 @@ test("history never appears in live work", async () => {
   expect(items.length).toBeLessThan(50);
 });
 
-test("a normalization run proposes candidates and accounts for every statement", async () => {
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Review queue" }).click();
-  await expect(page.getByRole("heading", { name: "Review queue" })).toBeVisible();
-  await expect(page.getByText(/does not verify the statement/)).toBeVisible();
-  await page.getByRole("tab", { name: "Runs and coverage" }).click();
+test("one action turns past answers into decisions and accounts for every sentence", async () => {
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Past answers" }).click();
+  await page.getByRole("link", { name: "Analysis history" }).click();
   await page.getByRole("button", { name: "Build answer library" }).click();
-  await expect(page.getByText("Reconciles: every answer and every statement is counted exactly once.")).toBeVisible({ timeout: 180_000 });
-  await expect(page.getByRole("tab", { name: /^Candidates \([1-9]\d*\)/ })).toBeVisible();
-  await bothThemes(page, "review-runs-and-coverage");
+  await expect(page.getByRole("link", { name: /^Review \d+ decisions$/ })).toBeVisible({ timeout: 180_000 });
+  await expect(page.getByRole("heading", { name: "Where every sentence went" })).toBeVisible();
+  await expect(page.getByText("The numbers don't add up")).toHaveCount(0);
+  await bothThemes(page, "past-answers-analysis");
 });
 
-test("review candidates from the keyboard; bulk cannot accept", async () => {
-  await page.getByRole("tab", { name: /^Candidates/ }).click();
-  const list = page.getByRole("list", { name: "Candidates" });
-  await expect(list.locator("li").first()).toBeVisible();
-  await bothThemes(page, "review-candidates", false);
+const question = () => page.locator("article h2");
+const decisions = () => page.getByRole("listbox");
+/** The page has moved on to another decision, and it has loaded. */
+const movedFrom = async (before: string) => {
+  await expect(question()).not.toHaveText(before);
+  await page.waitForLoadState("networkidle");
+};
 
-  // Keep the first as history, accept the next, correct the third.
-  const first = await page.locator("article").getAttribute("aria-label");
-  await page.keyboard.press("h");
-  await expect(page.getByText(/: Kept as history$/)).toBeVisible();
-  await expect(page.locator("article")).not.toHaveAttribute("aria-label", first ?? "");
-  const second = await page.locator("article").getAttribute("aria-label");
+test("a decision shows its evidence first, and is made, undone and made again from the keyboard", async () => {
+  await page.getByRole("link", { name: /^Review \d+ decisions$/ }).click();
+  await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
+  await page.getByLabel("Kind of decision").selectOption("ready");
+  await expect(decisions().getByRole("option").first()).toContainText("Ready to confirm");
+  await expect(question()).toBeVisible();
+  await bothThemes(page, "review-ready", false);
+
+  // The past answers come before the confirmations, and neither confirmation is made for the person.
+  const quote = await page.locator("article li button[aria-expanded]").first().boundingBox();
+  const accurate = page.getByLabel("Accurate today");
+  expect(quote!.y).toBeLessThan((await accurate.boundingBox())!.y);
+  await expect(accurate).not.toBeChecked();
+  await expect(page.getByLabel(/^OK to share/)).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+
+  const first = (await question().textContent())!;
   await page.keyboard.press("a");
-  await expect(page.getByText(/: Accepted as candidate$/)).toBeVisible();
-  await expect(page.locator("article")).not.toHaveAttribute("aria-label", second ?? "");
+  await page.keyboard.press("s");
+  // Nobody has said who may see it, and the product doesn't assume it.
+  await expect(page.getByText("Say who may see it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to library" })).toBeDisabled();
+  await page.getByText("Anyone", { exact: true }).click();
+  await page.keyboard.press("s");
+  await expect(page.getByRole("button", { name: "Add to library" })).toBeEnabled();
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText(/^KN-\d+ added, ready for answers\.$/)).toBeVisible();
+  await movedFrom(first);
+
+  await page.keyboard.press("u");
+  await expect(page.getByText("Undone. It is open again.")).toBeVisible();
+  await expect(question()).toHaveText(first);
   await page.waitForLoadState("networkidle");
+  await page.getByText("Anyone", { exact: true }).click();
+  await page.keyboard.press("a");
+  await page.keyboard.press("s");
+  await page.keyboard.press("Control+Enter");
+  await movedFrom(first);
+  await expect(page.getByRole("button", { name: /^Decided 1$/ })).toBeVisible();
+});
+
+test("statements that disagree can't both be added for the same thing", async () => {
+  await page.getByLabel("Kind of decision").selectOption("conflict");
+  await expect(decisions().getByRole("option").first()).toContainText("Conflicting answers");
+  await expect(page.locator("article").getByText("Conflicting answers")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const before = (await question().textContent())!;
+  // Nothing is picked in advance, and the keyboard can't confirm an empty choice.
+  await expect(page.getByText("Pick what is true today.", { exact: false }).first()).toBeVisible();
+  await page.keyboard.press("Control+Enter");
+  await expect(question()).toHaveText(before);
+  await page.keyboard.press("1");
+  await page.keyboard.press("2");
+  await expect(page.getByText(/Both would apply to the same thing/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await bothThemes(page, "review-conflict", false);
+  await page.keyboard.press("2");
   await page.keyboard.press("e");
-  const box = page.getByLabel("Corrected statement");
-  await box.fill(`${await box.inputValue()} (confirm scope before reuse)`);
-  await page.getByRole("button", { name: "Accept corrected statement" }).click();
-  const corrected = (await page.getByText(/: Accepted after correction$/).textContent())!.split(":")[0]!;
-  // The queue refreshes without the decided candidate before anything else is selected.
-  await expect(list.locator("li", { hasText: corrected })).toHaveCount(0);
+  const wording = page.getByLabel("Wording in the library").first();
+  await expect(wording).toBeFocused();
+  await wording.fill(`${await wording.inputValue()} Confirmed in the browser test.`);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText(/^KN-\d+ saved as a draft\.$/)).toBeVisible();
+  await movedFrom(before);
+});
+
+test("a decision can wait, for later or for someone", async () => {
+  let before = (await question().textContent())!;
+  await page.keyboard.press("l");
+  await expect(page.getByText("Moved to Later.")).toBeVisible();
+  await movedFrom(before);
+  before = (await question().textContent())!;
+  await page.keyboard.press("q");
+  const dialog = page.getByRole("dialog", { name: "Ask someone who knows" });
+  await expect(dialog.getByLabel("Question")).toHaveValue(/What is true today/);
+  await dialog.getByLabel("Whom are you asking?").fill("the infrastructure lead");
+  await axe(page, "ask dialog");
+  await dialog.getByRole("button", { name: "Wait for the answer" }).click();
+  await movedFrom(before);
+  await page.getByRole("button", { name: "Waiting 1" }).click();
+  await expect(question()).toHaveText(before);
+  await expect(page.getByText("Asked the infrastructure lead.").first()).toBeVisible();
+  await page.getByRole("button", { name: /^To decide/ }).click();
+  await expect(question()).not.toHaveText(before);
+});
+
+test("several decisions are set aside at once, never approved at once; every one is reachable", async () => {
   await page.waitForLoadState("networkidle");
-
-  // Bulk: only history / defer / reject are offered.
-  const group = page.getByRole("group", { name: "Selected candidates" });
+  await decisions().focus();
   await page.keyboard.press("x");
-  await expect(group).toContainText("1 selected");
-  const third = await page.locator("article").getAttribute("aria-label");
   await page.keyboard.press("j");
-  await expect(page.locator("article")).not.toHaveAttribute("aria-label", third ?? "");
   await page.keyboard.press("x");
-  await expect(group).toContainText("2 selected");
-  await expect(group.getByRole("button", { name: /accept/i })).toHaveCount(0);
-  await group.getByRole("button", { name: "Merge…" }).click();
-  await expect(page.getByRole("dialog", { name: /Merge 2 candidates/ })).toBeVisible();
-  await bothThemes(page, "review-merge-dialog", false);
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await group.getByRole("button", { name: "Defer" }).click();
-  await expect(page.getByText(/^2 decided/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear selection (2)" })).toBeVisible();
+  const bar = page.getByRole("region", { name: "Decisions" });
+  await expect(bar.getByRole("button", { name: /approve|add to library|accurate/i })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Decide later" }).click();
+  await expect(page.getByText("2 decisions moved to Later.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Later 3" })).toBeVisible();
+
+  const total = Number(((await page.getByRole("button", { name: /^To decide/ }).textContent()) ?? "").replace(/\D/g, ""));
+  expect(total).toBeGreaterThan(200);
+  await expect(async () => {
+    await decisions().evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(decisions().getByRole("option")).toHaveCount(total, { timeout: 500 });
+  }).toPass();
+  await decisions().getByRole("option").last().click();
+  await expect(page.getByText(`${total} of ${total}`)).toBeVisible();
 });
 
-test("attention items need a reason to accept", async () => {
-  await page.getByRole("tab", { name: /^Needs attention/ }).click();
-  await expect(page.getByRole("list", { name: "Items needing attention" }).locator("li").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Accept as candidate/ })).toBeDisabled();
-  await bothThemes(page, "review-attention", false);
+test("search finds past answers once per wording, and keeps its words when coming back", async () => {
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Past answers" }).click();
+  await page.getByLabel("Search past questions and answers").fill("backup retention");
+  await expect(page.getByText(/^\d+ past answers? in \d+ wordings?$/)).toBeVisible();
+  await expect(page).toHaveURL(/q=backup(\+|%20)retention/);
+  // Who was told this, and when.
+  await page.getByRole("button", { name: /questionnaires, / }).first().click();
+  await expect(page).toHaveURL(/said=/);
+  await bothThemes(page, "past-answers-search", false);
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Answer library" }).click();
+  await page.goBack();
+  await expect(page.getByLabel("Search past questions and answers")).toHaveValue("backup retention");
 });
 
-test("history search finds the long tail and can promote a rare item", async () => {
-  await page.getByRole("tab", { name: "History search" }).click();
-  await page.getByLabel("Search past questions and answers").fill("badge");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText(/^\d+ results? · \d+ ms$/)).toBeVisible();
-  await bothThemes(page, "review-history-search", false);
-  await page.getByLabel("Show").selectOption("history_only");
+test("a rare past answer can be suggested for review", async () => {
   await page.getByLabel("Search past questions and answers").fill("");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  const promote = page.getByRole("button", { name: "Make this a candidate…" }).first();
-  await expect(promote).toBeVisible();
-  await promote.click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Why").selectOption("high_risk");
-  await dialog.getByLabel("Reason").fill("Asked rarely, but a wrong answer here is costly.");
-  await dialog.getByRole("button", { name: "Create candidate" }).click();
-  await expect(page.getByText(/^C-\d+ created from HIST-\d+$/)).toBeVisible();
+  await expect(page).not.toHaveURL(/q=/);
+  const rare = page.waitForResponse((r) => r.url().includes("coverage=history_only"));
+  await page.getByLabel("Which answers").selectOption("rare");
+  await rare;
+  await expect(page).toHaveURL(/show=rare$/);
+  const suggest = page.getByRole("menuitem", { name: "Suggest for review…" });
+  const menus = page.getByRole("button", { name: /^Actions for HIST-/ });
+  await expect(menus.first()).toBeVisible();
+  // Restricted answers can't be suggested, so take the first one that can.
+  for (let i = 0; i < (await menus.count()); i++) {
+    await menus.nth(i).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    if (await suggest.count()) break;
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+  await suggest.click();
+  const dialog = page.getByRole("dialog", { name: "Suggest for review" });
+  await dialog.getByLabel("Why it matters").selectOption("high_risk");
+  await dialog.getByLabel("Note for the reviewer").fill("Asked rarely, but a wrong answer here is costly.");
+  await dialog.getByRole("button", { name: "Add to Review" }).click();
+  await expect(page.getByText("Added to Review.")).toBeVisible();
+});
+
+test("one search reaches past answers, decisions and questionnaires from anywhere", async () => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search" });
+  await page.keyboard.type("backup retention");
+  await expect(palette.getByText("Past answers", { exact: true })).toBeVisible();
+  await expect(palette.getByRole("option").first()).toBeVisible();
+  await bothThemes(page, "search-everything", false);
+  await palette.getByRole("option", { name: /^All \d+ past answers$/ }).click();
+  await expect(page).toHaveURL(/\/past-answers\?q=backup/);
+  await expect(page.getByText(/^\d+ past answers? in \d+ wordings?$/)).toBeVisible();
+  // Words nobody used say so instead of showing an empty box.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("zzqx");
+  await expect(palette.getByRole("status")).toContainText("Nothing mentions");
+  await page.keyboard.press("Escape");
+});
+
+test("while answering, what was said before is one tab away and becomes a draft, never an approved answer", async () => {
+  const token = decodeURIComponent((await page.context().cookies()).find((c) => c.name === "sqp_csrf")!.value);
+  const headers = { "X-SQP-Client": "web", "X-CSRF-Token": token };
+  const qn = (await (await page.request.post("/api/questionnaires", { headers, data: { title: "New review (synthetic)", customer_name: "Fictional Insurer" } })).json()) as { id: string };
+  const made = await page.request.post(`/api/questionnaires/${qn.id}/questions/bulk`, { headers, data: { questions: [{ text: "How long do you keep backups?" }] } });
+  expect(made.ok()).toBe(true);
+  await page.goto(`/questionnaires/${qn.id}`);
+  await page.getByRole("main").getByRole("button", { name: "Past answers", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Past answers to this question" });
+  await expect(panel.getByText("What was said before. Check that it is still true.")).toBeVisible();
+  await bothThemes(page, "editor-past-answers", false);
+  await panel.getByRole("button", { name: "Start from this" }).first().click();
+  await expect(page.getByRole("textbox", { name: "Answer" })).toHaveValue(/backup/i);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const q = ((await (await page.request.get(`/api/questionnaires/${qn.id}/questions`)).json()) as { status: string; current: { text: string; citations?: unknown[] } }[])[0]!;
+  expect(q.status).toBe("drafted");
+  // Back in the palette, this is where to continue.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("option", { name: /New review \(synthetic\)/ })).toBeVisible();
+  await page.keyboard.press("Escape");
 });

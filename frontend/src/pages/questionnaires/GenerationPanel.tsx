@@ -208,7 +208,7 @@ export function StatementCard({ c, action }: { c: CitedStatement; action?: React
       <p className="whitespace-pre-wrap text-fg">{c.statement}</p>
       {c.limitations && <p className="mt-1 text-xs text-fg-muted">Limits: {c.limitations}</p>}
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <Link className="text-xs text-accent hover:underline" to={`/corpus?item=${c.item_id}`}>
+        <Link className="text-xs text-accent hover:underline" to={`/library?item=${c.item_id}`}>
           {c.display_id}
         </Link>
         {action}

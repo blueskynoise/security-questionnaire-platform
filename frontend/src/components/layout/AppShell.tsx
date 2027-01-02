@@ -98,6 +98,7 @@ function AccountMenu({ session, compact, onLogout }: { session: SessionInfo; com
 }
 
 function NavLinks({ items, compact }: { items: NavItem[]; compact: boolean }) {
+  const { pathname } = useLocation();
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((i) => (
@@ -106,11 +107,12 @@ function NavLinks({ items, compact }: { items: NavItem[]; compact: boolean }) {
             to={i.to}
             end={i.to === "/"}
             title={compact ? i.label : undefined}
+            aria-current={i.also?.some((p) => pathname.startsWith(p)) ? "page" : undefined}
             className={({ isActive }) =>
               cn(
                 "flex h-9 items-center gap-3 rounded-md text-sm",
                 compact ? "justify-center" : "px-2.5",
-                isActive ? "bg-nav-active font-medium text-nav-active-fg" : "text-nav-muted hover:bg-nav-hover hover:text-nav-fg",
+                isActive || i.also?.some((p) => pathname.startsWith(p)) ? "bg-nav-active font-medium text-nav-active-fg" : "text-nav-muted hover:bg-nav-hover hover:text-nav-fg",
               )
             }
           >

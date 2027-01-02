@@ -52,7 +52,7 @@ export function costOf(estimate: LibraryState["ai"]["estimate"]): string | null 
 }
 
 /** "59 conflicting, 52 ready to confirm": what kind of work is left, the most demanding first. */
-function whatIsLeft(by: LibraryState["decisions"]["by_category"]): string {
+export function whatIsLeft(by: LibraryState["decisions"]["by_category"]): string {
   const parts = CATEGORY_ORDER.filter((c) => by[c]).map((c) => `${formatNumber(by[c]!)} ${CATEGORY_PHRASES[c]}`);
   return `${parts.join(", ")}.`;
 }

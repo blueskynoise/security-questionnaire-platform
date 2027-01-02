@@ -54,3 +54,7 @@ export const SCOPE_KIND_LABELS: Record<string, string> = {
   service: "Service",
   other: "Other",
 };
+
+const month = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
+/** "Oct 2026", for dates whose day adds nothing. */
+export const formatMonth = (iso: string): string => month.format(new Date(iso));

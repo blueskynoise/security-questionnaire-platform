@@ -30,11 +30,14 @@ import { ProgressBar } from "../../components/ui/Page";
 import { useToast } from "../../components/ui/Toast";
 import { api, ApiError, type SessionInfo } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { isTyping } from "../../lib/keys";
 import type { Run } from "../../lib/generation";
+import type { PastGroup } from "../../lib/history";
 import { knowledgeApi, knowledgeCan, type Persistence } from "../../lib/knowledge";
 import { MOD_KEY } from "../../lib/platform";
 import { usePref } from "../../lib/prefs";
 import type { Question, Questionnaire } from "../../lib/questionnaires";
+import { rememberPlace } from "../../lib/recent";
 import { can } from "../../lib/session";
 import { usePageTitle } from "../../lib/title";
 import { AddQuestionsDialog } from "./AddQuestions";
@@ -44,6 +47,7 @@ import { EditDetailsDialog } from "./EditDetails";
 import { ExportDialog } from "./ExportDialog";
 import { AiResult, GenerationBar, useGeneration } from "./GenerationPanel";
 import { Citations, KnowledgePanel, PersistenceChoice } from "./KnowledgePanel";
+import { PastPanel } from "./PastPanel";
 import { QUESTIONNAIRES_KEY } from "./List";
 import { backToList, QuestionList, STATUS } from "./QuestionList";
 import { DueDate } from "./summary";
@@ -54,12 +58,6 @@ type Mark = "not_applicable" | "restricted";
 const MARK: Record<Mark, string> = { not_applicable: "not applicable", restricted: "restricted" };
 
 /** Text entry, where single-key shortcuts must not act. Radio buttons and tick boxes don't take text. */
-function isTyping(el: EventTarget | null): boolean {
-  const t = el as HTMLElement | null;
-  if (!t?.tagName) return false;
-  if (t.tagName === "INPUT") return !["radio", "checkbox", "button"].includes((t as HTMLInputElement).type);
-  return t.isContentEditable || ["TEXTAREA", "SELECT"].includes(t.tagName);
-}
 /** Something Enter already activates. Everywhere else on the page Enter edits the current question. */
 const takesEnter = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("a,button,summary,input,select,textarea,[role=menuitem],[role=menu]");
 
@@ -80,7 +78,7 @@ const HELP: [string, [string[], string][]][] = [
   ["Layout", [[["["], "Show or hide the question list"], [["]"], "Show or hide the side panel"], [["v"], "Versions and details"], [["?"], "This help"]]],
 ];
 
-const TABS = { knowledge: "Knowledge", details: "Details" } as const;
+const TABS = { knowledge: "Library", past: "Past answers", details: "Details" } as const;
 type Tab = keyof typeof TABS;
 
 export function WorkspacePage({ session }: { session: SessionInfo }) {
@@ -103,7 +101,7 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [listOpen, setListOpen] = usePref<boolean>("workspace-list", true);
   const [panelOpen, setPanelOpen] = usePref<boolean>("workspace-panel", true);
-  const [savedTab, setTab] = usePref<string>("workspace-tab", "knowledge");
+  const [savedTab, setTab] = usePref<Tab>("workspace-tab", "knowledge");
   const [persistence, setPersistence] = useState<Persistence>("archive_only");
   const [target, setTarget] = useState<{ id: string | null; base: string | null }>({ id: null, base: null });
   const [dialog, setDialog] = useState<"help" | "export" | "add" | "edit" | null>(null);
@@ -133,7 +131,8 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   const roles = session.person?.roles ?? [];
   const knowledgeRead = knowledgeCan.read(roles);
   const keepAllowed = knowledgeCan.edit(roles);
-  const tab: Tab = knowledgeRead && savedTab === "knowledge" ? "knowledge" : "details";
+  const tabs = { knowledge: knowledgeRead, past: can.readHistory(session), details: true } satisfies Record<Tab, boolean>;
+  const tab: Tab = tabs[savedTab] ? savedTab : "details";
   const open = qn.data?.status === "open";
 
   const all = useMemo(() => questions.data ?? [], [questions.data]);
@@ -189,6 +188,11 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
       return keep.length === s.size ? s : new Set(keep.map((x) => x.id));
     });
   }, [visible]);
+  const me = session.person?.id;
+  const place = open ? current?.id : undefined;
+  useEffect(() => {
+    if (place && me) rememberPlace(me, { id: questionnaireId, question: place });
+  }, [me, questionnaireId, place]);
   useEffect(() => {
     setPersistence("archive_only");
     setTarget({ id: null, base: null });
@@ -198,6 +202,13 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
   const edit = (x: Question, v: { choice?: string | null; text?: string }) => {
     setLast(null);
     editDraft(x, v);
+  };
+  /** A past answer as the beginning of this one: the person's own draft, unapproved and without a citation. */
+  const startFrom = (x: Question, h: PastGroup) => {
+    const before = draftOf(x.id)?.text ?? x.current?.text ?? "";
+    const said = h.answer?.trim() || h.choice || "";
+    edit(x, { text: before.trim() ? `${before.trimEnd()}\n${said}` : said });
+    toast("Added to your draft. Check that it is still true.", "info", { label: "Undo", onClick: () => edit(x, { text: before }) });
   };
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["questionnaire", questionnaireId] });
@@ -732,7 +743,7 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
             <aside aria-label="Question details" className="flex min-h-0 min-w-0 flex-col border-t border-border @5xl:border-t-0 @5xl:border-l">
               <div role="group" aria-label="Panel" className="flex shrink-0 items-center gap-1 px-3 pt-3 pb-2">
                 {(Object.keys(TABS) as Tab[])
-                  .filter((x) => x !== "knowledge" || knowledgeRead)
+                  .filter((x) => tabs[x])
                   .map((x) => (
                     <button
                       key={x}
@@ -749,6 +760,8 @@ function Workspace({ questionnaireId, session }: { questionnaireId: string; sess
               <div key={q.id} className="min-h-0 flex-1 overflow-auto px-4 pt-1 pb-5">
                 {tab === "knowledge" ? (
                   <KnowledgePanel questionnaireId={questionnaireId} q={q} canInsert={canEdit} inserting={insert.isPending} onInsert={(revisionId) => insert.mutate({ x: q, revisionId })} />
+                ) : tab === "past" ? (
+                  <PastPanel q={q} canUse={canEdit && (q.slots.includes("text") || q.slots.length === 0)} onUse={(h) => startFrom(q, h)} />
                 ) : (
                   <DetailsPanel q={q} qn={qn.data} showAccess={can.manageAi(session)} canRestore={canEdit} onRestore={(v) => edit(q, { choice: v.choice, text: v.text })} />
                 )}

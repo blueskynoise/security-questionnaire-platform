@@ -68,7 +68,7 @@ test("fresh workspace overview is empty, with the readiness notice", async () =>
 });
 
 test("planned areas say so honestly", async () => {
-  // Not in the sidebar, so nobody runs into it; reachable from search, where it's marked.
+  // Not in the sidebar or in search, so nobody runs into it; an old link still explains itself.
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Insights/ })).toHaveCount(0);
   await page.goto("/insights");
   await expect(page.getByText("Not built yet")).toBeVisible();

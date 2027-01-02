@@ -118,7 +118,7 @@ type = "forbidden"
 source_modules = [
   "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
   "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.cli", "sqp.app",
-  "sqp.__main__",
+  "sqp.search", "sqp.__main__",
 ]
 forbidden_modules = ["sqp.ai.providers", "sqp.ai.gateway"]
 allow_indirect_imports = true
@@ -139,7 +139,7 @@ type = "forbidden"
 source_modules = [
   "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
   "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.generation",
-  "sqp.library", "sqp.cli", "sqp.app", "sqp.__main__", "sqp.ai.gateway", "sqp.ai.budget", "sqp.wiring",
+  "sqp.library", "sqp.search", "sqp.cli", "sqp.app", "sqp.__main__", "sqp.ai.gateway", "sqp.ai.budget", "sqp.wiring",
 ]
 forbidden_modules = ["httpx", "anthropic"]
 allow_indirect_imports = true
