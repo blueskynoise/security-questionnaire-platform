@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from collections import defaultdict
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, insert, or_, select, text, union, update
@@ -45,7 +46,9 @@ from sqp.normalization.text import digest, split_claims
 from sqp.questionnaires.common import Ctx, ServiceError, Stopwatch, conflict, next_display_ids, not_found
 
 ENGINE_VERSION = "deterministic-1"
-from sqp.history import restriction  # noqa: E402
+ACTIVE_RUNS = ("queued", "running", "cancelling")
+STALLED_AFTER = timedelta(minutes=30)
+from sqp.history import restriction, topics  # noqa: E402
 from sqp.history.restriction import RESTRICTED_FLAGS, classifier_version, text_flags  # noqa: E402,F401
 
 DECISIONS = {
@@ -89,6 +92,7 @@ def run_out(r: NormalizationRun) -> dict[str, Any]:
         "config": r.config,
         "input_count": r.input_count,
         "stats": r.stats,
+        "progress": r.progress if r.status in ACTIVE_RUNS else None,
         "error": r.error,
         "started_at": r.started_at.isoformat() if r.started_at else None,
         "finished_at": r.finished_at.isoformat() if r.finished_at else None,
@@ -96,40 +100,70 @@ def run_out(r: NormalizationRun) -> dict[str, Any]:
     }
 
 
-def start_run(ctx: Ctx, config: dict[str, Any] | None = None) -> dict[str, Any]:
+def active_run(db: Session) -> NormalizationRun | None:
+    return db.scalars(
+        select(NormalizationRun)
+        .where(NormalizationRun.status.in_(ACTIVE_RUNS))
+        .order_by(NormalizationRun.created_at.desc())
+    ).first()
+
+
+def _stalled(run: NormalizationRun) -> bool:
+    """An active analysis without any progress for this long lost its worker (crash or redeploy)."""
+    marks = [run.created_at, run.started_at]
+    if run.progress and run.progress.get("at"):
+        marks.append(datetime.fromisoformat(run.progress["at"]))
+    return utcnow() - max(m for m in marks if m is not None) > STALLED_AFTER
+
+
+def start_run(
+    ctx: Ctx,
+    config: dict[str, Any] | None = None,
+    *,
+    mode: str = "deterministic",
+    engine: str = "",
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Queue an analysis. `extra` is configuration for the AI-assisted one (`sqp.library`)."""
     ctx = history_ctx(ctx)
     db = ctx.db
     db.execute(text("select pg_advisory_xact_lock(hashtext('sqp.normalization_run'))"))
-    busy = db.scalar(
-        select(NormalizationRun.display_id).where(NormalizationRun.status.in_(("queued", "running")))
-    )
-    if busy:
-        raise conflict("run_in_progress", f"Run {busy} is still in progress.")
+    busy = active_run(db)
+    if busy is not None and _stalled(busy):
+        mark_run_failed(ctx, busy.id, "worker_interrupted")
+        db.flush()
+        busy = None
+    if busy is not None:
+        raise conflict(
+            "run_in_progress", "Past answers are already being analysed.", {"run_id": str(busy.id)}
+        )
     cfg = {k: v for k, v in (config or {}).items() if k in CONFIG_KEYS and v is not None}
     # Grouping default: exact wording after normalization. On the synthetic evaluation the scope-aware
     # grouping was comparable (1-3% fewer proposals, 0-3 material false merges), so the simpler one is the
     # default (docs/evidence/M3.md, baselines). Features still drive conflicts, restrictions and routing.
     cfg.setdefault("mode", DEFAULT_GROUPING)
+    cfg |= extra or {}
     run = NormalizationRun(
         display_id=next_display_ids(db, "run_display_seq", "NR", 1)[0],
         status="queued",
-        mode="deterministic",
-        engine_version=ENGINE_VERSION,
+        mode=mode,
+        engine_version=engine or ENGINE_VERSION,
         config=cfg,
         requested_by=ctx.principal.person_id,
     )
     db.add(run)
     db.flush()
     from sqp.jobs.enqueue import defer
-    from sqp.jobs.tasks import run_normalization
+    from sqp.jobs.tasks import build_library, run_normalization
 
-    defer(db, run_normalization, queueing_lock=f"normalization:{run.id}", run_id=str(run.id))
+    job = build_library if mode == "ai_assisted" else run_normalization
+    defer(db, job, queueing_lock=f"normalization:{run.id}", run_id=str(run.id))
     ctx.event(
         "normalization.run_requested",
         "normalization_run",
         run.id,
         key=f"normalization.run_requested:{run.id}",
-        payload={"config": cfg},
+        payload={"config": cfg, "mode": mode},
     )
     return run_out(run)
 
@@ -145,12 +179,14 @@ def list_runs(db: Session, limit: int = 20) -> list[dict[str, Any]]:
 
 def mark_run_failed(ctx: Ctx, run_id: uuid.UUID, error_type: str) -> None:
     run = ctx.db.get(NormalizationRun, run_id, with_for_update=True)
-    if run is None or run.status not in ("queued", "running"):
+    if run is None or run.status not in ACTIVE_RUNS:
         return
     run.status, run.finished_at = "failed", utcnow()
     run.error = {
         "code": "run_error",
-        "message": f"The run failed ({error_type}). Nothing from it was stored.",
+        "message": "The analysis was interrupted. Nothing from it was stored. Start it again."
+        if error_type == "worker_interrupted"
+        else f"The analysis failed ({error_type}). Nothing from it was stored.",
     }
     ctx.event(
         "normalization.run_failed",
@@ -159,6 +195,10 @@ def mark_run_failed(ctx: Ctx, run_id: uuid.UUID, error_type: str) -> None:
         key=f"normalization.run_failed:{run.id}",
         payload={"error_type": error_type},
     )
+
+
+def engine_config(config: dict[str, Any]) -> Config:
+    return Config(**{k: config[k] for k in CONFIG_KEYS if k in config})
 
 
 def load_records(db: Session) -> list[Record]:
@@ -194,7 +234,11 @@ def load_records(db: Session) -> list[Record]:
     ]
 
 
-def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
+def execute_run(ctx: Ctx, run_id: uuid.UUID, plan: topics.Plan | None = None) -> str:
+    """Analyse the imported history and store the result, all in the caller's transaction.
+
+    `plan` supplies topics arranged with AI (`sqp.library`); without it, the engine's own candidates are
+    grouped by subject. Restricted wordings always come from the engine, and always stand alone."""
     db = ctx.db
     run = db.get(NormalizationRun, run_id, with_for_update=True)
     if run is None or run.status not in ("queued", "running"):
@@ -213,7 +257,7 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             + repr(sorted(run.config.items()))
         ).encode()
     ).hexdigest()
-    cfg = Config(**{k: run.config[k] for k in CONFIG_KEYS if k in run.config})
+    cfg = engine_config(run.config)
     t0 = Stopwatch()
     result = engine.run(records, cfg)
     engine_ms = t0.ms()
@@ -306,12 +350,16 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             Proposal.key.notin_(restructured),
         )
         .values(status="superseded")
-        .returning(Proposal.key, Proposal.flags, Proposal.cleared_flags)
+        .returning(Proposal.key, Proposal.flags, Proposal.cleared_flags, Proposal.topic_id, Proposal.digests)
     ).all()
     superseded = len(superseded_rows)
+    replaced: dict[uuid.UUID, set[str]] = defaultdict(set)
+    for row in superseded_rows:
+        if row.topic_id is not None:
+            replaced[row.topic_id] |= set(row.digests or [])
     # A replaced open candidate hands its reviewer-set restriction state to its successor: a manual
     # mark stays, and flags cleared as incorrect stay cleared.
-    carry = {k: ({"manual"} & set(fl or []), set(cl or [])) for k, fl, cl in superseded_rows}
+    carry = {r.key: ({"manual"} & set(r.flags or []), set(r.cleared_flags or [])) for r in superseded_rows}
     # Read after the update: a decision committed while this run computed is either visible here or
     # blocks the update above, so it can never be shadowed by a duplicate open candidate.
     decided = restructured | set(
@@ -330,92 +378,74 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
         )
     )
     reflagged = _reflag_decided(db, by_record, manual_answers)
-    items: list[tuple[int, str, str, list[str], dict[str, Any], list[str], list[str] | None]] = []
-    for p in result.proposals:
-        items.append((p.cluster, p.key, p.route, p.notes, p.priority, p.flags, p.representatives))
-    for a in result.attention:
-        c = result.clusters[a.cluster]
-        rel = [x for x in result.conflicts if a.cluster in (x.a, x.b) and x.surfaced]
-        notes = [_ATTENTION_NOTE.get(r, r.replace("_", " ")) for r in a.reasons]
-        prio = {
-            "occurrences": c.occurrences,
-            "questionnaires": c.questionnaires,
-            "sources": len(c.claims),
-            "distinct_wordings": len(c.digests),
-            "newest": c.newest.isoformat() if c.newest else None,
-            "contradictions": len(rel),
-            "flags": sorted(c.features.flags),
-            "reasons": list(a.reasons),
+    questions = {r.id: r.question for r in records}
+    drafts = _engine_drafts(result, only_restricted=plan is not None)
+    carried = sum(1 for d in drafts if d.key in decided)
+    drafts = [d for d in drafts if d.key not in decided]
+    extra: dict[str, Any] = {}
+    groups = topics.by_subject(drafts, result, questions)
+    if plan is not None:
+        found = plan(db, result, questions, topics.load_decided(db))
+        groups += found.groups
+        absorbed = topics.absorb(db, found.absorbed)
+        carried += found.settled
+        extra = {
+            "topics_rare": found.rare,
+            "topics_settled_before": found.settled,
+            "wordings_recognized": sum(x["wordings"] for x in absorbed),
+            "recognized": absorbed[:200],
         }
-        items.append(
-            (
-                a.cluster,
-                "A" + c.key,
-                "attention",
-                notes,
-                prio,
-                sorted(c.features.flags | set(a.reasons)),
-                None,
-            )
-        )
-    carried = sum(1 for it in items if it[1] in decided)
-    items = [it for it in items if it[1] not in decided]
-    displays = iter(next_display_ids(db, "proposal_display_seq", "C", len(items)))
+    topic_ids, topic_stats = topics.store(
+        db, run.id, groups, max((r.answered_on for r in records if r.answered_on), default=None), replaced
+    )
+    displays = iter(next_display_ids(db, "proposal_display_seq", "C", sum(len(g.drafts) for g in groups)))
     prop_rows, source_rows = [], []
-    for cid, key, route, notes, prio, flags, reps in items:
-        c = result.clusters[cid]
-        members = [result.claims[i] for i in c.claims]
-        if route == "attention":
-            wording_claim = members[0]
-            reps = engine._representatives(members)
-        else:
-            p = next(pp for pp in result.proposals if pp.cluster == cid)
-            wording_claim = next(m for m in members if m.id == p.wording_claim)
-        pid = uuid7()
-        keep_manual, cleared = carry.get(key, (set(), set()))
-        if any(uuid.UUID(m.record) in manual_answers for m in members):
-            keep_manual = keep_manual | {"manual"}
-        flags = sorted((set(flags) | keep_manual) - (cleared - keep_manual))
-        conflict_kind = route == "attention" and any(
-            r in ("contradiction", "value_conflict", "overstatement")
-            for r in list(prio.get("reasons") or [])  # type: ignore[arg-type]
-        )
-        prop_rows.append(
-            {
-                "id": pid,
-                "display_id": next(displays),
-                "run_id": run.id,
-                "cluster_id": cluster_ids[cid],
-                "key": key,
-                "kind": "conflict" if conflict_kind else "new_item",
-                "route": route,
-                "explicit_reason": None,
-                "proposed_statement": wording_claim.text,
-                "edited_statement": None,
-                "wording_source_id": uuid.UUID(wording_claim.record),
-                "notes": notes,
-                "priority": prio,
-                "flags": flags,
-                "cleared_flags": sorted(cleared - keep_manual),
-                "classifier_version": classifier_version(),
-                "status": "open",
-                "decision_reason": None,
-                "derived_from": [],
-                "revision": 0,
-            }
-        )
-        rep_set = set(reps or [])
-        for m in members:
-            source_rows.append(
+    for g, topic_id in zip(groups, topic_ids, strict=True):
+        for d in g.drafts:
+            pid = uuid7()
+            keep_manual, cleared = carry.get(d.key, (set(), set()))
+            if any(uuid.UUID(m.record) in manual_answers for m in d.claims):
+                keep_manual = keep_manual | {"manual"}
+            flags = sorted((d.flags | keep_manual) - (cleared - keep_manual))
+            prop_rows.append(
                 {
-                    "id": uuid7(),
-                    "proposal_id": pid,
-                    "answer_version_id": uuid.UUID(m.record),
-                    "sentence_index": int(m.id.rsplit("#", 1)[1]),
-                    "claim_text": m.text,
-                    "representative": m.id in rep_set,
+                    "id": pid,
+                    "display_id": next(displays),
+                    "run_id": run.id,
+                    "cluster_id": cluster_ids[d.cluster],
+                    "topic_id": topic_id,
+                    "key": d.key,
+                    "kind": d.kind,
+                    "route": d.route,
+                    "explicit_reason": None,
+                    "proposed_statement": d.statement,
+                    "edited_statement": None,
+                    "wording_source_id": uuid.UUID(d.wording.record),
+                    "notes": d.notes,
+                    "priority": d.priority,
+                    "details": d.details,
+                    "digests": d.digests,
+                    "flags": flags,
+                    "cleared_flags": sorted(cleared - keep_manual),
+                    "classifier_version": classifier_version(),
+                    "status": "open",
+                    "decision_reason": None,
+                    "derived_from": [],
+                    "revision": 0,
                 }
             )
+            reps = set(d.representatives)
+            for m in d.claims:
+                source_rows.append(
+                    {
+                        "id": uuid7(),
+                        "proposal_id": pid,
+                        "answer_version_id": uuid.UUID(m.record),
+                        "sentence_index": int(m.id.rsplit("#", 1)[1]),
+                        "claim_text": m.text,
+                        "representative": m.id in reps,
+                    }
+                )
     _bulk(db, Proposal, prop_rows)
     _bulk(db, ProposalSource, source_rows)
 
@@ -434,7 +464,8 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
             "engine_ms": engine_ms,
             "total_ms": watch.ms(),
             "model_calls": 0,
-            "model_tokens": 0,
+            **topic_stats,
+            **extra,
         }
     )
     run.stats, run.input_count, run.input_fingerprint = stats, len(records), fp
@@ -459,6 +490,64 @@ def execute_run(ctx: Ctx, run_id: uuid.UUID) -> str:
         },
     )
     return "completed"
+
+
+def _engine_drafts(result: engine.Result, *, only_restricted: bool) -> list[topics.Draft]:
+    """The engine's candidates and attention items as statements to propose."""
+    out = []
+    if not only_restricted:
+        for p in result.proposals:
+            c = result.clusters[p.cluster]
+            members = [result.claims[i] for i in c.claims]
+            out.append(
+                topics.Draft(
+                    key=p.key,
+                    route=p.route,
+                    statement=p.wording,
+                    wording=next(m for m in members if m.id == p.wording_claim),
+                    claims=members,
+                    cluster=c.id,
+                    representatives=p.representatives,
+                    flags=set(p.flags),
+                    priority=p.priority,
+                    digests=list(c.digests),
+                    notes=p.notes,
+                )
+            )
+    for a in result.attention:
+        c = result.clusters[a.cluster]
+        if only_restricted and not topics.KEPT_OUT & set(a.reasons):
+            continue
+        members = [result.claims[i] for i in c.claims]
+        rel = [x for x in result.conflicts if a.cluster in (x.a, x.b) and x.surfaced]
+        out.append(
+            topics.Draft(
+                key="A" + c.key,
+                route="attention",
+                statement=members[0].text,
+                wording=members[0],
+                claims=members,
+                cluster=c.id,
+                representatives=engine._representatives(members),
+                flags=set(c.features.flags) | set(a.reasons),
+                priority={
+                    "occurrences": c.occurrences,
+                    "questionnaires": c.questionnaires,
+                    "sources": len(c.claims),
+                    "distinct_wordings": len(c.digests),
+                    "newest": c.newest.isoformat() if c.newest else None,
+                    "contradictions": len(rel),
+                    "flags": sorted(c.features.flags),
+                    "reasons": list(a.reasons),
+                },
+                digests=list(c.digests),
+                notes=[_ATTENTION_NOTE.get(r, r.replace("_", " ")) for r in a.reasons],
+                kind="conflict"
+                if {"contradiction", "value_conflict", "overstatement"} & set(a.reasons)
+                else "new_item",
+            )
+        )
+    return out
 
 
 _ATTENTION_NOTE = {
@@ -894,6 +983,7 @@ def decide(
     if action == "reopen":
         p.edited_statement = None
     p.revision += 1
+    topics.sync(db, p.topic_id, ctx.principal.person_id)
     ctx.event(
         "candidate.decided",
         "proposal",
@@ -989,6 +1079,7 @@ def _new_from_sources(
         flags=flags,
         status="open",
         derived_from=derived_from,
+        digests=sorted({digest(s.claim_text) for s in sources}),
         revision=0,
     )
     db.add(p)
@@ -1055,6 +1146,7 @@ def split(
         cluster_id=p.cluster_id,
     )
     _copy_sources(db, new.id, moving)
+    topics.attach(db, new, new.proposed_statement, beside=p.topic_id)
     moved = {s.id for s in moving}
     for s in sources:
         if s.id in moved:
@@ -1131,8 +1223,12 @@ def merge(
         cluster_id=None,
     )
     _copy_sources(db, new.id, sources)
+    home = next((p.topic_id for p in props if p.topic_id), None)
+    topics.attach(db, new, new.proposed_statement, beside=home)
     for p in props:
         p.status, p.revision = "merged", p.revision + 1
+    for tid in sorted({p.topic_id for p in props if p.topic_id}):
+        topics.sync(db, tid, ctx.principal.person_id)
     ctx.event(
         "candidate.merged",
         "proposal",
@@ -1216,6 +1312,8 @@ def promote(
         cluster_id=None,
     )
     _copy_sources(db, new.id, [src])
+    asked = db.scalar(select(Question.text).where(Question.id == av.question_id))
+    topics.attach(db, new, asked or new.proposed_statement)
     ctx.event(
         "candidate.promoted",
         "proposal",

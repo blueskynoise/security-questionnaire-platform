@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Search } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { LibraryBuild } from "../../components/LibraryBuild";
 import { MetricTile } from "../../components/domain/Evidence";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -48,7 +49,6 @@ const RESTRICTING_FLAGS = new Set(["sensitive", "customer_commitment", "possible
 
 const canRead = can.readHistory;
 const canReview = can.reviewCandidates;
-const canRun = can.runNormalization;
 
 function Demand({ c }: { c: Candidate }) {
   const p = c.priority;
@@ -1350,7 +1350,6 @@ function SearchTab({ session }: { session: SessionInfo }) {
 // --- Runs and coverage -----------------------------------------------------------------------------
 
 function RunsTab({ session }: { session: SessionInfo }) {
-  const qc = useQueryClient();
   const runs = useQuery({
     queryKey: [...HISTORY_KEY, "runs"],
     queryFn: historyApi.runs,
@@ -1365,50 +1364,15 @@ function RunsTab({ session }: { session: SessionInfo }) {
     queryKey: [...HISTORY_KEY, "coverage", runs.data?.[0]?.status],
     queryFn: historyApi.coverage,
   });
-  const start = useMutation({
-    mutationFn: historyApi.startRun,
-    onSuccess: () => qc.invalidateQueries({ queryKey: HISTORY_KEY }),
-  });
-  const busy = (runs.data ?? []).some(
-    (r) => r.status === "queued" || r.status === "running",
-  );
   const c = cov.data;
   const latest = runs.data?.find((r) => r.status === "completed");
-  // When a run finishes, the queues and their tab counts change: refresh them.
-  const latestId = latest?.id;
-  useEffect(() => {
-    if (latestId)
-      void qc.invalidateQueries({ queryKey: [...HISTORY_KEY, "queue"] });
-  }, [latestId, qc]);
   const st = (latest?.stats ?? {}) as Record<
     string,
     number | Record<string, number>
   >;
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-4">
-        {canRun(session) && (
-          <Button
-            variant="primary"
-            onClick={() => start.mutate()}
-            loading={start.isPending || busy}
-            disabled={busy}
-          >
-            {busy ? "Run in progress…" : "Run normalization"}
-          </Button>
-        )}
-        <p className="text-sm text-fg-muted">
-          Deterministic rules only: no AI model is called. Decisions from
-          earlier runs are kept.
-        </p>
-      </div>
-      {start.error && (
-        <ErrorState
-          title="Couldn't start a run"
-          error={start.error}
-          saved="nothing"
-        />
-      )}
+      <LibraryBuild session={session} />
       {latest && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1536,7 +1500,7 @@ function RunsTab({ session }: { session: SessionInfo }) {
               <Link className="underline" to="/imports">
                 Imports
               </Link>{" "}
-              page, then run normalization.
+              page, then build the answer library.
             </>
           }
         />

@@ -135,10 +135,15 @@ class Prompt:
     workload: Workload
     text: str = field(repr=False)
     schema: str | None = None
+    # Items are shown to the model as 1, 2, 3 instead of by record id. Shorter, and nothing to mistype.
+    numbered: bool = False
 
     @property
     def digest(self) -> str:
-        return digest(json.dumps({"text": self.text, "schema": self.schema}, sort_keys=True))
+        body: dict[str, Any] = {"text": self.text, "schema": self.schema}
+        if self.numbered:
+            body["numbered"] = True
+        return digest(json.dumps(body, sort_keys=True))
 
 
 @dataclass(frozen=True)

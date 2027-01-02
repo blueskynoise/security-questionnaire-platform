@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ChevronRight, Pencil, RotateCcw, Search } from "lucide-react";
+import { ChevronRight, Pencil, RotateCcw, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AiAccessLine } from "../../components/AiReadiness";
 import { GrantGate } from "../../components/GrantGate";
+import { LibraryBuild } from "../../components/LibraryBuild";
 import { Badge } from "../../components/ui/Badge";
 import { Button, buttonClass, IconButton } from "../../components/ui/Button";
 import { Alert, ErrorState, LoadingBlock, PermissionDenied } from "../../components/ui/Feedback";
@@ -245,18 +246,8 @@ function Outcome({ r }: { r: Reconciliation }) {
         <Link to="/review?tab=history" className={buttonClass("secondary")}>
           <Search size={14} aria-hidden="true" /> Search them
         </Link>
-        <NextStep analysis={r.analysis} />
       </div>
     </Card>
-  );
-}
-
-function NextStep({ analysis }: { analysis: Reconciliation["analysis"] }) {
-  const [to, label] = analysis.covered ? ["/review", "Review suggested statements"] : ["/review?tab=runs", analysis.running ? "See the analysis" : "Find recurring answers"];
-  return (
-    <Link to={to!} className={buttonClass("primary")}>
-      {label} <ArrowRight size={14} aria-hidden="true" />
-    </Link>
   );
 }
 
@@ -608,6 +599,7 @@ export function HistoryBatchPage({ session }: { session: SessionInfo }) {
               )}
               {r.files.length === 0 && !uploading && <p className="rounded-lg border border-dashed border-border-strong bg-surface px-6 py-12 text-center text-sm text-fg-muted">No files yet. Drop them here or choose Add files.</p>}
               <Outcome r={r} />
+              {!uploading && inState(...ACTIVE).length === 0 && <LibraryBuild session={session} />}
               <NeedsYou files={inState("awaiting_mapping", "failed")} canAct={allowed} onLeaveOut={setLeaving} />
               <NoAnswers files={inState("unsupported", "rejected", "duplicate", "excluded")} skipped={r.files.flatMap((f) => f.archive?.skipped ?? [])} canAct={allowed} />
               <Imported files={inState("extracted")} canAct={allowed} settled={!uploading && inState(...ACTIVE).length === 0} />

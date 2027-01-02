@@ -174,7 +174,7 @@ test("a normalization run proposes candidates and accounts for every statement",
   await expect(page.getByRole("heading", { name: "Review queue" })).toBeVisible();
   await expect(page.getByText(/does not verify the statement/)).toBeVisible();
   await page.getByRole("tab", { name: "Runs and coverage" }).click();
-  await page.getByRole("button", { name: "Run normalization" }).click();
+  await page.getByRole("button", { name: "Build answer library" }).click();
   await expect(page.getByText("Reconciles: every answer and every statement is counted exactly once.")).toBeVisible({ timeout: 180_000 });
   await expect(page.getByRole("tab", { name: /^Candidates \([1-9]\d*\)/ })).toBeVisible();
   await bothThemes(page, "review-runs-and-coverage");

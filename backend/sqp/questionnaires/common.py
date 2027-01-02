@@ -87,6 +87,7 @@ def next_display_ids(db: Session, sequence: str, prefix: str, count: int) -> lis
         "proposal_display_seq",
         "hist_display_seq",
         "knowledge_display_seq",
+        "topic_display_seq",
     ):
         raise ValueError("unknown sequence")
     if count == 0:

@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import json
 import re
+from typing import Any
 
 from sqp.ai.providers.base import OutboundRequest, ProviderResult
+from sqp.normalization import topics
+from sqp.normalization.features import extract
+from sqp.processing.eligibility import Workload
 
 _WORD = re.compile(r"[a-z0-9]+")
 _STOP = frozenset(
@@ -59,11 +63,63 @@ def _words(text: str) -> set[str]:
     return {w for w in _WORD.findall(text.lower()) if w not in _STOP and len(w) > 2}
 
 
+def _arranged(request: OutboundRequest) -> dict[str, Any]:
+    """Arrange past answers by shared words, for tests and demonstrations of building the library.
+    Sentences whose wording shows no difference at all become one statement."""
+    question = ""
+    ws: list[topics.Wording] = []
+    numbers: list[int] = []
+    for n, item in enumerate(request.items, 1):
+        if item.kind == "question":
+            question = item.text
+            continue
+        ws.append(topics.Wording(str(n), item.text, question, extract(item.text)))
+        numbers.append(n)
+    out = []
+    for t in topics.by_rules(ws):
+        merged: list[list[int]] = []
+        for i in sorted(i for s in t.statements for i in s.members):
+            same = next((m for m in merged if ws[m[0]].features.key() == ws[i].features.key()), None)
+            if same is None:
+                merged.append([i])
+            else:
+                same.append(i)
+        relation = "single" if len(merged) == 1 else t.relation if t.relation != "similar" else "strength"
+        out.append(
+            {
+                "question": t.question,
+                "area": "other",
+                "statements": [
+                    {
+                        "text": ws[m[0]].text,
+                        "from": [numbers[i] for i in m],
+                        "scope": "",
+                        "time": "current",
+                        "share": "unsure",
+                        "check": "",
+                    }
+                    for m in merged
+                ],
+                "relation": relation,
+                "decide": "Which of these is right?" if len(merged) > 1 else "",
+            }
+        )
+    return {"topics": out, "set_aside": []}
+
+
 class DeterministicProvider:
     def check(self, model: str, credential_ref: str | None) -> None:
         return None
 
     def complete(self, request: OutboundRequest) -> ProviderResult:
+        if request.permit.workload is Workload.NORMALIZATION:
+            arranged = _arranged(request)
+            return ProviderResult(
+                output=arranged,
+                input_tokens=sum(len(i.text) for i in request.items) // 4,
+                output_tokens=len(json.dumps(arranged)) // 4,
+                stop_reason="end_turn",
+            )
         question = next((i.text for i in request.items if i.kind == "question"), "")
         qw = _words(question)
         best: tuple[float, str, str] | None = None

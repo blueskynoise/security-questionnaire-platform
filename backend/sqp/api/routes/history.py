@@ -13,10 +13,13 @@ from sqlalchemy.orm import Session
 
 from sqp.api.deps import get_db, require
 from sqp.api.errors import ApiError
+from sqp.api.routes.knowledge import RevisionIn
 from sqp.api.routes.questionnaires import ConfirmIn, PreviewIn, _ctx, _done
 from sqp.config import Settings
 from sqp.core.authz import Action, Principal
 from sqp.history import ingest, normalize, restriction
+from sqp.knowledge.service import RevisionInput
+from sqp.library import build, review
 from sqp.questionnaires import imports
 
 router = APIRouter(prefix="/api/history", tags=["history"])
@@ -64,6 +67,63 @@ class RunIn(_In):
     conflict_similarity: float | None = Field(default=None, ge=0.3, le=1.0)
     min_occurrences: int | None = Field(default=None, ge=1, le=100)
     min_questionnaires: int | None = Field(default=None, ge=1, le=100)
+
+
+class BuildIn(_In):
+    with_ai: bool | None = None
+
+
+class StatementIn(RevisionIn):
+    """One statement of a topic, as the person wants it: wording, where it applies and who may see it."""
+
+
+class ChoiceIn(_In):
+    id: uuid.UUID
+    revision: int
+    action: Literal["use", "history", "reject"]
+    replaced: bool = False
+    statement: StatementIn | None = None  # required for "use"
+    accurate: bool = False
+    shareable: bool = False
+
+    def to_choice(self) -> review.Choice:
+        if self.action == "use" and self.statement is None:
+            raise ApiError(422, "statement_required", "Write the statement.")
+        return review.Choice(
+            self.id,
+            self.action,
+            self.revision,
+            replaced=self.replaced,
+            input=RevisionInput(**self.statement.model_dump()) if self.statement else None,
+            accurate=self.accurate,
+            shareable=self.shareable,
+        )
+
+
+class SettleIn(_In):
+    revision: int
+    choices: list[ChoiceIn] = Field(min_length=1, max_length=200)
+    both_hold: bool = False
+
+
+class AskIn(_In):
+    revision: int
+    person_id: uuid.UUID | None = None
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class TopicNoteIn(_In):
+    revision: int
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class TopicIn(_In):
+    revision: int
+
+
+class TopicBulkIn(_In):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    action: Literal["defer", "history", "reopen"]
 
 
 class DecideIn(_In):
@@ -281,6 +341,121 @@ def start_run(
     return _done(
         db, normalize.start_run(_ctx(request, db, principal), body.model_dump(exclude_none=True)), 201
     )
+
+
+@router.post("/runs/{run_id}/cancel")
+def cancel_run(
+    run_id: uuid.UUID,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, build.cancel(_ctx(request, db, principal), run_id))
+
+
+@router.get("/library")
+def library_state(
+    request: Request,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """What past answers hold, what is left to decide, and what building the library would do now."""
+    return build.state(_ctx(request, db, principal), request.app.state.settings)
+
+
+@router.post("/library/build", status_code=201)
+def build_library(
+    body: BuildIn,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_IMPORT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    ctx = _ctx(request, db, principal)
+    return _done(db, build.start(ctx, request.app.state.settings, with_ai=body.with_ai), 201)
+
+
+# ---------------------------------------------------------------- topics: the guided review (X5)
+
+
+@router.get("/topics")
+def topics(
+    request: Request,
+    view: Literal["open", "waiting", "deferred", "settled", "kept_out"] = "open",
+    category: Literal["ready", "conflict", "scope", "outdated", "expert", "kept_out"] | None = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return review.listing(_ctx(request, db, principal), view, category, q, limit, offset)
+
+
+@router.post("/topics/bulk")
+def decide_topics(
+    body: TopicBulkIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, review.bulk(_ctx(request, db, principal), body.ids, body.action))
+
+
+@router.get("/topics/{topic_id}")
+def topic(
+    topic_id: uuid.UUID,
+    request: Request,
+    principal: Principal = require(Action.HISTORY_READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return review.detail(_ctx(request, db, principal), topic_id)
+
+
+@router.post("/topics/{topic_id}/settle")
+def settle_topic(
+    topic_id: uuid.UUID,
+    body: SettleIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    choices = [c.to_choice() for c in body.choices]
+    ctx = _ctx(request, db, principal)
+    return _done(db, review.settle(ctx, topic_id, body.revision, choices, body.both_hold))
+
+
+@router.post("/topics/{topic_id}/ask")
+def ask_about_topic(
+    topic_id: uuid.UUID,
+    body: AskIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    ctx = _ctx(request, db, principal)
+    return _done(db, review.ask(ctx, topic_id, body.revision, body.person_id, body.note))
+
+
+@router.post("/topics/{topic_id}/defer")
+def defer_topic(
+    topic_id: uuid.UUID,
+    body: TopicNoteIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, review.defer(_ctx(request, db, principal), topic_id, body.revision, body.note))
+
+
+@router.post("/topics/{topic_id}/reopen")
+def reopen_topic(
+    topic_id: uuid.UUID,
+    body: TopicIn,
+    request: Request,
+    principal: Principal = require(Action.CANDIDATE_REVIEW),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    return _done(db, review.reopen(_ctx(request, db, principal), topic_id, body.revision))
 
 
 @router.get("/coverage")

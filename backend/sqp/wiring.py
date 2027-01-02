@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 
 
 def register_adapters() -> None:
+    from sqp.ai.access import set_gateway_factory
     from sqp.formats.csv.adapter import CsvAdapter
-    from sqp.generation.jobs import set_gateway_factory
 
     if "csv" not in REGISTRY:
         register(CsvAdapter())
@@ -32,11 +32,13 @@ def build_gateway(sessions: sessionmaker[Session], settings: Settings) -> AIGate
     from sqp.ai.providers.anthropic import AnthropicProvider
     from sqp.ai.providers.base import ModelProvider
     from sqp.ai.providers.deterministic import DeterministicProvider
-    from sqp.generation.prompts import PROMPTS
+    from sqp.generation import prompts as generation
+    from sqp.library import prompts as library
 
     providers: dict[str, ModelProvider] = {
         "anthropic": AnthropicProvider(settings.ai_request_timeout_seconds)
     }
     if settings.ai_deterministic_provider:
         providers["deterministic"] = DeterministicProvider()
-    return AIGateway(sessions, settings, providers, PROMPTS, usage=UsageLedger(sessions, settings))
+    prompts = [*generation.PROMPTS, *library.PROMPTS]
+    return AIGateway(sessions, settings, providers, prompts, usage=UsageLedger(sessions, settings))

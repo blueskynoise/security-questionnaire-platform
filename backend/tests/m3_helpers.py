@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import text
 
 from sqp.history.jobs import run_document_job, run_normalization_job
+from sqp.library.build import run_build_job
 
 HEADER = ["ID", "Question", "Response", "Explanation"]
 
@@ -50,7 +51,7 @@ def add_file(c: Any, batch: str, data: bytes, name: str, **params: str) -> dict[
     return r.json()  # type: ignore[no-any-return]
 
 
-def drain(c: Any, limit: int = 10_000) -> int:
+def drain(c: Any, limit: int = 10_000, gateway: Any = None) -> int:
     """Run every queued M3 job in order (newly queued jobs too), as the worker would. Returns the count."""
     app = c.app
     make, settings = app.state.sessionmaker, app.state.settings
@@ -69,6 +70,8 @@ def drain(c: Any, limit: int = 10_000) -> int:
             db.commit()
         if row.task_name.endswith("process_historical_document"):
             run_document_job(row.args["document_id"], make, settings)
+        elif row.task_name.endswith("build_library"):
+            run_build_job(row.args["run_id"], make, settings, gateway)
         else:
             run_normalization_job(row.args["run_id"], make, settings)
         with make() as db:

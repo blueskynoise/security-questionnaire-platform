@@ -124,9 +124,9 @@ forbidden_modules = ["sqp.ai.providers", "sqp.ai.gateway"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "Generation uses the gateway, never a provider adapter"
+name = "Features that use AI go through the gateway, never a provider adapter"
 type = "forbidden"
-source_modules = ["sqp.generation"]
+source_modules = ["sqp.generation", "sqp.library"]
 forbidden_modules = [
   "sqp.ai.providers.anthropic", "sqp.ai.providers.deterministic", "sqp.ai.providers.recording", "anthropic",
   "httpx",
@@ -139,7 +139,7 @@ type = "forbidden"
 source_modules = [
   "sqp.core", "sqp.questionnaires", "sqp.analytics", "sqp.models", "sqp.api", "sqp.auth", "sqp.jobs",
   "sqp.history", "sqp.normalization", "sqp.formats", "sqp.processing", "sqp.knowledge", "sqp.generation",
-  "sqp.cli", "sqp.app", "sqp.__main__", "sqp.ai.gateway", "sqp.ai.budget", "sqp.wiring",
+  "sqp.library", "sqp.cli", "sqp.app", "sqp.__main__", "sqp.ai.gateway", "sqp.ai.budget", "sqp.wiring",
 ]
 forbidden_modules = ["httpx", "anthropic"]
 allow_indirect_imports = true

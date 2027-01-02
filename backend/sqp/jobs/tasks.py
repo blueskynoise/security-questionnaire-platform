@@ -70,6 +70,13 @@ async def run_normalization(run_id: str) -> str:
     return await asyncio.to_thread(run_normalization_job, run_id)
 
 
+@app.task(queue="history")
+async def build_library(run_id: str) -> str:
+    from sqp.library.build import run_build_job
+
+    return await asyncio.to_thread(run_build_job, run_id)
+
+
 # --- M5: answer generation ---------------------------------------------------------------------------
 
 

@@ -38,6 +38,12 @@ def embedded_text(statement: str, customer_names: Iterable[str | None]) -> str:
     return Pseudonymizer(customer_names, b"").mask(statement, NEUTRAL_CUSTOMER)
 
 
+def neutral(texts: Iterable[str], customer_names: Iterable[str | None]) -> list[str]:
+    """Many texts at once, without the names of customers."""
+    names = Pseudonymizer(set(customer_names), b"")
+    return [names.mask(t, NEUTRAL_CUSTOMER) for t in texts]
+
+
 def _revision_text(rev: KnowledgeRevision) -> str:
     return embedded_text(rev.statement, [*(rev.customer_refs or []), *(rev.nda_customer_refs or [])])
 

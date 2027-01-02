@@ -1,5 +1,6 @@
 // M3: historical import and candidate review. Types mirror sqp/history (ingest.py, normalize.py).
 import { api } from "./api";
+import type { Problem } from "./generation";
 
 export type IngestState =
   | "queued"
@@ -106,15 +107,32 @@ export interface Reconciliation {
   files: HistoryFile[];
 }
 
+export interface RunStats {
+  ai?: {
+    wordings: number;
+    wordings_not_readable: number;
+    groups: number;
+    groups_without_result: number;
+    groups_reused: number;
+    requests: number;
+    stopped: string | null;
+    stopped_message: string | null;
+  };
+  topics_new?: number;
+  topics_rare?: number;
+  [key: string]: unknown;
+}
+
 export interface Run {
   id: string;
   display_id: string;
-  status: "queued" | "running" | "completed" | "failed";
-  mode: string;
+  status: "queued" | "running" | "cancelling" | "cancelled" | "completed" | "failed";
+  mode: "deterministic" | "ai_assisted";
   engine_version: string;
   config: Record<string, number>;
   input_count: number;
-  stats: Record<string, unknown>;
+  stats: RunStats;
+  progress: { stage: "sorting" | "reading" | "storing"; done: number; total: number; at: string } | null;
   error: { message: string } | null;
   started_at: string | null;
   finished_at: string | null;
@@ -247,7 +265,46 @@ export interface Coverage {
   note?: string;
 }
 
+export type TopicCategory = "ready" | "conflict" | "outdated" | "scope" | "expert" | "kept_out";
+
+export const CATEGORY_ORDER: TopicCategory[] = ["conflict", "expert", "outdated", "scope", "ready"];
+/** After a count: "3 with conflicting answers". */
+export const CATEGORY_PHRASES: Record<TopicCategory, string> = {
+  conflict: "with conflicting answers",
+  expert: "needing expert input",
+  outdated: "possibly outdated",
+  scope: "differing by product",
+  ready: "ready to confirm",
+  kept_out: "restricted",
+};
+
+/** What past answers hold, what is left to decide, and what building the library would do now. */
+export interface LibraryState {
+  answers: number;
+  questionnaires: number;
+  /** Something was imported, or left out, since the last time the library was built. */
+  behind: boolean;
+  ai: {
+    ready: boolean;
+    model: string | null;
+    problems: Problem[];
+    estimate: { wordings: number; requests: number; usd: number | null } | null;
+  };
+  active: Run | null;
+  last: Run | null;
+  failed: Run | null;
+  decisions: {
+    open: number;
+    waiting: number;
+    deferred: number;
+    settled: number;
+    kept_out: number;
+    by_category: Partial<Record<TopicCategory, number>>;
+  };
+}
+
 export const HISTORY_KEY = ["history"] as const;
+export const LIBRARY_KEY = [...HISTORY_KEY, "library"] as const;
 
 export const EXCLUSION_REASONS: Record<ExclusionReason, string> = {
   not_a_questionnaire: "It isn't a questionnaire",
@@ -336,7 +393,9 @@ export const historyApi = {
   retry: (id: string) =>
     api<HistoryFile>(`/api/history/files/${id}/retry`, { method: "POST" }),
   runs: () => api<Run[]>("/api/history/runs"),
-  startRun: () => api<Run>("/api/history/runs", { method: "POST", body: {} }),
+  library: () => api<LibraryState>("/api/history/library"),
+  build: (withAi?: boolean) => api<Run>("/api/history/library/build", { method: "POST", body: { with_ai: withAi ?? null } }),
+  cancelRun: (id: string) => api<Run>(`/api/history/runs/${id}/cancel`, { method: "POST" }),
   coverage: () => api<Coverage>("/api/history/coverage"),
   queue: (p: { lane: string; status: string; sort: string; offset?: number }) =>
     api<Queue>(
