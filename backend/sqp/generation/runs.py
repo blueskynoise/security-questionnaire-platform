@@ -22,6 +22,7 @@ from sqp.ai.gateway import AIGateway
 from sqp.ai.readiness import readiness
 from sqp.config import Settings
 from sqp.core.events import record_event
+from sqp.generation.outcomes import category
 from sqp.generation.pipeline import Outcome, StopRun, generate_question, record, requester_principal
 from sqp.models import AIDestination, GenerationResult, GenerationRun, Question, Questionnaire
 from sqp.models._types import utcnow
@@ -33,6 +34,7 @@ from sqp.questionnaires.common import Ctx, ServiceError, conflict, not_found
 logger = logging.getLogger(__name__)
 ACTIVE = ("queued", "running", "cancelling")
 MAX_CONSECUTIVE_FAILURES = 3
+CLOSEST = 3
 # One question takes at most a few minutes (bounded attempts, each with a timeout). An active run with no
 # progress for this long lost its worker (crash, redeploy) and is finished as interrupted.
 STALE_AFTER = timedelta(minutes=15)
@@ -279,7 +281,9 @@ def execute(
                     type(exc).__name__[:60],
                     "Drafting failed unexpectedly. Retry or answer manually.",
                 )
-            failures = failures + 1 if out.outcome == "failed" else 0
+            # A draft that broke a rule says nothing about the provider, so it never stops the run.
+            failed = out.outcome == "failed" and out.reason != "validation_failed"
+            failures = failures + 1 if failed else 0
             if failures >= MAX_CONSECUTIVE_FAILURES and stop is None:
                 stop = "repeated_failures"
         with sessions() as db:
@@ -400,6 +404,15 @@ def run_out(run: GenerationRun) -> dict[str, Any]:
     }
 
 
+def closest_ids(res: GenerationResult) -> list[uuid.UUID]:
+    """The best-matching statements the AI read, for a question it left unanswered: the reviewer starts
+    from them instead of searching again."""
+    if res.outcome not in ("insufficient", "failed", "refused", "not_authorized"):
+        return []
+    cited = set(res.cited_revision_ids or [])
+    return [r for r in res.considered_revision_ids or [] if r not in cited][:CLOSEST]
+
+
 def result_out(res: GenerationResult, statements: dict[uuid.UUID, dict[str, Any]]) -> dict[str, Any]:
     return {
         "id": str(res.id),
@@ -407,11 +420,13 @@ def result_out(res: GenerationResult, statements: dict[uuid.UUID, dict[str, Any]
         "question_id": str(res.question_id),
         "outcome": res.outcome,
         "reason": res.reason,
+        "category": category(res.outcome, res.reason, res.retrieval),
         "explanation": res.explanation,
         "flags": list(res.flags or []),
         "model_status": res.model_status,
         "retrieval": res.retrieval or {},
         "cited": [statements[r] for r in res.cited_revision_ids or [] if r in statements],
+        "closest": [statements[r] for r in closest_ids(res) if r in statements],
         "considered_count": len(res.considered_revision_ids or []),
         "suggestion": {
             "choice": res.suggested_choice,
@@ -443,6 +458,21 @@ def latest_results(db: Session, questionnaire_id: uuid.UUID) -> list[GenerationR
     )
     ids = db.scalars(select(sub.c.id).where(sub.c.rn == 1))
     return list(db.scalars(select(GenerationResult).where(GenerationResult.id.in_(ids))))
+
+
+def pending_questions(db: Session, questionnaire_id: uuid.UUID) -> list[uuid.UUID]:
+    """Questions an active run has still to draft. Their previous result is out of date, not current."""
+    return list(
+        db.scalars(
+            select(GenerationResult.question_id)
+            .join(GenerationRun, GenerationRun.id == GenerationResult.run_id)
+            .where(
+                GenerationRun.questionnaire_id == questionnaire_id,
+                GenerationRun.status.in_(ACTIVE),
+                GenerationResult.outcome == "pending",
+            )
+        )
+    )
 
 
 def principal_ok(db: Session, run: GenerationRun) -> bool:

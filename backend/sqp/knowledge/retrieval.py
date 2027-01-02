@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, literal, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from sqp.core.authz import Action, Principal, can
@@ -61,6 +61,9 @@ class EligibleStatement:
     questionnaire_id: uuid.UUID
     checked_at: datetime
     _issuer: object = field(default=None, repr=False, compare=False)
+    # How closely it matches the query, on the scale of `Discovery.method`. For ordering and for saying
+    # "a closer match cannot be used here"; never a confidence that it answers the question.
+    score: float = 0.0
 
     def __post_init__(self) -> None:
         if self._issuer is not _ISSUER:
@@ -81,6 +84,7 @@ class Candidate:
     statement: str
     eligibility: Eligibility
     disclosure: str = ""
+    score: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -152,7 +156,7 @@ def _check(
 
 
 def _issue(
-    item: KnowledgeItem, rev: KnowledgeRevision, qn: Questionnaire, now: datetime
+    item: KnowledgeItem, rev: KnowledgeRevision, qn: Questionnaire, now: datetime, score: float = 0.0
 ) -> EligibleStatement:
     return EligibleStatement(
         item.id,
@@ -166,6 +170,7 @@ def _issue(
         qn.id,
         now,
         _ISSUER,
+        score,
     )
 
 
@@ -227,17 +232,22 @@ def for_questionnaire(
     )
     words = token_set(query or "")
     semantic = ranker is not None and bool(query and query.strip())
+    matched: Any = literal(True)
     if query and query.strip() and not semantic:
         tsq = func.websearch_to_tsquery("english", " OR ".join(sorted(words)) or query)
-        stmt = stmt.where(
-            or_(
-                func.to_tsvector("english", rev.statement).op("@@")(tsq),
-                rev.statement.ilike(f"%{query.strip()[:200]}%"),
-            )
+        matched = or_(
+            func.to_tsvector("english", rev.statement).op("@@")(tsq),
+            rev.statement.ilike(f"%{query.strip()[:200]}%"),
         )
-    rows = db.execute(stmt.limit(DISCOVERY_SAFETY_BOUND + 1)).all()
+    rows = db.execute(stmt.add_columns(matched).limit(DISCOVERY_SAFETY_BOUND + 1)).all()
     complete = len(rows) <= DISCOVERY_SAFETY_BOUND
-    pairs = [(i, r) for i, r in rows[:DISCOVERY_SAFETY_BOUND] if _readable(db, principal, i, r)]
+    # The index compares raw words, so it misses terms written differently ("multi-factor
+    # authentication" and "MFA"). `token_set` maps those to one term on both sides.
+    pairs = [
+        (i, r)
+        for i, r, hit in rows[:DISCOVERY_SAFETY_BOUND]
+        if (hit or _overlap(words, r.statement) > 0) and _readable(db, principal, i, r)
+    ]
 
     similar = (
         ranker.similarities(db, query, [r for _, r in pairs], (qn.customer_name, qn.customer_ref))
@@ -254,10 +264,10 @@ def for_questionnaire(
     if semantic:
         all_eligible = _with_word_matches(all_eligible, words, limit)
     all_ineligible = [(i, r, e) for i, r, e in checked if not e.eligible]
-    eligible = [_issue(i, r, qn, now) for i, r in all_eligible[:limit]]
+    eligible = [_issue(i, r, qn, now, score(r)) for i, r in all_eligible[:limit]]
     ineligible = (
         [
-            Candidate(i.id, i.display_id, r.id, r.statement, e, r.disclosure)
+            Candidate(i.id, i.display_id, r.id, r.statement, e, r.disclosure, score(r))
             for i, r, e in all_ineligible[:limit]
         ]
         if include_ineligible

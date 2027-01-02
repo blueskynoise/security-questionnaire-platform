@@ -51,6 +51,8 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("POST", "/api/questionnaires/{questionnaire_id}/reopen"): Action.QUESTIONNAIRE_MANAGE,
     ("GET", "/api/questionnaires/{questionnaire_id}/questions"): Action.QUESTIONNAIRE_READ,
     ("POST", "/api/questionnaires/{questionnaire_id}/questions"): Action.QUESTIONNAIRE_MANAGE,
+    ("POST", "/api/questionnaires/{questionnaire_id}/questions/bulk"): Action.QUESTIONNAIRE_MANAGE,
+    ("POST", "/api/questionnaires/{questionnaire_id}/statuses"): Action.ANSWER_EDIT,
     ("POST", "/api/questionnaires/{questionnaire_id}/approvals"): Action.ANSWER_APPROVE,
     ("PUT", "/api/questions/{question_id}/answer"): Action.ANSWER_EDIT,
     ("POST", "/api/questions/{question_id}/approve"): Action.ANSWER_APPROVE,

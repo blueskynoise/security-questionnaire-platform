@@ -12,7 +12,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-STATUSES = ("answered", "partial", "insufficient", "false_premise", "needs_clarification")
+STATUSES = ("answered", "partial", "insufficient", "false_premise", "needs_clarification", "conflicting")
+UNANSWERED = ("insufficient", "needs_clarification", "conflicting")
 STANCES = ("yes", "no", "partial", "not_applicable", "none")
 MAX_ANSWER = 4000
 LONG_ANSWER = 1500
@@ -96,7 +97,9 @@ def check(
     customer_pseudonyms: Mapping[str, str] | None = None,
 ) -> Checked:
     """`offered` maps each offered statement id to its text. Returns the result with flags, unknown
-    citations removed, known customer pseudonyms restored, and an unsupported 'answered' downgraded."""
+    citations removed and known customer pseudonyms restored. An answer that is empty or cites nothing it
+    was offered gets the status "invalid": the draft broke a rule, which says nothing about whether the
+    approved knowledge could have answered the question."""
     flags: list[str] = []
     cites = [c for c in result.citations if c in offered]
     if len(cites) != len(result.citations):
@@ -110,13 +113,14 @@ def check(
     if _PSEUDONYM.search(answer):
         flags.append("unrecognized_customer_reference")
     status = result.status
-    if status in ("answered", "partial", "false_premise") and not answer:
-        status = "insufficient"
+    # "false_premise" without an answer is legitimate: the statements may not allow a correction.
+    if status in ("answered", "partial") and not answer:
+        status = "invalid"
         flags.append("empty_answer")
-    if status in ("answered", "partial") and not cites:
-        status = "insufficient"
+    if status in ("answered", "partial", "false_premise") and not cites and (answer or status == "answered"):
+        status = "invalid"
         flags.append("uncited")
-    if status in ("insufficient", "needs_clarification"):
+    if status in (*UNANSWERED, "invalid"):
         answer = ""
     support = " ".join(offered[c] for c in cites)
     support_numbers = {_norm_number(n) for n in _NUMBER.findall(support)}
@@ -132,7 +136,7 @@ def check(
             flags.append("long_answer")
     if status == "partial":
         flags.append("partial_support")
-    if status == "false_premise":
+    if status == "false_premise" and answer:
         flags.append("false_premise")
     return Checked(
         status=status,

@@ -95,6 +95,17 @@ class QuestionIn(_In):
     is_follow_up: bool = False
 
 
+class PastedQuestion(_In):
+    text: str = Field(min_length=1, max_length=20_000)
+    section: str | None = Field(default=None, max_length=500)
+    vendor_question_id: str | None = Field(default=None, max_length=200)
+
+
+class QuestionsIn(_In):
+    questions: list[PastedQuestion] = Field(min_length=1, max_length=answers.MAX_BULK_QUESTIONS)
+    is_follow_up: bool = False
+
+
 class AnswerIn(_In):
     base_version_id: uuid.UUID | None
     choice: str | None = Field(default=None, max_length=2000)
@@ -132,6 +143,16 @@ class RevisionIn(_In):
 class MarkIn(_In):
     status: Literal["not_applicable", "restricted"]
     revision: int
+
+
+class MarkItem(_In):
+    question_id: uuid.UUID
+    revision: int
+
+
+class BulkMarkIn(_In):
+    status: Literal["not_applicable", "restricted"]
+    items: list[MarkItem] = Field(min_length=1, max_length=5000)
 
 
 class ExportIn(_In):
@@ -425,8 +446,40 @@ def add_question(
     principal: Principal = require(Action.QUESTIONNAIRE_MANAGE),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    q = answers.add_question(_ctx(request, db, principal), questionnaire_id, body.model_dump())
+    (q,) = answers.add_questions(
+        _ctx(request, db, principal), questionnaire_id, [body.model_dump()], is_follow_up=body.is_follow_up
+    )
     return _done(db, answers.question_out(q, None), 201)
+
+
+@router.post("/questionnaires/{questionnaire_id}/questions/bulk", status_code=201)
+def add_questions(
+    questionnaire_id: uuid.UUID,
+    body: QuestionsIn,
+    request: Request,
+    principal: Principal = require(Action.QUESTIONNAIRE_MANAGE),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    """Add a pasted list of questions, in order."""
+    added = answers.add_questions(
+        _ctx(request, db, principal),
+        questionnaire_id,
+        [q.model_dump() for q in body.questions],
+        is_follow_up=body.is_follow_up,
+    )
+    return _done(db, {"questions": [answers.question_out(q, None) for q in added]}, 201)
+
+
+@router.post("/questionnaires/{questionnaire_id}/statuses")
+def bulk_mark(
+    questionnaire_id: uuid.UUID,
+    body: BulkMarkIn,
+    request: Request,
+    principal: Principal = require(Action.ANSWER_EDIT),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    items = [i.model_dump(mode="json") for i in body.items]
+    return _done(db, answers.mark_many(_ctx(request, db, principal), questionnaire_id, body.status, items))
 
 
 @router.post("/questionnaires/{questionnaire_id}/approvals")

@@ -152,7 +152,9 @@ def results(
     this questionnaire (a statement that stopped being eligible is shown as such, without its text)."""
     _live(db, questionnaire_id)
     rows = runs.latest_results(db, questionnaire_id)
-    cited = list(dict.fromkeys(r for res in rows for r in (res.cited_revision_ids or [])))
+    cited = list(
+        dict.fromkeys(r for res in rows for r in [*(res.cited_revision_ids or []), *runs.closest_ids(res)])
+    )
     statements: dict[uuid.UUID, dict[str, Any]] = {}
     if cited:
         try:
@@ -177,7 +179,10 @@ def results(
                     "eligible": False,
                     "labels": res.labels,
                 }
-    return {"results": [runs.result_out(r, statements) for r in rows]}
+    return {
+        "results": [runs.result_out(r, statements) for r in rows],
+        "pending": [str(i) for i in runs.pending_questions(db, questionnaire_id)],
+    }
 
 
 @router.post("/results/{result_id}/apply")

@@ -409,7 +409,9 @@ def test_prompt_injection_stays_data_and_uncited_answers_are_refused(w: World, a
     env = ready_env(w, c, rec, questions=(injection,))
     status, results = env.run()
     res = results[env.questions[0]["id"]]
-    assert res["outcome"] == "insufficient" and {"unknown_citation", "uncited"} <= set(res["flags"])
+    # A draft that breaks a rule is a failed draft, not evidence that knowledge is missing.
+    assert res["outcome"] == "failed" and res["reason"] == res["category"] == "validation_failed"
+    assert {"unknown_citation", "uncited"} <= set(res["flags"]) and env.questions[0]["current"] is None
     req = rec.requests[0]
     assert req.permit.prompt.digest == ANSWER_PROMPT.digest  # instructions are fixed in code
     assert req.items[0].kind == "question" and req.items[0].text == injection
@@ -892,3 +894,14 @@ def test_a_run_stops_when_its_requester_loses_access(w: World, admin_client: Any
     assert got["error_code"] == "requester_not_authorized"
     assert rec.requests == []
     assert env.questions[0]["current"] is None
+
+
+def test_results_say_which_questions_are_still_being_drafted(w: World, admin_client: Any) -> None:
+    c = admin_client
+    env = ready_env(w, c)
+    url = f"/api/generation/questionnaires/{env.qn}/results"
+    assert c.get(url).json()["pending"] == []
+    run = env.start()
+    assert set(c.get(url).json()["pending"]) == {q["id"] for q in env.questions}
+    assert env.execute(run) == "completed"
+    assert c.get(url).json()["pending"] == []
