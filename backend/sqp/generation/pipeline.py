@@ -239,7 +239,7 @@ def generate_question(
         db.rollback()  # no transaction is held across the provider call
     common = {"retrieval": retrieval_info, "considered": considered}
     if not found.eligible:
-        why = "No approved knowledge that may be used for this questionnaire matches this question."
+        why = "No approved statement that may be used for this questionnaire matches this question."
         if locked.count:
             why = f"{why} {_locked_sentence(locked.count, locked.labels)}"
         return Outcome("insufficient", "no_eligible_knowledge", why, extra=common)
@@ -328,7 +328,7 @@ def generate_question(
         return Outcome(
             "insufficient",
             checked.status,
-            explanation.strip() or "The approved knowledge does not answer this question.",
+            explanation.strip() or "The approved statements do not answer this question.",
             checked.flags,
             extra={
                 **common,

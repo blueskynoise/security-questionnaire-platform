@@ -98,7 +98,7 @@ Owner, maintenance strategy, review interval and topic are item metadata. Changi
 | `contradiction_unresolved` | A confirmed contradiction with another approved item in an overlapping scope |
 | `stale` | Past its review date (§5) |
 
-Disclosure grants are per questionnaire, given by an approver with a reason. They never carry over to another questionnaire or customer.
+Disclosure grants are per questionnaire, given by an approver with a reason. They never carry over to another questionnaire or customer. The editor offers *Allow here…* beside a statement only when a missing grant is all that keeps it out: an unknown NDA, a missing approval or an overdue review is settled where it belongs.
 
 The tests cover the full truth table:
 - the baseline and each condition on its own;

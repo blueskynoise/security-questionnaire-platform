@@ -303,7 +303,9 @@ def propose_policy(
 def approve_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPolicy:
     row = db.get(ProcessingPolicy, version)
     if row is None or row.status != "pending":
-        raise AdminError(404, "pending_policy_not_found", "No pending policy version with that number.")
+        raise AdminError(
+            404, "pending_policy_not_found", "That change to the AI settings is no longer waiting."
+        )
     current = current_policy(db)
     if (current.version if current else None) != row.previous_version:
         row.status = "stale"
@@ -317,7 +319,7 @@ def approve_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPol
         )
         db.flush()
         raise AdminError(
-            409, "policy_stale", "The policy changed since this version was proposed. Propose again."
+            409, "policy_stale", "The AI settings changed in the meantime. Make this change again."
         )
     if row.created_by == actor:
         raise AdminError(403, "second_approver_required", "A different person must approve this change.")
@@ -337,7 +339,9 @@ def approve_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPol
 def reject_policy(db: Session, actor: uuid.UUID, version: int) -> ProcessingPolicy:
     row = db.get(ProcessingPolicy, version)
     if row is None or row.status != "pending":
-        raise AdminError(404, "pending_policy_not_found", "No pending policy version with that number.")
+        raise AdminError(
+            404, "pending_policy_not_found", "That change to the AI settings is no longer waiting."
+        )
     row.status = "rejected"
     _audit(
         db,
@@ -480,7 +484,7 @@ def authorize_source(
     confirm: bool,
 ) -> ProcessingSourceAuthorization:
     if kind not in ("import_batch", "questionnaire"):
-        raise AdminError(422, "subject_kind", "Sources are import batches or questionnaires.")
+        raise AdminError(422, "subject_kind", "Choose an import or a questionnaire.")
     _require_subject(db, kind, subject_id)
     try:
         wl = sorted({Workload(w).value for w in workloads}) if workloads is not None else None
@@ -514,7 +518,7 @@ def revoke_source(
     db: Session, actor: uuid.UUID, kind: str, subject_id: uuid.UUID, reason: str | None
 ) -> ProcessingSourceAuthorization:
     if kind not in ("import_batch", "questionnaire"):
-        raise AdminError(422, "subject_kind", "Sources are import batches or questionnaires.")
+        raise AdminError(422, "subject_kind", "Choose an import or a questionnaire.")
     _require_subject(db, kind, subject_id)
     row = ProcessingSourceAuthorization(
         subject_kind=kind,
@@ -688,7 +692,7 @@ def authorize_approved_knowledge(db: Session, actor: uuid.UUID, *, confirm: bool
         raise AdminError(
             409,
             "expansion_requires_confirmation",
-            f"This authorizes {len(todo)} approved knowledge statements for external processing. Confirm it.",
+            f"This authorizes {len(todo)} approved statements to be sent to the AI provider. Confirm it.",
             {"count": len(todo)},
         )
     for rid in todo:
@@ -711,7 +715,7 @@ def authorize_all_sources(
     elif kind == "questionnaire":
         ids = list(db.scalars(select(Questionnaire.id).where(Questionnaire.origin == "live")))
     else:
-        raise AdminError(422, "subject_kind", "Sources are import batches or questionnaires.")
+        raise AdminError(422, "subject_kind", "Choose an import or a questionnaire.")
     todo = []
     for sid in ids:
         latest = _latest_status(db, ProcessingSourceAuthorization, kind, sid)

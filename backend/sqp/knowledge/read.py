@@ -458,12 +458,12 @@ def _source_out(ctx: Ctx, s: KnowledgeSource, restricted: set[uuid.UUID]) -> dic
         }
     if s.source_type == "proposal":
         if not ctx.principal.curation_access:
-            return {**base, "visible": False, "label": "Historical candidate (not visible to you)"}
+            return {**base, "visible": False, "label": "Suggested statement (not visible to you)"}
         p = db.get(Proposal, s.source_id)
         return {
             **base,
             "visible": True,
-            "label": p.display_id if p else "Candidate (removed)",
+            "label": p.display_id if p else "Suggested statement (removed)",
             "ref": str(p.id) if p else None,
             "status": p.status if p else None,
         }

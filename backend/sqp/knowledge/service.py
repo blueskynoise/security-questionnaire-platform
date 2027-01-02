@@ -806,7 +806,7 @@ def decide(
             if clash:
                 raise conflict(
                     "contradiction_unresolved",
-                    "This statement is confirmed to contradict approved knowledge for the same scope.",
+                    "This contradicts an approved statement about the same thing.",
                     _clash_details(ctx, clash),
                 )
     ctx.db.add(
@@ -926,7 +926,7 @@ def reinstate(ctx: Ctx, item_id: uuid.UUID, reason: str | None = None) -> Knowle
     if clash:
         raise conflict(
             "contradiction_unresolved",
-            "This statement is confirmed to contradict approved knowledge for the same scope.",
+            "This contradicts an approved statement about the same thing.",
             _clash_details(ctx, clash),
         )
     _status(ctx, item, "approved", "reinstated", reason)
@@ -1242,7 +1242,7 @@ def grant_disclosure(
 ) -> DisclosureGrant:
     rev = ctx.db.get(KnowledgeRevision, revision_id)
     if rev is None:
-        raise not_found("Revision")
+        raise not_found("Version")
     item = _load(ctx, rev.item_id)
     qn = ctx.db.get(Questionnaire, questionnaire_id)
     if qn is None or qn.origin != "live":

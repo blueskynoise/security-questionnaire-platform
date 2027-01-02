@@ -24,7 +24,7 @@ Every milestone ships its own instrumentation (events), automated tests and an e
 | M4 Governed knowledge | In progress |
 | M5 | Planned |
 | **C1 Product-owner acceptance and real AI validation** | **Changed 2027-01-01 (D28):** hands-on acceptance is replaced by an agent-run assessment on synthetic data. First assessment done out of band, not through the API (`docs/evidence/C1-ai-evaluation.md`): drafting good, retrieval weak on reworded questions. Not Independently verified. The exit decision is still the product owner's |
-| **X1–X7 Product experience** | In progress (D29). Plan, acceptance criteria and status in `15-product-experience.md` |
+| **X1–X7 Product experience** | **Tested** on synthetic data (D29–D32). Plan, acceptance criteria, evidence and open points in `15-product-experience.md` |
 | M6–M9 | Planned; not started before C1 is approved |
 | Production-readiness gate (10 §5) | Planned. **No real organizational data before it is met** |
 | Active-time measurement, XLSX/DOCX/PDF adapters, browser extension | Deferred (10 §3, D2 and A3) |
