@@ -100,7 +100,8 @@ decided once for the workspace, in the policy, by whoever may authorize processi
 - A confirmation counts only for what it described, connections included. If somebody changed any of it in
   between, the page asks again with what applies now. With two-person approval, the second person sees the
   same description, and is told if the change also ends the need for a second person.
-- Turning one use off takes effect at once, without a second person, and changes nothing about the other.
+- Turning one use off, or leaving statements under NDA out, takes effect at once, without a second person, and
+  changes nothing about how the rest is allowed.
 
 ## 3. What every model input must satisfy (decision 2)
 

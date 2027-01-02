@@ -76,10 +76,13 @@ First choose the smallest step that helps:
 | Data was damaged | Restore the backup taken before the deployment (§6). Everything recorded since is lost |
 
 **Keep the database as it is.** The migrations of the answer library release (0012–0016) only add tables,
-columns and allowed values. One stored value changes: the monthly AI limit of $0 that the earlier release wrote into every
-workspace is removed if nobody ever changed it, because no limit has to be set any more. The release before them (`d6a3850`, database 0011) runs on the newer database.
+columns and allowed values. The release before them (`d6a3850`, database 0011) runs on the newer database.
 Everything it knows is unchanged, and what it does not know stays stored for the way forward. Don't run
 `alembic downgrade` for this: it deletes the decisions' notes, who was asked, and the stored AI results.
+
+One stored value changes: the monthly AI limit of $0, which `d6a3850` wrote into every workspace, is removed, because
+no limit has to be set any more. It stays if a change of it is on record, or if a paid connection is already in force.
+Then the AI page says so, and removing it is a button. (Saving the $0 there without changing it left no record.)
 
 The release before this one has one gap: its `migrate` command stops with *Can't locate revision* on a newer
 database, so **its image does not start, and Railway's *Rollback* and *Redeploy* of that deployment fail**

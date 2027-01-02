@@ -856,9 +856,11 @@ NEW_SINCE = (
 
 def later(
     ws: Sequence[Wording], members: Sequence[int], decided: Sequence[str]
-) -> tuple[list[Statement], set[str]]:
+) -> tuple[list[Statement], set[str], dict[int, int]]:
     """What past answers found after `decided` was decided say differently from all of it: statements of
-    their own, checked against each other like any others, and how those relate."""
+    their own, checked against each other like any others, and how those relate. And for each of the others,
+    which decided statement it repeats: one that says neither more nor less if there is one, then the one
+    whose words are closest, then the first."""
     names = differences.names([*decided, *(t for i in members for t in (ws[i].text, ws[i].question))])
     r = read(ws, members, names)
 
@@ -872,15 +874,23 @@ def later(
             ws[i], Wording("", text, "", extract(text))
         )
 
-    new = sorted(i for i in members if all(differs(i, text) for text in decided))
+    def closeness(i: int, text: str) -> tuple[bool, float]:
+        a, b = set(content_stems(ws[i].text)), set(content_stems(text))
+        return not differences.news(stance(text, names), r.stances[i]), len(a & b) / (len(a | b) or 1)
+
+    repeats: dict[int, int] = {}
+    for i in members:
+        if same := [n for n, text in enumerate(decided) if not differs(i, text)]:
+            repeats[i] = max(same, key=lambda n: closeness(i, decided[n]))
+    new = sorted(i for i in members if i not in repeats)
     if not new:
-        return [], set()
+        return [], set(), repeats
     relations: set[str] = set()
     out = _statement({}, new, r, {}, Counter(), relations)
     for s in out:
         s.text, s.check, s.share = as_sentence(s.text), NEW_SINCE, "unsure"
         s.time = _TIME_OF[r.stances[s.members[0]].time]
-    return out, relations
+    return out, relations, repeats
 
 
 def _relates(why: str, a: Stance, b: Stance) -> str:

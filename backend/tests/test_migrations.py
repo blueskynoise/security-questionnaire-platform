@@ -183,11 +183,20 @@ LIMIT = "select settings #>> '{ai,monthly_limit_usd}', settings #>> '{ai,effort}
 
 
 @pytest.mark.parametrize(
-    ("stored", "changed", "after"),
-    [("0.0", False, None), ("0.0", True, "0.0"), ("20.0", True, "20.0"), ("20.0", False, "20.0")],
+    ("stored", "changed", "provider", "mode", "after"),
+    [
+        ("0.0", False, None, "", None),
+        ("0.0", True, None, "", "0.0"),
+        ("20.0", True, None, "", "20.0"),
+        ("20.0", False, None, "", "20.0"),
+        # With a paid connection in force, nobody would be asked before the first request that costs money.
+        ("0.0", False, "anthropic", "authorized_sources", "0.0"),
+        ("0.0", False, "anthropic", "disabled", None),
+        ("0.0", False, "deterministic", "authorized_sources", None),
+    ],
 )
 def test_a_spending_limit_nobody_set_does_not_block_ai_after_the_upgrade(
-    dsn: str, stored: str, changed: bool, after: str | None
+    dsn: str, stored: str, changed: bool, provider: str | None, mode: str, after: str | None
 ) -> None:
     command.upgrade(config(dsn), BEFORE)
     paths = ["name", "ai.monthly_limit_usd"] if changed else ["name"]
@@ -203,6 +212,25 @@ def test_a_spending_limit_nobody_set_does_not_block_ai_after_the_upgrade(
             " 'settings.changed', 1, 'audit', now(), now(), 'live', 'user', 'workspace', '1', 'k', %s)",
             [json.dumps({"paths": paths})],
         )
+        if provider:
+            conn.execute(
+                "insert into ai_destinations (id, name, provider, model, status, config_digest, created_at,"
+                " updated_at) values (%s, 'D', %s, 'm', 'enabled', 'x', now(), now())",
+                [RUN, provider],
+            )
+            # An earlier version stays marked as active; only the newest one is in force.
+            for version, was in ((1, "authorized_sources"), (2, mode)):
+                conn.execute(
+                    "insert into processing_policies (version, status, mode, sensitivity, identifiers,"
+                    " dual_approval, destinations, change, changes, created_at) values"
+                    " (%s, 'active', %s, 'withhold_flagged', 'pseudonymize', false, %s, 'initial', '{}',"
+                    " now())",
+                    [
+                        version,
+                        was,
+                        json.dumps({} if was == "disabled" else {RUN: {"workloads": ["generation"]}}),
+                    ],
+                )
     assert cli.migrate(url(dsn)) is True
     assert rows(dsn, LIMIT) == [(after, "low")]
 

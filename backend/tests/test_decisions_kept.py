@@ -577,33 +577,132 @@ def test_undo_after_going_back_and_forward_keeps_the_approval(rv: Review) -> Non
     assert rv.item(item)["status"] == "approved", rv.item(item)["status"]
 
 
-def test_undo_after_a_mark_was_lifted_keeps_the_approval(rv: Review) -> None:
-    """Only buttons of this release: settle, mark one side restricted, lift that, settle it again, undo."""
-    t = rv.about(PEN_QUARTER)
-    r = rv.settle(
-        t,
-        *[
-            rv.choice(s, accurate=True, shareable=True) if s["text"] == PEN_YEAR else rv.choice(s, "history")
-            for s in t["statements"]
-        ],
-    )
-    assert r.status_code == 200, r.text
+# --- and what it found in the answer to that
+
+ONLY = "Only employees complete security training."
+
+
+def _rows(rv: Review) -> dict[str, Any]:
     with rv.lib.app.state.sessionmaker() as db:
-        item = str(
-            db.scalars(
-                select(Proposal.knowledge_item_id).where(
-                    Proposal.proposed_statement == PEN_YEAR, Proposal.knowledge_item_id.is_not(None)
-                )
-            ).one()
-        )
-    if rv.item(item)["status"] != "approved":
-        approve(rv.c, rv.item(item))
+        return {
+            p.proposed_statement: (p.display_id, p.status, sorted(p.digests), str(p.topic_id))
+            for p in db.scalars(select(Proposal).where(Proposal.status.notin_(("superseded", "merged"))))
+        }
+
+
+def _no_empty(rv: Review) -> None:
+    """Nothing says it is open without anything open in it."""
+    with rv.lib.app.state.sessionmaker() as db:
+        for t in db.scalars(select(LibraryTopic).where(LibraryTopic.status == "open")):
+            ps = list(db.scalars(select(Proposal).where(Proposal.topic_id == t.id)))
+            assert any(p.status == "open" for p in ps), (
+                t.display_id,
+                [(p.proposed_statement, p.status) for p in ps],
+            )
+        for p in db.scalars(select(Proposal).where(Proposal.status.in_(("accepted", "edited_accepted")))):
+            assert p.knowledge_item_id is None or rv.item(str(p.knowledge_item_id))["status"] != "archived"
+
+
+def test_taking_back_a_question_keeps_an_approval_given_before(rv: Review) -> None:
+    """Ask a colleague about the rest, then take it back to open."""
+    item = _approved_alone(rv, PEN_YEAR)
+    approve(rv.c, rv.item(item))
+    t = rv.post(rv.about(PEN_QUARTER), "ask", note="Is it quarterly?").json()
+    r = rv.post(t, "reopen")
+    assert r.status_code == 200, r.text
+    assert rv.item(item)["status"] == "approved", rv.item(item)["status"]
+
+
+def test_later_after_settling_and_undoing_twice(rv: Review) -> None:
+    item = _approved_alone(rv, PEN_YEAR)
+    approve(rv.c, rv.item(item))
+    t = rv.post(rv.about(PEN_QUARTER), "defer").json()
+    t = rv.settle(
+        t, *[rv.choice(s, "history") for s in t["statements"] if s["status"] in ("open", "deferred")]
+    ).json()
+    t = rv.post(t, "reopen").json()
+    assert t["status"] == "deferred"
+    t = rv.post(t, "reopen").json()
+    assert {s["text"]: s["status"] for s in t["statements"]} == {PEN_YEAR: "accepted", PEN_QUARTER: "open"}
+    assert rv.item(item)["status"] == "approved"
+    _no_empty(rv)
+
+
+def test_several_later_answers_are_stable_and_asked_once(lib: Library) -> None:
+    rv, _ = _trained(lib)
+    lib.add("2026-c", MFA_2, TRAIN_ALL)
+    lib.add("2026-d", PEN_YEAR, ONLY)
+    m = Model(merge=[{TRAIN, TRAIN_ALL, ONLY}])
+    lib.build(m)
+    first = _rows(rv)
+    t = rv.about(ONLY)
+    for n in range(2):
+        lib.add(f"2026-x{n}", REST)
+        lib.build(m)
+    now = _rows(rv)
+    for k in (TRAIN, TRAIN_ALL, ONLY):
+        assert k in now, sorted(now)
+        assert now[k][1] == first[k][1] and now[k][3] == first[k][3], (
+            first[k],
+            now[k],
+        )  # each update numbers open ones anew
+    t = rv.about(ONLY)
+    r = rv.settle(t, *[rv.choice(s, "history") for s in t["statements"]])
+    assert r.status_code == 200, r.text
+    for n in range(2):
+        lib.add(f"2027-x{n}", REST)
+        lib.build(m)
+    still = [s["text"] for x in rv.rows()["items"] for s in x["statements"]]
+    assert ONLY not in still and TRAIN_ALL not in still, still
+    _no_empty(rv)
+
+
+def test_a_paraphrase_is_remembered_with_the_decision_it_repeats(lib: Library) -> None:
+    rv, _ = _trained(lib)
+    lib.add("2026-c", MFA_2, TRAIN_ALL)
+    lib.add("2026-d", PEN_YEAR, TRAIN_ALL)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL}]))
+    now = rv.about(TRAIN_ALL)
+    r = rv.settle(now, *[rv.choice(s, "reject") for s in now["statements"]])
+    assert r.status_code == 200, r.text
+    before = _rows(rv)
+    again = "Employees and contractors take security training."
+    lib.add("2027-a", REST, again)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL, again}]))
+    after = _rows(rv)
+    grew = [k for k in before if k in after and before[k][2] != after[k][2]]
+    assert grew == [TRAIN_ALL]
+
+
+def test_undo_after_a_mark_on_a_mixed_decision(rv: Review) -> None:
+    """One side approved by itself before, the other marked restricted and cleared, settled, undone."""
+    item = _approved_alone(rv, PEN_YEAR)
+    approve(rv.c, rv.item(item))
     mark(rv, PEN_QUARTER)
     mark(rv, PEN_QUARTER, on=False)
     t = rv.about(PEN_QUARTER)
     left = [s for s in t["statements"] if s["status"] == "open"]
-    if left:
-        t = rv.settle(t, *[rv.choice(s, "history") for s in left]).json()
-        r = rv.post(t, "reopen")
-        print("after the undo:", [(s["text"], s["status"]) for s in r.json()["statements"]])
-        assert rv.item(item)["status"] == "approved", rv.item(item)["status"]
+    assert left
+    t = rv.settle(t, *[rv.choice(s, "history") for s in left]).json()
+    assert rv.post(t, "reopen").status_code == 200
+    assert rv.item(item)["status"] == "approved"
+    _no_empty(rv)
+
+
+@pytest.mark.parametrize("merged_with_both", [False, True])
+def test_a_mark_reaches_the_paraphrase_of_what_was_marked(lib: Library, merged_with_both: bool) -> None:
+    """A claim decided beside another, then said again in other words, then marked as restricted."""
+    rv, _ = _trained(lib)
+    lib.add("2026-c", MFA_2, TRAIN_ALL)
+    lib.add("2026-d", PEN_YEAR, TRAIN_ALL)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL}]))
+    now = rv.about(TRAIN_ALL)
+    assert rv.settle(now, *[rv.choice(s, "history") for s in now["statements"]]).status_code == 200
+    again = "Employees and contractors take security training."
+    lib.add("2027-a", REST, again)
+    lib.build(Model(merge=[{TRAIN, TRAIN_ALL, again} if merged_with_both else {TRAIN_ALL, again}]))
+    mark(rv, TRAIN_ALL)
+    lib.add("2027-b", MFA_2, "Employees sign in at the front desk.", again)
+    after = Model()
+    lib.build(after)
+    assert again not in after.sent

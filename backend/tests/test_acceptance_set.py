@@ -113,6 +113,7 @@ def test_what_drafting_may_read_is_as_the_plan_says(w: World, admin_client: Any)
     env = Env(w, c, rec, questions("live-1-fernhollow-clinics-synthetic.csv"))
     grant(c, curation=True, processing=True, restricted=True)
     setup(c, include_nda=False)
+    setup(c, include_nda=False)  # this workspace decided item by item before: "Include what is added later"
     env.dest = state(c)["connection"]["id"]
     assert c.patch(f"/api/questionnaires/{env.qn}", json={"customer_name": FERNHOLLOW}).status_code == 200
     own = {"applicability": "customer_specific", "disclosure": "external", "customer_refs": [FERNHOLLOW]}

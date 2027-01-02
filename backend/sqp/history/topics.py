@@ -278,8 +278,15 @@ def arranged(
                 new -= {k for k in new if k in by_digest}
                 at = [i for i in s.members if ws[i].key in new]
                 if at and not known.closed:
-                    texts = list(dict.fromkeys(d.statement for d in hits if not d.closed))
-                    fresh, relate = topics.later(ws, at, texts)
+                    # Each is remembered with the decision it repeats, so that what happens to that one later,
+                    # a restriction above all, reaches it too.
+                    made = sorted(
+                        {d.id: d for d in hits}.values(), key=lambda d: (not d.closed, d.id != first)
+                    )
+                    fresh, relate, repeats = topics.later(ws, at, [d.statement for d in made])
+                    for i, same in repeats.items():
+                        new.discard(ws[i].key)
+                        out.absorbed[made[same].id].add(ws[i].key)
                     if len(fresh) > 1:
                         g.relation = next((r for r in _WORST if r in {g.relation, *relate}), g.relation)
                     for x in fresh:

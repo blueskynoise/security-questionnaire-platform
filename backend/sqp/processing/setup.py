@@ -257,9 +257,10 @@ def apply(
             grants[dest_id] = (set(g.get("workloads", [])) - simple) | stays
     current = (((policy.destinations or {}) if policy else {}).get(str(dest.id)) or {}).get("workloads", [])
     grants[str(dest.id)] = (set(current) - simple) | wanted
-    # Only turning a purpose off leaves alone how the other one is allowed, so that it needs no confirmation
-    # and no second person, and works at once.
-    less = policy is not None and not changed and same and on != was and all(was[k] for k in on if on[k])
+    # Only turning a purpose off, or leaving statements out, leaves alone how the rest is allowed, so that it
+    # needs no confirmation and no second person, and works at once.
+    less = policy is not None and not changed and (on != was or not same)
+    less = less and excluded >= set(leaves_out(policy)) and all(was[k] for k in on if on[k])
     standing = {k: set(v) for k, v in ((policy.standing or {}) if policy else {}).items()}
     for name, purpose in PURPOSES.items():
         for kind in purpose.reads:

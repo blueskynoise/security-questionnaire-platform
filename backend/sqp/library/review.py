@@ -787,8 +787,11 @@ def _reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> LibraryTopic:
         )
     made = {uuid.UUID(x["id"]): str(x["revision_id"]) for x in t.outcome.get("items", [])}
     # What had been decided by itself, before or beside this decision, is not part of it and stays, with
-    # its statement in the library. "Later" was about what it put off; older outcomes don't say.
-    if t.status == "deferred":
+    # its statement in the library. Asking somebody decides nothing, and "Later" was about what it put off.
+    # Older outcomes don't say what they were about.
+    if t.status == "waiting":
+        mine = set()
+    elif t.status == "deferred":
         mine = {str(p.id) for p in members if p.status == "deferred"}
     else:
         mine = set(t.outcome.get(DECIDED) or (str(p.id) for p in members))
@@ -825,6 +828,8 @@ def _reopen(ctx: Ctx, topic_id: uuid.UUID, revision: int) -> LibraryTopic:
             normalize.decide(ctx, p.id, "reopen", revision=p.revision)
     before = t.status
     _back(ctx, t, t.outcome.get(BEFORE) or {})
+    if before == "waiting":
+        topics.sync(db, t.id, ctx.principal.person_id)  # all of it may have been decided elsewhere meanwhile
     t.revision += 1
     _event(ctx, "library.topic_reopened", t, {"was": before, "archived": len(made)})
     db.flush()

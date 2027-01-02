@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -695,23 +696,12 @@ def test_confirming_counts_only_for_the_connection_shown(w: World, c: Any) -> No
         },
     )
     assert r.status_code == 200, r.text
-    c.put(
-        "/api/processing/setup",
-        json={
-            "provider": "deterministic",
-            "model": "deterministic-v1",
-            "credential_ref": None,
-            "answers": True,
-            "library": True,
-            "include_nda": True,
-            "confirm": True,
-            "shown": asked["shown"],
-        },
-    )
-    grants = c.get("/api/processing/policy").json()["current"]["destinations"]
-    assert "normalization" not in grants[first]["workloads"], (
-        "the library went to a provider nobody was shown"
-    )
+    again = setup(c, library=True, include_nda=True, shown=asked["shown"], status=409)["error"]["details"]
+    # A connection that changed is no longer the one that was allowed, so the main one takes over.
+    assert again["changed"] and "claude-haiku-5-5" not in str(again["summary"])
+    assert not state(c)["include_nda"]
+    setup(c, library=True, include_nda=True, shown=again["shown"])
+    assert state(c)["include_nda"]
 
 
 def test_a_hold_can_be_taken_back_in_single_records_mode(w: World, c: Any) -> None:
@@ -743,3 +733,140 @@ def test_nda_text_stays_here_after_choosing_one_by_one(w: World, c: Any) -> None
     assert state(c)["include_nda"] is False and item["id"]
     env.run()
     assert said not in str([i.text for q in rec.requests for i in q.items])
+
+
+# --- and what it found in the answer to that
+
+GENERAL = {"knowledge": ["generation"], "questionnaire": ["generation"], "import_batch": ["generation"]}
+
+
+def _nda(c: Any) -> tuple[str, str]:
+    nda = approve(c, mk(c, "Penetration tests are run every year.", applicability="general", **NDA))
+    return nda["id"], nda["approved_revision_id"]
+
+
+def _allow(c: Any, item: str) -> None:
+    r = c.post("/api/processing/access/allow", json={"kind": "knowledge_item", "id": item, "confirm": True})
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_kind_left_out_needs_an_exception_made_since_whatever_the_sequence(
+    w: World, c: Any, seed: int
+) -> None:
+    rnd = random.Random(seed)
+    item, rev = _nda(c)
+    setup(c)
+    left_out, excepted, allowed = False, False, False
+    did: list[str] = []
+    for _ in range(22):
+        op = rnd.choice(
+            [
+                "nda_off",
+                "nda_off",
+                "nda_on",
+                "allow",
+                "allow",
+                "one",
+                "general",
+                "single",
+                "off",
+                "suspend",
+                "record",
+            ]
+        )
+        did.append(op)
+        pol = c.get("/api/processing/policy").json()["current"]
+        if op in ("nda_off", "nda_on"):
+            setup(c, include_nda=op == "nda_on")
+            if op == "nda_on":
+                left_out = excepted = False
+            elif not left_out:
+                left_out, excepted = True, False
+        elif op == "allow":
+            covered = pol["mode"] == "authorized_sources" and "generation" in pol["standing"].get(
+                "knowledge", []
+            )
+            _allow(c, item)
+            allowed = (
+                allowed or left_out or not covered
+            )  # where the policy covers it, there is nothing to add
+            excepted = excepted or left_out
+        elif op == "record":
+            with w.db() as db:
+                admin.authorize_record(db, w.actor, "knowledge_revision", uuid.UUID(rev), confirm=True)
+                db.commit()
+            allowed = True
+            excepted = excepted or left_out
+        elif op == "one" and pol["mode"] != "disabled":
+            advanced(c, mode="authorized_sources", standing={})
+        elif op == "general" and pol["mode"] != "disabled":
+            advanced(c, mode="authorized_sources", standing=GENERAL)
+        elif op == "single" and pol["mode"] != "disabled":
+            advanced(c, mode="explicit_records")
+        elif op == "off":
+            setup(c, answers=False, library=False, confirm=False)
+        elif op == "suspend":
+            with w.db() as db:
+                admin.suspend(db, w.actor, None)
+                db.commit()
+        now = c.get("/api/processing/policy").json()["current"]
+        got = reasons(w, G, "knowledge_revision", rev)
+        assert ("nda" in now["knowledge_excluded"]) is left_out, did
+        on = now["mode"] != "disabled"
+        general = now["mode"] == "authorized_sources" and "generation" in now["standing"].get("knowledge", [])
+        want = on and (excepted if left_out else (general or allowed))
+        assert (got == set()) is want, (did, got, now["mode"], now["standing"])
+
+
+@pytest.mark.parametrize("mode", ["general", "one", "single"])
+def test_an_exception_works_in_each_mode(w: World, c: Any, mode: str) -> None:
+    item, rev = _nda(c)
+    setup(c, include_nda=False)
+    if mode != "general":
+        advanced(c, **({"standing": {}} if mode == "one" else {"mode": "explicit_records"}))
+    assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
+    _allow(c, item)
+    assert reasons(w, G, "knowledge_revision", rev) == set()
+    got = c.get(f"/api/processing/access/knowledge_item/{item}").json()
+    assert (got["state"], got["rule"]) == ("allowed", "allowed_itself"), got
+
+
+def test_leaving_nda_out_while_one_by_one_grants_nothing_else(w: World, c: Any) -> None:
+    """Only the NDA box is cleared. That restricts, so it should ask for nothing and work at once."""
+    item, rev = _nda(c)
+    setup(c)
+    advanced(c, standing={}, dual_approval=True)
+    _allow(c, item)
+    assert reasons(w, G, "knowledge_revision", rev) == set()
+    setup(c, include_nda=False, confirm=False)
+    assert state(c)["pending"] is None and state(c)["one_by_one"]["answers"]
+    assert reasons(w, G, "knowledge_revision", rev) == {"excluded_by_policy"}
+    # Asking for what is added later is a choice of its own, which has to be confirmed.
+    setup(c, include_nda=False, confirm=False, status=409)
+
+
+@pytest.mark.parametrize("mode", ["general", "one", "single"])
+@pytest.mark.parametrize("off", ["answers", "library"])
+def test_turning_one_off_only_removes(w: World, c: Any, mode: str, off: str) -> None:
+    setup(c, library=True)
+    if mode != "general":
+        advanced(c, **({"standing": {}} if mode == "one" else {"mode": "explicit_records"}))
+    advanced(c, dual_approval=True)
+    before = c.get("/api/processing/policy").json()["current"]
+    setup(c, answers=off != "answers", library=off != "library", confirm=False)
+    after = c.get("/api/processing/policy").json()["current"]
+    assert state(c)["pending"] is None and after["mode"] == before["mode"]
+    for kind, v in after["standing"].items():
+        assert set(v) <= set(before["standing"].get(kind, [])), (kind, v)
+    for d, g in after["destinations"].items():
+        assert set(g["workloads"]) <= set(before["destinations"][d]["workloads"])
+    gone = {"answers": "generation", "library": "normalization"}[off]
+    assert gone not in str(after["destinations"]) and gone not in str(after["standing"])
+
+
+def test_a_token_for_other_choices_does_not_pass(w: World, c: Any) -> None:
+    setup(c, include_nda=False)
+    asked = setup(c, include_nda=False, library=True, confirm=False, status=409)["error"]["details"]
+    setup(c, include_nda=True, library=True, shown=asked["shown"], status=409)
+    setup(c, include_nda=False, library=True, model="other-model", shown=asked["shown"], status=409)

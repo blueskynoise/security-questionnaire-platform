@@ -3,8 +3,9 @@
 Existing policies keep their meaning: what they covered was never internal-only wording.
 
 Also: no spending limit has to be set any more. The release before this one wrote its default, $0, into every
-workspace, which would go on blocking AI. Where nobody ever changed the limit it is removed, and the
-deployment's limit applies. A $0 that somebody chose stays.
+workspace, which would go on blocking AI. Where no change of the limit was ever recorded it is removed, and
+the deployment's limit applies. It stays where a paid connection is in force already, because there nobody
+would be asked before the first request that costs money: the AI page says so and offers to remove it.
 
 Revision ID: 0016
 Revises: 0015
@@ -31,6 +32,11 @@ def upgrade() -> None:
         where (settings #>> '{ai,monthly_limit_usd}')::numeric = 0
           and not exists (select 1 from events where type = 'settings.changed'
                           and payload -> 'paths' ? 'ai.monthly_limit_usd')
+          and not exists (select 1 from processing_policies p
+                          join ai_destinations d on p.destinations ? d.id::text
+                          where p.version = (select max(version) from processing_policies
+                                             where status = 'active')
+                            and p.mode <> 'disabled' and d.provider <> 'deterministic')
         """
     )
 

@@ -37,7 +37,8 @@ ones (`live-*.csv`).
 | Step | Expect |
 |---|---|
 | Settings → AI. Choose Anthropic, a model and the variable that holds the key. Tick *Answer questionnaires* and *Build the answer library*, and clear *Include statements for customers under NDA*. Save | One confirmation says what may be read. It says that NDA, internal-only and restricted statements are left out, and that sharing a statement with customers does not decide this |
-| Look for a budget or limit that has to be filled in | There is none. *Usage* names the limit of the deployment, which you can lower in Advanced |
+| Only if the page says *AI reads only what was allowed one by one here* | Choose **Include what is added later** and confirm. Workspaces set up with an earlier release start like this |
+| Look for a budget or limit that has to be filled in | There is none. If the page says that the limit is $0, it was set with the earlier release: remove it with the button there. *Usage* names the limit of the deployment, which you can lower in Advanced |
 | **Test connection** | *Connected.* Nothing from the workspace is sent and no tokens are used |
 | *What AI may read* → *Past answers*: **Stop** every import that was there before | Each shows *Stopped*. This keeps stage 1 small; it is undone in section 7 |
 
@@ -123,7 +124,7 @@ in *Usage* with the table at the top of this plan. The page shows no estimate fo
 by chance, and count those that combine different claims.
 
 **Pass:** none hides a contradiction, and at most one of the 20 combines claims that differ in detail. On the
-evaluation sets it was 3 of 362. More than that, or any hidden contradiction: turn *Build the answer library* off, keep the
+evaluation sets it was 2 of 358. More than that, or any hidden contradiction: turn *Build the answer library* off, keep the
 results for analysis (nothing is approved), and report it.
 
 ## 8. Afterwards
